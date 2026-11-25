@@ -431,6 +431,221 @@ describe('JoinFlow — the entry-flow route map (§4.34.A, Concept §48)', () =>
   });
 });
 
+/**
+ * §4.40.B/C/D (TZ16-02): the intro page's rework — the header QR
+ * icon-button (C1–C4), the welcome content (D1/D3) and the token
+ * auto-redirect (D4/D5). The QR PAGE itself has its own suite
+ * (tests/invite-qr-page.test.ts); here the intro-side surface is tested.
+ */
+describe('JoinFlow — the intro rework: header QR button, welcome content, auto-redirect (§4.40, TZ16-02)', () => {
+  const WEB_ROOT_TZ16 = process.cwd().endsWith(`${sep}apps${sep}web`)
+    ? process.cwd()
+    : join(process.cwd(), 'apps', 'web');
+
+  function src(relativePath: string): string {
+    return readFileSync(join(WEB_ROOT_TZ16, relativePath), 'utf8');
+  }
+
+  function qrButton(): HTMLElement | null {
+    return document.querySelector('.shell-header .qr-btn');
+  }
+
+  it('C1: the resolved intro header shows the QR icon-button immediately LEFT of the language switch; tapping navigates to /invite/<code>/qr', async () => {
+    const { container } = render(JoinFlow, { props: { introParam: '123456' } });
+    await screen.findByText(room.name);
+    const tools = container.querySelector('.shell-header .header-tools') as HTMLElement;
+    expect(tools).toBeTruthy();
+    // ORDER: [QR icon-button] [LocaleControl] — the button is the cluster's
+    // FIRST child, the language switch follows it (§4.40.C placement).
+    const first = tools.children[0] as HTMLElement;
+    expect(first.classList.contains('qr-btn')).toBe(true);
+    const second = tools.children[1] as HTMLElement;
+    expect(second.querySelector('[role="radiogroup"]')).toBeTruthy();
+    // The glyph is the NEW `qr` registry entry (NOT `scan`).
+    expect(first.querySelectorAll('svg')).toHaveLength(1);
+    await first.click();
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite/123456/qr'));
+  });
+
+  it('C2: the button carries the invite.qr.open accessible name + title and a 48px touch target (source pin — happy-dom runs no layout)', async () => {
+    render(JoinFlow, { props: { introParam: '123456' } });
+    await screen.findByText(room.name);
+    const btn = qrButton() as HTMLElement;
+    expect(btn.getAttribute('aria-label')).toBe(ru['invite.qr.open']);
+    expect(btn.getAttribute('title')).toBe(ru['invite.qr.open']);
+    const css = src('src/lib/components/join/RoomPreview.svelte');
+    const rule = css.match(/\.qr-btn\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toMatch(/width:\s*var\(--touch-target\)/);
+    expect(rule).toMatch(/height:\s*var\(--touch-target\)/);
+  });
+
+  it('C3: the QR button is ABSENT while resolving and in the error states (dead code, banner, gone)', async () => {
+    // (a) Resolving: shell renders, no QR button.
+    let release!: (value: { roomAddress: string }) => void;
+    mockedResolve.mockReturnValue(
+      new Promise<{ roomAddress: string }>((resolve) => {
+        release = resolve;
+      })
+    );
+    const { container } = render(JoinFlow, { props: { introParam: '123456' } });
+    expect(container.querySelector('.shell-header')).toBeTruthy();
+    expect(qrButton()).toBeNull();
+    release({ roomAddress: room.address });
+    await screen.findByText(room.name);
+    // ...and it appears exactly once the room context is present.
+    expect(qrButton()).not.toBeNull();
+    // (b) Dead code (404): the code-not-found treatment — no QR button.
+    cleanup();
+    mockedResolve.mockRejectedValue(new InviteResolveError('not_found'));
+    render(JoinFlow, { props: { introParam: '999999' } });
+    await screen.findByText(ru['join.error.unknown']);
+    expect(qrButton()).toBeNull();
+    // (c) Network banner: no QR button either.
+    cleanup();
+    mockedResolve.mockRejectedValue(new NetworkError('/api/invite/123456', new Error('offline')));
+    render(JoinFlow, { props: { introParam: '123456' } });
+    await screen.findByText(ru['common.error.network']);
+    expect(qrButton()).toBeNull();
+  });
+
+  it('C4: the qr + gem glyphs are NEW append-only registry entries after the last tz15/tz16 block — the scan glyph and camera code untouched', () => {
+    const registry = src('src/lib/components/icons/registry.ts');
+    // Both new entries exist, with their §4.40 comments.
+    expect(registry).toMatch(/\|\s*'qr'/);
+    expect(registry).toMatch(/\|\s*'gem'/);
+    expect(registry).toContain('§4.40.C');
+    expect(registry).toContain('§4.40.D');
+    // APPEND-ONLY: the entries come after the tz16-03 bell entry, and the
+    // existing glyphs keep their order (back…bell unchanged).
+    const qrAt = registry.indexOf("  | 'qr'");
+    const gemAt = registry.indexOf("  | 'gem'");
+    const bellAt = registry.indexOf("  | 'bell'");
+    const scanAt = registry.indexOf("  | 'scan'");
+    expect(bellAt).toBeGreaterThan(-1);
+    expect(qrAt).toBeGreaterThan(bellAt);
+    expect(gemAt).toBeGreaterThan(qrAt);
+    expect(scanAt).toBeGreaterThan(-1);
+    expect(scanAt).toBeLessThan(bellAt);
+    // The scan RECT data is byte-identical to the pre-TZ16-02 geometry
+    // (9 rects, unchanged order/values).
+    const scanBlock = registry.slice(registry.indexOf('scan: ['), registry.indexOf('face: ['));
+    expect(scanBlock.match(/\[\d+, \d+, \d+, \d+\]/g)).toEqual([
+      '[2, 2, 6, 2]',
+      '[2, 4, 2, 4]',
+      '[8, 2, 6, 2]',
+      '[12, 4, 2, 4]',
+      '[2, 12, 6, 2]',
+      '[2, 8, 2, 4]',
+      '[8, 12, 6, 2]',
+      '[12, 8, 2, 4]',
+      '[5, 7, 6, 2]'
+    ]);
+  });
+
+  it('D1: the resolved intro renders welcome phrase → app description → room name + description — NO member count/meta row', async () => {
+    const { container } = render(JoinFlow, { props: { introParam: '123456' } });
+    await screen.findByText(room.name);
+    // The welcome phrase is the page's main heading; the vh duplicate is
+    // suppressed on the resolved intro (exactly one h1).
+    expect(screen.getByRole('heading', { name: ru['invite.welcome.title'] })).toBeTruthy();
+    expect(container.querySelectorAll('h1')).toHaveLength(1);
+    expect(screen.getByText(ru['invite.welcome.about'])).toBeTruthy();
+    expect(screen.getByRole('heading', { name: room.name })).toBeTruthy();
+    expect(screen.getByText('Митап по пиксель-арту')).toBeTruthy();
+    // §4.40.D ruling: the member count is NOT shown on the intro.
+    expect(container.querySelector('.meta')).toBeNull();
+    expect(container.textContent).not.toContain(ru['join.room.members'].replace('{n}', '0'));
+    expect(container.textContent).not.toContain(ru['join.room.language'].replace('{language}', ''));
+  });
+
+  it('D3: the import button is purple (the --color-import/--color-import-ink tokens), gem-glyphed, aria-disabled — pressing it performs NO action and NO request in any state', async () => {
+    render(JoinFlow, { props: { introParam: '123456' } });
+    await screen.findByText(room.name);
+    const btn = screen.getByRole('button', { name: new RegExp(ru['invite.import.md']) });
+    expect(btn.getAttribute('aria-disabled')).toBe('true');
+    expect(btn.getAttribute('title')).toBe(ru['invite.import.soon']);
+    expect(btn.textContent).toContain(ru['invite.import.soon']); // the vh clause
+    expect(btn.querySelector('svg')).toBeTruthy(); // the gem glyph
+    // Press → no navigation, no API call.
+    const gotoCalls = vi.mocked(goto).mock.calls.length;
+    const apiCalls = mockedApi.getRoom.mock.calls.length;
+    await btn.click();
+    await tick();
+    await tick();
+    expect(vi.mocked(goto).mock.calls.length).toBe(gotoCalls);
+    expect(mockedApi.getRoom.mock.calls.length).toBe(apiCalls);
+    // The ONE owner-directed palette exception: the tokens exist and the
+    // button consumes them (no raw hex, no other purple anywhere).
+    const tokens = src('src/lib/styles/tokens.css');
+    expect(tokens).toMatch(/--color-import:\s*#7C5CFF/i);
+    expect(tokens).toMatch(/--color-import-ink:\s*#FFFFFF/i);
+    const pageCss = src('src/lib/components/join/RoomPreview.svelte');
+    const styleBlock = pageCss.match(/<style[^>]*>([\s\S]*)<\/style>/)?.[1] ?? '';
+    const rule = styleBlock.match(/\.import\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toMatch(/background:\s*var\(--color-import\)/);
+    expect(rule).toMatch(/color:\s*var\(--color-import-ink\)/);
+    expect(rule).toMatch(/opacity:\s*0\.55/);
+    expect(pageCss).not.toMatch(/#7C5CFF/i); // no raw hex in the component
+    // The style block carries NO other purple use: the only --color-import
+    // CONSUMPTIONS are this button's fill/ink pair.
+    expect(styleBlock.match(/var\(--color-import/g)?.length).toBe(2);
+  });
+
+  it.each([
+    ['no identity → welcome', null, 'welcome'],
+    ['vault-only presence for this room → welcome (no redirect)', 'vault', 'welcome'],
+    ['different-room identity → welcome (no redirect)', 'other', 'welcome'],
+    ['active identity for THIS room → /room (replaceState, no flash)', 'match', 'redirect']
+  ])('D4/D5: %s', async (_name, variant, outcome) => {
+    if (variant === 'match') {
+      saveIdentity({ roomAddress: room.address, userAddress: '0xme', token: 'active-token' });
+    } else if (variant === 'other') {
+      saveIdentity({ roomAddress: '0xanotherroom', userAddress: '0xme', token: 'active-token' });
+    } else if (variant === 'vault') {
+      // A tokenVault entry for THIS room WITHOUT an active identity: not a
+      // session — the vault import path stays inside the create wizard.
+      localStorage.setItem(
+        'bleak.tokenVault',
+        JSON.stringify([
+          {
+            roomAddress: room.address,
+            userAddress: '0xvaultuser',
+            token: 'vault-token',
+            name: 'Сохранённая персона',
+            savedAt: '2026-11-20T10:00:00Z'
+          }
+        ])
+      );
+    }
+    render(JoinFlow, { props: { introParam: '123456' } });
+    if (outcome === 'redirect') {
+      // The redirect fires with replaceState and the welcome content NEVER
+      // renders (no flash — the resolving treatment stays up through the
+      // hand-off).
+      await waitFor(() => expect(goto).toHaveBeenCalledWith('/room', { replaceState: true }));
+      expect(screen.queryByText(room.name)).toBeNull();
+      expect(screen.queryByText(ru['invite.welcome.title'])).toBeNull();
+    } else {
+      await screen.findByText(room.name);
+      expect(screen.getByRole('heading', { name: ru['invite.welcome.title'] })).toBeTruthy();
+      expect(goto).not.toHaveBeenCalled();
+    }
+  });
+
+  it('D6: a dead code shows the §4.34.C code-not-found treatment with Change code as the SOLE action (no QR button, no import)', async () => {
+    mockedResolve.mockRejectedValue(new InviteResolveError('not_found'));
+    const { container } = render(JoinFlow, { props: { introParam: '999999' } });
+    await screen.findByText(ru['join.error.unknown']);
+    const footer = container.querySelector('.shell-footer') as HTMLElement;
+    const buttons = Array.from(footer.querySelectorAll('button'));
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]!.textContent).toContain(ru['join.change_code']);
+    expect(qrButton()).toBeNull();
+    await buttons[0]!.click();
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite'));
+  });
+});
+
 describe('JoinFlow — persona creation via the creation wizard (v3.9 + §23.2 amendments, token in the body)', () => {
   /**
    * v3.9 (Concept §22.3 item 2, DESIGN §4.16.2; §23.2 5.1–5.9): the single
@@ -2166,20 +2381,25 @@ describe('JoinFlow — unified three-block form shell (Concept §30, DESIGN §4.
     expect(middle.querySelector('.shell-footer')).toBeNull();
   });
 
-  it('behavior (room intro, the §4.34.C intro route): the footer holds BOTH create-profile and change-code actions (the 1..n footer region), the header carries the language switch', async () => {
+  it('behavior (room intro, the §4.34.C intro route + §4.40.D rework): the footer holds create-profile, the purple inert import and change-code (the 1..n footer region), the header carries the QR button + the language switch', async () => {
     // The intro route mode: the flow mounts AT the room (intro) step and
     // resolves the param code on mount (§4.34.C) — the in-card Step-2 swap
     // on /invite is superseded by the route map (§4.34.A).
     const { container } = render(JoinFlow, { props: { introParam: '123456' } });
     await screen.findByText(room.name);
-    // The 1..n footer: create profile FIRST, change code second.
+    // The 1..n footer: create profile FIRST, the inert import second,
+    // change code last (§4.40.D action order).
     const footer = container.querySelector('.shell-footer') as HTMLElement;
     const buttons = Array.from(footer.querySelectorAll('button'));
-    expect(buttons).toHaveLength(2);
+    expect(buttons).toHaveLength(3);
     expect(buttons[0]!.textContent).toContain(ru['join.create_persona']);
-    expect(buttons[1]!.textContent).toContain(ru['join.change_code']);
-    // Header + middle intact: the language switch and the mascot/title.
+    expect(buttons[1]!.textContent).toContain(ru['invite.import.md']);
+    expect(buttons[1]!.getAttribute('aria-disabled')).toBe('true');
+    expect(buttons[2]!.textContent).toContain(ru['join.change_code']);
+    // Header + middle intact: the language switch, the QR button and the
+    // mascot/welcome content.
     expect(container.querySelector('.shell-header [role="radiogroup"]')).toBeTruthy();
+    expect(container.querySelector('.shell-header .qr-btn')).toBeTruthy();
     expect(container.querySelector('.shell-middle .mascot-row')).toBeTruthy();
     expect(container.querySelector('.shell-middle .room-name')?.textContent).toBe(room.name);
   });

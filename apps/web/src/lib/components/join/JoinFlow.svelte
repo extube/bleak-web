@@ -72,7 +72,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { locale, translate } from '#lib/i18n/locale';
-  import { saveIdentity } from '#lib/stores/identity';
+  import { identity, initIdentity, saveIdentity } from '#lib/stores/identity';
   import { saveContactCard } from '#lib/stores/contactCard';
   import { saveInterests } from '#lib/stores/interests';
   // §23.2 5.5: the stored title is the THEMES composition
@@ -242,15 +242,29 @@
 
   // The resolving DISPLAY: on at mount (the param is about to be resolved)
   // and re-set for every attempt; `introInFlight` is the plain (non-
-  // reactive) re-entrance guard.
+  // reactive) re-entrance guard. §4.40.D-4: `redirecting` holds the
+  // resolving treatment through the /room hand-off (the welcome content
+  // never renders on the redirect path).
   let introResolving = $state(intro);
   let introInFlight = false;
   let introStarted = false;
+  let redirecting = $state(false);
 
   /** The intro route resolves the param code with the existing resolve
    * logic (§4.34.C): invite-resolve → room → member count, public reads.
    * A malformed-looking param shows the same code-not-found state with no
-   * API call (there is no digit field here — no shake). */
+   * API call (there is no digit field here — no shake).
+   *
+   * §4.40.D-4 (TZ16-02): in the success branch — AFTER initIdentity() has
+   * run and the code resolved — an ACTIVE identity for the resolved room
+   * redirects straight to /room (replaceState). The store is synchronous
+   * localStorage-backed (the root layout initializes it before route
+   * render; the defensive re-init here is idempotent). A tokenVault-only
+   * presence is NOT an active session (no redirect — the vault import path
+   * stays inside the create wizard) and a different-room identity sees the
+   * welcome normally. The welcome content renders ONLY in the branch where
+   * no redirect fires (the resolving treatment stays up through the
+   * hand-off — no flash). */
   async function resolveIntro(code: string): Promise<void> {
     if (introInFlight) return;
     introInFlight = true;
@@ -264,12 +278,18 @@
     introResolving = true;
     try {
       const { room, members } = await resolveRoomByCode(code);
+      initIdentity();
+      if ($identity !== null && $identity.roomAddress === room.address) {
+        redirecting = true;
+        void goto(resolve('/room'), { replaceState: true });
+        return;
+      }
       flow = { ...flow, room, members };
     } catch (err) {
       handleError(err);
     } finally {
-      introResolving = false;
       introInFlight = false;
+      if (!redirecting) introResolving = false;
     }
   }
 
@@ -572,7 +592,11 @@
       />
     {/if}
 
-    {#if flow.step !== 'code'}
+    {#if flow.step !== 'code' && !(flow.step === 'room' && flow.room)}
+      <!-- The page's vh h1 for the shell-only treatments. The intro
+           welcome (§4.40.D) renders its own VISIBLE welcome h1
+           (RoomPreview) — the hidden duplicate is suppressed there so
+           the resolved intro page has exactly one main heading. -->
       <h1 class="vh">{translate($locale, 'join.title')}</h1>
     {/if}
 
@@ -602,11 +626,14 @@
           />
         {:else if flow.step === 'room'}
           {#if flow.room}
+            <!-- §4.40.D: the intro welcome content; `onqr` opens the
+                 §4.40.B QR page (/invite/[code]/qr) — the code travels in
+                 the path param only. -->
             <RoomPreview
               room={flow.room}
-              memberCount={flow.members.length}
               oncreate={chooseCreate}
               onchange={backToStep1}
+              onqr={() => void goto(resolve('/invite/[code]/qr', { code: flow.code }))}
             />
           {:else if introResolving}
             <!-- §4.34.C resolving treatment (the intro route resolves the

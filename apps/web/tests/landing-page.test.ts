@@ -2278,19 +2278,24 @@ describe('/invite — the invite entry page (the re-homed join flow)', () => {
  * 6-digit invite code (supersedes §4.31.D's room-address value). */
 
 describe('/invite/[code] — the room intro route (§4.34.C, Concept §48)', () => {
-  it('resolves the param code on mount and renders the room intro in the §30 FormShell with BOTH actions', async () => {
+  it('resolves the param code on mount and renders the room intro in the §30 FormShell with BOTH actions (the §4.40.D reworked content — no member count)', async () => {
     mockPage.params = { code: '123456' };
     mockPage.url = new URL('http://localhost/invite/123456');
     render(IntroPage, { props: {} });
     await screen.findByText(INTRO_ROOM.name);
     // The param IS the 6-digit invite code — resolved with the existing
-    // resolve logic (invite-resolve → room → member count).
+    // resolve logic (invite-resolve → room).
     expect(mockedResolve).toHaveBeenCalledWith('123456');
     expect(mockedApi.getRoom).toHaveBeenCalledWith(INTRO_ROOM.address);
+    // The §4.40.D content: welcome phrase + app description + the room
+    // block (name + description) — the member count is NOT shown.
+    expect(screen.getByText(ru['invite.welcome.title'])).toBeTruthy();
+    expect(screen.getByText(ru['invite.welcome.about'])).toBeTruthy();
     expect(screen.getByText('Митап по пиксель-арту')).toBeTruthy();
-    expect(screen.getByText(/Участников: 1/)).toBeTruthy();
-    // BOTH footer actions (the multi-button footer, §4.22.E).
+    expect(screen.queryByText(/Участников:/)).toBeNull();
+    // The THREE footer actions (§4.40.D: create + the inert import + change).
     expect(screen.getByRole('button', { name: ru['join.create_persona'] })).toBeTruthy();
+    expect(screen.getByRole('button', { name: new RegExp(ru['invite.import.md']) })).toBeTruthy();
     expect(screen.getByRole('button', { name: ru['join.change_code'] })).toBeTruthy();
   });
 

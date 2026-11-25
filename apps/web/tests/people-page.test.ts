@@ -842,9 +842,12 @@ describe('/people — §4.38 searching new contacts badge, inner redesign (Conce
     // append-only, so `bubble` is no longer the union's last entry)
     const registry = source('src/lib/components/icons/registry.ts');
     // the union entry stays (bubble is no longer the LAST entry — the
-    // §4.40.G bell follows per the append-only registry rule)
+    // §4.40.G bell follows, and the §4.40.B/C/D TZ16-02 qr+gem pair follows
+    // the bell — the append-only registry rule, never reorder/rename)
     expect(registry).toMatch(/\| 'bubble'\n/);
-    expect(registry).toMatch(/\| 'bell';/);
+    expect(registry).toMatch(/\| 'bell'\n/);
+    expect(registry).toMatch(/\| 'qr'\n/);
+    expect(registry).toMatch(/\| 'gem';/);
     const bubbleRects = registry.match(/bubble: \[([\s\S]*?)\],?\s*\n\s*\/\/ NOTIFICATIONS BELL/)?.[1] ?? '';
     expect(bubbleRects).toBeTruthy();
     expect(bubbleRects.match(/\[\d+, \d+, \d+, \d+\]/g)).toHaveLength(6);

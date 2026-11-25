@@ -159,7 +159,7 @@ describe('BleakMascot — the shared BLEAK personage (§4.22.E)', () => {
       deleted_at: null
     };
     const { container } = render(RoomPreview, {
-      props: { room, memberCount: 7, oncreate: () => {}, onchange: () => {} }
+      props: { room, oncreate: () => {}, onchange: () => {} }
     });
     const row = container.querySelector('.mascot-row');
     expect(row).toBeTruthy();

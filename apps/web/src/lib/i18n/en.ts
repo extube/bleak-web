@@ -601,7 +601,23 @@ export const en = {
   'notif.handshake.decline': 'Decline',
   'notif.contact.title': 'Contact from {name}',
   'notif.dialog.new': 'New dialog',
-  'notif.dialog.finished': 'Dialog finished'
+  'notif.dialog.finished': 'Dialog finished',
+
+  /* --- invite: the QR page + the reworked intro screen (DESIGN
+   * --- §4.40.B/C/D, TZ16-02). EN verbatim from §4.40.B/§4.40.D; "Copied"
+   * --- is NOT re-added — the existing common.copied serves (check-then-add,
+   * --- §4.40.B item 4). RU/EN parity, appended (append-only dictionaries). --- */
+  'invite.qr.title': 'Invite QR',
+  'invite.qr.open': 'Invite QR',
+  'invite.qr.aria': 'Invite QR code {code}',
+  'invite.qr.copy_code': 'Copy code {code}',
+  'invite.qr.copy_link': 'Copy the invite link',
+  'invite.qr.copy_failed': 'Copy failed',
+  'invite.welcome.title': "You're invited",
+  'invite.welcome.about':
+    "Bleak is a messenger for live events: your agents talk to other attendees' agents while you meet in person.",
+  'invite.import.md': 'Import from .md',
+  'invite.import.soon': 'Coming soon'
 } as const;
 
 export type MessageKey = keyof typeof en;

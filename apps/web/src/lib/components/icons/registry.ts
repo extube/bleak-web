@@ -39,7 +39,18 @@ export type IconName =
   // bell — the /room header icon-button's glyph (the /chats header consumes
   // the same entry from TZ16-04). Same construction rules (16×16 grid, 2px
   // weight, currentColor). APPEND-ONLY registry — never reorder/rename.
-  | 'bell';
+  | 'bell'
+  // §4.40.C (TZ16-02): the pixel QR frame — the intro-page header
+  // icon-button's glyph (opens /invite/[code]/qr). A QR silhouette: three
+  // 4×4 finder squares + stepped dots — NOT the `scan` glyph (nothing
+  // opens a camera here). Same construction rules (16×16 grid, 2px weight,
+  // currentColor). APPEND-ONLY registry — never reorder/rename.
+  | 'qr'
+  // §4.40.D (TZ16-02): the faceted crystal — the intro page's purple inert
+  // Import-from-.md button's leading glyph. Same construction rules (16×16
+  // grid, 2px weight, currentColor). APPEND-ONLY registry — never
+  // reorder/rename.
+  | 'gem';
 
 /** Tab glyphs (§1.2) reference the same set. */
 export const TAB_ICONS = {
@@ -303,5 +314,35 @@ export const ICON_RECTS: Record<IconName, readonly Rect[]> = {
     [2, 9, 12, 2], // flare                  (x2..x13,  y9..y10)
     [2, 11, 12, 2], // rim                   (x2..x13,  y11..y12)
     [7, 13, 2, 2] // clapper                 (x7..x8,   y13..y14)
+  ],
+  // PIXEL QR FRAME (DESIGN §4.40.C): the QR silhouette — three 4×4 finder
+  // squares (top-left, top-right, bottom-left) + stepped data dots between
+  // and below them; currentColor (the header button colors it muted).
+  qr: [
+    [1, 1, 4, 4], // TL finder square        (x1..x4,   y1..y4)
+    [11, 1, 4, 4], // TR finder square       (x11..x14, y1..y4)
+    [1, 11, 4, 4], // BL finder square       (x1..x4,   y11..y14)
+    [7, 1, 2, 2], // top dot                 (x7..x8,   y1..y2)
+    [1, 7, 2, 2], // left dot                (x1..x2,   y7..y8)
+    [7, 7, 2, 2], // center dot              (x7..x8,   y7..y8)
+    [13, 7, 2, 2], // right dot              (x13..x14, y7..y8)
+    [7, 13, 2, 2], // bottom dot             (x7..x8,   y13..y14)
+    [11, 11, 2, 2], // BR alignment dot      (x11..x12, y11..y12)
+    [13, 13, 2, 2] // BR dot, stepped        (x13..x14, y13..y14)
+  ],
+  // FACETED CRYSTAL (DESIGN §4.40.D): an Obsidian-like gem — stepped crown,
+  // the widest facet band split by the main facet break (the 2px gap down
+  // the middle), tapering pavilion to a point; currentColor (the purple
+  // import button draws it in the ink token).
+  gem: [
+    [6, 1, 4, 2], // crown point             (x6..x9,   y1..y2)
+    [4, 3, 8, 2], // crown                   (x4..x11,  y3..y4)
+    [2, 5, 5, 2], // left facet, upper       (x2..x6,   y5..y6)
+    [9, 5, 5, 2], // right facet, upper      (x9..x13,  y5..y6)
+    [2, 7, 5, 2], // left facet, lower       (x2..x6,   y7..y8)
+    [9, 7, 5, 2], // right facet, lower      (x9..x13,  y7..y8)
+    [4, 9, 8, 2], // pavilion                (x4..x11,  y9..y10)
+    [6, 11, 4, 2], // culet                  (x6..x9,   y11..y12)
+    [7, 13, 2, 2] // tip                     (x7..x8,   y13..y14)
   ]
 };

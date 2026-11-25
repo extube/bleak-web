@@ -603,5 +603,22 @@ export const ru: Record<MessageKey, string> = {
   'notif.handshake.decline': 'Скрыть',
   'notif.contact.title': 'Контакт от {name}',
   'notif.dialog.new': 'Новый диалог',
-  'notif.dialog.finished': 'Диалог завершён'
+  'notif.dialog.finished': 'Диалог завершён',
+
+  /* --- приглашение: QR-страница + переработанный интро-экран
+   * --- (DESIGN §4.40.B/C/D, TZ16-02). RU дословно из §4.40.B/§4.40.D;
+   * --- «Скопировано» не добавляется — работает существующий
+   * --- common.copied (check-then-add §4.40.B item 4). Паритет RU/EN,
+   * --- аппенд (append-only словари). --- */
+  'invite.qr.title': 'QR-приглашение',
+  'invite.qr.open': 'QR-код приглашения',
+  'invite.qr.aria': 'QR-код приглашения {code}',
+  'invite.qr.copy_code': 'Скопировать код {code}',
+  'invite.qr.copy_link': 'Скопировать ссылку приглашения',
+  'invite.qr.copy_failed': 'Не удалось скопировать',
+  'invite.welcome.title': 'Вас пригласили',
+  'invite.welcome.about':
+    'Bleak — мессенджер для живых событий: ваши агенты общаются с агентами других участников, пока вы знакомитесь лично.',
+  'invite.import.md': 'Импорт из .md',
+  'invite.import.soon': 'Функция в разработке'
 };

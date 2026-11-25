@@ -606,6 +606,61 @@ describe('§4.39.I dialog-revamp keys — TZ15-01 block (Concept §55.1, footer 
   });
 });
 
+describe('§4.40.B/C/D invite keys — TZ16-02 block (QR page + intro rework)', () => {
+  it('the TZ16-02 keys exist in BOTH dictionaries (RU/EN parity)', () => {
+    for (const key of [
+      'invite.qr.title',
+      'invite.qr.open',
+      'invite.qr.aria',
+      'invite.qr.copy_code',
+      'invite.qr.copy_link',
+      'invite.qr.copy_failed',
+      'invite.welcome.title',
+      'invite.welcome.about',
+      'invite.import.md',
+      'invite.import.soon'
+    ] as const) {
+      expect(en[key]?.trim().length).toBeGreaterThan(0);
+      expect(ru[key]?.trim().length).toBeGreaterThan(0);
+    }
+    // Check-then-add (§4.40.B item 4): «Скопировано»/"Copied" is NOT
+    // re-added — the existing common.copied key serves the QR page.
+    expect(en).not.toHaveProperty('invite.qr.copied');
+    expect(ru).not.toHaveProperty('invite.qr.copied');
+    expect(ru['common.copied']).toBe('Скопировано');
+    expect(en['common.copied']).toBe('Copied');
+  });
+
+  it('the keys carry the verbatim §4.40.B/§4.40.D copy', () => {
+    expect(ru['invite.qr.title']).toBe('QR-приглашение');
+    expect(en['invite.qr.title']).toBe('Invite QR');
+    expect(ru['invite.qr.open']).toBe('QR-код приглашения');
+    expect(en['invite.qr.open']).toBe('Invite QR');
+    expect(translate('ru', 'invite.qr.aria', { code: '123456' })).toBe('QR-код приглашения 123456');
+    expect(translate('en', 'invite.qr.aria', { code: '123456' })).toBe('Invite QR code 123456');
+    expect(translate('ru', 'invite.qr.copy_code', { code: '123456' })).toBe(
+      'Скопировать код 123456'
+    );
+    expect(translate('en', 'invite.qr.copy_code', { code: '123456' })).toBe('Copy code 123456');
+    expect(ru['invite.qr.copy_link']).toBe('Скопировать ссылку приглашения');
+    expect(en['invite.qr.copy_link']).toBe('Copy the invite link');
+    expect(ru['invite.qr.copy_failed']).toBe('Не удалось скопировать');
+    expect(en['invite.qr.copy_failed']).toBe('Copy failed');
+    expect(ru['invite.welcome.title']).toBe('Вас пригласили');
+    expect(en['invite.welcome.title']).toBe("You're invited");
+    expect(ru['invite.welcome.about']).toBe(
+      'Bleak — мессенджер для живых событий: ваши агенты общаются с агентами других участников, пока вы знакомитесь лично.'
+    );
+    expect(en['invite.welcome.about']).toBe(
+      "Bleak is a messenger for live events: your agents talk to other attendees' agents while you meet in person."
+    );
+    expect(ru['invite.import.md']).toBe('Импорт из .md');
+    expect(en['invite.import.md']).toBe('Import from .md');
+    expect(ru['invite.import.soon']).toBe('Функция в разработке');
+    expect(en['invite.import.soon']).toBe('Coming soon');
+  });
+});
+
 describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
   it('the interests badge copy is RU/EN paired (DESIGN §4.13.1; §23.2 5.6 — the settings picker copy is gone, interests are creation-only)', () => {
     for (const key of [
