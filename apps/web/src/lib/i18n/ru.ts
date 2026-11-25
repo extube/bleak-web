@@ -209,6 +209,10 @@ export const ru: Record<MessageKey, string> = {
   // футере диалога (role="status", без ErrorBanner — решение владельца).
   // Ключ no_card выше уже существует и переиспользуется как есть.
   'chat.contact_share.footer.error': 'Не удалось отправить — смахните ещё раз',
+  // §4.39.D-4/I (Concept §55.4, TZ15-02): маркер «(контакт поделились)» в
+  // выгрузке .md — хвост каждой контактной строки транскрипта. TZ15-03
+  // переиспользует ключ как есть (check-then-add, §10.4.2).
+  'chat.contact.exported': 'контактом поделились',
   // §4.13.5 summary sheet (Concept §13.1.5): метки чек-листа приходят с
   // сервера на английском и показываются как есть — локализуются только
   // заголовки и доступные имена.
@@ -227,6 +231,16 @@ export const ru: Record<MessageKey, string> = {
   'chat.summary.tier.great': 'Отличное совпадение',
   'chat.summary.tier.good': 'Хороший разговор',
   'chat.summary.tier.low': 'Разные вибрации',
+  // §4.39.I (Concept §55.3/55.4, TZ15-02): верхняя панель шторки — Share /
+  // Import / Close; Share делится ИТОГАМИ (не контактом), Import выгружает
+  // диалог + итоги одним .md-файлом; структурные метки экспорта следуют
+  // текущей локали интерфейса (решение владельца 4).
+  'chat.summary.share.aria': 'Поделиться итогами',
+  'chat.summary.import.aria': 'Скачать диалог и итоги файлом',
+  'chat.summary.share.copied': 'Итоги скопированы',
+  'chat.summary.share.error': 'Не удалось поделиться',
+  'chat.summary.import.hint': 'Файл сохранён в загрузки',
+  'chat.summary.import.no_summary': '(итоги недоступны)',
   'profile.contact.edit': 'Контактная карточка',
   'profile.contact.label': 'Ваша контактная карточка',
   'profile.contact.note':

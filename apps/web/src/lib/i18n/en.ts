@@ -209,6 +209,10 @@ export const en = {
   // dialog-footer slide's track (role="status", no ErrorBanner — the
   // owner's ruling). The no_card key above already ships and is reused.
   'chat.contact_share.footer.error': "Couldn't send — swipe again",
+  // §4.39.D-4/I (Concept §55.4, TZ15-02): the .md export's contact-shared
+  // marker — the tail of each contact line in the transcript. TZ15-03
+  // reuses the key as-is (check-then-add, §10.4.2).
+  'chat.contact.exported': 'contact shared',
   // §4.13.5 summary sheet (Concept §13.1.5): the finished-chat sheet heading,
   // its checklist heading and the donut's accessible name. The checkpoint
   // LABELS are server-provided English — displayed verbatim, never i18n'd.
@@ -228,6 +232,16 @@ export const en = {
   'chat.summary.tier.great': 'Great match',
   'chat.summary.tier.good': 'Good chat',
   'chat.summary.tier.low': 'Different vibes',
+  // §4.39.I (Concept §55.3/55.4, TZ15-02): the sheet top bar — Share /
+  // Import / Close; Share shares the SUMMARY RESULT (not the contact),
+  // Import downloads the dialog + summary as one .md file; the export's
+  // structural labels follow the current UI locale (owner ruling 4).
+  'chat.summary.share.aria': 'Share summary',
+  'chat.summary.import.aria': 'Download dialog and summary as a file',
+  'chat.summary.share.copied': 'Summary copied to clipboard',
+  'chat.summary.share.error': "Couldn't share",
+  'chat.summary.import.hint': 'File saved to downloads',
+  'chat.summary.import.no_summary': '(summary unavailable)',
   'profile.contact.edit': 'Contact card',
   'profile.contact.label': 'Your contact card',
   'profile.contact.note':

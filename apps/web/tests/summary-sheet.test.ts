@@ -21,6 +21,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 import SummarySheet from '../src/lib/components/SummarySheet.svelte';
 import {
   DONUT_RADIUS,
@@ -39,12 +40,15 @@ import {
 import { ICON_RECTS } from '../src/lib/components/icons/registry';
 import type { Summary, User } from '@bleak/api-client';
 import { codeHue } from '../src/lib/avatar/traits';
+import { buildShareText, type SummarySheetExportData } from '../src/lib/export/dialogMarkdown';
+import { resetToasts, toasts } from '../src/lib/stores/toastPrefs';
 import { ru } from '../src/lib/i18n/ru';
 import { en } from '../src/lib/i18n/en';
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  resetToasts();
 });
 
 // Source-level CSS assertions (§4.14.4 width contract) read the component
@@ -631,35 +635,47 @@ describe('§4.15.C arcade-sheet core (tz7-02): scope, entrance, typography, top 
     expect(SHEET_SOURCE).not.toMatch(/^\.who[\s,{]/m);
   });
 
-  it('§4.15.C-4 top bar: the i18n pixel MEETING SUMMARY label left + the pixel X close with scale(0.88) press and a 48px target', () => {
+  it('§4.39.C-4 top bar (TZ15-02): MEETING SUMMARY left + THREE bare icon buttons Share/Import/Close, in that order, 48px targets with a scale(0.88) press', () => {
     renderSheet();
     const dialog = screen.getByRole('dialog');
     const bar = dialog.querySelector('.top-bar');
     expect(bar).toBeTruthy();
     // the label renders the i18n'd title uppercase in the pixel face
     expect(bar?.querySelector('.sheet-label')?.textContent).toBe(ru['chat.summary.title']);
-    // the X close: 48px (--touch-target), pixel scale-down press over
-    // 90ms; the glyph reads the per-hue ink (§4.15.6.3, below)
-    const closeBlock = SHEET_SOURCE.match(/\.close\s*\{[\s\S]*?\}/)?.[0] ?? '';
-    expect(closeBlock).toContain('width: var(--touch-target)');
-    expect(closeBlock).toContain('height: var(--touch-target)');
-    expect(SHEET_SOURCE).toMatch(/\.close:active\s*\{[\s\S]*?transform: scale\(0\.88\)/);
-    // the press still dismisses (behavior unchanged)
-    // (the close behavior itself is covered by the rendering tests above)
+    // the right cluster: exactly three buttons, Share / Import / Close in
+    // that order; the old pixel X close is GONE from the DOM
+    const order = [...(bar?.querySelectorAll('button.action') ?? [])].map((button) =>
+      /action (share|import|close)/.exec(button.className)?.[1]
+    );
+    expect(order).toEqual(['share', 'import', 'close']);
+    // the bare-ink CSS contract (jsdom resolves no component CSS — source
+    // level): 48px target, NO chip/shadow/border/scrim, scale(0.88) press
+    // over 90ms (no opacity fade), ink focus ring
+    const actionBlock = SHEET_SOURCE.match(/\.action\s*\{[\s\S]*?\}/)?.[0] ?? '';
+    expect(actionBlock).toContain('width: var(--touch-target)');
+    expect(actionBlock).toContain('height: var(--touch-target)');
+    expect(actionBlock).toContain('background: transparent');
+    expect(actionBlock).not.toContain('box-shadow');
+    expect(actionBlock).toContain('border: none');
+    expect(actionBlock).not.toContain('color-mix');
+    expect(SHEET_SOURCE).toMatch(/\.action:active\s*\{[\s\S]*?transform: scale\(0\.88\)/);
+    expect(SHEET_SOURCE).toMatch(
+      /\.action\s*\{[\s\S]*?transition: transform 90ms ease-out/
+    );
+    // 8px gaps between the buttons
+    const actionsBlock = SHEET_SOURCE.match(/\.actions\s*\{[\s\S]*?\}/)?.[0] ?? '';
+    expect(actionsBlock).toContain('gap: var(--space-2)');
+    const tokens = readFileSync(join(WEB_ROOT, 'src/lib/styles/tokens.css'), 'utf8');
+    expect(tokens).toMatch(/--space-2:\s*8px/);
   });
 
-  it('§4.15.6.3 the X close is visible on ANY hue: glyph + focus ring read the per-hue ink over a subtle ink chip (the fixed yellow glyph vanished on the yellow Deepa hue)', () => {
-    const closeBlock = SHEET_SOURCE.match(/\.close\s*\{[\s\S]*?\}/)?.[0] ?? '';
+  it('§4.39.C-1/§4.15.5: the action glyphs read the per-hue ink and stay legible on EVERY Deepa hue (no chip — bare ink)', () => {
+    const actionBlock = SHEET_SOURCE.match(/\.action\s*\{[\s\S]*?\}/)?.[0] ?? '';
     // the glyph follows the same per-hue ink pairing the sheet text uses
-    expect(closeBlock).toContain('color: var(--sheet-ink)');
-    expect(closeBlock).not.toContain('var(--sheet-yellow)');
-    // the subtle scrim chip: a light ink wash behind the glyph keeps the
-    // target readable on any background (square — the pixel framing)
-    expect(closeBlock).toContain('background: color-mix(in srgb, var(--sheet-ink) 12%, transparent)');
-    expect(closeBlock).toContain('border-radius: 0');
-    // the focus ring follows the ink too (the fixed yellow ring was
-    // equally invisible on the yellow hue)
-    const focus = SHEET_SOURCE.match(/\.close:focus-visible\s*\{[\s\S]*?\}/)?.[0] ?? '';
+    expect(actionBlock).toContain('color: var(--sheet-ink)');
+    expect(actionBlock).not.toContain('var(--sheet-yellow)');
+    // the focus ring follows the ink too
+    const focus = SHEET_SOURCE.match(/\.action:focus-visible\s*\{[\s\S]*?\}/)?.[0] ?? '';
     expect(focus).toContain('outline: 2px solid var(--sheet-ink)');
     // the visibility chain holds per hue: every deepa-<n> block pairs
     // --sheet-ink with its §4.10 ink token (incl. the yellow hue, where
@@ -1179,5 +1195,241 @@ describe('§16.2 / §4.15.1.2 sheet layout (tz7-07): fixed height, pinned top/mi
     // the padding declaration itself no longer references the tab bar
     const sheetPadding = sheet.match(/padding:[^;]+;/)?.[0] ?? '';
     expect(sheetPadding).not.toContain('tabbar');
+  });
+});
+
+describe('§4.39.C/D sheet top-bar actions (TZ15-02): aria, share matrix, import export, focus return', () => {
+  /** The §4.39.D Import payload the page passes down (the counterpart side
+   * resolves from the sheet's own `user` prop). */
+  const EXPORT_DATA: SummarySheetExportData = {
+    roomName: 'Керамика',
+    myAddress: '0xme',
+    myName: 'Я',
+    chatCreatedAt: '2026-11-20T21:30:00',
+    messages: [
+      {
+        tx_id: 'tx1',
+        chat: '0xchat1',
+        from: ALICE.address,
+        to: '0xme',
+        content: 'Привет, я твой новый контакт.',
+        created_at: '2026-11-20T12:00:00'
+      },
+      {
+        tx_id: 'tx2',
+        chat: '0xchat1',
+        from: '0xme',
+        to: ALICE.address,
+        content: 'Привет!',
+        created_at: '2026-11-20T12:01:00'
+      }
+    ],
+    contacts: []
+  };
+
+  /** Installs static URL + anchor stubs; returns the recorded pieces. */
+  function stubDownload(): {
+    createObjectURL: ReturnType<typeof vi.fn>;
+    revokeObjectURL: ReturnType<typeof vi.fn>;
+    clicked: HTMLAnchorElement[];
+    restore: () => void;
+  } {
+    const createObjectURL = vi.fn(() => 'blob:mock');
+    const revokeObjectURL = vi.fn();
+    const clicked: HTMLAnchorElement[] = [];
+    const urlRecord = URL as unknown as Record<string, unknown>;
+    const originalCreate = urlRecord.createObjectURL;
+    const originalRevoke = urlRecord.revokeObjectURL;
+    const originalClick = HTMLAnchorElement.prototype.click;
+    urlRecord.createObjectURL = createObjectURL;
+    urlRecord.revokeObjectURL = revokeObjectURL;
+    HTMLAnchorElement.prototype.click = function mockClick(this: HTMLAnchorElement) {
+      clicked.push(this);
+    };
+    return {
+      createObjectURL,
+      revokeObjectURL,
+      clicked,
+      restore: () => {
+        if (originalCreate === undefined) delete urlRecord.createObjectURL;
+        else urlRecord.createObjectURL = originalCreate;
+        if (originalRevoke === undefined) delete urlRecord.revokeObjectURL;
+        else urlRecord.revokeObjectURL = originalRevoke;
+        HTMLAnchorElement.prototype.click = originalClick;
+      }
+    };
+  }
+
+  it.each([
+    ['share', 'chat.summary.share.aria', 'share'],
+    ['import', 'chat.summary.import.aria', 'import'],
+    ['close', 'common.close', 'close']
+  ])('the %s action carries aria-label + title (§4.39.I), a 16px %s glyph', (button, key) => {
+    stubReducedMotion();
+    renderSheet();
+    const bar = screen.getByRole('dialog').querySelector('.top-bar');
+    const action = bar?.querySelector(`.action.${button}`) as HTMLButtonElement;
+    expect(action).toBeTruthy();
+    expect(action.getAttribute('aria-label')).toBe(ru[key as keyof typeof ru]);
+    expect(action.getAttribute('title')).toBe(ru[key as keyof typeof ru]);
+    expect(action.querySelector('svg')).toBeTruthy();
+  });
+
+  it('§4.39.C-3 Share calls navigator.share with the summary title + description/checklist text where available', async () => {
+    stubReducedMotion();
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { share });
+    renderSheet({ exportData: EXPORT_DATA });
+    await (document.querySelector('.action.share') as HTMLButtonElement).click();
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    expect(share).toHaveBeenCalledWith({
+      title: ru['chat.summary.title'],
+      text: buildShareText(summaryFixture(66))
+    });
+  });
+
+  it('§4.39.C-3 Share without the Web Share API copies to the clipboard and shows the copied toast', async () => {
+    stubReducedMotion();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    renderSheet({ exportData: EXPORT_DATA });
+    await (document.querySelector('.action.share') as HTMLButtonElement).click();
+    await waitFor(() =>
+      expect(get(toasts).some((toast) => toast.title === ru['chat.summary.share.copied'])).toBe(
+        true
+      )
+    );
+    expect(writeText).toHaveBeenCalledWith(buildShareText(summaryFixture(66)));
+  });
+
+  it('§4.39.C-3 a clipboard failure shows the error toast (never a crash)', async () => {
+    stubReducedMotion();
+    vi.stubGlobal('navigator', {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) }
+    });
+    renderSheet({ exportData: EXPORT_DATA });
+    await (document.querySelector('.action.share') as HTMLButtonElement).click();
+    await waitFor(() =>
+      expect(get(toasts).some((toast) => toast.title === ru['chat.summary.share.error'])).toBe(
+        true
+      )
+    );
+  });
+
+  it('§4.39.C-3 a user-cancelled share dialog (AbortError) is a silent no-op — no clipboard, no toast', async () => {
+    stubReducedMotion();
+    const writeText = vi.fn();
+    const share = vi.fn().mockRejectedValue(new DOMException('cancelled', 'AbortError'));
+    vi.stubGlobal('navigator', { share, clipboard: { writeText } });
+    renderSheet({ exportData: EXPORT_DATA });
+    await (document.querySelector('.action.share') as HTMLButtonElement).click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(writeText).not.toHaveBeenCalled();
+    expect(get(toasts)).toHaveLength(0);
+  });
+
+  it('§4.39.C-3 Share is a no-op without a held Summary (the loading view)', async () => {
+    stubReducedMotion();
+    const share = vi.fn();
+    vi.stubGlobal('navigator', { share });
+    renderSheet({ summary: null, loading: true, exportData: EXPORT_DATA });
+    await (document.querySelector('.action.share') as HTMLButtonElement).click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(share).not.toHaveBeenCalled();
+    expect(get(toasts)).toHaveLength(0);
+  });
+
+  it('§4.39.D-6 Import is inert ONLY while the loading view is up (aria-disabled, no-op)', () => {
+    stubReducedMotion();
+    const stub = stubDownload();
+    try {
+      renderSheet({ summary: null, loading: true, exportData: EXPORT_DATA });
+      const importAction = document.querySelector('.action.import') as HTMLButtonElement;
+      expect(importAction.getAttribute('aria-disabled')).toBe('true');
+      importAction.click();
+      expect(stub.createObjectURL).not.toHaveBeenCalled();
+      expect(stub.clicked).toHaveLength(0);
+      // the other two actions stay live during loading (share/close)
+      expect(document.querySelector('.action.import')?.hasAttribute('disabled')).toBe(false);
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it('§4.39.D-1/-3 Import downloads ONE .md file (Blob text/markdown, <a download>) and shows the hint toast', async () => {
+    stubReducedMotion();
+    const stub = stubDownload();
+    try {
+      renderSheet({ exportData: EXPORT_DATA });
+      await (document.querySelector('.action.import') as HTMLButtonElement).click();
+      expect(stub.createObjectURL).toHaveBeenCalledTimes(1);
+      const blob = stub.createObjectURL.mock.calls[0]?.[0] as Blob;
+      expect(blob).toBeInstanceOf(Blob);
+      expect(blob.type).toBe('text/markdown');
+      const anchor = stub.clicked[0];
+      expect(anchor?.getAttribute('download')).toMatch(/^bleak-dialog-.+-\d{8}\.md$/);
+      expect(anchor?.getAttribute('href')).toBe('blob:mock');
+      await expect(blob.text()).resolves.toContain('## Transcript');
+      await expect(blob.text()).resolves.toContain(
+        '**Алиса** 12:00 — Привет, я твой новый контакт.'
+      );
+      await waitFor(() =>
+        expect(get(toasts).some((toast) => toast.title === ru['chat.summary.import.hint'])).toBe(
+          true
+        )
+      );
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it('§4.39.D-2 the download filename slugifies the counterpart name with the address fallback', async () => {
+    stubReducedMotion();
+    const stub = stubDownload();
+    try {
+      renderSheet({ exportData: EXPORT_DATA, user: BOB });
+      await (document.querySelector('.action.import') as HTMLButtonElement).click();
+      // BOB's name «Борис» slugifies empty → the chat address fallback
+      expect(stub.clicked[0]?.getAttribute('download')).toBe(
+        `bleak-dialog-${BOB.address}-2026${String(new Date().getMonth() + 1).padStart(2, '0')}${String(new Date().getDate()).padStart(2, '0')}.md`
+      );
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it('§4.39.D-6 an export failure shows the error toast — no partial file', async () => {
+    stubReducedMotion();
+    const stub = stubDownload();
+    stub.createObjectURL.mockImplementation(() => {
+      throw new Error('quota');
+    });
+    try {
+      renderSheet({ exportData: EXPORT_DATA });
+      await (document.querySelector('.action.import') as HTMLButtonElement).click();
+      expect(stub.clicked).toHaveLength(0);
+      await waitFor(() =>
+        expect(get(toasts).some((toast) => toast.title === ru['chat.summary.share.error'])).toBe(
+          true
+        )
+      );
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it('§4.39.C-5 Close returns focus to the opener; Escape still closes (generic return-to-opener)', async () => {
+    stubReducedMotion();
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    opener.focus();
+    renderSheet({ exportData: EXPORT_DATA });
+    // the sheet claims focus (its first focusable action button)
+    await waitFor(() =>
+      expect(document.activeElement?.classList.contains('action')).toBe(true)
+    );
+    await screen.getByRole('button', { name: ru['common.close'] }).click();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
   });
 });

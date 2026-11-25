@@ -50,7 +50,17 @@ export type IconName =
   // Import-from-.md button's leading glyph. Same construction rules (16×16
   // grid, 2px weight, currentColor). APPEND-ONLY registry — never
   // reorder/rename.
-  | 'gem';
+  | 'gem'
+  // §4.39.C (Concept §55.3, TZ15-02): the sheet top bar's Share glyph — an
+  // up-arrow rising out of an open tray; currentColor. Same construction
+  // rules (16×16 grid, 2px weight, currentColor). APPEND-ONLY registry —
+  // never reorder/rename.
+  | 'share'
+  // §4.39.C (Concept §55.3, TZ15-02): the sheet top bar's Import glyph —
+  // the mirrored down-arrow dropping into the same tray; currentColor.
+  // Same construction rules (16×16 grid, 2px weight, currentColor).
+  // APPEND-ONLY registry — never reorder/rename.
+  | 'import';
 
 /** Tab glyphs (§1.2) reference the same set. §4.40.E (TZ16-04): the people
  * tab entry is REMOVED from the tab map with its route; the `face`
@@ -346,5 +356,29 @@ export const ICON_RECTS: Record<IconName, readonly Rect[]> = {
     [4, 9, 8, 2], // pavilion                (x4..x11,  y9..y10)
     [6, 11, 4, 2], // culet                  (x6..x9,   y11..y12)
     [7, 13, 2, 2] // tip                     (x7..x8,   y13..y14)
+  ],
+  // SHEET TOP BAR (DESIGN §4.39.C): share — an up-arrow rising out of an
+  // open tray; currentColor.
+  share: [
+    [7, 1, 2, 7], // arrow shaft             (x7..x8,   y1..y7)
+    [4, 3, 3, 2], // arrow head, left step   (x4..x6,   y3..y4)
+    [9, 3, 3, 2], // arrow head, right step  (x9..x11,  y3..y4)
+    [3, 9, 3, 2], // tray top, left segment  (x3..x5,   y9..y10)
+    [10, 9, 3, 2], // tray top, right segment (x10..x12, y9..y10)
+    [1, 11, 2, 4], // tray left wall          (x1..x2,   y11..y14)
+    [13, 11, 2, 4], // tray right wall         (x13..x14, y11..y14)
+    [3, 13, 10, 2] // tray bottom wall        (x3..x12,  y13..y14)
+  ],
+  // SHEET TOP BAR (DESIGN §4.39.C): import — the mirrored down-arrow
+  // dropping into the same tray; currentColor.
+  import: [
+    [7, 1, 2, 7], // arrow shaft             (x7..x8,   y1..y7)
+    [4, 6, 3, 2], // arrow head, left step   (x4..x6,   y6..y7)
+    [9, 6, 3, 2], // arrow head, right step  (x9..x11,  y6..y7)
+    [3, 9, 3, 2], // tray top, left segment  (x3..x5,   y9..y10)
+    [10, 9, 3, 2], // tray top, right segment (x10..x12, y9..y10)
+    [1, 11, 2, 4], // tray left wall          (x1..x2,   y11..y14)
+    [13, 11, 2, 4], // tray right wall         (x13..x14, y11..y14)
+    [3, 13, 10, 2] // tray bottom wall        (x3..x12,  y13..y14)
   ]
 };

@@ -42,7 +42,8 @@ vi.mock('#lib/api/client', () => ({
     listChatMessages: vi.fn(),
     listRoomUsers: vi.fn(),
     shareContact: vi.fn(),
-    hardMatch: vi.fn()
+    hardMatch: vi.fn(),
+    getRoom: vi.fn()
   },
   apiRaw: apiRawMock,
   HOST_NOTICE_KEY: 'bleak.hostNotice'

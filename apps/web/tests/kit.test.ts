@@ -331,6 +331,38 @@ describe('ShareContactSlide v2 (DESIGN §4.15.A — glass pill, marquee candy tr
     }
   });
 
+  it('§4.39.C (TZ15-02) the share + import glyphs are registered with in-grid 16×16 rect data, spanning x1..x14 / y1..y14', () => {
+    // §4.38.1 construction format: rect data inside the 16×16 grid, every
+    // wall a 2-cell-thick stroke, the pair centered on (7.5, 7.5)
+    for (const glyph of ['share', 'import'] as const) {
+      const rects = ICON_RECTS[glyph];
+      expect(rects.length).toBeGreaterThan(0);
+      for (const [x, y, w, h] of rects) {
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(x + w).toBeLessThanOrEqual(16);
+        expect(y + h).toBeLessThanOrEqual(16);
+        // 2-cell-weight strokes: every rect is at least 2 cells thick
+        expect(Math.min(w, h)).toBeGreaterThanOrEqual(2);
+      }
+      // the set's span: x1..x14 / y1..y14 INCLUSIVE (the (7.5, 7.5)
+      // centering) — the max exclusive coordinate is 15
+      const xs: number[] = [];
+      const ys: number[] = [];
+      for (const [x, y, w, h] of rects) {
+        xs.push(x, x + w);
+        ys.push(y, y + h);
+      }
+      expect(Math.min(...xs)).toBe(1);
+      expect(Math.max(...xs)).toBe(15);
+      expect(Math.min(...ys)).toBe(1);
+      expect(Math.max(...ys)).toBe(15);
+    }
+    // mirrored pair semantics: same tray walls, arrow heads at opposite y
+    expect(ICON_RECTS.share[1]).toEqual([4, 3, 3, 2]);
+    expect(ICON_RECTS.import[1]).toEqual([4, 6, 3, 2]);
+  });
+
   it('§4.14.1 confetti: an already-shared mount never replays (keyed to gesture → shared)', () => {
     render(ShareContactSlide, { props: { ...base, shared: true } });
     expect(document.querySelector('.slide .confetti')).toBeNull();

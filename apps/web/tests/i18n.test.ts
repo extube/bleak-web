@@ -615,6 +615,42 @@ describe('§4.39.I dialog-revamp keys — TZ15-01 block (Concept §55.1, footer 
   });
 });
 
+describe('§4.39.I dialog-revamp keys — TZ15-02 block (Concept §55.3/55.4, sheet top bar + .md export)', () => {
+  it('the TZ15-02 keys exist in BOTH dictionaries (RU/EN parity)', () => {
+    // this task's §4.39.I block: the top-bar action labels, the share
+    // toasts, the import hint + the export's summary placeholder. The
+    // `chat.contact.exported` marker is consumed here too (§4.39.D-4) and
+    // is reused as-is by TZ15-03 (check-then-add, §10.4.2).
+    for (const key of [
+      'chat.summary.share.aria',
+      'chat.summary.import.aria',
+      'chat.summary.share.copied',
+      'chat.summary.share.error',
+      'chat.summary.import.hint',
+      'chat.summary.import.no_summary',
+      'chat.contact.exported'
+    ] as const) {
+      expect(en[key]?.trim().length).toBeGreaterThan(0);
+      expect(ru[key]?.trim().length).toBeGreaterThan(0);
+    }
+    // verbatim spot-checks (DESIGN §4.39.I table)
+    expect(ru['chat.summary.share.aria']).toBe('Поделиться итогами');
+    expect(en['chat.summary.share.aria']).toBe('Share summary');
+    expect(ru['chat.summary.import.aria']).toBe('Скачать диалог и итоги файлом');
+    expect(en['chat.summary.import.aria']).toBe('Download dialog and summary as a file');
+    expect(ru['chat.summary.share.copied']).toBe('Итоги скопированы');
+    expect(en['chat.summary.share.copied']).toBe('Summary copied to clipboard');
+    expect(ru['chat.summary.share.error']).toBe('Не удалось поделиться');
+    expect(en['chat.summary.share.error']).toBe("Couldn't share");
+    expect(ru['chat.summary.import.hint']).toBe('Файл сохранён в загрузки');
+    expect(en['chat.summary.import.hint']).toBe('File saved to downloads');
+    expect(ru['chat.summary.import.no_summary']).toBe('(итоги недоступны)');
+    expect(en['chat.summary.import.no_summary']).toBe('(summary unavailable)');
+    expect(ru['chat.contact.exported']).toBe('контактом поделились');
+    expect(en['chat.contact.exported']).toBe('contact shared');
+  });
+});
+
 describe('§4.40.B/C/D invite keys — TZ16-02 block (QR page + intro rework)', () => {
   it('the TZ16-02 keys exist in BOTH dictionaries (RU/EN parity)', () => {
     for (const key of [

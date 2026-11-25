@@ -36,7 +36,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { get } from 'svelte/store';
-  import { ApiError, NetworkError, type Chat, type Message, type Summary, type User } from '@bleak/api-client';
+  import { ApiError, NetworkError, type Chat, type Contact, type Message, type Summary, type User } from '@bleak/api-client';
   import { identity, initIdentity } from '#lib/stores/identity';
   import { requireIdentityOrRedirect } from '#lib/nav/guard';
   import { api, apiRaw, HOST_NOTICE_KEY } from '#lib/api/client';
@@ -74,6 +74,10 @@
   } from '#lib/stores/contactPairMarks';
   import { ensureSummary, summaries, type SummaryRequest } from '#lib/stores/summaryCache';
   import SummarySheet from '#lib/components/SummarySheet.svelte';
+  // §4.39.D (TZ15-02): the sheet's Import export payload — the transcript
+  // snapshot this page owns (room name, my identity, chat date, messages,
+  // the chat's contact shares).
+  import type { SummarySheetExportData } from '#lib/export/dialogMarkdown';
   // §4.39.A: the footer's second ShareContactSlide instance (props
   // unchanged — the same component the sheet embeds).
   import ShareContactSlide from '#lib/components/ShareContactSlide.svelte';
@@ -96,6 +100,9 @@
   let loading = $state(true);
   let notFound = $state(false);
   let banner = $state<null | { kind: 'network' | 'api'; message: string | null }>(null);
+  /** §4.39.D: the header's `Room:` line — the room's display name
+   * (address fallback when the read fails; best-effort, never blocks). */
+  let roomName = $state<string | null>(null);
 
   // --- transcript scroll container (§3.5) -----------------------------------
   // The element is BOUND by the page (the .scroll chrome stays page-owned)
@@ -240,6 +247,17 @@
     ]);
     chat = chatData;
     users = roster;
+    // §4.39.D (TZ15-02): the export header's room name — one best-effort
+    // read of the existing room endpoint; the room ADDRESS stays the
+    // fallback when the read fails (never blocks the transcript).
+    try {
+      void api
+        .getRoom(chatData.room)
+        .then((room) => (roomName = room.name))
+        .catch(() => undefined);
+    } catch {
+      /* mock-less test environments / API drift — the address fallback holds */
+    }
   }
 
   $effect(() => {
@@ -420,6 +438,40 @@
       counterpartAddr !== null &&
       pairMark.counterpart === counterpartAddr
   );
+
+  // --- §4.39.D (TZ15-02): the sheet's Import export payload ----------------
+  //
+  // The transcript snapshot this page owns, passed to the sheet as
+  // `exportData`: room name (address fallback), my identity, the chat's
+  // date, the merged message list, and the chat's CONTACT SHARES — today
+  // the outgoing pair mark as a Contact-shaped record (the gesture time is
+  // its created_at); TZ15-03's incoming poll joins the same array.
+  const sharedContacts = $derived.by((): Contact[] => {
+    const id = me;
+    if (id === null || pairMark === null || pairMark.counterpart !== counterpartAddr) return [];
+    return [
+      {
+        content: pairMark.content,
+        created_at: pairMark.createdAt,
+        from: id.userAddress,
+        to: pairMark.counterpart
+      }
+    ];
+  });
+
+  const exportData = $derived.by((): SummarySheetExportData | null => {
+    const id = me;
+    const currentChat = chat;
+    if (id === null || currentChat === null) return null;
+    return {
+      roomName: roomName ?? currentChat.room,
+      myAddress: id.userAddress,
+      myName: speakerName(id.userAddress, users) || id.userAddress,
+      chatCreatedAt: currentChat.created_at,
+      messages,
+      contacts: sharedContacts
+    };
+  });
 
   async function shareCard(source: 'footer' | 'sheet'): Promise<void> {
     const id = me;
@@ -741,7 +793,8 @@
     </footer>
 
     <!-- §4.13.5 → §4.15.C summary sheet: the overlay over the transcript;
-         closing it (X / Escape) returns the dialog to its normal rendering.
+         closing it (the top-bar Close button / Escape) returns the dialog
+         to its normal rendering.
          The embedded slide shares to the same counterpart via the page's
          shareCard handler — the sheet + footer instances share the ONE
          pair state (§4.39.A-2). -->
@@ -752,6 +805,7 @@
       loading={summaryLoading}
       error={summaryError}
       errorMessage={summaryErrorMessage}
+      exportData={exportData}
       slideSharedLabel={translate($locale, 'chat.contact_share.shared')}
       slideDisabledHint={translate($locale, 'chat.contact_share.no_card')}
       slideDisabled={!hasCard}

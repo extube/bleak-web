@@ -33,7 +33,8 @@ const apiMock = vi.hoisted(() => ({
   listChatMessages: vi.fn(),
   listRoomUsers: vi.fn(),
   kickoffChat: vi.fn(),
-  clearChatHistory: vi.fn()
+  clearChatHistory: vi.fn(),
+  getRoom: vi.fn()
 }));
 
 const apiRawMock = vi.hoisted(() => ({

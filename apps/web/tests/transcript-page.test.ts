@@ -43,7 +43,8 @@ vi.mock('#lib/api/client', () => ({
     listChatMessages: vi.fn(),
     listRoomUsers: vi.fn(),
     shareContact: vi.fn(),
-    hardMatch: vi.fn()
+    hardMatch: vi.fn(),
+    getRoom: vi.fn()
   },
   apiRaw: apiRawMock,
   HOST_NOTICE_KEY: 'bleak.hostNotice'
@@ -171,6 +172,18 @@ beforeEach(() => {
   mockedApiRaw.getChat.mockImplementation(async () => structuredClone(fixture.chat ?? baseChat()));
   mockedApiRaw.listChatMessages.mockImplementation(async () => structuredClone(fixture.messages));
   mockedApi.hardMatch.mockResolvedValue({ summary: summaryFixture(66), created: true });
+  // §4.39.D (TZ15-02): the export header's room name — the existing room
+  // endpoint read behind the transcript page's mount sync.
+  mockedApi.getRoom.mockResolvedValue({
+    address: ROOM,
+    name: 'Керамика',
+    description: '',
+    language: 'ru',
+    max_user: 20,
+    created_at: secondsAgo(6000),
+    updated_at: secondsAgo(6000),
+    deleted_at: null
+  });
 });
 
 afterEach(() => {

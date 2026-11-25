@@ -3,7 +3,18 @@
    * SummarySheet (CONCEPT §15.3, DESIGN §4.15.C — v3.2 arcade sheet):
    * the finished-chat bottom sheet — the once-only hard-match result
    * presented as a modal over the transcript. Mirrors the HandshakeSheet
-   * dialog pattern (scrim, Escape + focus + tab-trap, X close top-right).
+   * dialog pattern (scrim, Escape + focus + tab-trap, top-bar close).
+   *
+   * §4.39.C/D TOP BAR (TZ15-02, Concept §55.3/55.4): the pixel X close is
+   * REMOVED — the bar's right cluster is THREE bare icon buttons (Share /
+   * Import / Close, in that order, no chip/shadow/border, glyphs in
+   * --sheet-ink via the per-hue ink pairing, 48px targets, 8px gaps, the
+   * 90ms scale(0.88) pixel press, :focus-visible ring in --sheet-ink).
+   * Share shares the SUMMARY RESULT (navigator.share → clipboard fallback
+   * + the copied/error toasts); Import downloads the dialog + summary as
+   * ONE .md file (the pure lib/export/dialogMarkdown builder — Blob +
+   * object URL + <a download>, no endpoint), inert ONLY while the loading
+   * view is up; Close restores focus to the opener (§4.39.C-5, generic).
    *
    * Arcade core (§4.15.C-1..C-4, tz7-02): the `.arcade-sheet` scope block
    * carries the sheet palette plus the pixel stack ('Press Start 2P' with
@@ -15,10 +26,8 @@
    * under the avatar frames are REMOVED in both tiers — avatars alone
    * (supersedes the §4.15.3.1 "names stronger + centered" treatment); the
    * GREAT tier's "Great match" title carries the sheet's COMMON text ink
-   * (the tier label under the score ring — no special yellow); the X
-   * close reads the per-hue ink over a subtle ink chip so it stays
-   * visible on ANY Deepa hue (the fixed yellow glyph vanished on the
-   * yellow hue).
+   * (the tier label under the score ring — no special color; the X close's
+   * per-hue ink chip of §4.15.6.3 is superseded by §4.39.C's bare ink).
    *
    * §4.15.5 OWNER AMENDMENT (2026-11-20, Concept §15.3 + §15.4): the
    * owner-locked electric-purple background (#8A12FF) is SUPERSEDED — the
@@ -32,8 +41,8 @@
    * borders, sparks) and the sheet-variant slide's charcoal/yellow palette
    * stay as-is. The entrance is the retro spring-bounce `arcade-rise` and the
    * sections cascade in (~50ms stagger). Top bar: the pixel MEETING
-   * SUMMARY label (chat.summary.title) + the pixel X close (scale(0.88)
-   * press, 48px target). Top corners 24px; dark scrim stays.
+   * SUMMARY label (chat.summary.title) + the three bare icon buttons.
+   * Top corners 24px; dark scrim stays.
    *
    * CENTERPIECE (§4.15.C-5..C-8, tz7-03):
    * - DUAL PIXEL AVATARS: both pair members' PixelAvatar art in 56×56
@@ -109,6 +118,13 @@
     tallyValue,
     type SummaryTier
   } from '#lib/chats/summary';
+  import {
+    buildDialogMarkdown,
+    buildShareText,
+    dialogFilename,
+    type SummarySheetExportData
+  } from '#lib/export/dialogMarkdown';
+  import { spawnToast } from '#lib/stores/toastPrefs';
   import ShareContactSlide from './ShareContactSlide.svelte';
   import PixelAvatar from './PixelAvatar.svelte';
   import PixelIcon from './icons/PixelIcon.svelte';
@@ -128,6 +144,12 @@
     /** Inline failure state with a retry affordance (no crash). */
     error?: 'network' | 'api' | null;
     errorMessage?: string | null;
+    /** §4.39.D Import payload (TZ15-02): the transcript snapshot the page
+     * owns — room name, my identity, chat date, messages, contact shares.
+     * Import stays a no-op without it (the production host always passes
+     * it). Contact bubbles join the export through the same array once
+     * TZ15-03's incoming poll lands. */
+    exportData?: SummarySheetExportData | null;
     /** ShareContactSlide pass-through (tz5-04 contract). The SHEET variant
      * copy is the sheet's own (§4.15.E keys); the host label stays accepted
      * for API stability and is unused by the sheet embed. */
@@ -150,6 +172,7 @@
     loading = false,
     error = null,
     errorMessage = null,
+    exportData = null,
     slideLabel: _slideLabel = '',
     slideSharedLabel = '',
     slideDisabledHint = '',
@@ -162,6 +185,8 @@
   }: Props = $props();
 
   let sheetEl: HTMLElement | null = $state(null);
+  /** §4.39.C-5: the element focused before the sheet opened (the opener). */
+  let openerEl: HTMLElement | null = null;
 
   /** §4.15.C-5: the arcade tally's live integer (0 → ceil(score)). */
   let tally = $state(0);
@@ -190,6 +215,16 @@
   const closeLabel = $derived(translate($locale, 'common.close'));
   const networkErrorText = $derived(translate($locale, 'common.error.network'));
   const apiErrorTitle = $derived(translate($locale, 'common.error.api'));
+  // §4.39.I (TZ15-02): the top-bar action labels + the share/import toasts.
+  const shareAria = $derived(translate($locale, 'chat.summary.share.aria'));
+  const importAria = $derived(translate($locale, 'chat.summary.import.aria'));
+  const shareCopiedText = $derived(translate($locale, 'chat.summary.share.copied'));
+  const shareErrorText = $derived(translate($locale, 'chat.summary.share.error'));
+  const importHintText = $derived(translate($locale, 'chat.summary.import.hint'));
+  const noSummaryText = $derived(translate($locale, 'chat.summary.import.no_summary'));
+  // §4.39.D-4: the trailing transcript marker (pre-localized — owner
+  // ruling 4: structural labels follow the current UI locale).
+  const contactSharedLabel = $derived(translate($locale, 'chat.contact.exported'));
 
   /** §4.15.C-6: the tier evaluates the RAW score (80/50 cut). */
   const tier = $derived<SummaryTier>(summary === null ? 'low' : summaryTier(summary.score));
@@ -263,6 +298,10 @@
 
   $effect(() => {
     if (open && user) {
+      // §4.39.C-5 return-to-opener: the focused element BEFORE the sheet
+      // claims focus is the opener (the summary badge, once TZ15-01 lands
+      // — implemented generically, no hard reference). Restored on close.
+      openerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       void tick().then(() => sheetEl?.querySelector<HTMLElement>('button, a[href]')?.focus());
     }
   });
@@ -306,12 +345,89 @@
   function close(): void {
     open = false;
     onclose?.();
+    // §4.39.C-5: focus returns to the opener (the badge / the control that
+    // opened the sheet); Escape keeps working through the same handler.
+    const opener = openerEl;
+    openerEl = null;
+    opener?.focus();
   }
 
   /** The slide's oncomplete: mark the gesture, then the existing handler. */
   function share(): void {
     completedHere = true;
     onshare?.();
+  }
+
+  /**
+   * §4.39.C-3 Share — the summary RESULT, never the contact: title =
+   * chat.summary.title, text = description + checklist. `navigator.share`
+   * where available; fallback clipboard + the copied toast; a clipboard
+   * failure shows the error toast. A user-cancelled share dialog
+   * (AbortError) is a silent no-op — not an error. The sheet's
+   * drag-to-share-contact slide is UNCHANGED (it still shares the card).
+   */
+  async function shareSummary(): Promise<void> {
+    if (summary === null) return;
+    const text = buildShareText(summary);
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title, text });
+        return;
+      } catch (cause) {
+        if (cause instanceof DOMException && cause.name === 'AbortError') return;
+        // share failed — fall through to the clipboard fallback
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      spawnToast('dialog', shareCopiedText, '');
+    } catch {
+      spawnToast('dialog', shareErrorText, '');
+    }
+  }
+
+  /**
+   * §4.39.D Import — the `.md` export, frontend-only: one string via
+   * buildDialogMarkdown, wrapped in a Blob and downloaded through a
+   * temporary object URL + `<a download>` click (URL revoked on the next
+   * tick). No endpoint, no partial file (any failure → the share error
+   * toast). Inert ONLY while the loading view is up (§4.39.D-6 — owner
+   * ruling 2); otherwise it always exports — without a held Summary the
+   * file carries the unavailable placeholder and the full transcript.
+   */
+  function importDialog(): void {
+    if (loading || exportData === null || user === null) return;
+    const speakers = {
+      myAddress: exportData.myAddress,
+      myName: exportData.myName,
+      counterpartAddress: user.address,
+      counterpartName: user.name.trim() !== '' ? user.name : user.address
+    };
+    try {
+      const text = buildDialogMarkdown({
+        roomName: exportData.roomName,
+        chatCreatedAt: exportData.chatCreatedAt,
+        speakers,
+        summary,
+        tierLabel: tierText,
+        noSummaryLabel: noSummaryText,
+        contactSharedLabel,
+        messages: exportData.messages,
+        contacts: exportData.contacts
+      });
+      const filename = dialogFilename(speakers.counterpartName, user.address, new Date());
+      const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      spawnToast('dialog', importHintText, '');
+    } catch {
+      spawnToast('dialog', shareErrorText, '');
+    }
   }
 
   function sheetKeydown(event: KeyboardEvent): void {
@@ -382,13 +498,37 @@
       </div>
     {/if}
 
-    <!-- §4.15.C-4 top bar: the pixel MEETING SUMMARY label left, the pixel
-         X close right (scale-down press, 48px target). -->
+    <!-- §4.39.C-4 top bar (TZ15-02): the pixel MEETING SUMMARY label left;
+         the right cluster is THREE bare icon buttons — Share / Import /
+         Close, in that order — no chip, no shadow, no border, glyphs in
+         --sheet-ink (the §4.15.6.3 per-hue ink pairing transfers to all
+         three; the old pixel X close is REMOVED from the DOM). -->
     <header class="top-bar cascade" style:--cascade-i="0">
       <p class="sheet-label">{title}</p>
-      <button type="button" class="close" aria-label={closeLabel} onclick={close}>
-        <PixelIcon name="close" size={16} />
-      </button>
+      <div class="actions">
+        <button
+          type="button"
+          class="action share"
+          aria-label={shareAria}
+          title={shareAria}
+          onclick={shareSummary}
+        >
+          <PixelIcon name="share" size={16} />
+        </button>
+        <button
+          type="button"
+          class="action import"
+          aria-label={importAria}
+          title={importAria}
+          aria-disabled={loading || undefined}
+          onclick={importDialog}
+        >
+          <PixelIcon name="import" size={16} />
+        </button>
+        <button type="button" class="action close" aria-label={closeLabel} title={closeLabel} onclick={close}>
+          <PixelIcon name="close" size={16} />
+        </button>
+      </div>
     </header>
 
     {#if loading}
@@ -687,29 +827,40 @@
     text-transform: uppercase;
     color: var(--sheet-ink);
   }
-  /* The pixel X close (§4.15.6.3): 48px hit target, glyph visible on ANY
-   * hue — it reads the per-hue ink (--sheet-ink, the same pairing as the
-   * sheet text; the former fixed yellow glyph vanished on the yellow
-   * Deepa hue) over a subtle ink scrim chip, square per the sheet's pixel
-   * framing; press state = pixel scale-DOWN over 90ms (no opacity fade),
-   * ink focus ring. */
-  .close {
+  /* §4.39.C-2 (TZ15-02): the top-bar action cluster — THREE bare icon
+   * buttons (Share / Import / Close), 8px gaps, right-aligned to the bar's
+   * content padding, vertically centered where the old X sat. */
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     flex-shrink: 0;
+  }
+  /* Bare ink buttons (§4.39.C-1): NO background chip, no shadow, no
+   * border, no scrim — the glyph renders in --sheet-ink and the §4.15.5
+   * per-hue ink pairing keeps all three readable on EVERY Deepa hue (the
+   * §4.15.6.3 visibility rule transfers from the old X; the subtle ink
+   * chip it carried is superseded — bare ink per the owner's "same color
+   * as the font color"). 48px hit target with a 16px glyph; press state =
+   * the old close's pixel scale-down, transform scale(0.88) over 90ms (no
+   * opacity fade); :focus-visible ring in --sheet-ink. */
+  .action {
     width: var(--touch-target);
     height: var(--touch-target);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: color-mix(in srgb, var(--sheet-ink) 12%, transparent);
+    padding: 0;
+    background: transparent;
     border: none;
     border-radius: 0;
     color: var(--sheet-ink);
     transition: transform 90ms ease-out;
   }
-  .close:active {
+  .action:active {
     transform: scale(0.88);
   }
-  .close:focus-visible {
+  .action:focus-visible {
     outline: 2px solid var(--sheet-ink);
     outline-offset: 2px;
   }
