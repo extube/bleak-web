@@ -838,9 +838,14 @@ describe('/people — §4.38 searching new contacts badge, inner redesign (Conce
     // the bubble glyph in the pixel-rect registry (§4.38.1): the IconName
     // union entry + the 6-rect geometry (rounded-rect body, chamfered
     // corners, stepped tail) — same construction rules as the `gear` pattern
+    // (TZ16-03 appended the §4.40.G `bell` AFTER it — the registry is
+    // append-only, so `bubble` is no longer the union's last entry)
     const registry = source('src/lib/components/icons/registry.ts');
-    expect(registry).toMatch(/\| 'bubble';/);
-    const bubbleRects = registry.match(/bubble: \[([\s\S]*?)\]\s*\n\};/)?.[1] ?? '';
+    // the union entry stays (bubble is no longer the LAST entry — the
+    // §4.40.G bell follows per the append-only registry rule)
+    expect(registry).toMatch(/\| 'bubble'\n/);
+    expect(registry).toMatch(/\| 'bell';/);
+    const bubbleRects = registry.match(/bubble: \[([\s\S]*?)\],?\s*\n\s*\/\/ NOTIFICATIONS BELL/)?.[1] ?? '';
     expect(bubbleRects).toBeTruthy();
     expect(bubbleRects.match(/\[\d+, \d+, \d+, \d+\]/g)).toHaveLength(6);
 

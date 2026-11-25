@@ -1,0 +1,415 @@
+/** /notifications page tests (DESIGN §4.40.G, TZ16-03): the client-derived
+ * feed — four item types merged newest-first with glyphs/titles/descriptions
+ * and relative times (G1), the handshake action rows (G2 accept → POST +
+ * chatting morph; G3 403 inline §2.9 state, action row stays, no other
+ * request; G4 decline collapses locally only), the contact link routing
+ * (G5), the one-item-per-chat morph (G6), the seen-marker write on visit
+ * (G7), the cap at 50, the loading/empty/error states, the identity guard
+ * and the poller teardown (G9). Plus the notif.* RU/EN i18n parity. */
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import { get } from 'svelte/store';
+import { ApiError, NetworkError, type Chat, type Contact, type Handshake, type User } from '@bleak/api-client';
+import {
+  getNotificationsSeen,
+  markNotificationsSeen,
+  notificationsUnseen
+} from '../src/lib/stores/notifications';
+import { identity } from '../src/lib/stores/identity';
+import { en } from '../src/lib/i18n/en';
+import { ru } from '../src/lib/i18n/ru';
+
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$app/paths', () => ({
+  resolve: (route: string, params?: { address?: string }) =>
+    params?.address !== undefined ? route.replace('[address]', params.address) : route
+}));
+
+vi.mock('#lib/api/client', () => ({
+  api: {
+    listRoomUsers: vi.fn(),
+    listHandshakesOfUser: vi.fn(),
+    listContactsSharedWith: vi.fn(),
+    listChatsOfUser: vi.fn(),
+    createHandshake: vi.fn()
+  }
+}));
+
+import { api } from '#lib/api/client';
+import Page from '../src/routes/notifications/+page.svelte';
+
+const ME = '0xme';
+const ROOM = '0xroom';
+const mockedApi = vi.mocked(api, true);
+
+const fixture = {
+  users: [] as User[],
+  handshakes: [] as Handshake[],
+  contacts: [] as Contact[],
+  chats: [] as Chat[]
+};
+
+function minutesAgo(minutes: number): string {
+  return new Date(Date.now() - minutes * 60_000).toISOString();
+}
+
+function person(address: string, name: string): User {
+  return {
+    active: true,
+    address,
+    room: ROOM,
+    name,
+    greeting: '',
+    public_bio: '',
+    private_bio: '',
+    language: 'ru',
+    created_at: minutesAgo(30),
+    updated_at: minutesAgo(30),
+    deleted_at: null
+  };
+}
+
+function handshake(from: string, ageMinutes: number): Handshake {
+  return {
+    tx_id: `${from}-${ME}`,
+    from_address: from,
+    to_address: ME,
+    room: ROOM,
+    status: 1,
+    value: 1,
+    created_at: minutesAgo(ageMinutes)
+  };
+}
+
+function contact(from: string, content: string, ageMinutes: number): Contact {
+  return { content, created_at: minutesAgo(ageMinutes), from, to: ME };
+}
+
+function chat(address: string, counterpart: string, done: boolean, ageMinutes: number): Chat {
+  return {
+    address,
+    room: ROOM,
+    phase: 'networking',
+    phase_started_at: '',
+    scenario: 'ai-future',
+    language: 'ru',
+    done,
+    created_at: minutesAgo(ageMinutes),
+    participants: [
+      { chat: address, user: ME },
+      { chat: address, user: counterpart }
+    ]
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  localStorage.setItem(
+    'bleak.identity',
+    JSON.stringify({ roomAddress: ROOM, userAddress: ME, token: 'p-tok' })
+  );
+  identity.set({ roomAddress: ROOM, userAddress: ME, token: 'p-tok' });
+  notificationsUnseen.set(false);
+  fixture.users = [];
+  fixture.handshakes = [];
+  fixture.contacts = [];
+  fixture.chats = [];
+  mockedApi.listRoomUsers.mockImplementation(async () => structuredClone(fixture.users));
+  mockedApi.listHandshakesOfUser.mockImplementation(async () => structuredClone(fixture.handshakes));
+  mockedApi.listContactsSharedWith.mockImplementation(async () => structuredClone(fixture.contacts));
+  mockedApi.listChatsOfUser.mockImplementation(async () => structuredClone(fixture.chats));
+  mockedApi.createHandshake.mockResolvedValue({} as Handshake);
+});
+
+afterEach(() => {
+  cleanup();
+  identity.set(null);
+  localStorage.clear();
+  notificationsUnseen.set(false);
+});
+
+async function renderPage(): Promise<void> {
+  render(Page, { props: {} });
+  await waitFor(() => expect(mockedApi.listChatsOfUser).toHaveBeenCalled());
+  await tick();
+  await tick();
+}
+
+describe('/notifications — feed items (G1)', () => {
+  it('renders all four types newest-first with glyph, title, description and relative time', async () => {
+    fixture.users = [person('0xa', 'Алиса'), person('0xb', 'Борис')];
+    fixture.handshakes = [handshake('0xa', 30)];
+    fixture.contacts = [contact('0xb', 'telegram: @bob', 20)];
+    fixture.chats = [chat('0xc1', '0xb', false, 10), chat('0xc2', '0xa', true, 5)];
+    await renderPage();
+    const rows = [...document.querySelectorAll('.feed > li')];
+    expect(rows).toHaveLength(4);
+    // newest first: finished dialog (5 мин) → new dialog (10 мин) →
+    // contact (20 мин) → incoming handshake (30 мин)
+    expect(rows[0]?.querySelector('.title')?.textContent).toBe(ru['notif.dialog.finished']);
+    expect(rows[0]?.querySelector('.description')?.textContent).toBe('Алиса');
+    expect(rows[0]?.querySelector('.time')?.textContent).toBe('5 мин');
+    expect(rows[1]?.querySelector('.title')?.textContent).toBe(ru['notif.dialog.new']);
+    expect(rows[2]?.querySelector('.title')?.textContent).toBe(
+      ru['notif.contact.title'].replace('{name}', 'Борис')
+    );
+    expect(rows[2]?.querySelector('.description')?.textContent).toBe('telegram: @bob');
+    expect(rows[3]?.querySelector('.title')?.textContent).toBe('Алиса');
+    expect(rows[3]?.querySelector('.description')?.textContent).toBe(ru['hs.added_you']);
+    // the type glyphs: finished → status-finished, new → dialog-lines,
+    // contact → contact-card, handshake → contact-share
+    const glyphs = rows.map((row) => row.querySelectorAll('.glyph svg, .glyph span').length);
+    expect(glyphs.every((n) => n > 0)).toBe(true);
+    // one item per chat — never two for 0xc1/0xc2 (G6)
+    const dialogRows = rows.filter(
+      (row) =>
+        row.querySelector('.title')?.textContent === ru['notif.dialog.new'] ||
+        row.querySelector('.title')?.textContent === ru['notif.dialog.finished']
+    );
+    expect(dialogRows).toHaveLength(2);
+  });
+
+  it('caps the feed at the newest 50 items (G1)', async () => {
+    fixture.contacts = Array.from({ length: 60 }, (_, i) => contact(`0x${i}`, `row ${i}`, i + 1));
+    await renderPage();
+    expect(document.querySelectorAll('.feed > li')).toHaveLength(50);
+  });
+
+  it('a roster-less sender falls back to the raw address', async () => {
+    fixture.handshakes = [handshake('0xstranger', 15)];
+    await renderPage();
+    expect(screen.getByText('0xstranger')).toBeTruthy();
+  });
+});
+
+describe('/notifications — states', () => {
+  it('two skeleton cards before the first arrival, then they swap away', async () => {
+    let resolveAll: (() => void) | undefined;
+    mockedApi.listChatsOfUser.mockImplementation(
+      () => new Promise<Chat[]>((resolve) => (resolveAll = () => resolve([])))
+    );
+    mockedApi.listRoomUsers.mockImplementation(async () => []);
+    mockedApi.listHandshakesOfUser.mockImplementation(async () => []);
+    mockedApi.listContactsSharedWith.mockImplementation(async () => []);
+    render(Page, { props: {} });
+    expect(document.querySelectorAll('.skeleton-card')).toHaveLength(2);
+    resolveAll?.();
+    await tick();
+    await tick();
+    expect(document.querySelectorAll('.skeleton-card')).toHaveLength(0);
+  });
+
+  it('no items → the EmptyState with the §4.40.G copy + hint', async () => {
+    await renderPage();
+    expect(screen.getByText(ru['notif.empty'])).toBeTruthy();
+    expect(screen.getByText(ru['notif.empty.hint'])).toBeTruthy();
+  });
+
+  it('network failure shows the banner and preserves the last-known list dimmed (G9)', async () => {
+    fixture.contacts = [contact('0xa', 'one', 2)];
+    let fail = false;
+    mockedApi.listContactsSharedWith.mockImplementation(async () => {
+      if (fail) throw new NetworkError('/api/contact/x', new Error('offline'));
+      return structuredClone(fixture.contacts);
+    });
+    await renderPage();
+    expect(screen.getByText('one')).toBeTruthy();
+    fail = true;
+    await screen.findByText(ru['common.error.network'], undefined, { timeout: 5000 });
+    expect(document.querySelector('.feed')?.classList.contains('dimmed')).toBe(true);
+    fail = false;
+    await screen.getByRole('button', { name: ru['common.retry'] }).click();
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(document.querySelector('.feed')?.classList.contains('dimmed')).toBe(false);
+  });
+});
+
+describe('/notifications — handshake action rows (G2/G3/G4)', () => {
+  it('an incoming handshake renders active Handshake! + Decline; accept POSTs { from_address: me, to_address: sender, status: 1 } with the persona Bearer (auto-injected) and morphs the item to the Chatting link state on success (G2)', async () => {
+    fixture.users = [person('0xa', 'Алиса')];
+    fixture.handshakes = [handshake('0xa', 30)];
+    await renderPage();
+    const accept = await screen.getByRole('button', { name: ru['notif.handshake.accept'] });
+    const decline = screen.getByRole('button', { name: ru['notif.handshake.decline'] });
+    expect(accept).toBeTruthy();
+    expect(decline).toBeTruthy();
+    await accept.click();
+    await waitFor(() =>
+      expect(mockedApi.createHandshake).toHaveBeenCalledWith({
+        from_address: ME,
+        to_address: '0xa',
+        status: 1
+      })
+    );
+    // the item morphs to the «Общаемся» link state (hs.chatting reused)
+    await waitFor(() => expect(screen.getByText(ru['hs.chatting'])).toBeTruthy());
+    const chattingLink = screen.getByText(ru['hs.chatting']).closest('a');
+    expect(chattingLink?.getAttribute('href')).toBe('/chats');
+  });
+
+  it('a 403 income-rule rejection renders the §2.9 state inline (aria-live polite), the action row STAYS and no other request is sent (G3)', async () => {
+    fixture.users = [person('0xa', 'Алиса')];
+    fixture.handshakes = [handshake('0xa', 30)];
+    mockedApi.createHandshake.mockRejectedValue(
+      new ApiError(403, '/api/handshake', 'handshake income rule')
+    );
+    await renderPage();
+    const ticksAtStart = mockedApi.listChatsOfUser.mock.calls.length;
+    await screen.getByRole('button', { name: ru['notif.handshake.accept'] }).click();
+    const income = await screen.findByText(ru['hs.income_limit']);
+    expect(income.closest('.income')?.getAttribute('aria-live')).toBe('polite');
+    // the server body surfaces muted (§2.9)
+    expect(screen.getByText(/handshake income rule/)).toBeTruthy();
+    // the action row stays
+    expect(screen.getByRole('button', { name: ru['notif.handshake.accept'] })).toBeTruthy();
+    expect(screen.getByRole('button', { name: ru['notif.handshake.decline'] })).toBeTruthy();
+    // no other request: no refresh was triggered by the rejection
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(mockedApi.listChatsOfUser.mock.calls.length).toBe(ticksAtStart);
+    expect(mockedApi.createHandshake).toHaveBeenCalledTimes(1);
+  });
+
+  it('Decline collapses ONLY the action row locally — nothing is sent, no rejection copy (G4)', async () => {
+    fixture.users = [person('0xa', 'Алиса')];
+    fixture.handshakes = [handshake('0xa', 30)];
+    await renderPage();
+    await screen.getByRole('button', { name: ru['notif.handshake.decline'] }).click();
+    // the action row collapsed
+    expect(screen.queryByRole('button', { name: ru['notif.handshake.accept'] })).toBeNull();
+    expect(screen.queryByRole('button', { name: ru['notif.handshake.decline'] })).toBeNull();
+    // the item itself stays (title + description + time)
+    expect(screen.getByText('Алиса')).toBeTruthy();
+    expect(screen.getByText(ru['hs.added_you'])).toBeTruthy();
+    // nothing was sent — and no copy implies a server-side rejection
+    expect(mockedApi.createHandshake).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain(ru['hs.income_limit']);
+  });
+});
+
+describe('/notifications — links (G5) + morph (G6)', () => {
+  it('a contact item links to the sharer\u2019s dialog when one exists, else to /chats (G5)', async () => {
+    fixture.users = [person('0xa', 'Алиса'), person('0xb', 'Борис')];
+    fixture.contacts = [contact('0xa', 'tg: @alice', 2), contact('0xb', 'tg: @bob', 3)];
+    fixture.chats = [chat('0xc-alice', '0xa', false, 10)];
+    await renderPage();
+    const aliceRow = screen.getByText('tg: @alice').closest('a');
+    const bobRow = screen.getByText('tg: @bob').closest('a');
+    expect(aliceRow?.getAttribute('href')).toBe('/chats/0xc-alice');
+    expect(bobRow?.getAttribute('href')).toBe('/chats');
+  });
+
+  it('a dialog item links to its dialog; a done flip morphs the SAME single item in place (G6)', async () => {
+    fixture.users = [person('0xa', 'Алиса')];
+    fixture.chats = [chat('0xc1', '0xa', false, 10)];
+    await renderPage();
+    expect(screen.getByText(ru['notif.dialog.new'])).toBeTruthy();
+    expect(screen.queryByText(ru['notif.dialog.finished'])).toBeNull();
+    // the chat finishes server-side — the next poll morphs the item
+    fixture.chats = [chat('0xc1', '0xa', true, 10)];
+    await waitFor(() => expect(screen.getByText(ru['notif.dialog.finished'])).toBeTruthy(), {
+      timeout: 6000
+    });
+    expect(screen.queryByText(ru['notif.dialog.new'])).toBeNull();
+    expect(document.querySelectorAll('.feed > li')).toHaveLength(1); // never two
+  });
+});
+
+describe('/notifications — seen marker on visit (G7) + guard + teardown (G9)', () => {
+  it('visiting /notifications writes the per-persona notificationsSeen and clears the dot immediately', async () => {
+    notificationsUnseen.set(true);
+    markNotificationsSeen(ROOM, ME, Date.now() - 60_000); // an older marker
+    await renderPage();
+    expect(localStorage.getItem('bleak.notificationsSeen')).not.toBeNull();
+    expect(getNotificationsSeen(ROOM, ME)).toBeGreaterThan(Date.now() - 30_000);
+    expect(get(notificationsUnseen)).toBe(false);
+  });
+
+  it('the marker is per persona: another persona on the same device keeps its own timestamp (G8)', async () => {
+    await renderPage();
+    expect(getNotificationsSeen(ROOM, ME)).toBeGreaterThan(0);
+    expect(getNotificationsSeen('0xother', '0xother')).toBe(0);
+  });
+
+  it('no identity → redirect to the join entry and no data fetch', async () => {
+    const { goto } = await import('$app/navigation');
+    identity.set(null);
+    localStorage.removeItem('bleak.identity');
+    render(Page, { props: {} });
+    await tick();
+    await tick();
+    expect(goto).toHaveBeenCalledWith('/invite');
+    expect(mockedApi.listChatsOfUser).not.toHaveBeenCalled();
+  });
+
+  it('stops the 4 s poller on unmount — no network requests after teardown (G9)', async () => {
+    vi.useFakeTimers();
+    try {
+      render(Page, { props: {} });
+      await vi.advanceTimersByTimeAsync(10);
+      const callsAtMount = mockedApi.listChatsOfUser.mock.calls.length;
+      expect(callsAtMount).toBeGreaterThan(0);
+      cleanup();
+      await vi.advanceTimersByTimeAsync(16_000);
+      expect(mockedApi.listChatsOfUser.mock.calls.length).toBe(callsAtMount);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the page polls all four existing endpoints every 4 s — no new endpoint (G8)', async () => {
+    vi.useFakeTimers();
+    try {
+      render(Page, { props: {} });
+      await vi.advanceTimersByTimeAsync(10);
+      const chatsAtMount = mockedApi.listChatsOfUser.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(mockedApi.listChatsOfUser.mock.calls.length).toBeGreaterThan(chatsAtMount);
+      expect(mockedApi.listHandshakesOfUser).toHaveBeenCalled();
+      expect(mockedApi.listContactsSharedWith).toHaveBeenCalled();
+      expect(mockedApi.listRoomUsers).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('notif.* i18n — RU/EN parity (§4.40.G)', () => {
+  it('all notif.* keys exist in BOTH dictionaries with the §4.40.G RU copy verbatim', () => {
+    const keys = [
+      'notif.title',
+      'notif.open',
+      'notif.dot_aria',
+      'notif.empty',
+      'notif.empty.hint',
+      'notif.handshake.accept',
+      'notif.handshake.decline',
+      'notif.contact.title',
+      'notif.dialog.new',
+      'notif.dialog.finished'
+    ] as const;
+    for (const key of keys) {
+      expect(en[key]?.trim().length).toBeGreaterThan(0);
+      expect(ru[key]?.trim().length).toBeGreaterThan(0);
+    }
+    // verbatim §4.40.G copy
+    expect(ru['notif.title']).toBe('Уведомления');
+    expect(en['notif.title']).toBe('Notifications');
+    expect(ru['notif.empty']).toBe('Уведомлений пока нет');
+    expect(en['notif.empty']).toBe('No notifications yet');
+    expect(ru['notif.empty.hint']).toBe('Здесь появятся рукопожатия, контакты и диалоги.');
+    expect(en['notif.empty.hint']).toBe('Handshakes, contacts and dialogs will appear here.');
+    expect(ru['notif.handshake.accept']).toBe('Хендшейк!');
+    expect(en['notif.handshake.accept']).toBe('Handshake!');
+    // Decline avoids a rejection verb in RU (the §3.3 ruling-2 semantics)
+    expect(ru['notif.handshake.decline']).toBe('Скрыть');
+    expect(en['notif.handshake.decline']).toBe('Decline');
+    expect(ru['notif.contact.title']).toBe('Контакт от {name}');
+    expect(en['notif.contact.title']).toBe('Contact from {name}');
+    expect(ru['notif.dialog.new']).toBe('Новый диалог');
+    expect(en['notif.dialog.new']).toBe('New dialog');
+    expect(ru['notif.dialog.finished']).toBe('Диалог завершён');
+    expect(en['notif.dialog.finished']).toBe('Dialog finished');
+  });
+});

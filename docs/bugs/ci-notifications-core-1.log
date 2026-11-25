@@ -1,0 +1,43 @@
+# CI round 1 — task 155 (TZ16-03 notifications-core), feat/0ced0c91-notifications-core-ci @ 4e4a71f, 2026-11-25T20:28Z
+
+Command: make lint && make test && make build
+Result: lint CLEAN; test RED (1 failed / 1248); build not reached.
+
+make test output (failure section):
+
+> bleak/web — vitest run
+ Test Files  1 failed | 66 passed (67)
+      Tests  1 failed | 1247 passed (1248)
+
+ ❯ tests/notifications-page.test.ts (17 tests | 1 failed) 8430ms
+   ❯ /notifications — seen marker on visit (G7) + guard + teardown (G9) (5)
+     × no identity → redirect to the join entry and no data fetch 13ms
+
+ FAIL  tests/notifications-page.test.ts > /notifications — seen marker on visit (G7) + guard + teardown (G9) > no identity → redirect to the join entry and no data fetch
+AssertionError: expected "vi.fn()" to be called with arguments: [ '/income' ]
+Received:
+  1st vi.fn() call:
+  [
+-   "/income",
++   "/invite",
+  ]
+
+Number of calls: 1
+
+ tests/notifications-page.test.ts:342:18
+    340|     await tick();
+    341|     await tick();
+    342|     expect(goto).toHaveBeenCalledWith('/income');
+    343|     expect(mockedApi.listChatsOfUser).not.toHaveBeenCalled();
+    344|   });
+
+## Process analysis (1cbdd9ca)
+
+Cross-round integration drift, not a product defect: the worker wrote the
+assertion on its pre-rename base (082f318), where `nav/guard.ts`'s
+`requireIdentityOrRedirect` default fallback was still `/income`. TZ16-01
+(task 154, landed dev dba8589) renamed the fallback to `/invite`
+(DESIGN §4.40.A-2). On the combined tree the page correctly redirects to
+`/invite`; the test assertion is stale. Fix = update the assertion to
+`/invite` (one line), re-run the file, full `make test` once, commit on
+the bug branch.

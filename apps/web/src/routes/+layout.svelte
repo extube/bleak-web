@@ -17,6 +17,7 @@
   import { initLocale, locale, translate } from '#lib/i18n/locale';
   import { initIdentity, identity } from '#lib/stores/identity';
   import { evaluateContactsUnseen } from '#lib/stores/contactsSeen';
+  import { evaluateContactEvents } from '#lib/stores/notifications';
   import { api } from '#lib/api/client';
   import TabBar from '#lib/components/TabBar.svelte';
 
@@ -29,11 +30,16 @@
     // (best-effort — a failure just leaves the dot off; /contacts marks
     // seen on visit). No dedicated badge polling: the other pages have no
     // contacts list of their own to piggyback the evaluation on (§2.2).
+    // §4.40.G (TZ16-03): the same read feeds the notifications store's
+    // contacts leg — the unseen dot rides the EXISTING mount read.
     const id = get(identity);
     if (id) {
       void api
         .listContactsSharedWith(id.userAddress)
-        .then((contacts) => evaluateContactsUnseen(id.roomAddress, id.userAddress, contacts))
+        .then((contacts) => {
+          evaluateContactsUnseen(id.roomAddress, id.userAddress, contacts);
+          evaluateContactEvents(id.roomAddress, id.userAddress, contacts);
+        })
         .catch(() => {
           /* badge is best-effort */
         });

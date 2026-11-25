@@ -588,5 +588,20 @@ export const ru: Record<MessageKey, string> = {
   'common.save': 'Сохранить',
   'common.cancel': 'Отмена',
   'common.copy': 'Скопировать',
-  'common.copied': 'Скопировано'
+  'common.copied': 'Скопировано',
+
+  /* --- уведомления (DESIGN §4.40.G, TZ16-03): клиентская лента
+   * --- /notifications + колокольчик в шапке. RU дословно из §4.40.G;
+   * --- notif.open — дизайн-изобретение для ратификации тона (стоячий
+   * --- прецедент). Паритет RU/EN, аппенд (append-only словари). --- */
+  'notif.title': 'Уведомления',
+  'notif.open': 'Открыть уведомления',
+  'notif.dot_aria': 'есть новые уведомления',
+  'notif.empty': 'Уведомлений пока нет',
+  'notif.empty.hint': 'Здесь появятся рукопожатия, контакты и диалоги.',
+  'notif.handshake.accept': 'Хендшейк!',
+  'notif.handshake.decline': 'Скрыть',
+  'notif.contact.title': 'Контакт от {name}',
+  'notif.dialog.new': 'Новый диалог',
+  'notif.dialog.finished': 'Диалог завершён'
 };

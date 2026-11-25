@@ -586,7 +586,22 @@ export const en = {
   'common.save': 'Save',
   'common.cancel': 'Cancel',
   'common.copy': 'Copy',
-  'common.copied': 'Copied'
+  'common.copied': 'Copied',
+
+  /* --- notifications (DESIGN §4.40.G, TZ16-03): the client-derived
+   * --- /notifications feed + the header bell. RU verbatim from §4.40.G;
+   * --- notif.open is a design invention for tone ratification (standing
+   * --- precedent). RU/EN parity, appended (append-only dictionaries). --- */
+  'notif.title': 'Notifications',
+  'notif.open': 'Open notifications',
+  'notif.dot_aria': 'new notifications',
+  'notif.empty': 'No notifications yet',
+  'notif.empty.hint': 'Handshakes, contacts and dialogs will appear here.',
+  'notif.handshake.accept': 'Handshake!',
+  'notif.handshake.decline': 'Decline',
+  'notif.contact.title': 'Contact from {name}',
+  'notif.dialog.new': 'New dialog',
+  'notif.dialog.finished': 'Dialog finished'
 } as const;
 
 export type MessageKey = keyof typeof en;

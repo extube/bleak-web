@@ -34,7 +34,12 @@ export type IconName =
   // §4.38.1 (Concept §53): the searching-badge chat (speech) bubble — the
   // spinner's replacement in the 56px slot; same construction rules
   // (16×16 grid, 2px weight, currentColor).
-  | 'bubble';
+  | 'bubble'
+  // §4.40.G (TZ16-03, §11.4.2 first-lander ownership): the notifications
+  // bell — the /room header icon-button's glyph (the /chats header consumes
+  // the same entry from TZ16-04). Same construction rules (16×16 grid, 2px
+  // weight, currentColor). APPEND-ONLY registry — never reorder/rename.
+  | 'bell';
 
 /** Tab glyphs (§1.2) reference the same set. */
 export const TAB_ICONS = {
@@ -286,5 +291,17 @@ export const ICON_RECTS: Record<IconName, readonly Rect[]> = {
     [3, 8, 10, 2], // body bottom wall       (x3..x12,  y8..y9)
     [5, 10, 4, 2], // tail root              (x5..x8,   y10..y11)
     [3, 12, 4, 2] // tail tip, stepped left (x3..x6,   y12..y13)
+  ],
+  // NOTIFICATIONS BELL (DESIGN §4.40.G): a pixel bell — knob, stepped dome,
+  // flared rim and a clapper below; currentColor (the header colors it with
+  // the muted token, the dot with the accent).
+  bell: [
+    [7, 1, 2, 2], // knob                    (x7..x8,   y1..y2)
+    [5, 3, 6, 2], // dome top                (x5..x10,  y3..y4)
+    [4, 5, 8, 2], // dome                    (x4..x11,  y5..y6)
+    [3, 7, 10, 2], // body                   (x3..x12,  y7..y8)
+    [2, 9, 12, 2], // flare                  (x2..x13,  y9..y10)
+    [2, 11, 12, 2], // rim                   (x2..x13,  y11..y12)
+    [7, 13, 2, 2] // clapper                 (x7..x8,   y13..y14)
   ]
 };

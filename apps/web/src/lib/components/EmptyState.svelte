@@ -13,6 +13,8 @@
 
   interface Props {
     message: string;
+    /** Optional second muted line (DESIGN §4.40.G — notif.empty.hint). */
+    hint?: string;
     icon?: IconName;
     ctaLabel?: string;
     /** In-app navigation target resolved as a literal route. */
@@ -20,12 +22,15 @@
     oncta?: () => void;
   }
 
-  let { message, icon = 'radar-dot', ctaLabel, href, oncta }: Props = $props();
+  let { message, hint, icon = 'radar-dot', ctaLabel, href, oncta }: Props = $props();
 </script>
 
 <div class="empty-state">
   <PixelIcon name={icon} size={16} />
   <p class="message">{message}</p>
+  {#if hint}
+    <p class="hint">{hint}</p>
+  {/if}
   {#if ctaLabel && href}
     <a class="cta" href={resolve(href)}>{ctaLabel}</a>
   {:else if ctaLabel && oncta}
@@ -48,6 +53,12 @@
     max-width: 32ch;
     font-size: 14px;
     letter-spacing: 0.02em;
+  }
+  .hint {
+    margin: calc(-1 * var(--space-2)) 0 0;
+    max-width: 32ch;
+    font-size: 14px;
+    color: var(--color-text-muted);
   }
   .cta {
     display: inline-flex;

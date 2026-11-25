@@ -7,6 +7,7 @@ import { clearIdentity, saveIdentity } from '../src/lib/stores/identity';
 import { clearMutualCode, saveMutualCode } from '../src/lib/stores/mutualCode';
 import { clearHostRoom, saveHostRoom } from '../src/lib/stores/hostSession';
 import { appendVaultEntry } from '../src/lib/stores/tokenVault';
+import { evaluateChatEvents, markNotificationsSeen } from '../src/lib/stores/notifications';
 
 function storageKeys(): string[] {
   const keys: string[] = [];
@@ -60,5 +61,23 @@ describe('credential storage-key inventory', () => {
     clearHostRoom();
     expect(storageKeys()).toEqual([]);
     expect(localStorage.getItem('bleak.hostToken')).toBeNull();
+  });
+
+  it('the notifications store writes only bleak.notificationsSeen + bleak.chatDone (TZ16-03, DESIGN §4.40.G)', () => {
+    // the seen marker (visiting /notifications)…
+    markNotificationsSeen('0xr', '0xu');
+    // …and the chatDone map (written by the evaluate helper on a poll tick)
+    evaluateChatEvents('0xr', '0xu', [
+      {
+        address: '0xc',
+        created_at: '2026-11-25T12:00:00Z',
+        done: false,
+        participants: [{ user: '0xu' }, { user: '0xa' }]
+      }
+    ]);
+    expect(storageKeys()).toEqual(['bleak.chatDone', 'bleak.notificationsSeen']);
+    // credentials live nowhere near the notification markers
+    expect(localStorage.getItem('bleak.tokenVault')).toBeNull();
+    expect(localStorage.getItem('bleak.identity')).toBeNull();
   });
 });

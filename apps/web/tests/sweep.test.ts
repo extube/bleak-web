@@ -57,6 +57,11 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       // rev. 4 §3.7.3 (TZ13-04): the invite route polls the room-token
       // listInvites every 15 s; each tick re-merges the rule-C ledger.
       'src/routes/host/[room_address]/invite/+page.svelte',
+      // §4.40.G (TZ16-03): the notifications feed page — one 4 s Poller
+      // over the already-polled snapshots (listRoomUsers +
+      // listHandshakesOfUser + listContactsSharedWith + listChatsOfUser);
+      // the event DETECTION rides those existing ticks (no new poller kind).
+      'src/routes/notifications/+page.svelte',
       'src/routes/people/+page.svelte',
       'src/routes/profile/+page.svelte',
       'src/routes/room/+page.svelte'
