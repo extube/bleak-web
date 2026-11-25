@@ -6,7 +6,7 @@
  * v2.2 Intl time/date formatters (Concept §8.1.8 — the kickoff speaker
  * wording is retired). */
 import { describe, expect, it } from 'vitest';
-import type { Chat, Message, User } from '@bleak/api-client';
+import type { Chat, Contact, Message, User } from '@bleak/api-client';
 import {
   backTarget,
   bubbleAriaLabel,
@@ -22,6 +22,17 @@ import {
   speakerName,
   stableChats
 } from '../src/lib/chats/view';
+import {
+  chatListState,
+  chatStateFromChat,
+  type ChatListState
+} from '../src/lib/chats/chatListState';
+import {
+  clearAllContactPairMarks,
+  clearChatPairMark,
+  getChatPairMark,
+  markChatPairShared
+} from '../src/lib/stores/contactPairMarks';
 import { deriveRelationship } from '../src/lib/room/relationships';
 
 const ME = '0xme';
@@ -256,5 +267,169 @@ describe('messageTime + chatDateLabel (Concept §8.1.8, DESIGN §4.9.8)', () => 
       month: 'long'
     }).format(new Date(at));
     expect(chatDateLabel(at, 'ru')).toBe(expected);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// §4.39.G (TZ15-04, Concept §55.7): the chat-list FOUR-STATE right icon —
+// the pure derivation. Priority: handshake > contact-received > finished >
+// in-progress. The incoming leg is the recipient-side shared-with-me list;
+// the outgoing leg the chat's validated pair mark (the TZ15-01 store).
+// ---------------------------------------------------------------------------
+
+const OTHER = '0xa';
+
+function doneChat(address: string, createdAt = '2026-01-01T00:00:00Z'): Chat {
+  return { ...chat(address, [ME, OTHER], createdAt), done: true };
+}
+
+function incoming(content: string, createdAt = '2026-01-02T00:00:00Z', from = OTHER): Contact {
+  return { content, created_at: createdAt, from, to: ME };
+}
+
+function markFor(counterpart = OTHER): {
+  counterpart: string;
+  content: string;
+  createdAt: string;
+} {
+  return { counterpart, content: 'tg: @me', createdAt: '2026-01-03T00:00:00Z' };
+}
+
+function kindOf(state: ChatListState): ChatListState['kind'] {
+  return state.kind;
+}
+
+describe('§4.39.G chatListState — the it.each state matrix {(done, incoming, outgoing) → icon 1–4}', () => {
+  it.each([
+    ['in-progress: !done, no incoming, no mark → state #1 (spinner)', false, false, false, 'loading'],
+    ['finished: done, no incoming, no mark → state #2 (disc)', true, false, false, 'finished'],
+    ['contact received: done + incoming, no mark → state #3', true, true, false, 'contact'],
+    ['mutual: incoming + the outgoing pair mark → state #4 (handshake)', true, true, true, 'mutual']
+  ])('%s', (_name, done, hasIncoming, hasMark, expected) => {
+    const source = done ? doneChat('0xchat1') : chat('0xchat1', [ME, OTHER], '2026-01-01T00:00:00Z');
+    const contacts = hasIncoming ? [incoming('+7 912 345-67-89')] : [];
+    const mark = hasMark ? markFor() : null;
+    const state = chatListState(source, OTHER, contacts, mark);
+    expect(kindOf(state)).toBe(expected);
+    // the §4.39.I label key rides the state (the card's accessible name)
+    expect(state.labelKey).toBe(`chat.list.state.${expected}`);
+  });
+});
+
+describe('§4.39.G chatListState — the priority chain (handshake > contact > finished > in-progress)', () => {
+  it('incoming + mark beats BOTH the contact glyph and the finished disc', () => {
+    const state = chatListState(doneChat('0xchat1'), OTHER, [incoming('@alice')], markFor());
+    expect(state.kind).toBe('mutual');
+  });
+
+  it('incoming (no mark) beats the finished disc', () => {
+    const state = chatListState(doneChat('0xchat1'), OTHER, [incoming('@alice')], null);
+    expect(state.kind).toBe('contact');
+  });
+
+  it('the chain holds even while the dialog is still active: incoming + mark → handshake above the spinner', () => {
+    // the kickoff reset keeps the pair mark (first write wins) — the
+    // handshake state is the chain's top priority, done-independent
+    const state = chatListState(
+      chat('0xchat1', [ME, OTHER], '2026-01-01T00:00:00Z'),
+      OTHER,
+      [incoming('@alice')],
+      markFor()
+    );
+    expect(state.kind).toBe('mutual');
+  });
+
+  it('state #3 needs Chat.done: an incoming record on an active dialog without a mark stays the spinner', () => {
+    const state = chatListState(
+      chat('0xchat1', [ME, OTHER], '2026-01-01T00:00:00Z'),
+      OTHER,
+      [incoming('@alice')],
+      null
+    );
+    expect(state.kind).toBe('loading');
+  });
+
+  it('a mark WITHOUT an incoming record is not mutual — one-sided share stays the finished disc', () => {
+    // the handshake glyph depicts a MUTUAL exchange (row 4: an incoming
+    // record AND the outgoing pair mark)
+    const state = chatListState(doneChat('0xchat1'), OTHER, [], markFor());
+    expect(state.kind).toBe('finished');
+  });
+
+  it('a record from a THIRD party never counts (from must be the counterpart)', () => {
+    const state = chatListState(doneChat('0xchat1'), OTHER, [incoming('@alice', '2026-01-02T00:00:00Z', '0xstranger')], null);
+    expect(state.kind).toBe('finished');
+  });
+
+  it('a mark recorded for a DIFFERENT counterpart never counts (the pair contract)', () => {
+    const state = chatListState(doneChat('0xchat1'), OTHER, [incoming('@alice')], markFor('0xother'));
+    expect(state.kind).toBe('contact');
+  });
+
+  it('a degenerate 0-participant chat (no counterpart) derives from done alone', () => {
+    expect(chatListState(doneChat('0xchat1'), null, [incoming('@alice')], markFor()).kind).toBe('finished');
+    expect(chatListState(chat('0xchat1', [ME], '2026-01-01T00:00:00Z'), null, [], null).kind).toBe('loading');
+  });
+
+  it('several incoming records classify by the NEWEST one', () => {
+    const older = incoming('@old', '2026-01-01T00:00:00Z');
+    const newer = incoming('+7 912 345-67-89', '2026-01-05T00:00:00Z');
+    const state = chatListState(doneChat('0xchat1'), OTHER, [older, newer], null);
+    expect(state).toMatchObject({ kind: 'contact', glyph: 'phone' });
+  });
+});
+
+describe('§4.39.G chatListState — phone/email/bubble classification (TZ15-03 contactParse reuse, §10.4.4)', () => {
+  it.each([
+    ['phone wins: +7 912 345-67-89 → phone', '+7 912 345-67-89', 'phone'],
+    ['email: agent@example.com → email', 'agent@example.com', 'email'],
+    ['prefixed nickname: tg: @alice → bubble (nickname-only)', 'tg: @alice', 'bubble'],
+    ['bare nickname: @alice → bubble', '@alice', 'bubble'],
+    ['phone beats email when both appear', 'call +7 912 345-67-89 or agent@example.com', 'phone'],
+    ['no match at all falls back to bubble', 'встретимся в лобби', 'bubble']
+  ])('%s', (_name, content, glyph) => {
+    const state = chatListState(doneChat('0xchat1'), OTHER, [incoming(content)], null);
+    expect(state.kind).toBe('contact');
+    expect(state.glyph).toBe(glyph);
+  });
+});
+
+describe('§4.39.G transitions — the poll-tick flip #2 → #3 and the local flip #3 → #4', () => {
+  it('receiving a contact via the contacts poll flips #2 → #3 within one tick (no chat change)', () => {
+    const source = doneChat('0xchat1');
+    // tick 1: no shared contacts → the finished disc
+    expect(chatListState(source, OTHER, [], null).kind).toBe('finished');
+    // tick 2: the contacts poll returned the counterpart's record — the
+    // SAME chat object, the derivation alone flips the icon
+    const next = chatListState(source, OTHER, [incoming('agent@example.com')], null);
+    expect(next.kind).toBe('contact');
+    expect(next.glyph).toBe('email');
+  });
+
+  it('sending a contact (the TZ15-01 pair mark) flips #3 → #4 locally — no server round-trip', () => {
+    clearAllContactPairMarks();
+    try {
+      const source = doneChat('0xchat1');
+      const shared = [incoming('@alice')];
+      // before the gesture: state #3
+      expect(chatListState(source, OTHER, shared, null).kind).toBe('contact');
+      // the slide completion writes the local pair mark (the TZ15-01 store
+      // write path — read-only consumption here)
+      markChatPairShared('0xchat1', OTHER, 'tg: @me');
+      const mark = getChatPairMark('0xchat1');
+      expect(mark?.counterpart).toBe(OTHER);
+      expect(chatListState(source, OTHER, shared, mark).kind).toBe('mutual');
+      clearChatPairMark('0xchat1');
+    } finally {
+      clearAllContactPairMarks();
+    }
+  });
+});
+
+describe('§4.39.G chatStateFromChat — the card fallback without a contacts context', () => {
+  it('done → finished; missing/false/undefined → loading', () => {
+    expect(chatStateFromChat(doneChat('0xchat1')).kind).toBe('finished');
+    expect(chatStateFromChat(chat('0xchat1', [ME, OTHER], '2026-01-01T00:00:00Z')).kind).toBe('loading');
+    expect(chatStateFromChat({ ...doneChat('0xchat1'), done: false }).kind).toBe('loading');
   });
 });

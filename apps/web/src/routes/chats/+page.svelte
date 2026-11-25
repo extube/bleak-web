@@ -20,8 +20,11 @@
    * footer.
    *
    * One Poller (route file only, §2.2): listChatsOfUser + cached
-   * listRoomUsers (name resolution AND the §4.40.E badge derivation) at
-   * 4 s, refresh() on mount and visibility regain, stop() on teardown.
+   * listRoomUsers (name resolution AND the §4.40.E badge derivation) + the
+   * recipient-only listContactsSharedWith (the §4.39.G state derivation's
+   * incoming leg — the SAME read the /contacts tab and the layout's mount
+   * read use; riding the EXISTING 4 s poller, no new poller kind, §2.2)
+   * at 4 s, refresh() on mount and visibility regain, stop() on teardown.
    * Visiting /chats writes the chatsSeen store — the TabBar badge dot
    * clears (§1.2, AC 6). Cards show the counterpart (participants minus
    * me; «+N» when ≠ 2) with the v2.4 §4.11.5–7 item content: NO theme
@@ -35,6 +38,15 @@
    * in-flight guard keeps the 4 s cadence from piling up requests,
    * failures keep the previous cached entry, and an empty transcript
    * (fresh/cleared chat) shows no preview.
+   *
+   * §4.39.G (TZ15-04): every card's FOUR-STATE right icon derives from
+   * Chat.done + the contacts stores — the incoming leg is the polled
+   * listContactsSharedWith snapshot, the outgoing leg the local
+   * `contactPairMarks` store (TZ15-01, hydrated on mount and consumed
+   * READ-ONLY; sending a contact from either slide flips #3 → #4 locally
+   * without any server round-trip). The derivation is the pure
+   * `chatListState` helper (lib/chats/chatListState.ts; the content
+   * classification reuses TZ15-03's contactParse detectors, §10.4.4).
    *
    * §4.15.7 time sort (owner change, Concept §20): the list is ordered by
    * `stableChats` — a single time-based sort, newest `created_at` first —
@@ -64,7 +76,7 @@
    * sort, never part of the `cards` derived array.
    */
   import { get } from 'svelte/store';
-  import { ApiError, NetworkError, type Chat, type User } from '@bleak/api-client';
+  import { ApiError, NetworkError, type Chat, type Contact, type User } from '@bleak/api-client';
   import { resolve } from '$app/paths';
   import { identity, initIdentity } from '#lib/stores/identity';
   import { requireIdentityOrRedirect } from '#lib/nav/guard';
@@ -73,7 +85,9 @@
   import { markChatsSeen } from '#lib/stores/chatsSeen';
   import { refreshLastMessages, lastMessages } from '#lib/stores/lastMessage';
   import { notificationsUnseen } from '#lib/stores/notifications';
+  import { contactPairMarks, hydrateContactPairMarks } from '#lib/stores/contactPairMarks';
   import { describeChat, mergeChats, stableChats } from '#lib/chats/view';
+  import { chatListState } from '#lib/chats/chatListState';
   import { locale, translate } from '#lib/i18n/locale';
   import ChatCard from '#lib/components/chats/ChatCard.svelte';
   import SearchingBadge from '#lib/components/chats/SearchingBadge.svelte';
@@ -89,6 +103,10 @@
   // --- polled live data (last-known snapshots survive failures) ----------
   let chats = $state<readonly Chat[]>([]);
   let users = $state<readonly User[]>([]);
+  // §4.39.G: the recipient-side shared-with-me snapshot — the incoming leg
+  // of the four-state derivation (the SAME read the /contacts tab and the
+  // layout's mount read use; rides the existing 4 s poller).
+  let contacts = $state<readonly Contact[]>([]);
   let loading = $state(true);
   let pollError = $state<null | { kind: 'network' | 'api'; message: string | null }>(null);
 
@@ -101,13 +119,15 @@
   async function pollTick(): Promise<void> {
     const id = get(identity);
     if (!id) throw new Error('identity missing');
-    const [nextChats, nextUsers] = await Promise.all([
+    const [nextChats, nextUsers, nextContacts] = await Promise.all([
       api.listChatsOfUser(id.userAddress),
-      api.listRoomUsers(id.roomAddress)
+      api.listRoomUsers(id.roomAddress),
+      api.listContactsSharedWith(id.userAddress)
     ]);
     // Poll diff: identical sequence keeps its reference (no re-render, §2.2).
     chats = mergeChats(chats, nextChats);
     users = nextUsers;
+    contacts = nextContacts;
     loading = false;
     pollError = null;
     // §4.11.6 last-message previews: refresh the visible list's cache every
@@ -131,6 +151,11 @@
     if (!requireIdentityOrRedirect()) return;
     // Visiting /chats clears the badge dot (§1.2, §3.4 AC 6).
     markChatsSeen();
+    // §4.39.G: hydrate the local outgoing pair marks (TZ15-01,
+    // localStorage-persisted) — the state #4 leg of the derivation. The
+    // store is consumed READ-ONLY here; its write paths belong to the
+    // contact-share slides.
+    hydrateContactPairMarks();
     poller.start();
     void poller.refresh();
     return () => poller.stop();
@@ -171,16 +196,28 @@
   // --- derived view --------------------------------------------------------
   const userByAddress = $derived(new Map(users.map((user) => [user.address, user])));
   const lastByAddress = $derived($lastMessages);
+  // §4.39.G: the reactive outgoing pair-mark map (TZ15-01, read-only) and
+  // the polled incoming snapshot feed the four-state derivation.
+  const marksByAddress = $derived($contactPairMarks);
+  const sharedByAddress = $derived(contacts);
   const cards = $derived(
     me
       ? // §4.15.7: a single time sort — newest created_at first (the
         // score-first ordering and its cache are retired).
         stableChats(chats).map((chat) => {
           const data = describeChat(chat, me.userAddress);
+          const mark = marksByAddress[chat.address] ?? null;
+          // The (chat address, counterpart) pair contract: the mark only
+          // counts when it was recorded for THIS chat's counterpart.
+          const outgoingMark =
+            mark !== null && data.counterpart !== null && mark.counterpart === data.counterpart
+              ? mark
+              : null;
           return {
             ...data,
             user: data.counterpart ? (userByAddress.get(data.counterpart) ?? null) : null,
-            lastMessage: lastByAddress.get(chat.address) ?? null
+            lastMessage: lastByAddress.get(chat.address) ?? null,
+            listState: chatListState(chat, data.counterpart, sharedByAddress, outgoingMark)
           };
         })
       : []
@@ -288,6 +325,7 @@
           counterpartAddress={card.counterpart}
           extra={card.extra}
           lastMessage={card.lastMessage}
+          listState={card.listState}
           divider={index > 0}
         />
       {/each}

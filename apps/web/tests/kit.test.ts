@@ -397,6 +397,33 @@ describe('ShareContactSlide v2 (DESIGN §4.15.A — glass pill, marquee candy tr
     expect(ICON_RECTS.at[0]).toEqual([5, 1, 6, 2]);
   });
 
+  it('§4.39.G (TZ15-04) the handshake glyph is registered with in-grid 16×16 rect data (2-cell strokes)', () => {
+    const rects = ICON_RECTS.handshake;
+    expect(rects.length).toBeGreaterThan(0);
+    for (const [x, y, w, h] of rects) {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(x + w).toBeLessThanOrEqual(16);
+      expect(y + h).toBeLessThanOrEqual(16);
+      // 2-cell-weight strokes: every rect is at least 2 cells thick
+      expect(Math.min(w, h)).toBeGreaterThanOrEqual(2);
+    }
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (const [x, y, w, h] of rects) {
+      xs.push(x, x + w);
+      ys.push(y, y + h);
+    }
+    // the (7.5, 7.5) centering on x: the set spans x1..x14 — the max
+    // exclusive coordinate is 15, the min is 1
+    expect(Math.min(...xs)).toBe(1);
+    expect(Math.max(...xs)).toBe(15);
+    // the verbatim §4.39.G-3 geometry: the left arm's upper run leads the
+    // rect table, the right grip step closes it
+    expect(ICON_RECTS.handshake[0]).toEqual([1, 4, 4, 2]);
+    expect(ICON_RECTS.handshake[8]).toEqual([8, 8, 2, 2]);
+  });
+
   it('§4.14.1 confetti: an already-shared mount never replays (keyed to gesture → shared)', () => {
     render(ShareContactSlide, { props: { ...base, shared: true } });
     expect(document.querySelector('.slide .confetti')).toBeNull();

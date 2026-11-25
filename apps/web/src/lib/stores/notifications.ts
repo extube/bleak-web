@@ -1,7 +1,7 @@
 /**
  * Notifications bookkeeping (DESIGN §4.40.G): the notifications feed is
  * CLIENT-DERIVED state — no backend endpoint exists. The same pattern as
- * lib/stores/contactsSeen.ts / chatsSeen.ts: a per-persona seen timestamp
+ * lib/stores/chatsSeen.ts: a per-persona seen timestamp
  * map under `bleak.notificationsSeen` (key `room|user`, the personaSeenKey
  * pattern; one persona's visit must not clear another persona's dot) plus
  * the `notificationsUnseen` writable the header dots subscribe to.
@@ -13,7 +13,7 @@
  *     INCOMING, not-yet-mutual entries only — outgoing handshakes create no
  *     items (§4.40.G);
  *   - contacts    ← the `listContactsSharedWith` tick (the layout's one
- *     mount-time read, exactly like evaluateContactsUnseen);
+ *     mount-time read);
  *   - chats       ← the `listChatsOfUser` tick: a chat newer than the last
  *     visit is a new-dialog event; a done flip (false → true vs the stored
  *     value) is a finished-dialog event stamped at DETECTION time. The
@@ -245,8 +245,7 @@ export function evaluateHandshakeEvents(
 
 /**
  * The `listContactsSharedWith` tick's evaluation — the layout's one
- * mount-time read feeds `notificationsUnseen` exactly as
- * evaluateContactsUnseen feeds the TabBar's contacts dot.
+ * mount-time read feeds `notificationsUnseen`'s contacts leg.
  */
 export function evaluateContactEvents(
   room: string,

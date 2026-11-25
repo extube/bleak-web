@@ -13,10 +13,11 @@
    * Rows: the sharer's name (resolved against the room roster; the raw
    * address is the fallback), the content, relative time.
    *
-   * Visiting /contacts writes the per-persona contactsSeen store
-   * (lib/stores/contactsSeen.ts) — the TabBar badge dot clears
-   * (§1.2 / §4.14.2); the layout's one mount-time read feeds the dot on
-   * the other tabs.
+   * §4.39.H (TZ15-04): the Contacts tab's unseen-contacts badge dot is
+   * REMOVED — visiting /contacts no longer writes the per-persona
+   * contactsSeen marker (the whole `contactsSeen` plumbing was
+   * badge-serving and left with the dot); the page itself never needed
+   * anything else from it.
    */
   import { get } from 'svelte/store';
   import { ApiError, NetworkError, type Contact, type User } from '@bleak/api-client';
@@ -24,7 +25,6 @@
   import { requireIdentityOrRedirect } from '#lib/nav/guard';
   import { api } from '#lib/api/client';
   import { Poller } from '#lib/polling/poller';
-  import { markContactsSeen } from '#lib/stores/contactsSeen';
   import { relativeTime } from '#lib/people/view';
   import { locale, translate } from '#lib/i18n/locale';
   import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
@@ -81,9 +81,6 @@
   // Identity guard (TZ-03) + poller lifecycle (route file only, §2.2).
   $effect(() => {
     if (!requireIdentityOrRedirect()) return;
-    // Visiting /contacts clears the badge dot (§1.2, §4.14.2) — per persona.
-    const id = get(identity);
-    if (id) markContactsSeen(id.roomAddress, id.userAddress);
     poller.start();
     void poller.refresh();
     return () => poller.stop();

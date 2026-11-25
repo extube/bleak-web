@@ -263,6 +263,14 @@ export const en = {
   'chat.scroll_bottom': 'Jump to latest',
   'chat.new_message': 'New message from {name}',
   'chat.host_view': 'Host view',
+  // §4.39.G/I (Concept §55.7, TZ15-04): the chat card's four-state right
+  // icon — the card's accessible name gains the state label (the icons
+  // are aria-hidden). Priority: handshake > contact > finished >
+  // in-progress.
+  'chat.list.state.loading': 'Dialog in progress',
+  'chat.list.state.finished': 'Dialog finished',
+  'chat.list.state.contact': 'Contact received',
+  'chat.list.state.mutual': 'Contacts exchanged',
 
   /* --- profile (DESIGN §3.6, §4.7) --- */
   // v3.23 (DESIGN §4.29.E): value edit — "My profile" is the /profile screen

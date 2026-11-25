@@ -261,6 +261,14 @@ export const ru: Record<MessageKey, string> = {
   'chat.scroll_bottom': 'К последним сообщениям',
   'chat.new_message': 'Новое сообщение от {name}',
   'chat.host_view': 'Наблюдение хоста',
+  // §4.39.G/I (Concept §55.7, TZ15-04): четырёхсостояния правой иконки
+  // карточки диалога — доступное имя карточки получает метку состояния
+  // (иконки aria-hidden). Приоритет: handshake > contact > finished >
+  // in-progress.
+  'chat.list.state.loading': 'Диалог идёт',
+  'chat.list.state.finished': 'Диалог завершён',
+  'chat.list.state.contact': 'Контакт получен',
+  'chat.list.state.mutual': 'Контактами обменялись',
 
   /* --- profile --- */
   // v3.23 (DESIGN §4.29.E): value edit — the screen title moves to the

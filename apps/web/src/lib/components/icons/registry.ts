@@ -71,7 +71,13 @@ export type IconName =
   // stepping to the lower right; currentColor. Same construction rules
   // (16×16 grid, 2px weight, currentColor). APPEND-ONLY registry —
   // never reorder/rename.
-  | 'at';
+  | 'at'
+  // §4.39.G (Concept §55.7, TZ15-04): the chat-list mutual-handshake
+  // glyph — two clasped hands abstracted to interlocking stepped shapes
+  // meeting at the center; currentColor. Same construction rules (16×16
+  // grid, 2px weight, currentColor). APPEND-ONLY registry — never
+  // reorder/rename.
+  | 'handshake';
 
 /** Tab glyphs (§1.2) reference the same set. §4.40.E (TZ16-04): the people
  * tab entry is REMOVED from the tab map with its route; the `face`
@@ -417,5 +423,18 @@ export const ICON_RECTS: Record<IconName, readonly Rect[]> = {
     [5, 7, 2, 3], // bowl left               (x5..x6,   y7..y9)
     [9, 7, 2, 3], // bowl right              (x9..x10,  y7..y9)
     [6, 10, 4, 2] // bowl bottom bar         (x6..x9,   y10..y11)
+  ],
+  // CHAT LIST (DESIGN §4.39.G): handshake — two clasped hands abstracted
+  // to interlocking stepped shapes meeting at the center; currentColor.
+  handshake: [
+    [1, 4, 4, 2], // left arm, upper run   (x1..x4,   y4..y5)
+    [1, 6, 2, 4], // left arm, lower drop  (x1..x2,   y6..y9)
+    [4, 6, 2, 2], // left hand knuckle     (x4..x5,   y6..y7)
+    [6, 6, 4, 2], // clasp, center bar     (x6..x9,   y6..y7)
+    [10, 6, 2, 2], // right hand knuckle    (x10..x11, y6..y7)
+    [11, 4, 4, 2], // right arm, upper run  (x11..x14, y4..y5)
+    [13, 6, 2, 4], // right arm, lower drop (x13..x14, y6..y9)
+    [6, 8, 2, 2], // left grip step        (x6..x7,   y8..y9)
+    [8, 8, 2, 2] // right grip step       (x8..x9,   y8..y9)
   ]
 };

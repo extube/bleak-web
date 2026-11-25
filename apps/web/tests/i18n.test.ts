@@ -672,6 +672,32 @@ describe('§4.39.I dialog-revamp keys — TZ15-03 block (Concept §55.5, contact
   });
 });
 
+describe('§4.39.I dialog-revamp keys — TZ15-04 block (Concept §55.7, chat-list 4-state labels)', () => {
+  it('the TZ15-04 keys exist in BOTH dictionaries (RU/EN parity)', () => {
+    // this task's §4.39.I block: the four list-state labels the card's
+    // accessible name carries (the icons are aria-hidden) — priority
+    // handshake > contact > finished > in-progress (§4.39.G).
+    for (const key of [
+      'chat.list.state.loading',
+      'chat.list.state.finished',
+      'chat.list.state.contact',
+      'chat.list.state.mutual'
+    ] as const) {
+      expect(en[key]?.trim().length).toBeGreaterThan(0);
+      expect(ru[key]?.trim().length).toBeGreaterThan(0);
+    }
+    // verbatim spot-checks (DESIGN §4.39.I table)
+    expect(ru['chat.list.state.loading']).toBe('Диалог идёт');
+    expect(en['chat.list.state.loading']).toBe('Dialog in progress');
+    expect(ru['chat.list.state.finished']).toBe('Диалог завершён');
+    expect(en['chat.list.state.finished']).toBe('Dialog finished');
+    expect(ru['chat.list.state.contact']).toBe('Контакт получен');
+    expect(en['chat.list.state.contact']).toBe('Contact received');
+    expect(ru['chat.list.state.mutual']).toBe('Контактами обменялись');
+    expect(en['chat.list.state.mutual']).toBe('Contacts exchanged');
+  });
+});
+
 describe('§4.40.B/C/D invite keys — TZ16-02 block (QR page + intro rework)', () => {
   it('the TZ16-02 keys exist in BOTH dictionaries (RU/EN parity)', () => {
     for (const key of [

@@ -16,7 +16,6 @@
   import { page } from '$app/state';
   import { initLocale, locale, translate } from '#lib/i18n/locale';
   import { initIdentity, identity } from '#lib/stores/identity';
-  import { evaluateContactsUnseen } from '#lib/stores/contactsSeen';
   import { evaluateContactEvents } from '#lib/stores/notifications';
   import { evaluateToastEvents } from '#lib/stores/toastPrefs';
   import { api } from '#lib/api/client';
@@ -28,18 +27,18 @@
   onMount(() => {
     initLocale();
     initIdentity();
-    // §4.14.2: ONE mount-time contacts read feeds the TabBar badge dot
-    // (best-effort — a failure just leaves the dot off; /contacts marks
-    // seen on visit). No dedicated badge polling: the other pages have no
-    // contacts list of their own to piggyback the evaluation on (§2.2).
-    // §4.40.G (TZ16-03): the same read feeds the notifications store's
-    // contacts leg — the unseen dot rides the EXISTING mount read.
+    // §4.40.G (TZ16-03): ONE mount-time contacts read feeds the
+    // notifications store's contacts leg (and the TZ16-05 toast spawner
+    // below). The §4.14.2 TabBar badge dot this read used to feed is
+    // REMOVED (§4.39.H, TZ15-04 — the Contacts tab carries no badge), but
+    // the read itself stays: the notifications leg and the toasts consume
+    // it. No dedicated polling: the other pages have no contacts list of
+    // their own to piggyback the evaluation on (§2.2).
     const id = get(identity);
     if (id) {
       void api
         .listContactsSharedWith(id.userAddress)
         .then((contacts) => {
-          evaluateContactsUnseen(id.roomAddress, id.userAddress, contacts);
           evaluateContactEvents(id.roomAddress, id.userAddress, contacts);
           // §4.40.H (TZ16-05): the SAME read feeds the toast spawner —
           // contacts shared while the app was away pop on mount. The prefs
@@ -52,7 +51,7 @@
           });
         })
         .catch(() => {
-          /* badge is best-effort */
+          /* the notifications leg is best-effort */
         });
     }
   });

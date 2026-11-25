@@ -1,25 +1,25 @@
-/** /contacts page tests (DESIGN §4.14.2, Concept §14.1.2): the PRIMARY
- * "shared with you" surface — recipient-only listContactsSharedWith rows
- * (sharer name resolved from the room roster, raw address as the fallback;
- * content + relative time; the endpoint's newest-first order preserved),
- * the empty state, the per-persona contactsSeen write-through on visit
- * (the TabBar dot clears), the identity guard, the error banner with the
- * dimmed last-known list, poller teardown, and the contactsSeen store
- * unit behavior (chatsSeen pattern). */
+/** /contacts page tests (DESIGN §4.14.2 as amended by §4.39.H, Concept
+ * §14.1.2): the PRIMARY "shared with you" surface — recipient-only
+ * listContactsSharedWith rows (sharer name resolved from the room roster,
+ * raw address as the fallback; content + relative time; the endpoint's
+ * newest-first order preserved), the empty state, the identity guard, the
+ * error banner with the dimmed last-known list, poller teardown.
+ * §4.39.H (TZ15-04): the unseen-contacts badge plumbing is REMOVED —
+ * visiting /contacts no longer writes any contactsSeen marker. */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { existsSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { get } from 'svelte/store';
 import { ApiError, NetworkError, type Contact, type User } from '@bleak/api-client';
-import {
-  contactsUnseen,
-  evaluateContactsUnseen,
-  getContactsSeen,
-  hasNewerContact,
-  markContactsSeen
-} from '../src/lib/stores/contactsSeen';
 import { identity } from '../src/lib/stores/identity';
 import { ru } from '../src/lib/i18n/ru';
+
+// Source-level assertions (same pattern as chats-page): jsdom resolves no
+// component CSS and vite resolves no missing modules — read the file tree.
+const WEB_ROOT = process.cwd().endsWith(sep + 'apps' + sep + 'web')
+  ? process.cwd()
+  : join(process.cwd(), 'apps', 'web');
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/paths', () => ({
@@ -79,7 +79,6 @@ beforeEach(() => {
     JSON.stringify({ roomAddress: ROOM, userAddress: ME, token: 'p-tok' })
   );
   identity.set({ roomAddress: ROOM, userAddress: ME, token: 'p-tok' });
-  contactsUnseen.set(false);
   fixture.contacts = [];
   fixture.users = [];
   mockedApi.listContactsSharedWith.mockImplementation(async () => structuredClone(fixture.contacts));
@@ -90,7 +89,6 @@ afterEach(() => {
   cleanup();
   identity.set(null);
   localStorage.clear();
-  contactsUnseen.set(false);
 });
 
 async function renderPage(): Promise<void> {
@@ -205,20 +203,17 @@ describe('/contacts — states (§4.14.2)', () => {
   });
 });
 
-describe('/contacts — unseen marker on visit (§4.14.2, §1.2 dot)', () => {
-  it('visiting /contacts writes the per-persona contactsSeen and clears the dot', async () => {
-    contactsUnseen.set(true);
+describe('/contacts — the retired unseen badge (§4.39.H, TZ15-04)', () => {
+  it('visiting /contacts writes NO contactsSeen marker anymore (the badge plumbing is gone)', async () => {
     await renderPage();
-    expect(localStorage.getItem('bleak.contactsSeen')).not.toBeNull();
-    expect(getContactsSeen(ROOM, ME)).toBeGreaterThan(0);
-    expect(get(contactsUnseen)).toBe(false);
+    // the per-persona `bleak.contactsSeen` key left with the §4.14.2 dot —
+    // nothing on the page writes it (grep-audited removal)
+    expect(localStorage.getItem('bleak.contactsSeen')).toBeNull();
   });
 
-  it('the marker is per persona: another persona on the same device keeps its own timestamp', async () => {
-    await renderPage();
-    const firstSeen = getContactsSeen(ROOM, ME);
-    expect(getContactsSeen('0xother-room', '0xother-user')).toBe(0);
-    expect(firstSeen).toBeGreaterThan(0);
+  it('the contactsSeen store module is gone (exclusively badge-serving — deleted with the dot)', () => {
+    // source-level negative assertion (vite resolves no missing modules)
+    expect(existsSync(join(WEB_ROOT, 'src/lib/stores/contactsSeen.ts'))).toBe(false);
   });
 });
 
@@ -248,41 +243,5 @@ describe('/contacts — guard (TZ-03)', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-});
-
-describe('contactsSeen store (chatsSeen pattern, per persona)', () => {
-  it('treats empty storage as never-seen', () => {
-    expect(getContactsSeen(ROOM, ME)).toBe(0);
-  });
-
-  it('newer-than-seen ⇒ dot; markContactsSeen clears it', () => {
-    const rows = [{ created_at: '2026-11-19T12:00:00Z' }];
-    expect(get(contactsUnseen)).toBe(false);
-    // no seen marker → anything exists ⇒ unseen
-    localStorage.setItem('bleak.contactsSeen', JSON.stringify({ [`${ROOM}|${ME}`]: 0 }));
-    expect(hasNewerContact(rows, 0)).toBe(true);
-    expect(evaluateContactsUnseen(ROOM, ME, rows)).toBe(true);
-    expect(get(contactsUnseen)).toBe(true);
-
-    markContactsSeen(ROOM, ME, Date.parse('2026-11-19T13:00:00Z'));
-    expect(get(contactsUnseen)).toBe(false);
-    expect(hasNewerContact(rows, getContactsSeen(ROOM, ME))).toBe(false);
-  });
-
-  it('corrupt storage values are ignored (fall back to never-seen)', () => {
-    localStorage.setItem('bleak.contactsSeen', 'not-json');
-    expect(getContactsSeen(ROOM, ME)).toBe(0);
-  });
-
-  it('invalid timestamps never count as newer', () => {
-    markContactsSeen(ROOM, ME, Date.parse('2026-11-19T12:00:00Z'));
-    expect(hasNewerContact([{ created_at: 'garbage' }], getContactsSeen(ROOM, ME))).toBe(false);
-    expect(evaluateContactsUnseen(ROOM, ME, [{ created_at: 'garbage' }])).toBe(false);
-  });
-
-  it('handles empty contact lists', () => {
-    expect(evaluateContactsUnseen(ROOM, ME, [])).toBe(false);
-    expect(get(contactsUnseen)).toBe(false);
   });
 });
