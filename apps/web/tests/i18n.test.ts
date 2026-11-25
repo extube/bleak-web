@@ -661,6 +661,37 @@ describe('§4.40.B/C/D invite keys — TZ16-02 block (QR page + intro rework)', 
   });
 });
 
+describe('§4.40.H toast + settings.notif keys — TZ16-05 block (toast stack + Block 3)', () => {
+  it('the TZ16-05 keys exist in BOTH dictionaries (RU/EN parity)', () => {
+    for (const key of [
+      'toast.close',
+      'settings.notif.all',
+      'settings.notif.handshake',
+      'settings.notif.contact',
+      'settings.notif.dialog',
+      'settings.notif.finished'
+    ] as const) {
+      expect(en[key]?.trim().length).toBeGreaterThan(0);
+      expect(ru[key]?.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('the keys carry the verbatim §4.40.H copy (RU/EN)', () => {
+    expect(ru['toast.close']).toBe('Закрыть уведомление');
+    expect(en['toast.close']).toBe('Close notification');
+    expect(ru['settings.notif.all']).toBe('Все всплывающие уведомления');
+    expect(en['settings.notif.all']).toBe('All pop-up notifications');
+    expect(ru['settings.notif.handshake']).toBe('Рукопожатия');
+    expect(en['settings.notif.handshake']).toBe('Handshakes');
+    expect(ru['settings.notif.contact']).toBe('Контакты');
+    expect(en['settings.notif.contact']).toBe('Contacts');
+    expect(ru['settings.notif.dialog']).toBe('Новые диалоги');
+    expect(en['settings.notif.dialog']).toBe('New dialogs');
+    expect(ru['settings.notif.finished']).toBe('Завершённые диалоги');
+    expect(en['settings.notif.finished']).toBe('Finished dialogs');
+  });
+});
+
 describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
   it('the interests badge copy is RU/EN paired (DESIGN §4.13.1; §23.2 5.6 — the settings picker copy is gone, interests are creation-only)', () => {
     for (const key of [

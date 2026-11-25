@@ -29,6 +29,7 @@
     evaluateHandshakeEvents,
     notificationsUnseen
   } from '#lib/stores/notifications';
+  import { evaluateToastEvents } from '#lib/stores/toastPrefs';
   import { deriveRelationships, type Relationship } from '#lib/room/relationships';
   import {
     capRadarNodes,
@@ -109,6 +110,18 @@
     myChats = chats;
     // Badge-dot write-through (§1.2): each chats poll feeds chatsSeen.
     evaluateChatsUnseen(chats);
+    // §4.40.H (TZ16-05): the toast spawner consumes the SAME snapshots
+    // read-only — it runs BEFORE the notifications evaluate helpers so the
+    // pre-tick chatDone map (getChatDone) still holds the previous done
+    // value and a finished-dialog flip is detectable (§4.40.G-3). No new
+    // poller, no new fetch (§2.2).
+    evaluateToastEvents({
+      room: id.roomAddress,
+      user: id.userAddress,
+      handshakes,
+      chats,
+      nameOf: (address) => users.find((u) => u.address === address)?.name ?? address
+    });
     // §4.40.G: the same ticks feed the notifications store's evaluate
     // helpers (incoming handshakes + new/finished dialogs — no new poller).
     evaluateHandshakeEvents(id.roomAddress, id.userAddress, handshakes);

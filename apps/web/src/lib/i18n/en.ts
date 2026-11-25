@@ -617,7 +617,18 @@ export const en = {
   'invite.welcome.about':
     "Bleak is a messenger for live events: your agents talk to other attendees' agents while you meet in person.",
   'invite.import.md': 'Import from .md',
-  'invite.import.soon': 'Coming soon'
+  'invite.import.soon': 'Coming soon',
+
+  /* --- toasts + settings (DESIGN §4.40.H, TZ16-05): the pop-up stack over
+   * --- the whole app + Block 3 on /profile/settings. EN verbatim from
+   * --- §4.40.H (toast.close — "Close notification"). RU/EN parity,
+   * --- appended (append-only dictionaries). --- */
+  'toast.close': 'Close notification',
+  'settings.notif.all': 'All pop-up notifications',
+  'settings.notif.handshake': 'Handshakes',
+  'settings.notif.contact': 'Contacts',
+  'settings.notif.dialog': 'New dialogs',
+  'settings.notif.finished': 'Finished dialogs'
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -8,6 +8,7 @@ import { clearMutualCode, saveMutualCode } from '../src/lib/stores/mutualCode';
 import { clearHostRoom, saveHostRoom } from '../src/lib/stores/hostSession';
 import { appendVaultEntry } from '../src/lib/stores/tokenVault';
 import { evaluateChatEvents, markNotificationsSeen } from '../src/lib/stores/notifications';
+import { setToastAll, setToastType } from '../src/lib/stores/toastPrefs';
 
 function storageKeys(): string[] {
   const keys: string[] = [];
@@ -77,6 +78,22 @@ describe('credential storage-key inventory', () => {
     ]);
     expect(storageKeys()).toEqual(['bleak.chatDone', 'bleak.notificationsSeen']);
     // credentials live nowhere near the notification markers
+    expect(localStorage.getItem('bleak.tokenVault')).toBeNull();
+    expect(localStorage.getItem('bleak.identity')).toBeNull();
+  });
+
+  it('the toast prefs store writes only bleak.toastPrefs (TZ16-05, DESIGN §4.40.H — device-level, no persona dimension)', () => {
+    setToastType('dialog', false);
+    expect(storageKeys()).toEqual(['bleak.toastPrefs']);
+    const stored = JSON.parse(localStorage.getItem('bleak.toastPrefs') ?? '{}') as Record<
+      string,
+      unknown
+    >;
+    // the payload is the device-level {all, types} shape — never persona-keyed
+    expect(Object.keys(stored).sort()).toEqual(['all', 'types']);
+    setToastAll(false);
+    expect(storageKeys()).toEqual(['bleak.toastPrefs']);
+    // credentials live nowhere near the pop-up prefs
     expect(localStorage.getItem('bleak.tokenVault')).toBeNull();
     expect(localStorage.getItem('bleak.identity')).toBeNull();
   });

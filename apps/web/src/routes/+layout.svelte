@@ -18,8 +18,10 @@
   import { initIdentity, identity } from '#lib/stores/identity';
   import { evaluateContactsUnseen } from '#lib/stores/contactsSeen';
   import { evaluateContactEvents } from '#lib/stores/notifications';
+  import { evaluateToastEvents } from '#lib/stores/toastPrefs';
   import { api } from '#lib/api/client';
   import TabBar from '#lib/components/TabBar.svelte';
+  import ToastStack from '#lib/components/toast/ToastStack.svelte';
 
   let { children } = $props();
 
@@ -39,6 +41,15 @@
         .then((contacts) => {
           evaluateContactsUnseen(id.roomAddress, id.userAddress, contacts);
           evaluateContactEvents(id.roomAddress, id.userAddress, contacts);
+          // §4.40.H (TZ16-05): the SAME read feeds the toast spawner —
+          // contacts shared while the app was away pop on mount. The prefs
+          // gate inside spawnToast decides per type (H6/H7); no new fetch
+          // rides here (§2.2).
+          evaluateToastEvents({
+            room: id.roomAddress,
+            user: id.userAddress,
+            contacts
+          });
         })
         .catch(() => {
           /* badge is best-effort */
@@ -70,10 +81,34 @@
   {/if}
 </div>
 
+<!-- §4.40.H (TZ16-05): the root toast overlay — ONE fixed container at the
+     top of the viewport (below the safe-area, full-width, content padding),
+     rendering ToastStack. The layer's z-index is 60 — a NEW literal above
+     the current top of the ladder (scanner 50, confirm dialogs 40, sheets
+     30/31, TabBar 10) so future layers slot under it (§4.40.H ruling). -->
+<div class="toast-layer">
+  <ToastStack />
+</div>
+
 <style>
   .app-shell {
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
+  }
+  .toast-layer {
+    position: fixed;
+    top: env(safe-area-inset-top, 0px);
+    left: 0;
+    right: 0;
+    /* §4.40.H: NEW-literal z-index 60 — above the scanner (50), the confirm
+       dialogs (40), the sheets (30/31) and the TabBar (10). */
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-2) var(--space-4) 0;
+    /* The container never blocks the app — the scrim and the cards
+       re-enable pointer events inside ToastStack. */
+    pointer-events: none;
   }
 </style>

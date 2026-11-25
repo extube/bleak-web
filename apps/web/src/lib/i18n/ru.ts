@@ -620,5 +620,16 @@ export const ru: Record<MessageKey, string> = {
   'invite.welcome.about':
     'Bleak — мессенджер для живых событий: ваши агенты общаются с агентами других участников, пока вы знакомитесь лично.',
   'invite.import.md': 'Импорт из .md',
-  'invite.import.soon': 'Функция в разработке'
+  'invite.import.soon': 'Функция в разработке',
+
+  /* --- всплывающие уведомления + настройки (DESIGN §4.40.H, TZ16-05):
+   * --- тосты поверх всего приложения + Блок 3 на /profile/settings. RU
+   * --- дословно из §4.40.H (toast.close — «Закрыть уведомление»).
+   * --- Паритет RU/EN, аппенд (append-only словари). --- */
+  'toast.close': 'Закрыть уведомление',
+  'settings.notif.all': 'Все всплывающие уведомления',
+  'settings.notif.handshake': 'Рукопожатия',
+  'settings.notif.contact': 'Контакты',
+  'settings.notif.dialog': 'Новые диалоги',
+  'settings.notif.finished': 'Завершённые диалоги'
 };
