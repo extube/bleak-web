@@ -17,7 +17,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
-import { ApiError, NetworkError, type Chat, type HardMatchResult, type Message, type Summary, type User } from '@bleak/api-client';
+import { ApiError, NetworkError, type Chat, type Contact, type HardMatchResult, type Message, type Summary, type User } from '@bleak/api-client';
 const { mockPage } = vi.hoisted(() => ({
   mockPage: {
     params: {} as Record<string, string | undefined>,
@@ -44,7 +44,10 @@ vi.mock('#lib/api/client', () => ({
     listRoomUsers: vi.fn(),
     shareContact: vi.fn(),
     hardMatch: vi.fn(),
-    getRoom: vi.fn()
+    getRoom: vi.fn(),
+    // §4.39.E-5 (TZ15-03): the incoming contact bubble source — the
+    // EXISTING recipient-only read (GET /api/contact/{me}); no new endpoint.
+    listContactsSharedWith: vi.fn()
   },
   apiRaw: apiRawMock,
   HOST_NOTICE_KEY: 'bleak.hostNotice'
@@ -77,11 +80,20 @@ const PAGE_SOURCE = readFileSync(
   join(WEB_ROOT, 'src/routes/chats/[address]/+page.svelte'),
   'utf8'
 );
+// §4.39.E/F (TZ15-03): source-level CSS contracts of the touched bubbles
+// (happy-dom resolves no component CSS).
+const MESSAGE_BUBBLE_SOURCE = readFileSync(
+  join(WEB_ROOT, 'src/lib/components/chats/MessageBubble.svelte'),
+  'utf8'
+);
 
 const fixture = {
   chat: null as Chat | null,
   users: [] as User[],
-  messages: [] as Message[]
+  messages: [] as Message[],
+  /** §4.39.E-5 (TZ15-03): the contacts shared WITH me (the recipient-only
+   * listContactsSharedWith snapshot; newest first per the client contract). */
+  contacts: [] as Contact[]
 };
 
 function secondsAgo(seconds: number): string {
@@ -131,6 +143,16 @@ function message(txId: string, from: string, content: string, seconds: number): 
   };
 }
 
+/** A contact-share record (§4.39.E): a Contact fixture at a given age. */
+function contact(from: string, to: string, content: string, seconds: number): Contact {
+  return {
+    from,
+    to,
+    content,
+    created_at: secondsAgo(seconds)
+  };
+}
+
 /** A hard-match Summary fixture (§4.13.5): 5 checkpoints, given score. */
 function summaryFixture(score: number): Summary {
   return {
@@ -166,9 +188,14 @@ beforeEach(() => {
   fixture.chat = baseChat();
   fixture.users = [person(ME, 'Я'), person('0xa', 'Алиса')];
   fixture.messages = [];
+  fixture.contacts = [];
   mockedApi.getChat.mockImplementation(async () => structuredClone(fixture.chat ?? baseChat()));
   mockedApi.listRoomUsers.mockImplementation(async () => structuredClone(fixture.users));
   mockedApi.listChatMessages.mockImplementation(async () => structuredClone(fixture.messages));
+  // §4.39.E-5 (TZ15-03): the incoming contacts snapshot — empty by default.
+  mockedApi.listContactsSharedWith.mockImplementation(async () =>
+    structuredClone(fixture.contacts)
+  );
   mockedApiRaw.getChat.mockImplementation(async () => structuredClone(fixture.chat ?? baseChat()));
   mockedApiRaw.listChatMessages.mockImplementation(async () => structuredClone(fixture.messages));
   mockedApi.hardMatch.mockResolvedValue({ summary: summaryFixture(66), created: true });
@@ -957,6 +984,157 @@ describe('NO-COMPOSER (owner ruling 4, permanent — §3.5 AC 13)', () => {
     // no card in this fixture → the footer slide's disabled no-card hint
     expect(labels).toContain(ru['chat.contact_share.no_card']);
     expect(mockedApi).not.toHaveProperty('sendMessage');
+  });
+});
+
+describe('§4.39.E/F contact bubbles + contact parsing (TZ15-03, Concept §55.5/55.6)', () => {
+  it('§4.39.E: completing the FOOTER slide renders the outgoing contact bubble immediately on the right — the motif, the kind glyph, the «Контакт» chip', async () => {
+    localStorage.setItem('bleak.contactCard', JSON.stringify({ '0xroom|0xme': 'telegram: @me' }));
+    mockedApi.shareContact.mockResolvedValue({
+      content: 'telegram: @me',
+      created_at: new Date().toISOString(),
+      from: ME,
+      to: '0xa'
+    });
+    withMessages(message('tx1', '0xa', 'Привет, я твой новый контакт.', 120));
+    await renderPage();
+    expect(document.querySelector('.bubble.contact')).toBeNull();
+
+    await (
+      document.querySelector('footer .share .slide .thumb') as HTMLButtonElement
+    ).click();
+    await waitFor(() => expect(document.querySelector('.bubble.contact')).toBeTruthy());
+    const row = document.querySelector('.bubble.contact')?.closest('li') as HTMLElement;
+    // aligned as mine (right)
+    expect(row.classList.contains('mine')).toBe(true);
+    expect(row.textContent).toContain(ru['chat.contact.bubble.label']);
+    expect(row.textContent).toContain('telegram: @me');
+    expect(row.querySelector('svg')).toBeTruthy();
+    // no new endpoint: the only call is the existing share POST
+    expect(mockedApi.shareContact).toHaveBeenCalledTimes(1);
+  });
+
+  it('§4.39.E: a listContactsSharedWith record from the counterpart renders a theirs-side bubble within one poll tick', async () => {
+    withMessages(message('tx1', '0xa', 'Привет!', 120));
+    await renderPage();
+    expect(document.querySelector('.bubble.contact')).toBeNull();
+
+    fixture.contacts = [contact('0xa', ME, 'мой телеграм: tg: @alisa', 30)];
+    await waitFor(
+      () => expect(document.querySelectorAll('.bubble.contact')).toHaveLength(1),
+      { timeout: 4000 }
+    );
+    const row = document.querySelector('.bubble.contact')?.closest('li') as HTMLElement;
+    // aligned as theirs (left), sharer caption, accessible name
+    expect(row.classList.contains('mine')).toBe(false);
+    expect(row.textContent).toContain(ru['chat.contact.bubble.label']);
+    expect(row.getAttribute('aria-label')).toContain('Алиса');
+  });
+
+  it('§4.39.E: contact bubbles merge with the messages by timestamp (an incoming record between two messages)', async () => {
+    withMessages(message('tx1', '0xa', 'первое', 120), message('tx2', '0xa', 'второе', 30));
+    fixture.contacts = [contact('0xa', ME, 'строка контакта', 60)];
+    await renderPage();
+    // the incoming read rides the poll tick — within one tick the bubble
+    // lands in its timestamp position among the messages
+    await waitFor(() => expect(document.querySelectorAll('ol.transcript > li')).toHaveLength(3), {
+      timeout: 4000
+    });
+    const rows = document.querySelectorAll('ol.transcript > li');
+    expect(rows[0]?.textContent).toContain('первое');
+    expect(rows[1]?.querySelector('.bubble.contact')).toBeTruthy();
+    expect(rows[2]?.textContent).toContain('второе');
+  });
+
+  it('§4.39.E: a reload keeps the outgoing bubble (the persisted pair mark) with no share call', async () => {
+    localStorage.setItem(
+      'bleak.contactPairMarks',
+      JSON.stringify({
+        '0xchat1': {
+          counterpart: '0xa',
+          content: 'telegram: @me',
+          createdAt: '2026-11-19T10:00:00.000Z'
+        }
+      })
+    );
+    withMessages(message('tx1', '0xa', 'Привет.', 120));
+    await renderPage();
+    const row = document.querySelector('.bubble.contact')?.closest('li') as HTMLElement;
+    expect(row).toBeTruthy();
+    expect(row.classList.contains('mine')).toBe(true);
+    expect(row.textContent).toContain('telegram: @me');
+    expect(mockedApi.shareContact).not.toHaveBeenCalled();
+  });
+
+  it('§4.39.F: phones/emails/@nicks are underlined in ordinary messages with the side icon on the outer side (theirs left, mine right)', async () => {
+    withMessages(
+      message('tx1', '0xa', 'звони +7 (999) 123-45-67', 120),
+      message('tx2', ME, 'лови tg: @ivan', 60)
+    );
+    await renderPage();
+    const rows = document.querySelectorAll('ol.transcript > li');
+    const theirsRow = rows[0] as HTMLElement;
+    expect(theirsRow.classList.contains('mine')).toBe(false);
+    const theirsMatch = theirsRow.querySelector('a.match') as HTMLAnchorElement;
+    expect(theirsMatch.getAttribute('href')).toBe('tel:+79991234567');
+    const theirsBubble = theirsRow.querySelector('.bubble') as HTMLElement;
+    const theirsIcon = theirsRow.querySelector('a.action') as HTMLElement;
+    // theirs → the icon LEFT of the bubble (the bubble follows it)
+    expect(
+      theirsIcon.compareDocumentPosition(theirsBubble) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    const mineRow = rows[1] as HTMLElement;
+    expect(mineRow.classList.contains('mine')).toBe(true);
+    const mineBubble = mineRow.querySelector('.bubble') as HTMLElement;
+    const mineIcon = mineRow.querySelector('a.action') as HTMLElement;
+    // mine → the icon RIGHT of the bubble (the bubble precedes it)
+    expect(
+      mineIcon.compareDocumentPosition(mineBubble) & Node.DOCUMENT_POSITION_PRECEDING
+    ).toBeTruthy();
+    const mineMatch = mineRow.querySelector('a.match') as HTMLAnchorElement;
+    expect(mineMatch.getAttribute('href')).toBe('https://t.me/ivan');
+    // web matches open in a new context with rel="noopener noreferrer"
+    expect(mineMatch.getAttribute('target')).toBe('_blank');
+    expect(mineMatch.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(theirsMatch.getAttribute('target')).toBeNull();
+    expect(theirsMatch.getAttribute('rel')).toBeNull();
+    // the exact underline contract (source-level CSS)
+    const underline = MESSAGE_BUBBLE_SOURCE.match(/\.match\s*\{[\s\S]*?\}/)?.[0] ?? '';
+    expect(underline).toContain('text-decoration: underline');
+    expect(underline).toContain('text-decoration-thickness: 2px');
+    expect(underline).toContain('text-underline-offset: 3px');
+    expect(underline).toContain('text-decoration-color: var(--color-accent)');
+  });
+
+  it('§4.39.F: malformed candidates render plain with no console error and no broken bubble', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    withMessages(message('tx1', '0xa', 'странная строка @ и ###', 60));
+    await renderPage();
+    expect(document.querySelectorAll('a.match')).toHaveLength(0);
+    expect(document.querySelectorAll('a.action')).toHaveLength(0);
+    expect(screen.getByText('странная строка @ и ###')).toBeTruthy();
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it('§4.39.J: with contact bubbles + parsed matches rendered the transcript still contains no composer/input (§1c-4)', async () => {
+    localStorage.setItem(
+      'bleak.contactPairMarks',
+      JSON.stringify({
+        '0xchat1': {
+          counterpart: '0xa',
+          content: 'мой +7 (999) 123-45-67',
+          createdAt: '2026-11-19T10:00:00.000Z'
+        }
+      })
+    );
+    withMessages(message('tx1', '0xa', 'звони +7 (999) 123-45-67', 60));
+    await renderPage();
+    expect(document.querySelectorAll('.bubble.contact')).toHaveLength(1);
+    expect(document.querySelectorAll('a.match').length).toBeGreaterThan(0);
+    const root = document.querySelector('.page');
+    expect(root?.querySelector('input, textarea, [contenteditable="true"]')).toBeNull();
+    expect(root?.querySelector('form')).toBeNull();
   });
 });
 

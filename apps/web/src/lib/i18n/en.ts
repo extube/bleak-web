@@ -213,6 +213,12 @@ export const en = {
   // marker — the tail of each contact line in the transcript. TZ15-03
   // reuses the key as-is (check-then-add, §10.4.2).
   'chat.contact.exported': 'contact shared',
+  // §4.39.E/I (Concept §55.5, TZ15-03): the contact bubble in the
+  // transcript — the header chip label + the accessible row name. The
+  // exported key above already ships (TZ15-02) and is reused as-is
+  // (check-then-add).
+  'chat.contact.bubble.label': 'Contact',
+  'chat.contact.bubble.aria': '{name} shared a contact: {text}',
   // §4.13.5 summary sheet (Concept §13.1.5): the finished-chat sheet heading,
   // its checklist heading and the donut's accessible name. The checkpoint
   // LABELS are server-provided English — displayed verbatim, never i18n'd.

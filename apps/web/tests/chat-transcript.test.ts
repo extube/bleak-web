@@ -15,6 +15,7 @@ import { cleanup, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import ChatTranscript, { type ChatLine } from '../src/lib/components/chats/ChatTranscript.svelte';
 import { codeHue } from '../src/lib/avatar/traits';
+import { ru } from '../src/lib/i18n/ru';
 
 const MASCOT = 'bleak-mascot';
 
@@ -86,6 +87,29 @@ describe('ChatTranscript — the ChatLine rendering contract', () => {
     expect(label?.textContent).toBe('8 сентября');
     // The label precedes the transcript list in the column flow.
     expect(dated.firstElementChild).toBe(label);
+  });
+
+  it('§4.39.E (TZ15-03): a contact line renders the special ContactBubble — direction-aligned, chip label, sharer caption; message lines unaffected', () => {
+    const lines: ChatLine[] = [
+      {
+        who: 'agent',
+        text: '+7 (999) 123-45-67',
+        contact: { content: '+7 (999) 123-45-67', speaker: 'Алиса', time: '14:05' }
+      },
+      { who: 'me', text: 'Привет!' }
+    ];
+    const container = mount(lines);
+    const rows = container.querySelectorAll('ol.transcript > li');
+    expect(rows).toHaveLength(2);
+    const contactRow = rows[0] as HTMLElement;
+    expect(contactRow.classList.contains('mine')).toBe(false);
+    expect(contactRow.querySelector('.bubble.contact')).toBeTruthy();
+    expect(contactRow.textContent).toContain(ru['chat.contact.bubble.label']);
+    expect(contactRow.querySelector('.meta .speaker')?.textContent).toBe('Алиса');
+    expect(contactRow.getAttribute('aria-label')).toContain('Алиса');
+    const mineRow = rows[1] as HTMLElement;
+    expect(mineRow.querySelector('.bubble.contact')).toBeNull();
+    expect(mineRow.querySelector('.bubble')).toBeTruthy();
   });
 });
 

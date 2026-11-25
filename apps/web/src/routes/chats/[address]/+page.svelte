@@ -30,7 +30,13 @@
    * pair state (stores/contactPairMarks.ts) together with the sheet's
    * slide; §4.39.B (Concept §55.2): the Summarization control moves out
    * of the footer into the summary badge — page chrome pinned below the
-   * header; the tz5-06 auto-open trigger stays as landed.
+   * header; the tz5-06 auto-open trigger stays as landed. §4.39.E/F
+   * (Concept §55.5/55.6, TZ15-03): contact shares render as special
+   * direction-aligned bubbles (outgoing from the §4.39.A pair mark, the
+   * incoming ones from the existing listContactsSharedWith read ridden
+   * by the poll) merged into the transcript by timestamp, and every
+   * bubble AND agent message gains contact parsing + the side action
+   * icon — no composer of any kind is added (§1c ruling 4 stands).
    */
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
@@ -58,7 +64,13 @@
   // ChatTranscript (the same machinery the creation chat drives). The
   // page keeps its own .scroll/.column chrome (page-owned geometry, the
   // §4.14.4 sheet width contract) and the states around the transcript.
-  import ChatTranscript, { type ChatLine } from '#lib/components/chats/ChatTranscript.svelte';
+  // §4.39.E (TZ15-03): the shared ChatLine model also carries the
+  // contact-share bubble lines, and the module exports THE timestamp
+  // merge (messages + contact records ordered by created_at).
+  import ChatTranscript, {
+    mergeTranscript,
+    type ChatLine
+  } from '#lib/components/chats/ChatTranscript.svelte';
   import { locale, translate } from '#lib/i18n/locale';
   import { counterpartAddress } from '#lib/room/relationships';
   import {
@@ -103,6 +115,15 @@
   /** §4.39.D: the header's `Room:` line — the room's display name
    * (address fallback when the read fails; best-effort, never blocks). */
   let roomName = $state<string | null>(null);
+  /**
+   * §4.39.E-5 (TZ15-03): the INCOMING contact shares for this chat, from
+   * the existing `listContactsSharedWith` read (GET /api/contact/{me},
+   * recipient persona Bearer) ridden by the 2 s poll — a record with
+   * from = the counterpart and to = me renders as a theirs-side bubble
+   * at its created_at within one poll tick. Best-effort: a failure keeps
+   * the last-known list and never blocks the transcript.
+   */
+  let incomingContacts = $state<readonly Contact[]>([]);
 
   // --- transcript scroll container (§3.5) -----------------------------------
   // The element is BOUND by the page (the .scroll chrome stays page-owned)
@@ -270,6 +291,7 @@
     chat = null;
     messages = [];
     users = [];
+    incomingContacts = [];
     loading = true;
     notFound = false;
     banner = null;
@@ -320,6 +342,34 @@
       const last = incoming[incoming.length - 1];
       if (last) announcedName = speakerName(last.from, users);
     }
+    // §4.39.E-5 (TZ15-03): the incoming contact shares ride the SAME
+    // poll tick (no new endpoint, no new poller — §2.2 etiquette).
+    void pollIncomingContacts();
+  }
+
+  /**
+   * §4.39.E-5 (TZ15-03): the incoming bubble source — the EXISTING
+   * `listContactsSharedWith` read (GET /api/contact/{me}, recipient
+   * Bearer; the same method the /contacts tab and the layout's mount
+   * read use). Only THIS chat's records (from = the counterpart, to =
+   * me) join the transcript, oldest-first. Best-effort: the transcript
+   * never blocks on the read — a failure keeps the last-known list, a
+   * host-observation context skips it (the room token cannot read the
+   * recipient-only endpoint; the §2.8 persona gate must not trip).
+   */
+  async function pollIncomingContacts(): Promise<void> {
+    const id = me;
+    const other = counterpartAddr;
+    if (!id || !other || hostView || notFound) return;
+    try {
+      const shared = await api.listContactsSharedWith(id.userAddress);
+      incomingContacts = shared
+        .filter((record) => record.from === other && record.to === id.userAddress)
+        .slice()
+        .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    } catch {
+      /* best-effort — keep the last-known incoming list */
+    }
   }
 
   const poller = new Poller({
@@ -363,7 +413,48 @@
 
   // --- derived presentation ---------------------------------------------------
   const nameOf = $derived((addr: string): string => speakerName(addr, users));
-  const warmingUp = $derived(!loading && !notFound && messages.length === 0);
+
+  /** The chat's pair mark — the ONE shared state behind BOTH slides
+   *  (declared before the §4.39.E contact records that consume it). */
+  const pairMark = $derived($contactPairMarks[address] ?? null);
+  const cardShared = $derived(
+    pairMark !== null &&
+      counterpartAddr !== null &&
+      pairMark.counterpart === counterpartAddr
+  );
+
+  /**
+   * §4.39.E (TZ15-03): the chat's CONTACT-SHARE records — the outgoing
+   * pair mark (a Contact-shaped record, the gesture time = created_at)
+   * + the incoming `listContactsSharedWith` records for this pair. The
+   * transcript merge and the §4.39.D export consume the SAME array
+   * (§10.4.5 — no API change to the export module).
+   */
+  const contactRecords = $derived.by((): Contact[] => {
+    const id = me;
+    if (id === null) return [];
+    const outgoing: Contact | null =
+      pairMark !== null && pairMark.counterpart === counterpartAddr
+        ? {
+            content: pairMark.content,
+            created_at: pairMark.createdAt,
+            from: id.userAddress,
+            to: pairMark.counterpart
+          }
+        : null;
+    return outgoing !== null ? [...incomingContacts, outgoing] : [...incomingContacts];
+  });
+
+  /**
+   * §4.39.E-5 (TZ15-03): THE transcript timestamp merge — agent messages
+   * + contact-share records ordered by created_at in one frontend pass
+   * (the shared ChatTranscript helper); ties keep the insertion order.
+   */
+  const transcriptItems = $derived(mergeTranscript(messages, contactRecords));
+
+  // §4.39.E (TZ15-03): a contact bubble IS a transcript line — the
+  // warming state holds only while the merged transcript is empty.
+  const warmingUp = $derived(!loading && !notFound && transcriptItems.length === 0);
 
   /** hh:mm message time (Concept §8.1.8) — absolute, active locale. */
   function timeOf(iso: string): string {
@@ -372,27 +463,43 @@
 
   /** Locale day+month date label above the first message (Concept §8.1.8). */
   const dateLabel = $derived(
-    messages[0] ? chatDateLabel(messages[0].created_at, $locale) : null
+    transcriptItems[0] ? chatDateLabel(transcriptItems[0].created_at, $locale) : null
   );
 
   /**
    * The transcript lines, mapped onto the shared ChatLine model (§4.18):
-   * mine → right-aligned muted; theirs → the speaker's Deepa hue with
-   * the speaker + hh:mm meta row and the «speaker: text» accessible
-   * name — exactly the rendering the page owned before the extraction.
+   * messages → mine right-aligned muted / theirs the speaker's Deepa hue
+   * with the meta row; §4.39.E (TZ15-03) contact records → the special
+   * contact bubble lines (direction-aligned like regular messages, the
+   * caption speaker = the sharer's name).
    */
   const chatLines = $derived.by(
     (): ChatLine[] =>
-      messages.map((message) => {
-        const speaker = nameOf(message.from);
+      transcriptItems.map((item) => {
+        if (!('tx_id' in item)) {
+          // A contact-share record → the §4.39.E special bubble.
+          const speaker = nameOf(item.from);
+          return {
+            key: `contact:${item.from}:${item.created_at}`,
+            who:
+              me !== null && item.from === me.userAddress ? ('me' as const) : ('agent' as const),
+            text: item.content,
+            contact: {
+              content: item.content,
+              speaker,
+              time: timeOf(item.created_at)
+            }
+          };
+        }
+        const speaker = nameOf(item.from);
         return {
-          key: message.tx_id,
+          key: item.tx_id,
           who:
-            me !== null && isMyMessage(message, me.userAddress) ? ('me' as const) : ('agent' as const),
-          text: message.content,
-          hueSeed: message.from,
-          meta: { speaker, time: timeOf(message.created_at) },
-          label: bubbleAriaLabel(speaker, message.content)
+            me !== null && isMyMessage(item, me.userAddress) ? ('me' as const) : ('agent' as const),
+          text: item.content,
+          hueSeed: item.from,
+          meta: { speaker, time: timeOf(item.created_at) },
+          label: bubbleAriaLabel(speaker, item.content)
         };
       })
   );
@@ -431,34 +538,17 @@
   const done = $derived(chat !== null && isChatDone(chat));
   const hasCard = $derived(card.trim() !== '');
 
-  /** The chat's pair mark — the ONE shared state behind BOTH slides. */
-  const pairMark = $derived($contactPairMarks[address] ?? null);
-  const cardShared = $derived(
-    pairMark !== null &&
-      counterpartAddr !== null &&
-      pairMark.counterpart === counterpartAddr
-  );
+  // The pair mark (pairMark + cardShared) is declared with the derived
+  // presentation above — the §4.39.E contact records consume it there.
 
   // --- §4.39.D (TZ15-02): the sheet's Import export payload ----------------
   //
   // The transcript snapshot this page owns, passed to the sheet as
   // `exportData`: room name (address fallback), my identity, the chat's
-  // date, the merged message list, and the chat's CONTACT SHARES — today
-  // the outgoing pair mark as a Contact-shaped record (the gesture time is
-  // its created_at); TZ15-03's incoming poll joins the same array.
-  const sharedContacts = $derived.by((): Contact[] => {
-    const id = me;
-    if (id === null || pairMark === null || pairMark.counterpart !== counterpartAddr) return [];
-    return [
-      {
-        content: pairMark.content,
-        created_at: pairMark.createdAt,
-        from: id.userAddress,
-        to: pairMark.counterpart
-      }
-    ];
-  });
-
+  // date, the merged message list, and the chat's CONTACT SHARES — the
+  // §4.39.E `contactRecords` array (the outgoing pair mark AS a
+  // Contact-shaped record + TZ15-03's incoming poll records; §10.4.5:
+  // the same array the transcript merge consumes, no module API change).
   const exportData = $derived.by((): SummarySheetExportData | null => {
     const id = me;
     const currentChat = chat;
@@ -469,7 +559,7 @@
       myName: speakerName(id.userAddress, users) || id.userAddress,
       chatCreatedAt: currentChat.created_at,
       messages,
-      contacts: sharedContacts
+      contacts: contactRecords
     };
   });
 

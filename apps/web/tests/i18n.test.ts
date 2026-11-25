@@ -651,6 +651,27 @@ describe('§4.39.I dialog-revamp keys — TZ15-02 block (Concept §55.3/55.4, sh
   });
 });
 
+describe('§4.39.I dialog-revamp keys — TZ15-03 block (Concept §55.5, contact bubble)', () => {
+  it('the TZ15-03 keys exist in BOTH dictionaries (RU/EN parity)', () => {
+    // this task's §4.39.I block: the contact bubble's chip label + the
+    // accessible row name; the `chat.contact.exported` marker shipped
+    // with TZ15-02 and is REUSED as-is (check-then-add, §10.4.2).
+    for (const key of [
+      'chat.contact.bubble.label',
+      'chat.contact.bubble.aria',
+      'chat.contact.exported'
+    ] as const) {
+      expect(en[key]?.trim().length).toBeGreaterThan(0);
+      expect(ru[key]?.trim().length).toBeGreaterThan(0);
+    }
+    // verbatim spot-checks (DESIGN §4.39.I table)
+    expect(ru['chat.contact.bubble.label']).toBe('Контакт');
+    expect(en['chat.contact.bubble.label']).toBe('Contact');
+    expect(ru['chat.contact.bubble.aria']).toBe('{name} поделился контактом: {text}');
+    expect(en['chat.contact.bubble.aria']).toBe('{name} shared a contact: {text}');
+  });
+});
+
 describe('§4.40.B/C/D invite keys — TZ16-02 block (QR page + intro rework)', () => {
   it('the TZ16-02 keys exist in BOTH dictionaries (RU/EN parity)', () => {
     for (const key of [

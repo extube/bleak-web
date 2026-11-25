@@ -28,6 +28,56 @@
     mascot?: boolean;
     /** Keyed each identity (tx_id in the main room). */
     key?: string | number;
+    /**
+     * §4.39.E (TZ15-03): a CONTACT-SHARE line — when set the row renders
+     * the special ContactBubble (candy-stripe motif + chip label +
+     * parsed content) instead of a MessageBubble; `who` keeps driving
+     * the direction alignment (mine right / theirs left). The caption
+     * carries the sharer's name + hh:mm time; the accessible name is
+     * built inside ContactBubble (`chat.contact.bubble.aria`).
+     */
+    contact?: ContactBubbleLine;
+  }
+
+  /** §4.39.E (TZ15-03): the contact-bubble line payload. */
+  export interface ContactBubbleLine {
+    /** The card content (the bubble text). */
+    content: string;
+    /** The caption speaker — the sharer's display name. */
+    speaker: string;
+    /** The caption time (absolute hh:mm, Concept §8.1.8). */
+    time: string;
+  }
+
+  /** ISO timestamp → epoch ms; unparseable → 0 (the merge stays total). */
+  export function timestampOf(iso: string): number {
+    const at = Date.parse(iso);
+    return Number.isFinite(at) ? at : 0;
+  }
+
+  /**
+   * §4.39.E-5 (TZ15-03): THE transcript timestamp merge — messages +
+   * contact records ordered by `created_at` in ONE frontend pass (the
+   * §10.4.5 contract, mirrored here for the rendering path; the export's
+   * own merge lives in lib/export/dialogMarkdown.ts). Ties keep the
+   * insertion order (messages first, then contacts). Pure — no DOM.
+   */
+  export function mergeTranscript<
+    A extends { created_at: string },
+    B extends { created_at: string }
+  >(messages: readonly A[], contacts: readonly B[]): Array<A | B> {
+    const entries: { at: number; order: number; item: A | B }[] = [];
+    messages.forEach((item, order) =>
+      entries.push({ at: timestampOf(item.created_at), order, item })
+    );
+    contacts.forEach((item, order) =>
+      entries.push({
+        at: timestampOf(item.created_at),
+        order: messages.length + order,
+        item
+      })
+    );
+    return entries.sort((a, b) => a.at - b.at || a.order - b.order).map((entry) => entry.item);
   }
 </script>
 
@@ -68,6 +118,7 @@
    *   stick-tracking contract is untouched.
    */
   import MessageBubble from './MessageBubble.svelte';
+  import ContactBubble from './ContactBubble.svelte';
   import PixelIcon from '#lib/components/icons/PixelIcon.svelte';
   import { isNearBottom } from '#lib/chats/view';
   import { locale, translate } from '#lib/i18n/locale';
@@ -232,14 +283,24 @@
 {/if}
 <ol class="transcript">
   {#each lines as line, i (line.key ?? i)}
-    <MessageBubble
-      text={line.text}
-      mine={line.who === 'me'}
-      hueSeed={line.hueSeed}
-      meta={line.meta ?? null}
-      mascot={line.mascot === true}
-      label={line.label}
-    />
+    {#if line.contact}
+      <!-- §4.39.E (TZ15-03): the contact-as-message special bubble. -->
+      <ContactBubble
+        content={line.contact.content}
+        mine={line.who === 'me'}
+        speaker={line.contact.speaker}
+        time={line.contact.time}
+      />
+    {:else}
+      <MessageBubble
+        text={line.text}
+        mine={line.who === 'me'}
+        hueSeed={line.hueSeed}
+        meta={line.meta ?? null}
+        mascot={line.mascot === true}
+        label={line.label}
+      />
+    {/if}
   {/each}
 </ol>
 {#if showChip}

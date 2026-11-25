@@ -60,7 +60,18 @@ export type IconName =
   // the mirrored down-arrow dropping into the same tray; currentColor.
   // Same construction rules (16×16 grid, 2px weight, currentColor).
   // APPEND-ONLY registry — never reorder/rename.
-  | 'import';
+  | 'import'
+  // §4.39.F (Concept §55.6, TZ15-03): the contact-parsing email glyph —
+  // an envelope with a chevron flap; currentColor. Same construction
+  // rules (16×16 grid, 2px weight, currentColor). APPEND-ONLY registry —
+  // never reorder/rename.
+  | 'email'
+  // §4.39.F (Concept §55.6, TZ15-03): the contact-parsing at-sign — the
+  // nickname glyph; a pixel 'a' in a chamfered ring with the @ tail
+  // stepping to the lower right; currentColor. Same construction rules
+  // (16×16 grid, 2px weight, currentColor). APPEND-ONLY registry —
+  // never reorder/rename.
+  | 'at';
 
 /** Tab glyphs (§1.2) reference the same set. §4.40.E (TZ16-04): the people
  * tab entry is REMOVED from the tab map with its route; the `face`
@@ -380,5 +391,31 @@ export const ICON_RECTS: Record<IconName, readonly Rect[]> = {
     [1, 11, 2, 4], // tray left wall          (x1..x2,   y11..y14)
     [13, 11, 2, 4], // tray right wall         (x13..x14, y11..y14)
     [3, 13, 10, 2] // tray bottom wall        (x3..x12,  y13..y14)
+  ],
+  // CONTACT PARSING (DESIGN §4.39.F): email — an envelope with a chevron
+  // flap; currentColor.
+  email: [
+    [1, 3, 14, 2], // envelope top wall    (x1..x14,  y3..y4)
+    [1, 11, 14, 2], // envelope bottom wall (x1..x14,  y11..y12)
+    [1, 5, 2, 6], // left wall            (x1..x2,   y5..y10)
+    [13, 5, 2, 6], // right wall           (x13..x14, y5..y10)
+    [2, 5, 5, 2], // flap, left stroke    (x2..x6,   y5..y6)
+    [9, 5, 5, 2], // flap, right stroke   (x9..x13,  y5..y6)
+    [5, 7, 6, 2] // flap vertex          (x5..x10,  y7..y8)
+  ],
+  // CONTACT PARSING (DESIGN §4.39.F): at-sign — the nickname glyph; a
+  // pixel 'a' in a chamfered ring with the @ tail stepping to the lower
+  // right; currentColor.
+  at: [
+    [5, 1, 6, 2], // ring top wall           (x5..x10,  y1..y2)
+    [3, 3, 2, 10], // ring left wall          (x3..x4,   y3..y12)
+    [11, 3, 2, 6], // ring right wall, upper  (x11..x12, y3..y8)
+    [13, 9, 2, 2], // tail step right         (x13..x14, y9..y10)
+    [9, 11, 4, 2], // tail bottom             (x9..x12,  y11..y12)
+    [5, 13, 6, 2], // ring bottom wall        (x5..x10,  y13..y14)
+    [6, 5, 4, 2], // bowl top                (x6..x9,   y5..y6)
+    [5, 7, 2, 3], // bowl left               (x5..x6,   y7..y9)
+    [9, 7, 2, 3], // bowl right              (x9..x10,  y7..y9)
+    [6, 10, 4, 2] // bowl bottom bar         (x6..x9,   y10..y11)
   ]
 };

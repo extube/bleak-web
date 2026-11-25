@@ -363,6 +363,40 @@ describe('ShareContactSlide v2 (DESIGN §4.15.A — glass pill, marquee candy tr
     expect(ICON_RECTS.import[1]).toEqual([4, 6, 3, 2]);
   });
 
+  it('§4.39.F (TZ15-03) the email + at glyphs are registered with in-grid 16×16 rect data (2-cell strokes)', () => {
+    for (const glyph of ['email', 'at'] as const) {
+      const rects = ICON_RECTS[glyph];
+      expect(rects.length).toBeGreaterThan(0);
+      for (const [x, y, w, h] of rects) {
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(x + w).toBeLessThanOrEqual(16);
+        expect(y + h).toBeLessThanOrEqual(16);
+        // 2-cell-weight strokes: every rect is at least 2 cells thick
+        expect(Math.min(w, h)).toBeGreaterThanOrEqual(2);
+      }
+      const xs: number[] = [];
+      const ys: number[] = [];
+      for (const [x, y, w, h] of rects) {
+        xs.push(x, x + w);
+        ys.push(y, y + h);
+      }
+      // the (7.5, 7.5) centering: the max exclusive coordinate is 15 on
+      // both axes for `at` (y1..y14), and on x for `email` (x1..x14)
+      expect(Math.max(...xs)).toBe(15);
+      if (glyph === 'at') {
+        expect(Math.min(...ys)).toBe(1);
+        expect(Math.max(...ys)).toBe(15);
+      } else {
+        expect(Math.min(...xs)).toBe(1);
+      }
+    }
+    // the verbatim §4.39.F-5 geometry: the envelope's top wall and the
+    // ring's top wall lead their rect tables
+    expect(ICON_RECTS.email[0]).toEqual([1, 3, 14, 2]);
+    expect(ICON_RECTS.at[0]).toEqual([5, 1, 6, 2]);
+  });
+
   it('§4.14.1 confetti: an already-shared mount never replays (keyed to gesture → shared)', () => {
     render(ShareContactSlide, { props: { ...base, shared: true } });
     expect(document.querySelector('.slide .confetti')).toBeNull();
