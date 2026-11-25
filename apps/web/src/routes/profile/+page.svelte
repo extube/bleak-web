@@ -242,7 +242,7 @@
 
   function exitNotFound(): void {
     clearIdentity();
-    void goto(resolve('/income'));
+    void goto(resolve('/invite'));
   }
 
   // --- derived labels ----------------------------------------------------------

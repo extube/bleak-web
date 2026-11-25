@@ -11,6 +11,22 @@ approved 2026-11-14) → **this document**.
 > build loop (Concept §54 / DESIGN rev. 4) — the newest part at the end of the
 > file is the active loop.
 
+> **Dated pointer notes (2026-11-25, tz15 pass):** **Part IV (§10, appended
+> 2026-11-25)** = the dialog revamp build loop (Concept §55 / DESIGN §4.39,
+> owner-approved as-is) — the active loop; Part III remains a delivered/active
+> record for its own round. Merge mode for tz15 is **AUTONOMOUS** (§55.9):
+> the process merges immediately on `ready-for-merge`, gated only by the
+> single pre-merge CI round; the owner TZ gate is waived (Concept §55.9,
+> ruling 2026-11-25).
+
+> **Dated pointer note (2026-11-25, tz16 pass):** **Part V (§11, appended
+> 2026-11-25)** = the routes/pages refactor build loop (owner batch, end-of-
+> Concept ruling "Owner ruling — routes/pages refactor batch" / DESIGN §4.40,
+> fully autonomous — no design/TZ gates, features land on green pre-merge CI).
+> It runs **in parallel** with Part IV's tz15 round (process `38385556`);
+> §4.40 supersedes where it conflicts, and the two rounds' shared files are
+> **append-only** across both (§11.4).
+
 **What TZ is:** the ordered, worker-sized implementation plan for v1. DESIGN §3
 owns the *what* (per-page specs + 100 acceptance criteria); ARCHITECTURE owns
 the *how* (stack, boundaries, polling, tokens); TZ owns the *in what order, by
@@ -2175,3 +2191,1253 @@ pointer note in Part II); supersedes TZ-09's `/host` console (Part I,
 delivered).*
 
 
+---
+
+# Part IV — dialog revamp build loop (TZ pass 4, architect `ef3d91bb`, 2026-11-25)
+
+> **Status note:** Parts I–III are closed records of their rounds. This part
+> extends the document with the build loop for the owner-approved **dialog
+> revamp batch** (Concept **§55**, 2026-11-25; DESIGN **§4.39**, owner-approved
+> as-is 2026-11-25). **Do not regress what v1/v2/tz13 delivered:** every task
+> touches only what DESIGN §4.39 assigns to it; unmentioned behavior keeps its
+> standing criteria. The delivered §4.15 sheet + slide, §3.4/§3.5 chats +
+> transcript and §4.13 list are the **rewritten surfaces** this round amends —
+> supersessions are ledgered in §4.39.A-7/§4.39.G-1/§4.39.H.
+>
+> **Owner rulings encoded here (chat, 2026-11-25 — binding):**
+> (1) **Signal deep link = `https://signal.me/#p/<nick>`** (flag §4.39.K-1
+> resolved); (2) **Import is inert ONLY while the sheet's loading view is on
+> screen** — otherwise export always succeeds, the summary section carries the
+> `(summary unavailable)` placeholder (§4.39.K-2 resolved); (3) **web search
+> for bare @nicks = DuckDuckGo** (`https://duckduckgo.com/?q=<encoded nick>`,
+> §4.39.K-3 resolved); (4) **export document structural labels follow the
+> current UI locale** (content stays verbatim, §4.39.K-4 resolved);
+> (5) **footer order = the share slide in the former Summarization slot, the
+> kickoff button below it** (§4.39.K-5 resolved, row swap closed). **DESIGN
+> §4.39 is approved as-is; all five §4.39.K defaults STAND. The owner TZ gate
+> is WAIVED** — the process relays the TZ summary to concept for the record
+> and proceeds directly into the build loop.
+
+**Charter:** Concept §55 (owner batch: dialog revamp; merge mode AUTONOMOUS
+per §55.9) → `docs/ARCHITECTURE.md` (standing) → `docs/DESIGN.md` **§4.39**
+(30 acceptance criteria) → **Part IV**. Format follows Part III: each task =
+**one worker instance = one branch `feat/<hash>-<slug>` = one task card**
+(`open-feature.sh <slug>`, `tz-section` = the `tz15-NN` reference below);
+acceptance criteria are listed **verbatim** from DESIGN §4.39.J — the
+coverage map stays 1:1 with §4.39.J's numbering.
+
+**Hard worker rules (binding, all four tasks):** **NO message composer
+anywhere** — parsing/links add no input affordance (Concept §1c ruling 4,
+re-checked per task and in the DoD grep); **never touch `/mount/bleak-node`**
+(read-only); **no new dependencies** (the `.md` export is Blob +
+`URL.createObjectURL`; share is `navigator.share`/`navigator.clipboard`;
+parsing is frontend-only regex); **no new endpoints** — `POST /api/contact`
+(`shareContact`; body `{content, from, to}`; 201/409; content ≤ 255 symbols;
+persona-Bearer) and `GET /api/contact/{address}` (`listContactsSharedWith`;
+recipient persona-Bearer; `Contact` = `{content, from, created_at, to}`),
+plus the existing `getChat` / `listChatMessages` polls, are the entire API
+surface. **i18n rule:** RU primary / EN second — every new §4.39.I string
+ships in **both** `ru.ts` and `en.ts` in the same commit; the parity suite
+enumerates them.
+
+## 10. Dialog revamp work breakdown (build order)
+
+### 10.1 Task table
+
+| # | Task (`tz-section`) | Slug (branch suffix) | Size | Depends on | DESIGN § | Inherited ACs |
+| --- | --- | --- | --- | --- | --- | --- |
+| TZ15-01 | footer share slide (replaces the Summarization button) + summary badge pinned below the header | `tz15-footer-badge` | M | — | 4.39.A + 4.39.B (+4.39.I keys) | §4.39.J footer 1–5 + badge 1–4 (9) |
+| TZ15-02 | sheet top bar Share/Import/Close + `.md` export | `tz15-sheet-topbar` | M | — | 4.39.C + 4.39.D (+4.39.I keys) | §4.39.J top bar 1–4 + import 1–3 (7) |
+| TZ15-03 | contact-as-message bubbles + transcript-wide parsing + side action icons | `tz15-contact-bubbles` | L | TZ15-01 | 4.39.E + 4.39.F (+4.39.I keys) | §4.39.J bubbles 1–3 + parsing 1–5 (8) |
+| TZ15-04 | chat-list 4-state right icons + tab-bar contacts badge removal | `tz15-list-icons-tab` | M | TZ15-01 | 4.39.G + 4.39.H (+4.39.I keys) | §4.39.J list icons 1–4 + tab bar 1 (5) |
+
+**Coverage:** all 30 DESIGN §4.39.J criteria map to exactly one implementation
+task (§10.3); the copy criterion (§4.39.I row) is jointly owned — each task
+ships its own keys, the parity suite enumerates all §4.39.I keys. Split =
+Concept §55.9's suggested (a)–(d), adopted verbatim.
+
+**Token-budget note (per §8.8):** worker sessions are lean — spawn prompts
+reference §4.39 subsections by number instead of restating them; test growth
+is `it.each`-parametrized (§8.8 rule 6); the full `make test` runs once per
+completed part, lint after green, build at handover; the process runs the
+single pre-merge CI round per feature (§55.9 AUTONOMOUS).
+
+### 10.2 Per-task TZ sections
+
+### TZ15-01 — footer slide + summary badge relocation (`tz15-footer-badge`)
+
+**Scope** (DESIGN §4.39.A + §4.39.B):
+
+1. **Footer slide (§4.39.A):** remove the dialog footer's full-width
+   Summarization button (§4.15.B.2) and mount a **second
+   `ShareContactSlide` instance** in that exact slot — below the transcript
+   scroll, above the kickoff button (owner ruling 5: slide first, kickoff
+   below). Sheet variant (`variant="sheet"`, locked palette), all §4.15.A
+   construction reused verbatim (state machine, `thumb = trackHeight − 8px`,
+   85% snap + 240ms spring-back, candy-cane marquee, shimmer hint, pointer
+   capture, click/Enter/Space completion); geometry per §4.15.1.1 (64px
+   high, 88–92% of the content column, pill-capped striped fill; footer slot
+   48px → 64px). States mirror the sheet's slide from ONE pair state: armed
+   / disabled (`chat.contact_share.no_card` — **reuse if an equivalent key
+   already ships**, else add §4.39.I verbatim) / pending / shared (existing
+   `shared_done`/`shared` labels). `oncomplete` →
+   `shareContact({ to: counterpart.address, from: identity.userAddress,
+   content: localContactCard })`; **201 AND 409 land shared** (409 = the
+   "already shared" label); any other failure keeps the slide armed with the
+   inline hint under the track — `role="status"`, 14px
+   `--color-text-muted`, `chat.contact_share.footer.error`, auto-cleared on
+   the next gesture/success; **no ErrorBanner in the footer**. Completion
+   burst = the component-level 12-flake confetti, gated on "gesture made
+   here + shared landed"; a re-mount replays nothing; the sheet's 24-flake
+   sheet-level sequence stays sheet-only.
+2. **Pair-state ownership (this task owns the shared store):** the footer
+   slide and the sheet slide are driven by the SAME parent pair state
+   (supersedes §4.15.B.1's single-instance rule). Extend the existing
+   contacts stores in `apps/web/src/lib/stores/` (check `contactCard.ts` /
+   the contact-store first — grep before adding); if no pair-mark store
+   exists, add `apps/web/src/lib/stores/contactPairMarks.ts`: the
+   (me → counterpart) shared mark, persisted to `localStorage` keyed by
+   chat address so a reload keeps the state (the §4.39.E-4 contract TZ15-03
+   consumes). Completing in EITHER instance flips both instances in the
+   same page view, no reload.
+3. **Summary badge (§4.39.B):** the Summarization control moves out of the
+   footer into a compact **badge/pill owned by the transcript page** (page
+   chrome, a sibling of the fixed header — NOT sheet content):
+   `position: fixed`, top edge exactly at
+   `top: max(10dvh, calc(56px + var(--space-2)))`, horizontally centered on
+   the content column, z-index above transcript content, below the sheet
+   scrim/sheet; the transcript's initial top padding grows by
+   `badge height + 12px`. Anatomy: 36px high, 9999px radius, `0 16px`
+   padding, 16px `dialog-lines` glyph + label (14px Inter medium), 8px gap,
+   press `scale(0.97)` over 90ms, `:focus-visible` accent ring. Enabled
+   (`Chat.done`): accent-tinted `<button>`, label `chat.summary.open`,
+   opens the sheet on demand — **no new `POST /api/hard-match` on open**
+   (once-per-pair holds; a missing Summary is fetched by the §4.15.3.3 lazy
+   background cadence while the sheet shows its loading view); the tz5-06
+   auto-open trigger stays exactly as landed. Disabled (`!done`):
+   transparent pill, `--color-text-disabled` ink,
+   `chat.summary.open.disabled`, inert (`aria-disabled="true"`, no
+   handler).
+
+**Verbatim acceptance criteria** (DESIGN §4.39.J, footer slide + summary
+badge):
+
+1. The dialog footer contains no Summarization button; it contains a
+   sheet-variant `ShareContactSlide` (charcoal track, yellow thumb/stripes,
+   64px high, 88–92% of the content column, pill-capped striped fill) above
+   the kickoff button.
+2. With an empty local contact card the slide renders the disabled state
+   with the no-card hint and cannot complete; with a card it is armed, and
+   a ≥85% swipe (or click/Enter/Space) fires exactly one
+   `POST /api/contact` with `{to: counterpart, from: me, content: card}`.
+3. 201 and 409 both land the shared state (409 shows the "already shared"
+   label); any other failure keeps the slide armed and shows the inline
+   retry hint (`role="status"`) with no ErrorBanner in the footer.
+4. Sharing from the footer updates the sheet's slide to shared (and vice
+   versa) without a reload.
+5. The footer completion plays the 12-flake confetti only for a gesture
+   made in the footer slide; a re-mount replays nothing.
+6. A 36px pill sits over the transcript with its top edge at
+   `max(10dvh, calc(56px + var(--space-2)))`, centered on the content
+   column, and is rendered by the transcript page (not the sheet).
+7. With `Chat.done` true it shows «Итоги встречи»/"Meeting summary" in the
+   accent treatment and opens the sheet on press without issuing
+   `POST /api/hard-match` (once-per-pair holds).
+8. With `Chat.done` false it renders the disabled pill with the in-progress
+   phrase and is inert.
+9. The tz5-06 auto-open trigger still opens the sheet exactly as before
+   this amendment.
+
+**Endpoints/citations:** `POST /api/contact` (`shareContact`); §4.15.A/
+§4.15.B/§4.15.C-1/§4.15.1.1/§4.15.3.3/§4.15.5; §4.39.A, §4.39.B, §4.39.I
+(the `chat.contact_share.footer.error` + `chat.contact_share.no_card` keys
+only).
+
+**Implementation notes (files):** dialog footer component +
+`routes/chats/[address]` page (footer slot + badge mount + top-padding),
+`components/ShareContactSlide.svelte` (second mount, props unchanged),
+`components/SummarySheet.svelte` (consumes the same pair store — **do not
+redesign the sheet's own slide**), `lib/stores/` pair-mark store (new or
+extended, this task owns it), `lib/i18n/{ru,en}.ts` (append-only, this
+task's two keys).
+
+**Test guidance:** extend `apps/web/tests/transcript-page.test.ts` (badge
+placement/press/disabled + no-hardMatch-on-open cases) and
+`chat-transcript.test.ts` or a new `contact-slide-footer.test.ts`
+(parametrized `it.each` over the four slide states × {footer, sheet}
+mounts, and over {201, 409, other-failure} responses →
+shared/shared/armed+hint); keep green: `summary-sheet.test.ts` (slide
+behavior unchanged), `summary-cache.test.ts` (no new hardMatch),
+`i18n.test.ts` (parity extended with this task's keys), `kit.test.ts`
+(confetti/gesture discipline). Targeted runs during development per §8.8.
+
+**Dependencies:** none. **Out of scope:** the sheet top bar (TZ15-02),
+contact bubbles/parsing (TZ15-03), list icons/tab badge (TZ15-04).
+
+---
+
+### TZ15-02 — sheet top bar Share/Import/Close + `.md` export (`tz15-sheet-topbar`)
+
+**Scope** (DESIGN §4.39.C + §4.39.D):
+
+1. **Top bar (§4.39.C):** keep the left MEETING SUMMARY pixel label; REMOVE
+   the pixel X close; the right cluster becomes **three bare icon buttons —
+   Share, Import, Close, in that order** — no background chip, no shadow,
+   no border, no scrim: glyphs render in `--sheet-ink`, readable on every
+   Deepa hue (§4.15.5 ink pairing transfers from the old X). Each a 48×48
+   target (`--touch-target`) with a 16px glyph, 8px gaps, right-aligned to
+   the bar's content padding; press = the old close's `scale(0.88)` over
+   90ms (no opacity fade); `:focus-visible` ring in `--sheet-ink`;
+   `aria-label` + `title` per §4.39.I (`chat.summary.share.aria`,
+   `chat.summary.import.aria`, `common.close` reused).
+2. **Share = the summary RESULT** (not the contact): composes
+   `title = chat.summary.title` + text = description + checklist, then
+   `navigator.share({ title, text })` where available; fallback
+   `navigator.clipboard.writeText` + the `chat.summary.share.copied` toast;
+   clipboard failure → the `chat.summary.share.error` toast. The sheet's
+   drag-to-share-contact slide is UNCHANGED (still shares the contact
+   card).
+3. **Import = the `.md` export (§4.39.D):** frontend-only Blob download —
+   one string per the exact skeleton order (header: room, participants
+   `{my name} (me), {counterpart name}`, date, `ceil(score)/100 — tier`;
+   `## Summary`; `## Checklist` with `- [x]`/`- [ ]` checkpoint lines;
+   `## Transcript` with `**{speaker}** {hh:mm} — {text}` lines, contact
+   shares as their own lines with the trailing `*(contact shared)*` marker
+   `chat.contact.exported`), merged + ordered by timestamp in one frontend
+   pass. Filename
+   `bleak-dialog-<counterpart-name-or-address>-<yyyymmdd>.md` (name
+   slugified per §4.39.D-2, fallback = the chat address; local date).
+   `new Blob([text], { type: 'text/markdown' })` + `URL.createObjectURL` +
+   `<a download>` click, object URL revoked on the next tick; no endpoint,
+   no new dependency. **Inert ONLY while the sheet's loading view is up**
+   (`aria-disabled`, no-op — owner ruling 2); otherwise export always
+   succeeds: with a Summary held the header/summary/checklist sections
+   fill; without one the summary section carries
+   `chat.summary.import.no_summary` and the transcript still exports in
+   full. Structural labels (tier label, contact-shared marker,
+   placeholder) follow the **current UI locale** (owner ruling 4); names/
+   handles/message text stay verbatim. Export failure → the
+   `chat.summary.share.error` toast; no partial file. Success hint toast
+   `chat.summary.import.hint`.
+4. **Close:** closes the sheet exactly as the old X did — §4.15.C-2 dialog
+   discipline holds; Escape keeps working; **focus returns to the opener**
+   (the §4.39.B badge once TZ15-01 lands — implement generically as
+   return-to-opener, no hard dependency).
+5. **Glyphs (registry, §4.38.1 format):** `close` reuses the existing §4.4
+   glyph (no new entry); add the two new entries **`share`** and
+   **`import`** verbatim from §4.39.C-6 (mirrored up/down arrows over the
+   open tray; x1..x14 / y1..y14, 2-cell strokes, `currentColor`).
+
+**Verbatim acceptance criteria** (DESIGN §4.39.J, sheet top bar + import):
+
+1. The top bar shows MEETING SUMMARY on the left and three bare icon
+   buttons Share/Import/Close on the right, in that order, with no
+   chip/shadow/border, glyphs in `--sheet-ink`, 48px targets, 8px gaps; the
+   old X close is gone from the DOM.
+2. Each button's press state is the 90ms scale(0.88) pixel scale-down and
+   `:focus-visible` shows a ring in `--sheet-ink`; all three are legible on
+   every Deepa hue (§4.15.5 ink pairing).
+3. Share composes the summary description + checklist and calls
+   `navigator.share` where available; otherwise copies to the clipboard
+   and shows the copied toast; the sheet's contact slide still shares the
+   contact card, not the summary.
+4. Close closes the sheet; Escape still closes it; focus returns to the
+   opener.
+5. Import downloads one `.md` file named
+   `bleak-dialog-<slug>-<yyyymmdd>.md` containing, in order: the header
+   (room, participants, date, score/tier), the summary description, the
+   checklist, and the full transcript in `**speaker** hh:mm — text` lines.
+6. Contact bubbles appear in the transcript section with their card
+   content and the localized *(contact shared)* marker.
+7. While the sheet's loading view is up Import is inert; after the summary
+   arrives the file includes it; with no Summary held the file still
+   downloads with the `(summary unavailable)` placeholder and the full
+   transcript.
+
+**Endpoints/citations:** none new (pure frontend); §4.15.C-2/C-4/
+§4.15.4.4/§4.15.5/§4.15.6.3; §4.39.C, §4.39.D, §4.39.I (the
+`chat.summary.share.*` + `chat.summary.import.*` keys), §4.38.1 (registry
+format).
+
+**Implementation notes (files):** `components/SummarySheet.svelte` (top bar
++ export wiring), a new `lib/export/dialogMarkdown.ts` (pure
+string-builder: skeleton, slug, merge/sort, hh:mm — unit-testable without
+DOM), `components/icons/registry.ts` (append `share` + `import` ONLY),
+`lib/i18n/{ru,en}.ts` (append-only, this task's five keys).
+
+**Test guidance:** new `dialog-export.test.ts` with `it.each` tables over
+{skeleton section order, filename slug cases (name/address/empty-name
+fallback, yyyymmdd), merge ordering (contact bubble between messages),
+locale labels, no-summary placeholder, multi-line text}; extend
+`summary-sheet.test.ts` (`it.each` over the three buttons × {press state,
+aria, action} and the loading-view inert case; navigator.share/clipboard
+fallback matrix via stubs); extend `kit.test.ts` registry cases for the
+two new glyphs (grid span + `currentColor`); keep green: `i18n.test.ts`
+(parity + this task's keys), the existing sheet close/Escape cases.
+
+**Dependencies:** none. **Out of scope:** footer/badge (TZ15-01), transcript
+bubbles (TZ15-03 — the `*(contact shared)*` line rule consumes TZ15-03's
+bubble detection only through the shared timestamp-merge contract, which
+this task defines against `Contact` records directly), list icons/tab
+(TZ15-04).
+
+---
+
+### TZ15-03 — contact-as-message + parsing + action icons (`tz15-contact-bubbles`)
+
+**Scope** (DESIGN §4.39.E + §4.39.F):
+
+1. **Contact bubble (§4.39.E):** after a contact is shared, the content
+   appears in the chat as a **special bubble** in the transcript `<ol>` —
+   distinct from agent dialog bubbles, aligned by direction (mine right on
+   `--color-surface-elevated`, theirs left on `--color-surface`;
+   `.pixel-corners`; max-width 80%; 14px Inter, `pre-wrap`). Motif: a 3px
+   candy-stripe strip along the top edge
+   (`repeating-linear-gradient(45deg, var(--color-accent) 0 8px,
+   transparent 8px 16px)`, clipped to the bubble shape) + a header row
+   (16px strongest-kind glyph in `--color-accent` + the muted 11px chip
+   label `chat.contact.bubble.label`), then the content text; no border;
+   under the bubble the standard speaker + relative-time caption (speaker
+   = the sharer's name). Accessible name = `chat.contact.bubble.aria`
+   («{name} поделился контактом: {first 60 chars}»). **No hover/press
+   state on the bubble itself** — the parsed matches inside are the
+   interactive parts.
+2. **Outgoing:** rendered locally **right after either share gesture
+   completes** (the sheet slide OR the TZ15-01 footer slide — read the
+   pair-mark store TZ15-01 owns); `created_at` = gesture completion time,
+   persisted in the page store + `localStorage` keyed by chat address
+   (reload keeps the bubble). **Incoming:** from the existing
+   `listContactsSharedWith` poll (`GET /api/contact/{me}`): a record with
+   `from === counterpart.address && to === identity.userAddress` for this
+   chat renders as a theirs-side bubble at its `created_at`, within one
+   poll tick. The transcript merge orders contact bubbles + agent messages
+   by timestamp (frontend-only; no new endpoints).
+3. **Parsing + action icons (§4.39.F, transcript-wide):** every contact
+   bubble AND every ordinary agent message runs the same detectors —
+   frontend-only regex/heuristics inside a `try/catch` (a malformed match
+   renders plain, never crashes the bubble); **no text rewriting**
+   (matches wrapped, original text nodes preserved). Detectors: phone
+   (`+`/digit-leading runs of 8–15 digits with optional spaces/dashes/
+   parens, one leading `+`), email (`[^@\s]+@[^@\s]+\.[A-Za-z]{2,}`),
+   nickname (optional `tg:`/`inst:`/`signal:` prefix + `@`-token
+   `[A-Za-z0-9_]{3,32}`; bare `@`-tokens = generic nick). Several matches
+   per message allowed, each wrapped independently. Underline exact:
+   `underline`, thickness 2px, offset 3px, color `--color-accent`; the
+   underlined match is itself a tap target firing the same action as the
+   side icon. Side action icon: one per bubble, vertically centered, outer
+   side (mine → right, theirs → left), 48px target with a 16px glyph in
+   `--color-accent`; glyph = the **strongest detected kind**
+   (phone > email > prefixed nick tg > inst > signal > bare nick); tapping
+   acts on that strongest match. Actions (owner rulings 1 + 3 encoded):
+   `tg:` → `https://t.me/<nick>`; `inst:` →
+   `https://instagram.com/<nick>`; `signal:` →
+   `https://signal.me/#p/<nick>`; bare nick →
+   `https://duckduckgo.com/?q=<url-encoded nick>`; phone → `tel:<digits>`
+   (separators stripped, leading `+` kept); email → `mailto:<address>`.
+   Web URLs open in a new context
+   (`target="_blank" rel="noopener noreferrer"`); `tel:`/`mailto:` are
+   plain scheme navigations. **The no-composer rule (§1c-4) is untouched**
+   — parsing adds no input affordance.
+4. **Glyphs (registry, §4.38.1 format):** `phone` reuses the existing
+   §4.15.A glyph; the message kind reuses `bubble`; add the two new
+   entries **`email`** and **`at`** verbatim from §4.39.F-5 (envelope with
+   chevron flap; pixel 'a' in a chamfered ring; x1..x14, 2-cell strokes).
+
+**Verbatim acceptance criteria** (DESIGN §4.39.J, contact bubbles +
+parsing):
+
+1. Completing either slide renders an outgoing contact bubble immediately
+   on the right, with the accent stripe strip, the kind glyph and the
+   «Контакт»/"Contact" chip label, aligned as mine.
+2. A `listContactsSharedWith` record from the counterpart renders a
+   theirs-side bubble within one poll tick, ordered by timestamp among the
+   messages.
+3. Contact bubbles use no endpoint beyond the existing
+   `GET /api/contact/{address}`; a reload keeps the outgoing bubble
+   (persisted pair mark).
+4. Phones, emails and @nicks (with optional `tg:`/`inst:`/`signal:`
+   prefixes) are underlined (2px thickness, 3px offset, accent color) in
+   BOTH contact bubbles and ordinary messages, with the original text
+   otherwise unchanged.
+5. The side action icon sits right of mine and left of theirs bubbles, is
+   a 48px target, and its glyph reflects the strongest detected kind.
+6. Tapping an underlined match or the icon opens the mapped action
+   (`tel:`, `mailto:`, `https://t.me/…`, `https://instagram.com/…`, the
+   Signal deep link, or a web search for a bare nick); web URLs open in a
+   new context with `rel="noopener noreferrer"`.
+7. Malformed candidates (unbalanced `@`, over-long tokens) render plain
+   with no console error and no broken bubble.
+8. The transcript still contains no composer/input of any kind (the §1c-4
+   check).
+
+**Endpoints/citations:** `GET /api/contact/{address}`
+(`listContactsSharedWith`); §4.39.E, §4.39.F, §4.39.I (the
+`chat.contact.bubble.*` + `chat.contact.exported` keys), §4.38.1, §3.5
+(caption discipline), §1c ruling 4.
+
+**Implementation notes (files):** a new pure parser module
+`lib/transcript/contactParse.ts` (detectors, strongest-kind priority,
+action mapping — no DOM, fully unit-testable),
+`components/chats/ChatTranscript.svelte` (timestamp merge of messages +
+contact bubbles), a new `components/chats/ContactBubble.svelte`,
+`components/chats/MessageBubble.svelte` (parsed-match rendering, shared
+with the bubble), the transcript page (incoming-poll → bubble, outgoing
+pair mark → bubble via the TZ15-01 store API),
+`components/icons/registry.ts` (append `email` + `at` ONLY),
+`lib/i18n/{ru,en}.ts` (append-only, this task's three keys).
+
+**Test guidance:** new `contact-parse.test.ts` with `it.each` tables over
+{phone shapes (+, separators, 8/15 digit bounds), email, nick prefixes
+tg/inst/signal/bare, malformed (unbalanced @, over-long token, empty) →
+plain-render, strongest-kind priority chain} and the action map; new
+`contact-bubble.test.ts` (`it.each` over {outgoing after either gesture,
+incoming within one poll tick, reload persistence, merge ordering,
+direction alignment, accessible name truncation}); extend
+`chat-transcript.test.ts` + `transcript-page.test.ts` (underline styling,
+icon side per direction, no-composer grep/absence check); keep green:
+`contact-store.test.ts`, `i18n.test.ts` (parity + this task's keys),
+`kit.test.ts` (new glyphs), `summary-sheet.test.ts` (slide untouched).
+
+**Dependencies:** TZ15-01 (the pair-mark store + persistence contract the
+outgoing bubble reads; the footer slide's second completion source).
+**Out of scope:** footer/badge internals (TZ15-01), sheet top bar/export
+(TZ15-02 — coordinates only through the §4.39.D timestamp-merge + marker
+contract), list icons/tab (TZ15-04).
+
+---
+
+### TZ15-04 — chat-list 4-state icons + tab-bar badge removal (`tz15-list-icons-tab`)
+
+**Scope** (DESIGN §4.39.G + §4.39.H):
+
+1. **Four-state right icon (§4.39.G):** every `/chats` ChatCard carries
+   one of four right-side icons, derived entirely in the frontend from
+   `Chat.done` + the contacts stores (`listContactsSharedWith` results +
+   the local outgoing pair marks — read the TZ15-01 store API; no new
+   endpoints). Priority: **handshake > contact-received > finished >
+   in-progress**. States: (1) in-progress — the §4.13.4 spinner (16px,
+   `border: 2px solid`, transparent top arc,
+   `loader-spin 0.9s linear infinite`, `--color-text-muted`;
+   reduced-motion freeze per §4.6); (2) finished, no contacts — a solid
+   16px disc in the counterpart's Deepa hue `--color-deepa-<n>`;
+   (3) contact received — PixelIcon 16px: `phone` if the received record's
+   content matches the phone detector, else `email`, else `bubble`
+   (nickname-only); (4) mutual — the new `handshake` glyph.
+   Item-right-icon slot exact: the ChatCard's right column stacks the
+   state icon above the relative time (§3.4 keeps the time), 16px icon in
+   a 20px-high row, 8px gap, right-aligned, vertically centered as a
+   group; icons `aria-hidden`; the card's accessible name gains the state
+   label (§4.39.I `chat.list.state.*`) after the time. Supersedes
+   §4.13.2/§4.13.4's status dot/loader for the finished/active pair (the
+   spinner becomes state #1) and §4.15.2.2's Deepa color dot (states 2–4).
+   Receiving a contact via the poll flips #2 → #3 within one poll tick;
+   sending (from either slide) flips #3 → #4 locally.
+2. **Tab-bar badge removal (§4.39.H):** REMOVE the Contacts tab's
+   unseen-contacts badge dot (`contactsUnseen`, §4.14.2) — no dot in any
+   state; the tab itself stays (same glyph, same route). The Chats tab's
+   dot (§1.2, `bleak.chatsSeen`) is UNTOUCHED. Remove the now-dead
+   `contactsUnseen` plumbing (store/props/derivations) only where it is
+   exclusively badge-serving — grep-verified; keep anything the contacts
+   page itself still uses.
+3. **Glyph (registry, §4.38.1 format):** add the one new entry
+   **`handshake`** verbatim from §4.39.G-3 (two clasped hands abstracted
+   to interlocking stepped shapes; 2-cell strokes, `currentColor`).
+
+**Verbatim acceptance criteria** (DESIGN §4.39.J, chat list icons + tab
+bar):
+
+1. Every chat card shows exactly one of the four right icons, with the
+   priority handshake > contact > finished > in-progress.
+2. State #1 renders the §4.13.4 spinner; state #2 a 16px solid disc in the
+   counterpart's Deepa hue; state #3 the phone/email/bubble glyph per the
+   received contact's content; state #4 the new `handshake` glyph.
+3. Receiving a contact via the contacts poll flips state #2 → #3 within
+   one poll tick; sending a contact (from either slide) flips #3 → #4
+   locally.
+4. No chat card renders the §4.15.2 color dot or the old reminder mark
+   anymore.
+5. The Contacts tab renders no badge dot in any state; the tab and its
+   icon remain; the Chats tab dot still appears and clears per §1.2.
+
+**Endpoints/citations:** `GET /api/contact/{address}`
+(`listContactsSharedWith`, existing poll); §4.39.G, §4.39.H, §4.39.I (the
+`chat.list.state.*` keys), §4.13.2/§4.13.4/§4.14.2/§4.15.2.2
+(supersessions), §1.2 (Chats dot untouched), §4.38.1.
+
+**Implementation notes (files):** `components/chats/ChatCard.svelte`
+(state derivation + right column stack), a small pure derivation helper
+(`lib/chats/chatListState.ts` or inside the page view — priority chain +
+phone/email/bubble content classification, reusing TZ15-03's detector via
+its exported API or a local copy if TZ15-03 hasn't landed — see §10.4.4),
+`routes/chats/+page.svelte` view (feed the derivation),
+`components/TabBar.svelte` (remove the Contacts dot variant), the
+`contactsUnseen` store/plumbing (prune dead refs),
+`components/icons/registry.ts` (append `handshake` ONLY),
+`lib/i18n/{ru,en}.ts` (append-only, this task's four keys).
+
+**Test guidance:** extend `chats-view.test.ts` + `chats-page.test.ts`
+with `it.each` over the state matrix {(done, incoming, outgoing) → icon
+1–4, priority chain, content classification phone/email/bubble,
+poll-tick transition #2→#3, local flip #3→#4}; extend `tabbar.test.ts`
+(Contacts dot absent in all states; Chats dot present/clears — existing
+cases stay green); extend `kit.test.ts` for the `handshake` glyph; keep
+green: `i18n.test.ts` (parity + this task's keys), `last-message.test.ts`
+(right-column time untouched), `storage-inventory.test.ts` (any pruned
+localStorage key removed cleanly).
+
+**Dependencies:** TZ15-01 (the outgoing pair-mark store contract feeds
+states #3/#4; the detector reuse prefers TZ15-03 but is not gated on it —
+see §10.4.4). **Out of scope:** the transcript (TZ15-03's surface),
+footer/badge (TZ15-01), sheet top bar (TZ15-02).
+
+---
+
+### 10.3 Criteria-coverage map (summary)
+
+| §4.39.J criterion group | Criteria (§4.39.J numbering) | Task | Count |
+| --- | --- | --- | --- |
+| Footer slide | footer 1–5 | TZ15-01 | 5 |
+| Summary badge | badge 1–4 | TZ15-01 | 4 |
+| Sheet top bar | top bar 1–4 | TZ15-02 | 4 |
+| Import | import 1–3 | TZ15-02 | 3 |
+| Contact bubbles | bubbles 1–3 | TZ15-03 | 3 |
+| Parsing | parsing 1–5 | TZ15-03 | 5 |
+| Chat list icons | list icons 1–4 | TZ15-04 | 4 |
+| Tab bar | tab bar 1 | TZ15-04 | 1 |
+| Copy (§4.39.I) | copy 1 | all four (each ships its own keys; parity suite enumerates all §4.39.I keys) | 1 |
+
+**Coverage: 30/30 DESIGN §4.39.J criteria mapped to exactly one
+implementation task** (5+4+4+3+3+5+4+1 = 29 implementation criteria + the
+jointly-owned copy criterion), same numbering as §4.39.J — the map is 1:1.
+
+### 10.4 Contract caveats & cross-task rules for workers
+
+1. **PixelIcon registry — append-only ownership:** `registry.ts` is
+   touched by three tasks; each appends ONLY its own entries, never edits
+   or reorders another task's or an existing entry: TZ15-02 adds `share` +
+   `import`; TZ15-03 adds `email` + `at` (`phone`/`bubble`/`close` reused,
+   no entries); TZ15-04 adds `handshake`. All entries copy §4.39's
+   coordinate blocks verbatim (§4.38.1 format). Merge conflicts are
+   line-local; the process lands in the §10.5 order.
+2. **i18n dictionaries — append-only + key namespaces:** all four tasks
+   touch `ru.ts`/`en.ts`; each appends ONLY its own §4.39.I keys at the
+   end of the file's chat section, in the §4.7 format, both locales in the
+   same commit: TZ15-01 = `chat.contact_share.footer.error` +
+   `chat.contact_share.no_card` (**check-then-add: reuse if an equivalent
+   key already ships**, §4.39.A-3); TZ15-02 =
+   `chat.summary.share.aria`/`chat.summary.import.aria`/
+   `chat.summary.share.copied`/`chat.summary.share.error`/
+   `chat.summary.import.hint`/`chat.summary.import.no_summary`; TZ15-03 =
+   `chat.contact.bubble.label`/`chat.contact.bubble.aria`/
+   `chat.contact.exported`; TZ15-04 = `chat.list.state.loading`/
+   `chat.list.state.finished`/`chat.list.state.contact`/
+   `chat.list.state.mutual`. Reused existing keys (`chat.summary.open`,
+   `chat.summary.open.disabled`,
+   `chat.contact_share.sheet_label`/`shared_done`/`shared`,
+   `common.close`, the error pair) are never redefined. Each task extends
+   `i18n.test.ts`'s enumerated §4.39.I list with ONLY its own keys (the
+   enumeration is one list — append your block; the last merger's file is
+   complete because every task's block landed).
+3. **The shared contact-share pair state:** ONE pair state feeds the sheet
+   slide, the footer slide, the outgoing bubble and the list icons.
+   **TZ15-01 owns the store** (extend `lib/stores/` — grep
+   `contactCard.ts` and the contact-store first; add
+   `contactPairMarks.ts` only if no equivalent exists): the
+   (me → counterpart) mark per chat address, localStorage-persisted, with
+   a read API for TZ15-03 (bubbles) and TZ15-04 (list states).
+   TZ15-03/TZ15-04 consume it read-only — they must NOT change its write
+   paths or persistence shape. TZ15-01 must not break the sheet's slide:
+   the sheet's existing shared-state behavior keeps passing
+   `summary-sheet.test.ts`.
+4. **Detector reuse (TZ15-04 vs TZ15-03):** state #3's content
+   classification (phone/email/bubble) wants TZ15-03's `contactParse.ts`
+   detector. If TZ15-03 has not landed when TZ15-04 starts, TZ15-04
+   implements a **local minimal phone/email classifier** and leaves a
+   `// TODO(tz15-03)` re-point; the process may swap the wave order to
+   make TZ15-03 land first (the clean path). No shared-module write
+   contention either way.
+5. **TZ15-02 ↔ TZ15-03 marker contract:** the `.md` export's
+   `*(contact shared)*` line rule (§4.39.D-4) and the transcript's
+   timestamp-merge operate on the same data (messages + `Contact` records
+   ordered by `created_at`). TZ15-02 defines the merge/sort helper in its
+   `dialogMarkdown.ts` against `Contact` records directly (no dependency
+   on TZ15-03's bubble components); TZ15-03's transcript merge is a
+   separate rendering-path implementation — no cross-edits.
+6. **No-composer re-check:** every task runs the §1c-4 check on its own
+   surface (TZ15-03 runs the explicit §4.39.J parsing criterion 8); no
+   input, textarea or composer affordance anywhere in the touched UI
+   (grep `composer|textarea|<input` on the touched components at
+   handover).
+7. **RU/EN parity test extension:** `i18n.test.ts` stays the single
+   parity gate; every task's keys land in both dictionaries in the same
+   commit or the task is not ready-for-merge. No new hardcoded string
+   ships in any touched component (§4.39.J copy criterion 1 — joint).
+8. **Regression guard:** every task runs the full existing suite; the
+   §4.15 sheet, §3.4/§3.5 chats/transcript and §4.13 list behaviors not
+   named in §4.39 keep their standing criteria — a red unrelated test
+   anywhere is a bug, not a license to change behavior. QA = CI per §8.8
+   (targeted runs during development; full test → lint → build at
+   handover; the process runs the single pre-merge CI round per feature —
+   **merge mode AUTONOMOUS**, §55.9: the process merges immediately on
+   `ready-for-merge` once CI is green; no owner per-feature gate).
+9. **No new dependencies anywhere; no mocks of the contact endpoints; the
+   export/share/parse stack is all frontend Web-API.**
+
+### 10.5 Sequencing & parallelism plan
+
+**Critical chain:** TZ15-01 → (TZ15-03 ∥ TZ15-04); TZ15-02 is
+free-floating (wave 1, no dependents).
+
+| Wave | Tasks running in parallel | Gate to enter |
+| --- | --- | --- |
+| 1 | TZ15-01, TZ15-02 | — (both depend only on the delivered §4.15/§3.5 plumbing) |
+| 2 | TZ15-03, TZ15-04 | TZ15-01 merged (pair-mark store contract); §10.4.4 note: swap TZ15-03 ahead of TZ15-04 within the wave for the clean detector reuse |
+
+**Why this is safe in parallel:**
+- Wave-1 surfaces are disjoint: TZ15-01 = the dialog page footer + page
+  chrome badge + the pair store; TZ15-02 = the sheet's top bar + export
+  module. The one coupling (Close's focus-return to the badge) is
+  resolved by TZ15-02 implementing generic return-to-opener (the
+  §4.15.C-2 discipline), no hard reference to the badge.
+- Wave-2 surfaces are disjoint: TZ15-03 = transcript rendering + parser +
+  contact bubble; TZ15-04 = the `/chats` list card + tab bar. Both read
+  the TZ15-01 store and the contacts poll read-only.
+- The two shared files (`registry.ts`, `ru.ts`/`en.ts`) are made
+  parallel-safe by the §10.4.1/§10.4.2 append-only ownership rules;
+  `i18n.test.ts`'s enumerated list follows the same append-your-block
+  rule. No task may edit another task's files; violations are bugs.
+- **Merge order within wave 1 is free;** within wave 2 prefer TZ15-03
+  before TZ15-04 (detector reuse, §10.4.4). AUTONOMOUS merge mode
+  (§55.9): the process merges each feature immediately on green CI, in
+  wave order.
+
+### 10.6 Definition of Done — tz15
+
+1. **All 30 DESIGN §4.39.J acceptance criteria pass** (29 implementation +
+   the jointly-owned copy criterion), recorded with evidence in the
+   workers'/process's handover records; any failure is a filed, closed
+   bug.
+2. **CI green** after the last landing (`make lint && make test &&
+   make build` on each feat branch pre-merge; AUTONOMOUS merges per
+   §55.9).
+3. **Dead-code grep audit clean** — the removed controls leave no
+   orphans:
+   - `grep -rni "summariz" apps/web/src/lib/components
+     apps/web/src/routes | grep -vi "summary"` → no footer-button residue
+     (the Summarization footer button is gone; only badge/sheet summary
+     references remain);
+   - the old pixel X close: no removed-glyph usage or dead close-handler
+     prop in `SummarySheet.svelte` (grep the old X glyph name/handler);
+   - `grep -rn "contactsUnseen" apps/web/src` → zero hits (store, props,
+     derivations pruned) unless the contacts page still consumes the seen
+     data by design (then the residue is documented in the task report);
+   - no §4.15.2 color dot or old reminder mark on chat cards (grep the
+     dot/mark class or glyph names in `components/chats`);
+   - no unused registry entries and no §4.39.I key absent from both
+     dictionaries (`i18n.test.ts` green).
+4. **i18n complete:** all 15 §4.39.I keys in BOTH dictionaries in the
+   same commits; parity suite enumerates them; locale switch works
+   mid-flow (badge labels, slide hints, export labels follow the locale).
+5. **No-composer invariant:** no composer/input affordance in any touched
+   component (§10.4.6 greps clean).
+6. **No new runtime dependencies; no new endpoints** (`POST /api/contact`
+   + `GET /api/contact/{address}` + the existing chat polls are the whole
+   surface — grep-clean for any other new fetch).
+7. **Pair-state honesty:** one pair state drives sheet slide + footer
+   slide + outgoing bubble + list states; a reload keeps the outgoing
+   bubble and the shared slides (localStorage pair mark);
+   `summary-sheet.test.ts` green throughout.
+8. **Ownership trail complete:** every task closed via the task DB with
+   its criteria/test-cases/constraints; bug branches attributable to the
+   feature worker's hash; session records and logs per AGENTS.md.
+
+### 10.7 Flags for the concept agent (unbuildable/ambiguous — flagged, not resolved)
+
+1. **None blocking.** All five §4.39.K items are resolved by the owner
+   rulings of 2026-11-25 (encoded in the Part IV preamble) and need no
+   owner input.
+2. **For the record — two micro-decisions delegated to workers within
+   spec:** (a) the pair-mark localStorage key name (§10.4.3: extend the
+   existing contacts stores or add `contactPairMarks.ts` keyed by chat
+   address — the exact key string is the store owner's call, TZ15-01);
+   (b) `chat.contact_share.no_card` check-then-add (§4.39.A-3 explicitly
+   allows reusing an equivalent shipped key). Neither changes
+   owner-visible behavior.
+3. **Wave-order micro-note (§10.4.4):** if TZ15-04 would start before
+   TZ15-03 lands, it ships a local minimal classifier with a re-point
+   TODO — cosmetic debt only, closed by the re-point or by swapping the
+   wave order; no owner decision needed.
+
+---
+
+*End of Part IV — TZ pass 4, architect `ef3d91bb`, 2026-11-25. The process
+agent owns the `tz15` build loop (merge mode AUTONOMOUS per Concept §55.9);
+per-task sessions get their own hashes via `open-feature.sh` with
+`tz-section` pointing at the `tz15-NN` references above. Amends the §4.15
+sheet/slide, §3.4/§3.5 chats/transcript and §4.13/§4.14 list/tab surfaces
+per DESIGN §4.39's supersession ledger; no git operations were performed
+by this pass — the process lands this text with the round's first
+squash-landing.*
+
+---
+
+# Part V — routes/pages refactor build loop (TZ pass 5, architect `1b2cbab8`, 2026-11-25)
+
+> **Status note:** this part extends the document with the build loop for the
+> owner-directed **routes/pages refactor batch** (end-of-Concept ruling
+> "Owner ruling — routes/pages refactor batch", 2026-11-25 → DESIGN **§4.40**,
+> written autonomously — no design/TZ gates; blocking items ledgered in
+> §4.40.Z). **Merge mode: fully AUTONOMOUS** — each feature lands into `dev`
+> as soon as its single pre-merge CI round is green (red CI = bug + reopen,
+> per AGENTS.md). **Do not regress what v1/v2/tz13/tz15 delivered:** every
+> task touches only what DESIGN §4.40 assigns to it; §4.40 supersedes §3.3,
+> §3.4 and the §1.1 table where they conflict (§4.40 preamble). A PARALLEL
+> round (process `38385556`) is executing Part IV (tz15) right now — the two
+> rounds share append-only files (§11.4.1) and tz16's last task lands last
+> (§11.4.6).
+
+**Charter:** end-of-Concept owner ruling (routes/pages batch; merge mode
+AUTONOMOUS) → `docs/ARCHITECTURE.md` (standing) → `docs/DESIGN.md` **§4.40**
+(53 acceptance criteria, A1–A5 / B1–B6 / C1–C4 / D1–D6 / E1–E7 / F1–F7 /
+G1–G9 / H1–H9) → **Part V**. Format follows Parts II–IV: each task = **one
+worker instance = one branch `feat/<hash>-<slug>` = one task card**
+(`open-feature.sh <slug>`, `tz-section` = the `tz16-NN` reference below);
+acceptance criteria are cited **by number** from §4.40 ("A1–A5 verbatim") —
+the process carries the full criterion text on the task cards (§8.8 rule 4).
+Where a task restates a DESIGN ruling, DESIGN §4.40 remains authoritative.
+
+**Hard worker rules (binding, all five tasks):** **API naming untouched** —
+swagger still says "handshake income"; the client methods `listHandshakesOfUser`,
+`resolveInviteCode`, `createHandshake`, `listContactsSharedWith`,
+`listChatsOfUser`, `listRoomUsers`, `getRoom` keep their names (§4.40
+preamble); only user-facing routes/components/copy/tests rename. **No new
+endpoints, `/mount/bleak-node` read-only, no new heavy dependencies** (QR
+building blocks `lib/qr/svgQr.ts` + `InviteQr.svelte` from TZ13-01 are
+reused; clipboard/share/storage are Web API). **i18n rule:** every new or
+moved string ships in BOTH `ru.ts` and `en.ts` in the same commit; the RU/EN
+parity suite enumerates each task's keys (§14.1.5/§4.35.E precedent).
+**Token budget (§8.8, binding):** targeted tests during development → full
+`make test` once per completed part → commit; handover = full test → lint →
+build; test growth `it.each`-parametrized and card-bounded (§8.8.6); the
+process runs the ONE pre-merge CI round per feat branch.
+
+## 11. Routes/pages refactor work breakdown (build order)
+
+### 11.1 Task table
+
+| # | Task (`tz-section`) | Slug (branch suffix) | Size | Depends on | DESIGN § | ACs (by number) |
+| --- | --- | --- | --- | --- | --- | --- |
+| TZ16-01 | `income` → `invite` rename sweep (routes, code, copy, tests) | `invite-rename` | S-M | — | 4.40.A | A1–A5 (5) |
+| TZ16-02 | `/invite/[code]/qr` page + intro header QR icon-button + content rework + token auto-redirect | `invite-qr-content` | M | TZ16-01 | 4.40.B + 4.40.C + 4.40.D | B1–B6, C1–C4, D1–D6 (16) |
+| TZ16-03 | `/notifications` page + client-derived feed store + `/room` header bell | `notifications-core` | L | — | 4.40.G | G1–G9 (9) |
+| TZ16-04 | `/people` removed + `/chats` structure (header, badge, title) + `/profile?tab=qr` | `chats-structure` | M-L | TZ16-03 (landed); consumes the `qr` glyph from TZ16-02 | 4.40.E + 4.40.F | E1–E7, F1–F7 (14) |
+| TZ16-05 | pop-up (toast) system + per-type settings + prefs store | `toast-settings` | M | TZ16-03 | 4.40.H | H1–H9 (9) |
+
+**Coverage:** all 53 DESIGN §4.40 acceptance criteria map to exactly one
+implementation task (§11.3). There is no §4.40.I copy section — the copy
+rulings are embedded per subsection, so RU/EN parity is **jointly owned**:
+each task ships its own keys (§11.4.3), the parity suite enumerates them all.
+
+**Token-budget note (per §8.8):** worker sessions are lean — spawn prompts
+reference §4.40 subsections by number; wave cap = **2 tz16 workers in
+flight** (a parallel tz15 round is running — keep total waves at 2); full
+`make test` once per part, lint after green, build at handover.
+
+### 11.2 Per-task TZ sections
+
+### TZ16-01 — `income` → `invite` rename sweep (`invite-rename`)
+
+**Scope** (DESIGN §4.40.A — the route family keeps §4.34.A–D contracts
+verbatim under the new names):
+
+1. **Routes:** `git mv` the three pages — `routes/income/+page.svelte` →
+   `routes/invite/+page.svelte`; `routes/income/[income_code]/+page.svelte`
+   → `routes/invite/[code]/+page.svelte`;
+   `routes/income/[income_code]/create/+page.svelte` →
+   `routes/invite/[code]/create/+page.svelte`. Param rename `income_code` →
+   `code` everywhere (`page.params.code`, `resolve('/invite/[code]',
+   { code })`, test mocks).
+2. **Internal targets:** the `+layout.svelte` path guard
+   `startsWith('/income')` → `'/invite'` (this exclusion keeps the whole
+   `/invite*` family — including TZ16-02's future QR page — off the tab
+   bar); the `/` deep-link forwards (`goto('/invite?u=…')`,
+   `goto('/invite?code=…')`) + landing Start/TALK CTAs; leave-room and
+   settings fallbacks in `profile/+page.svelte` + `profile/settings/+page.svelte`;
+   the create-route dead-param fallback `goto('/invite')`;
+   `requireIdentityOrRedirect` caller enumerations (`lib/nav/guard.ts`
+   callers).
+3. **Naming sweep:** `JoinFlow`'s `incomeCodeParam` → `codeParam`; test
+   describes + route-import paths in `landing-page.test.ts` +
+   `keyboard-viewport.test.ts`; `join-flow.test.ts` / `nav-guard.test.ts`
+   updated to the new URLs.
+4. **NOT touched:** `hs.income_limit` keeps its key AND copy (it names the
+   backend income rule, §2.9); the host tree
+   `routes/host/[room_address]/invite/[code]/qr` is a different nested
+   route — untouched; no `/income*` redirect route ships (A4 ruling);
+   `storage-inventory.test.ts` untouched (no storage change).
+
+**State/components:** none new — pure rename; `JoinFlow`/`FormShell`/
+`LocaleControl`/`CodeEntry` move behavior unchanged.
+
+**Endpoints:** none new; `resolveInviteCode` etc. keep their names.
+
+**Testing points:** A1–A5 verbatim (on the card). Grep-audit A4:
+`grep -rn "income" apps/web/src apps/web/tests` must hit only
+`hs.income_limit` keys + §2.9 income-rule identifiers. Renamed suites green;
+parity suite unchanged (`hs.income_limit` in both dictionaries).
+
+**Implementation notes (files):** the three moved route files,
+`routes/+layout.svelte`, `routes/+page.svelte`, `lib/components/join/*`
+(param/props), `lib/nav/guard.ts` callers, `profile/+page.svelte`,
+`profile/settings/+page.svelte`, the four test files above.
+
+### TZ16-02 — `/invite/[code]/qr` page + intro header QR button + content rework + token auto-redirect (`invite-qr-content`)
+
+**Scope** (DESIGN §4.40.B + §4.40.C + §4.40.D):
+
+1. **QR page** (§4.40.B): new `routes/invite/[code]/qr/+page.svelte` —
+   public (no identity), no tab bar (the TZ16-01 layout exclusion covers
+   `/invite*`), top bar = back (history back, fallback `/invite/[code]`) +
+   h1 `invite.qr.title`. Centered card max-width 480px: `InviteQr` 280px
+   encoding `{INVITE_URL_BASE}?code={code}` (client-side, ZERO fetches — no
+   resolve, no liveness check); the 6-digit code as ONE tappable
+   `<button>` (copies the digits, `invite.qr.copy_code`); 56×56 square
+   copy-link icon-button (`invite.qr.copy_link`, clipboard receives the
+   link; NO native Share); `invite.qr.copied` (check-then-add: reuse an
+   existing copied key if one ships) / `invite.qr.copy_failed` lines,
+   `aria-live="polite"`. Non-6-digit param renders verbatim (B6); link URL
+   never rendered as text (B4 hard AC). Entrance 160ms per §4.6.
+2. **Intro header QR icon-button** (§4.40.C): in the `FormShell` header,
+   immediately LEFT of the `LocaleControl` — 48×48 target, 16px `qr` glyph
+   (**NEW append-only registry entry**, `§4.40.C` comment, pixel QR frame
+   per §4.38.1 construction; NOT `scan`); navigates to
+   `/invite/[code]/qr`; `aria-label`+`title` = `invite.qr.open`; rendered
+   only in the §4.34.C resolved state (absent while resolving / on errors).
+3. **Content rework** (§4.40.D): inside the FormShell, top → bottom —
+   `BleakMascot` 96 idle (carried), welcome h1 `invite.welcome.title`,
+   muted `invite.welcome.about` (2 lines max), room block (name Handjet +
+   description muted pre-wrap; member count NOT shown), then actions:
+   primary full-width accent create-profile button → `/invite/[code]/create`
+   with NO query string; **purple inert Import button** — `--color-import:
+   #7C5CFF` + `--color-import-ink: #FFFFFF` (the two owner-directed token
+   exceptions, no other purple anywhere), leading 16px `gem` glyph (**NEW
+   append-only registry entry**, `§4.40.D` comment), label
+   `invite.import.md`, `aria-disabled="true"` + opacity 0.55 + no-op press
+   ALWAYS, `title`/vh clause `invite.import.soon`; Change code quiet text
+   link stays (§4.34.C correction path; sole action on resolve errors).
+4. **Token auto-redirect** (§4.40.D): in the resolve's success branch, after
+   `initIdentity()` has run and the code resolved — if
+   `$identity !== null && identity.roomAddress === resolvedRoom.address` →
+   `goto(resolve('/room'), { replaceState: true })`. While init/resolve is
+   pending, render the §4.34.C resolving treatment (welcome content never
+   flashes first). **Vault-only presence does NOT redirect** (only the
+   ACTIVE identity match does).
+
+**State:** page-local only; reads the `identity` store + `tokenVault`
+indirectly via `$identity` (no store writes). The two color tokens land in
+the styles tokens file with a `§4.40.D` comment.
+
+**Endpoints:** the existing §4.34.C resolve chain only — `GET
+/api/invite/{code}` (`resolveInviteCode`) → `GET /api/room/{address}`
+(`getRoom`); the QR page itself performs zero fetches.
+
+**Testing points:** B1–B6, C1–C4, D1–D6 verbatim. New suite file for the QR
+page (host `invite-qr.test.ts` untouched): `it.each` over copy
+success/failure/invalid-param. Redirect matrix `it.each`: active-identity
+match → redirect; no identity / other-room identity / vault-only → welcome
+content. Header button visibility states (C3). Registry + i18n parity
+extension (own keys only).
+
+**Implementation notes (files):** `routes/invite/[code]/qr/+page.svelte` (new),
+`routes/invite/[code]/+page.svelte` (content + redirect),
+`lib/components/join/FormShell.svelte` (header slot for the QR button —
+additive prop/slot, `LocaleControl` position preserved),
+`lib/components/icons/registry.ts` (append `qr`, `gem`), `lib/i18n/ru.ts` +
+`en.ts` (append the `invite.qr.*` / `invite.welcome.*` / `invite.import.*`
+blocks), tokens file (the two purple tokens).
+
+### TZ16-03 — `/notifications` page + client-derived feed store + `/room` header bell (`notifications-core`)
+
+**Scope** (DESIGN §4.40.G — `/people` stays untouched; it dies in TZ16-04):
+
+1. **Feed store** `lib/stores/notifications.ts`, modeled line-for-line on
+   `contactsSeen.ts`/`chatsSeen.ts`: per-persona seen-marker map
+   `bleak.notificationsSeen` (key `room|user`, the `personaSeenKey`
+   pattern) + a `notificationsUnseen` writable (header dots subscribe) +
+   `markNotificationsSeen` (visit clears the dot immediately) + a
+   per-persona `bleak.chatDone` map (chat address → last-seen `done`) for
+   finished-dialog detection. **Event detection rides the EXISTING poll
+   ticks — no new poller, no new endpoint:** `evaluate*` helpers fed by the
+   `listHandshakesOfUser` tick (incoming, not-yet-mutual), the
+   `listContactsSharedWith` tick (the layout's existing mount read — feed
+   `notificationsUnseen` exactly as `evaluateContactsUnseen` does today in
+   `routes/+layout.svelte`), and the `listChatsOfUser` tick (new dialog /
+   `done`-flip). Morphing rules verbatim: one item per chat (new → finished,
+   never two); incoming-handshake item morphs to the `hs.chatting` link
+   state once mutual; outgoing handshakes create no items.
+2. **Page** `routes/notifications/+page.svelte`: identity required (§1.3
+   guard family); TabBar renders with NO active tab (`aria-current`
+   absent); top bar = back (history back, fallback `/chats`) + h1
+   `notif.title`. Projects the CURRENT snapshots into items — incoming
+   handshakes → action rows; contacts → all rows newest-first; chats → one
+   morphing item each — merged by `created_at` descending, capped at 50. A
+   `<ul>` of `NotificationItem` rows (`lib/components/notifications/
+   NotificationItem.svelte`, `pixel-corners` card, §3.3 footprint): leading
+   16px glyph per type (`contact-share` / `contact-card` / `dialog-lines` /
+   `status-finished` — ALL existing glyphs, no new registry entry), title
+   16px/600, description 14px muted, relative time right. Actions: accent
+   «Хендшейк!» (`notif.handshake.accept`) → `POST /api/handshake` via
+   `createHandshake({ from_address: me, to_address: sender, status: 1 })`
+   (persona Bearer, auto-injected), morphs the item to `hs.chatting` on
+   success; outline «Скрыть» (`notif.handshake.decline`) collapses the
+   action row only (local, nothing sent — §3.3 ruling-2 semantics). A 403
+   income-rule rejection renders the §2.9 state inline in the item
+   (`aria-live="polite"`), action row stays. Contact item tap → the
+   sharer's `/chats/{address}` when a chat exists, else `/chats`. Loading =
+   2 skeleton cards; empty = `EmptyState` (`notif.empty` + `notif.empty.hint`);
+   error = `ErrorBanner` + last-known list dimmed (§2.1); page-level
+   polling stops on teardown (G9).
+3. **`/room` header bell** (§4.40.G entry points): notifications
+   icon-button inserted between the room name and the scan button in
+   `routes/room/+page.svelte` (scan stays the header's last control before
+   the live-dot/count) — 48px target, `bell` glyph (**NEW append-only
+   registry entry**, `§4.40.G` comment — DESIGN introduces `bell` in
+   §4.40.F; the FIRST lander owns the entry, §11.4.2), `aria-label`
+   `notif.open`, accent badge-dot while `$notificationsUnseen` with the vh
+   clause `notif.dot_aria`.
+
+**State:** the new store above (owns `bleak.notificationsSeen` +
+`bleak.chatDone`); layout mount snapshot feeds `notificationsUnseen`.
+Per-persona isolation — other personas' markers are never touched (G8).
+
+**Endpoints (exact):** `GET /api/handshake/user/{address}`-family
+(`listHandshakesOfUser`), `GET /api/contact/{address}`
+(`listContactsSharedWith`), `GET /api/chat/user/{address}`-family
+(`listChatsOfUser`), `POST /api/handshake` (`createHandshake`), roster
+resolution from the already-polled `listRoomUsers` snapshot. No new
+endpoint, no new poller (G8).
+
+**Testing points:** G1–G9 verbatim. Store suite: `it.each` over the four
+item types + morph transitions (new→finished; handshake→chatting) +
+per-persona isolation + corrupt-storage defaults. Page suite: action rows
+(G2–G4), contact link routing (G5), cap-50, empty/error. Bell dot on
+`/room` (G7). Extend `storage-inventory.test.ts` for the two new `bleak.*`
+keys.
+
+**Implementation notes (files):** `lib/stores/notifications.ts` (new),
+`routes/notifications/+page.svelte` (new),
+`lib/components/notifications/NotificationItem.svelte` (new),
+`routes/+layout.svelte` (mount-time evaluate feed, additive),
+`routes/room/+page.svelte` (bell), `lib/components/icons/registry.ts`
+(append `bell`), `lib/i18n/ru.ts` + `en.ts` (append the `notif.*` blocks).
+
+### TZ16-04 — `/people` removed + `/chats` structure + `/profile?tab=qr` (`chats-structure`)
+
+**Scope** (DESIGN §4.40.E + §4.40.F — lands LAST, §11.4.6):
+
+1. **Route removal** (§4.40.E): delete `routes/people/`; update every link,
+   guard enumeration and test referencing `/people` (E1). TabBar → FOUR
+   tabs (Around `/room`, Contacts `/contacts`, Chats `/chats`, Profile
+   `/profile`, §1.2 order minus row 2); remove `TAB_ICONS['/people']` from
+   the tab map; the `face` glyph registry entry STAYS (append-only —
+   unused entries are not deleted, §4.40.E-1); the `nav.people` key pair
+   likewise stays (§11.4.1 discipline — an unused key is inert and E1 only
+   bans rendered references).
+2. **Searching badge moves** (§4.40.E): relocate `lib/components/people/
+   SearchingBadge.svelte` → `lib/components/chats/`; render at the TOP of
+   `/chats` (first list element). Data-path: a page-level derived reads the
+   SELF entry from the already-polled `listRoomUsers` snapshot (self exists
+   + `active === true` + initial load complete → badge; else absent —
+   §4.37.A carried; no localStorage mirror — the flag lives server-side,
+   §4.35.C PUT lands on the next poll tick). Settings link →
+   `/profile/settings`; badge otherwise non-interactive (§4.38.1). Key
+   move: `people.searching*` → `chats.searching*` in BOTH dictionaries,
+   VALUES verbatim (the ONE sanctioned cross-namespace rename, §11.4.1);
+   `i18n.test.ts` describe renames with them.
+3. **`/chats` structure** (§4.40.F): fixed 56px header on `--color-surface`
+   (the §3.2 family) — room `name` left (Handjet, truncated; ONE `getRoom`
+   per mount, public read, no token, survives poll failures); right
+   cluster in order: QR icon-button (→ `/profile?tab=qr`; consumes the
+   `qr` glyph from TZ16-02), notifications icon-button (→ `/notifications`;
+   consumes the `bell` glyph + `notif.open`/`notif.dot_aria` from
+   TZ16-03; accent dot while `$notificationsUnseen`), then the blinking
+   point per §3.2 (pulsing accent live-dot while the poller is healthy,
+   solid muted in error/backoff; `aria-hidden`). Title row: h1
+   «Диалоги»/"Chats" (existing key) + description «Здесь общаются ваши
+   агенты» (carried). Dialogs list UNCHANGED (§3.4 cards + §4.39.G icons +
+   in-place 4s refresh — do not touch the §4.39-owned card internals).
+   Empty-state CTA re-points to `/room` — RU «Кто вокруг» / EN "Who's
+   around" (§4.40.E-2; exact key name is the worker's call — prefer a new
+   `chats.empty.cta` pair if the existing key is people-namespaced, leaving
+   the old pair unused).
+4. **`/profile?tab=` deep link** (§4.40.F QR-button destination): on mount
+   read `tab` ∈ about|interests|qr (invalid/absent → `about`; the §4.29.A.3
+   rotation-switch behavior keeps working over it).
+
+**State:** no new store — the badge derived + `notificationsUnseen`
+(consumed read-only from TZ16-03) + the existing chats pollers.
+
+**Endpoints (exact):** `getRoom` ONCE per mount (public, no token — the
+only delta vs the §3.4 table); everything else per §3.4 (`listChatsOfUser`
+4s poll gated + persona Bearer; `listRoomUsers` alongside, cached).
+
+**Testing points:** E1–E7 + F1–F7 verbatim. Delete `people-page.test.ts`
+(roster-polling coverage lives on in the chats suite); relocate the badge
+blocks of `people-view.test.ts` into the chats suite under the new key
+namespace. `tabbar.test.ts` → four tabs. `chats-page.test.ts`: header
+anatomy `it.each` (room name / QR button / bell + dot / live-dot states),
+badge visibility matrix (self+active / self inactive / no self / initial
+load). `profile-page.test.ts`: `?tab=` `it.each` (about/interests/qr/invalid).
+Grep-audit E1: zero `/people` references under `apps/web/src` + tests.
+
+**Implementation notes (files):** delete `routes/people/` +
+`lib/components/people/PersonCard.svelte` usage; move `SearchingBadge.svelte`;
+`lib/components/TabBar.svelte`; `routes/chats/+page.svelte` (header + title
++ badge mount); `routes/profile/+page.svelte` (`?tab=` read);
+`lib/i18n/ru.ts` + `en.ts` (the `chats.searching*` move + `chats.empty.cta`).
+
+### TZ16-05 — pop-up (toast) system + per-type settings + prefs store (`toast-settings`)
+
+**Scope** (DESIGN §4.40.H):
+
+1. **Root overlay:** one fixed container at the top of the viewport (below
+   the safe-area, full-width, content padding) in `routes/+layout.svelte`,
+   rendering `lib/components/toast/ToastStack.svelte`; layer `z-index: 60`
+   (above scanner 50 / dialogs 40 / sheets 30-31 / TabBar 10 — new-literal
+   recorded with a `§4.40.H` comment).
+2. **Spawning:** each NEW notification (any §4.40.G type, detected by
+   TZ16-03's evaluate helpers while the user is anywhere in the app) slides
+   a pop-up in from the top — `translateY(-100%) → 0`, 200ms ease-out +
+   opacity 0→1, transform/opacity only (§2.5/§4.6), reduced-motion →
+   instant. Stack: newest on top, 8px gaps, max 3 visible — a 4th collapses
+   the oldest out (slide-up-out, 150ms). Card = title + description + close
+   button (pixel `close` glyph, 48px target, `toast.close` aria) on the
+   `pixel-corners` surface family with the type glyph.
+3. **Dismissal:** transparent full-viewport scrim BEHIND the cards
+   (`aria-hidden`, not focusable) — the next pointer press anywhere outside
+   the cards dismisses ALL (slide-up-out 150ms); tapping a pop-up itself
+   opens `/notifications` (which marks seen per §4.40.G-3); Escape
+   dismisses all (keyboard parity); the close button removes only its own;
+   **no auto-dismiss** (§4.40.Z-2 ruling).
+4. **Prefs store** `lib/stores/toastPrefs.ts`: localStorage `bleak.toastPrefs`
+   = `{"all":true,"types":{"handshake":true,"contact":true,"dialog":true,
+   "finished":true}}`, default all-on, device-level (the `locale`
+   precedent, NOT per-persona), read synchronously at spawn time, corrupt
+   storage → defaults. A disabled type never spawns a pop-up; its items are
+   STILL recorded + rendered in `/notifications` and still drive the dot
+   (the dot reflects the feed, not the prefs).
+5. **Settings UI:** `/profile/settings` gains Block 3 «Уведомления» /
+   "Notifications" below Block 2 (§4.29.B list-block, same row anatomy —
+   48px rows, leading glyph, trailing `Switch`): disable-all row
+   `settings.notif.all` + four type rows `settings.notif.handshake` /
+   `settings.notif.contact` / `settings.notif.dialog` /
+   `settings.notif.finished` (copy verbatim §4.40.H).
+6. **Accessibility:** stack = `role="status"` + `aria-live="polite"`
+   (newest announcement wins); cards are buttons (Enter/Space →
+   `/notifications`); scrim inert; focus never trapped or moved by
+   spawn/dismiss.
+
+**State:** owns `lib/stores/toastPrefs.ts` (+ the spawn-event surface it
+subscribes to). Consumes TZ16-03's notifications store READ-ONLY — it must
+NOT change detection/seen semantics (G7 stays green; §11.4.5).
+
+**Endpoints:** none (pure frontend).
+
+**Testing points:** H1–H9 verbatim. Toast suite: `it.each` over
+spawn/stack-cap(4th collapses)/close-one/scrim-close/Escape/tap-navigates;
+prefs suite: persist/reload/device-level/corrupt→defaults; settings suite
+extension: per-type off suppresses pop-ups but not feed/dot (H6), disable-all
+(H7). Extend `storage-inventory.test.ts` for `bleak.toastPrefs`.
+
+**Implementation notes (files):** `routes/+layout.svelte` (overlay container),
+`lib/components/toast/ToastStack.svelte` (new; split `ToastCard.svelte` at
+the worker's discretion), `lib/stores/toastPrefs.ts` (new),
+`routes/profile/settings/+page.svelte` (Block 3), `lib/i18n/ru.ts` + `en.ts`
+(append `toast.close` + the `settings.notif.*` block).
+
+### 11.3 Criteria-coverage map (summary)
+
+| §4.40 criterion group | Criteria (§4.40 numbering) | Task | Count |
+| --- | --- | --- | --- |
+| Route rename | A1–A5 | TZ16-01 | 5 |
+| Attendee QR page | B1–B6 | TZ16-02 | 6 |
+| Intro header QR button | C1–C4 | TZ16-02 | 4 |
+| Content rework + auto-redirect | D1–D6 | TZ16-02 | 6 |
+| `/people` removal + badge move | E1–E7 | TZ16-04 | 7 |
+| `/chats` structure | F1–F7 | TZ16-04 | 7 |
+| `/notifications` page + store | G1–G9 | TZ16-03 | 9 |
+| Toast system + settings | H1–H9 | TZ16-05 | 9 |
+| RU/EN copy (no numbered §4.40.I — jointly owned) | each task ships its own keys; the parity suite enumerates all | all five | — |
+
+**Coverage: 53/53 DESIGN §4.40 acceptance criteria mapped to exactly one
+implementation task** (5+16+9+14+9 = 53), same letter-numbering as §4.40 —
+the map is 1:1.
+
+### 11.4 Contract caveats & cross-task rules for workers
+
+1. **Append-only shared files — across BOTH rounds (tz15 ∥ tz16):**
+   `lib/components/icons/registry.ts`, `lib/i18n/ru.ts`, `lib/i18n/en.ts`
+   and `i18n.test.ts`'s enumerated key list are APPEND-ONLY — append your
+   own block after the current last entry, never reorder/rename/reformat
+   another task's or an existing entry (the parallel tz15 round appends its
+   own blocks concurrently). The ONLY sanctioned exceptions, both
+   owner-directed in §4.40: the `people.searching*` → `chats.searching*`
+   key move (TZ16-04, values verbatim, §4.40.E-6) and the code-identifier
+   rename sweep (TZ16-01 — identifiers and tests only; `hs.income_limit`
+   keeps its key AND copy, §4.40.A-3). Unused residue stays: the `face`
+   glyph entry (§4.40.E-1) and the `nav.people` key pair are NOT deleted.
+2. **Glyph ownership (registry, §4.38.1 format, `§4.40.x` comments):**
+   TZ16-02 adds `qr` + `gem`; TZ16-03 adds `bell` (first lander of the
+   notifications icon — DESIGN introduces the glyph in §4.40.F but the
+   /room bell lands first, §4.40.G entry points); TZ16-01/TZ16-04/TZ16-05
+   add none. TZ16-04 consumes `qr` + `bell` read-only; the toast reuses the
+   existing `close`; the notifications page reuses four existing glyphs
+   (§4.40.G layout). Merge conflicts are line-local; the process lands in
+   the §11.5 order.
+3. **i18n ownership (both dictionaries, same commit):** TZ16-01 — none
+   (`hs.income_limit` untouched); TZ16-02 — `invite.qr.title/aria/
+   copy_code/copy_link/copy_failed/open`, `invite.qr.copied`
+   (check-then-add: reuse an existing copied key if one ships, §4.40.B-4),
+   `invite.welcome.title/about`, `invite.import.md/soon`; TZ16-03 —
+   `notif.title/contact.title/dialog.new/dialog.finished/handshake.accept/
+   handshake.decline/empty/empty.hint/open/dot_aria` (reuses
+   `hs.added_you`, `hs.chatting`, the §2.9 income-rule copy — never
+   redefined); TZ16-04 — the `chats.searching*` move + the empty-state CTA
+   key (§11.2 TZ16-04-3); TZ16-05 — `toast.close` +
+   `settings.notif.all/handshake/contact/dialog/finished`. `i18n.test.ts`:
+   append your block to the enumerated list (one list — the last merger's
+   file is complete because every task's block landed); TZ16-04 also
+   renames its describe block.
+4. **API discipline:** no new endpoints; `/mount/bleak-node` read-only; the
+   whole batch's client surface is the seven §4.40-preamble methods
+   (`listHandshakesOfUser`, `resolveInviteCode`, `createHandshake`,
+   `listContactsSharedWith`, `listChatsOfUser`, `listRoomUsers`,
+   `getRoom`) — backend naming ("handshake income") is untouched.
+5. **Store hand-off TZ16-03 → TZ16-05:** TZ16-03 owns
+   `lib/stores/notifications.ts` (detection, seen markers, morphing);
+   TZ16-05 consumes its events read-only for spawning and must not alter
+   seen/detection semantics — `notifications-store` + `room-radar` suites
+   stay green throughout.
+6. **TZ16-04 lands LAST (tz15 conflict rule):** TZ16-04 touches `/chats` +
+   the TabBar — surfaces the parallel tz15 round's TZ15-04 also touches
+   (chat-list 4-state icons, tab-bar badge removal). Therefore: TZ16-04's
+   worker MUST branch its `sub/*` from the latest `dev` and MUST re-read
+   the current `/chats` page + TabBar/Footer state from its branch base
+   before editing (do not trust this document's snapshot of those files).
+   Ownership at TZ16-04 time: §4.40.E's tab-bar /people removal SUPERSEDES
+   §4.39.H's tab anatomy; TZ15-04's contacts-badge removal is COMPATIBLE —
+   later landing wins; the §4.39.G four-state list icons are UNCHANGED
+   inner behavior (§4.40.F-4) — TZ16-04 must not edit them. If a textual
+   conflict arises at squash time, the process sends it back on a
+   `bug/<hash>-*` branch (no manual conflict resolution in the squash).
+7. **No touching other §4.39-owned surfaces:** footer slide, sheet top bar,
+   contact bubbles, contact parsing — none of them appear in any tz16 task;
+   a tz16 worker that finds itself editing those files (outside the
+   append-only shared files of rule 1) has left its scope — stop and
+   re-read the card.
+8. **Test-growth discipline (§8.8.6, binding):** new suites are
+   `it.each`-parametrized (status/variant/type matrices), one case per
+   behavior; every card bounds growth via its `test_cases` + `constraints`;
+   `storage-inventory.test.ts` is extended only by the task adding the keys
+   (TZ16-03: `bleak.notificationsSeen` + `bleak.chatDone`; TZ16-05:
+   `bleak.toastPrefs`).
+9. **Gate order (§8.8.1, binding):** per part — targeted tests → full
+   `make test` → commit; handover — full test → lint → build. The process
+   runs the ONE pre-merge CI round per feat branch; merge mode AUTONOMOUS
+   (end-of-Concept ruling): the process merges on green CI without design/
+   TZ or owner per-feature gates; red CI → `docs/bugs/ci-<slug>-N.log` +
+   bug + reopen per AGENTS.md.
+10. **No new heavy dependencies** (QR/share/clipboard/storage are existing
+    or Web-API); no mocks of the notification/contact endpoints (the feed
+    is client-derived from real poll snapshots).
+
+### 11.5 Sequencing & parallelism plan
+
+**Critical chain:** TZ16-03 → (TZ16-05 ∥ TZ16-04); TZ16-01 → TZ16-02 is a
+parallel chain. Wave cap = 2 tz16 workers in flight (token budget, §8.8; a
+parallel tz15 round is running — do not widen).
+
+| Wave | Tasks running in parallel | Gate to enter |
+| --- | --- | --- |
+| 1 | TZ16-01, TZ16-03 | — (disjoint surfaces, no shared writes) |
+| 2 | TZ16-02, TZ16-05 | TZ16-01 merged (TZ16-02 builds on the renamed routes); TZ16-03 merged (TZ16-05 consumes its store/events) |
+| 3 | TZ16-04 alone | TZ16-03 merged (bell + `notif.*` keys + `/notifications` route + `notificationsUnseen`); TZ16-02 merged (the `qr` glyph); lands LAST per §11.4.6 |
+
+**Why this is safe in parallel:**
+- Wave-1 surfaces are disjoint: TZ16-01 = the route rename (invite family +
+  landing/profile fallbacks); TZ16-03 = the notifications store + page +
+  `/room` header. The only shared files are the append-only ones (§11.4.1).
+- Wave-2: TZ16-02 = the invite family's QR page + intro rework; TZ16-05 =
+  the toast overlay + settings block. Disjoint routes; the layout file is
+  touched by both (TZ16-02 none; TZ16-05 adds the overlay container) —
+  TZ16-02 does not touch `+layout.svelte` (its guard edit happened in
+  TZ16-01), so the only layout writer in wave 2 is TZ16-05.
+- Wave-3 (TZ16-04) is alone precisely because it edits the highest-contention
+  surfaces (`/chats`, TabBar) shared with the parallel tz15 round (§11.4.6).
+- Merge order: within a wave the process merges each feature immediately on
+  green CI (AUTONOMOUS); across waves the table's gates hold. The `qr` glyph
+  dependency (TZ16-02 → TZ16-04) is satisfied by wave order; if TZ16-02 is
+  delayed, TZ16-04 may NOT start early — the process holds wave 3.
+
+### 11.6 Definition of Done — tz16
+
+1. **All 53 DESIGN §4.40 acceptance criteria pass** (§11.3 map), recorded
+   with evidence in the workers'/process's handover records; any failure is
+   a filed, closed bug.
+2. **CI green** per feature (`make lint && make test && make build` on each
+   feat branch pre-merge; AUTONOMOUS landings on green).
+3. **Dead-name grep audits clean:** A4 — `grep -rn "income"` under
+   `apps/web/src` + `apps/web/tests` hits only `hs.income_limit` + §2.9
+   income-rule identifiers; E1 — zero `/people` references (routes, links,
+   guards, tests); `routes/people/` gone; the tab bar shows exactly four
+   tabs.
+4. **i18n complete:** every §11.4.3 key in BOTH dictionaries in the same
+   commits; `chats.searching*` values verbatim; parity suite enumerates all
+   tz16 blocks; locale switch works mid-flow.
+5. **Registry discipline:** only `qr` + `gem` + `bell` added (each with its
+   `§4.40.x` comment, appended after the last tz15 entry); no existing
+   entry reordered or deleted (`face` stays, unused).
+6. **Storage honesty:** exactly three new `bleak.*` keys
+   (`notificationsSeen`, `chatDone`, `toastPrefs`), per-persona where
+   specified, inventoried in `storage-inventory.test.ts`; corrupt storage →
+   defaults everywhere.
+7. **API surface unchanged:** grep-clean for any new fetch beyond the seven
+   §4.40-preamble methods; no new poller (detection rides existing ticks);
+   no new runtime dependencies.
+8. **Ownership trail complete:** every task closed via the task DB with
+   criteria/test-cases/constraints; bug branches attributable to the
+   feature worker's hash; session records and logs per AGENTS.md.
+
+### 11.7 Flags for the concept agent (unbuildable/ambiguous — flagged, not resolved)
+
+1. **None blocking.** All five §4.40.Z items are owner-visible rulings
+   recorded in DESIGN (purple two-token exception; toasts never auto-dismiss
+   — a TTL is a one-line addition; four-tab bar; no QR liveness check;
+   §1.3's stale `/people` text superseded by §4.40.E) and need no owner
+   input.
+2. **For the record — three micro-decisions delegated to workers within
+   spec:** (a) `invite.qr.copied` check-then-add (§4.40.B-4 explicitly
+   allows reusing an existing copied key); (b) the chats empty-state CTA
+   key name (§4.40.E-2 gives the copy, not the key — prefer a new
+   `chats.empty.cta` pair over touching people-namespaced keys, §11.4.1);
+   (c) the toast stack's internal file split (ToastStack/ToastCard).
+   None changes owner-visible behavior.
+3. **Residue note (deliberate):** the `nav.people` key pair and the `face`
+   glyph stay as unused entries after TZ16-04 (append-only discipline,
+   §4.40.E-1 precedent) — a cosmetic cleanup candidate for a future
+   owner-directed pass, not a bug.
+4. **Parallel-round note:** TZ16-04's /chats+TabBar surfaces overlap tz15's
+   TZ15-04 scope; §11.4.6 encodes the conflict rule (latest-dev base,
+   re-read from branch base, later landing wins, textual conflict → bug
+   branch). No owner decision needed unless both rounds land simultaneously
+   — the wave plan makes that impossible (TZ16-04 is wave 3, alone).
+
+---
+
+*End of Part V — TZ pass 5, architect `1b2cbab8`, 2026-11-25. The process
+agent owns the `tz16` build loop (merge mode fully AUTONOMOUS per the
+end-of-Concept owner ruling); per-task sessions get their own hashes via
+`open-feature.sh` with `tz-section` pointing at the `tz16-NN` references
+above. Amends the §3.3/§3.4/§1.1-§1.2 surfaces per DESIGN §4.40's
+supersession ledger; no git operations were performed by this pass — the
+process lands this text with the batch's first squash-landing.*

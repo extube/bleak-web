@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * `/income/[income_code]` — the room intro route (DESIGN §4.34.A route
+   * `/invite/[code]` — the room intro route (DESIGN §4.34.A route
    * map; Concept §48 item 2, owner bug batch 2026-11-23): the
    * create-profile / change-code choice page on its OWN route. The route
    * param IS the 6-digit invite code (§4.34.F.1 supersedes §4.31.D's
@@ -10,10 +10,10 @@
    * - The §4.34.C contract: the param code is resolved on mount with the
    *   existing resolve logic (JoinFlow's intro mode — resolving treatment
    *   = shell + inline spinner, no skeleton; dead/invalid param = the
-   *   existing code-error treatments with Change code back to /income).
-   * - "Create profile" → /income/[income_code]/create with NO query
-   *   string (§4.34.D — the income code travels in the path param only).
-   * - /income stays the 6-digit entry page (§31/§47: the default form
+   *   existing code-error treatments with Change code back to /invite).
+   * - "Create profile" → /invite/[code]/create with NO query
+   *   string (§4.34.D — the invite code travels in the path param only).
+   * - /invite stays the 6-digit entry page (§31/§47: the default form
    *   ALWAYS shows) — a successful resolve there NAVIGATES here
    *   (§4.34.B), superseding §3.1's in-card Step-2 swap.
    *
@@ -24,10 +24,10 @@
   import { page } from '$app/state';
   import JoinFlow from '#lib/components/join/JoinFlow.svelte';
 
-  // The param IS the income code (the 6-digit invite code); the route
+  // The param IS the invite code (the 6-digit invite code); the route
   // never reads a query string (§4.34.A/D — no query parameters on the
   // parametrized entry routes, ever).
-  const introParam = $derived(page.params.income_code ?? null);
+  const introParam = $derived(page.params.code ?? null);
 </script>
 
 <div class="join">
@@ -35,7 +35,7 @@
 </div>
 
 <style>
-  /* The page-level .join wrapper — the SAME wrapper geometry the income
+  /* The page-level .join wrapper — the SAME wrapper geometry the invite
    * entry / create pages give JoinFlow (the §24–§30 gates key on
    * `.app-shell > .join:has(> .form-step)`): a flex conduit between the
    * app-shell and the flow root. */

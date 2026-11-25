@@ -91,10 +91,14 @@ image helper (ARCHITECTURE §10.10).
 | Route | File (SvelteKit) | Audience | Tab bar? | Purpose |
 | --- | --- | --- | --- | --- |
 | `/` | `routes/+page.svelte` | attendee | no | Join by 6-digit code / QR scan / deep link → persona creation (new or imported) |
+| `/invite` | `routes/invite/+page.svelte` | attendee | no | 6-digit entry page (§4.34 flow; renamed from `/income` by §4.40.A) |
+| `/invite/[code]` | `routes/invite/[code]/+page.svelte` | attendee | no | Room intro / welcome surface: create profile or import; token auto-redirect to `/room` (§4.40.D); header QR icon-button (§4.40.C) |
+| `/invite/[code]/create` | `routes/invite/[code]/create/+page.svelte` | attendee | no | Persona creation wizard, param-only (§4.34.D; renamed from `/income/[income_code]/create`) |
+| `/invite/[code]/qr` | `routes/invite/[code]/qr/+page.svelte` | attendee | no | Attendee invite-QR page: QR + tap-to-copy code + square copy-link button (§4.40.B) |
 | `/room` | `routes/room/+page.svelte` | attendee | yes | Radar "Around me" — live spatial view of the room; scan-a-person entry |
-| `/people` | `routes/people/+page.svelte` | attendee | yes | Full attendee list, search, filters, handshake actions |
-| `/chats` | `routes/chats/+page.svelte` | attendee | yes | List of agent dialogs (mutual handshakes) |
+| `/chats` | `routes/chats/+page.svelte` | attendee | yes | List of agent dialogs (mutual handshakes) — restructured by §4.40.F |
 | `/chats/[address]` | `routes/chats/[address]/+page.svelte` | attendee | no | Dialog transcript (read-only) + kickoff |
+| `/notifications` | `routes/notifications/+page.svelte` | attendee | yes* | Chronological notification feed, client-derived (§4.40.G); `yes*` = the TabBar renders with no active tab |
 | `/profile` | `routes/profile/+page.svelte` | attendee | yes | "My profile" screen: centered square avatar + username, 3-stat row, pill tabs (About / Interests / QR code) over the live badge QR — read-only (§4.29) |
 | `/profile/settings` | `routes/profile/settings/+page.svelte` | attendee | no | App-level settings sub-page: profile-edit entry row, locale, token rotation, leave room — list-block pattern (§4.29) |
 | `/profile/edit` | `routes/profile/edit/+page.svelte` | attendee | no | "Edit profile" sub-page: name/bios, greeting (+ regenerate), local contact card; full-width Save Changes (§4.29) |
@@ -113,8 +117,16 @@ reach `/host` by URL/bookmark.
 `/profile/edit` rows are ADDED by the §4.29 profile-redesign rev,
 2026-11-22.)
 
+(Amendment 2026-11-25, §4.40 — routes/pages refactor batch: the `/income*`
+family is RENAMED to `/invite*` with the param `income_code` → `code`
+(§4.40.A, rows added here); the `/people` route is REMOVED and its TabBar
+entry with it — four tabs remain (§4.40.E); `/notifications` is ADDED
+(§4.40.G). §4.40 supersedes conflicting rows/notes in this table.)
+
 Parameterized routes: `/chats/[address]` — `address` is a chat address
-(`0xchat123`-style string from `ChatResponse.address`); and the host tree —
+(`0xchat123`-style string from `ChatResponse.address`); `/invite/[code]` and
+`/invite/[code]/qr` — `[code]` is the 6-digit invite code (§4.40.A); and the
+host tree —
 `[room_address]` is a room address (`0xroom…`, matched against
 `bleak.hostRoom.roomAddress`, §3.7) and `[code]` is a 6-digit invite code.
 Unknown/mismatched host parameters redirect to `/host` (§1.3).
@@ -141,6 +153,11 @@ phone's camera app instead of scanned in-app); `/?u=` without `m` runs the
 single-direction variant (§3.8).
 
 ### 1.2 Bottom tab anatomy (adapted from `docs/refs/searching.png`)
+
+**Amendment (2026-11-25, Concept §55):** the Contacts tab's
+unseen-contacts badge dot (`contactsUnseen`, established §4.14.2) is
+removed (§4.39.H); the tab stays and the Chats-tab dot below is
+untouched.
 
 Four tabs, fixed bottom bar (height `--bottom-tabbar-height` = 64px):
 
@@ -769,6 +786,11 @@ heading structure still exposes «Рядом со мной» as `h1`.
 
 ### 3.3 `/people` — Attendee list
 
+> **REMOVED (2026-11-25, §4.40.E):** the `/people` route, its links, its tab
+> and its tests are deleted by §4.40.E (the searching badge moves to
+> `/chats`; the handshake-action UI moves to `/notifications`, §4.40.G).
+> This section is kept as the historical record only — §4.40 supersedes it.
+
 **Purpose.** The complete, scannable roster (reference `design-concept.png`,
 middle screen): every attendee as a stacked card with their state, plus
 search and status filters. The canonical, accessible list backing the radar.
@@ -882,6 +904,19 @@ focused via its action button, Enter expands.
 
 ### 3.4 `/chats` — Dialog list
 
+> **RESTRUCTURED (2026-11-25, §4.40.F):** the page structure (header with
+> room name + QR/notifications icon-buttons + live-dot, title row, searching
+> badge, list, footer) is superseded by §4.40.F; the `/people` empty-state
+> CTA re-points to `/room` (§4.40.E). The card/list inner behavior stands —
+> §4.40 supersedes this section where they conflict.
+
+**Amendment (2026-11-25, Concept §55):** the chat card's right side now
+carries the §4.39.G four-state icon (in-progress spinner / finished solid
+disc / contact-received glyph / mutual handshake, priority handshake >
+contact > finished > in-progress), derived from `Chat.done` + the
+contacts stores — superseding the §4.13.2/§4.13.4 status dot/loader for
+the finished/active pair.
+
 **Purpose.** The attendee's inbox of agent conversations (what the reference
 labels "Activity"): every mutual handshake has produced a chat; this screen
 lists them and leads into transcripts. It also explains the mechanic when
@@ -948,6 +983,13 @@ networking · ai-future".
 ---
 
 ### 3.5 `/chats/[address]` — Dialog transcript
+
+**Amendment (2026-11-25, Concept §55):** the dialog footer's Summarization
+button is replaced by a second `ShareContactSlide` instance (§4.39.A) and
+the Summarization control becomes the summary badge pinned below the
+header (§4.39.B); contact exchanges render as special bubbles (§4.39.E)
+and message text gains contact parsing + side action icons (§4.39.F);
+the contact-exchange stub below is superseded by the footer slide.
 
 **Purpose.** Read the live conversation between the two agents (the actual
 networking outcome), understand who is speaking, and restart the dialog
@@ -2904,6 +2946,13 @@ trail hidden, hint = `sharedLabel`; `disabled` → thumb inert at rest at
 → thumb inert at 60% opacity; armed → the full v2 look.
 
 #### 4.15.B Placement & chat-page changes (Concept §15.2)
+
+**Amendment (2026-11-25, Concept §55):** item 2's footer Summarization
+button moves out of the footer into the §4.39.B summary badge, and the
+footer `ShareContactSlide` returns as a second slide instance (§4.39.A) —
+item 1's "the slide lives only inside the summary sheet"
+single-instance rule is superseded; the sheet's top-bar X becomes
+Share/Import/Close (§4.39.C).
 
 1. **Footer slide removed (supersedes §4.13.3).** The transcript page's
    dialog-footer `ShareContactSlide` instance and its copy keys' footer-only
@@ -12296,6 +12345,1172 @@ assertion).
   opacity 1 → 0.3 → 1 and contains NOTHING but opacity (source-level).
   The badge's source-level test assertions rename `.bulb`/`bulb-blink`
   → `.bubble`/`bubble-blink` accordingly.
+
+---
+
+### 4.39 tz15 dialog revamp feature design (2026-11-25, owner-approved Concept §55): footer share slide + summary badge + sheet Share/Import/Close + contact-as-message + contact parsing + chat-list 4-state icons + tab-bar badge removal
+
+**Scope & round.** Owner batch `tz15-*` (Concept §55, approved 2026-11-25;
+merge mode AUTONOMOUS per §55.9). Seven owner changes: (1) the dialog
+footer's Summarization button becomes a second share-contact slide
+(§4.39.A); (2) the Summarization control becomes a badge pinned under the
+header (§4.39.B); (3) the sheet top bar becomes Share/Import/Close
+(§4.39.C); (4) Import = dialog+summary `.md` export (§4.39.D);
+(5) contact-as-message bubbles (§4.39.E); (6) contact parsing + side
+action icons transcript-wide (§4.39.F); (7) the chat list's four-state
+right icon (§4.39.G); plus (8) the Contacts-tab badge dot removed
+(§4.39.H). **Frontend-only — no new endpoints.** Contact sharing keeps
+`POST /api/contact` (`shareContact`; body `{content, from, to}`; 201
+Created / 409 Conflict; content ≤ 255 symbols, persona-Bearer) and
+incoming contacts keep `GET /api/contact/{address}`
+(`listContactsSharedWith`; recipient persona-Bearer only, newest first;
+`Contact` = `{content, from, to, created_at}`), alongside the transcript
+page's existing `getChat` / `listChatMessages` polls (§3.4/§3.5 endpoint
+tables unchanged). RU primary / EN second per §2.3; both dictionaries
+required (§4.39.I).
+
+#### 4.39.A Dialog footer — the share-contact slide REPLACES the Summarization button (Concept §55.1)
+
+1. **What ships.** The dialog footer's full-width Summarization button
+   (§4.15.B.2) is REMOVED from the footer; a **second instance of
+   `ShareContactSlide`** mounts in that exact slot — below the transcript
+   scroll, above the kickoff button. The §4.15.B.1 "the slide lives only
+   inside the summary sheet" rule is superseded: **two slide instances
+   now exist** (sheet + dialog footer), both driven by the SAME parent
+   pair state.
+2. **Variant & geometry.** The footer instance renders the **sheet
+   variant** (`variant="sheet"`): charcoal `#18181B` track
+   (`--sheet-charcoal`), yellow `#FACC15` thumb/border/stripes
+   (`--sheet-yellow`), orange `#FF8A00` stripe accent — the locked
+   sheet-variant palette (§4.15.C-1 + §4.15.5: self-contained contrast,
+   unaffected by the page behind it). All §4.15.A construction is reused
+   verbatim: same state machine + props semantics, same invariant
+   `thumb = trackHeight − 8px` (a 56px thumb at the 64px track), the same
+   85% completion snap + 240ms overshoot spring-back, the same
+   candy-cane clip+stripe marquee at the sheet variant's 50.912px loop,
+   the same shimmering hint and hint fade, the same pointer-capture drag
+   inputs, and the same accessible click/Enter/Space completion (not
+   subject to the 85% rule). **Placement/size deltas only** — the
+   §4.15.1.1 sheet-slide geometry applies: the track spans **88–92% of
+   the dialog content column's width**, is **64px high**, full 9999px
+   pill radius, with the striped fill wrapping into the matching pill cap
+   hugging the thumb and the z-order fill > text > thumb. The footer
+   slot grows from the button's 48px to the track's 64px; the kickoff
+   button stays 48px.
+3. **States** (mirror the sheet's slide exactly; ONE pair state feeds
+   both instances):
+   - **armed** — the local contact card (the profile/settings local
+     field, §4.14.3) is non-empty; the full v2 look.
+   - **disabled with hint** — card empty; thumb inert at 35% opacity,
+     centered disabled hint (`chat.contact_share.no_card`, §4.39.I —
+     reuse instead if an equivalent key already ships).
+   - **pending** — request in flight; thumb inert at 60%.
+   - **shared** — the (me → counterpart) pair is shared; thumb locks
+     right, trail hidden, hint = the shared label («Контакт отправлен!» /
+     "Contact shared!", or the 409 label «Контакт уже отправлен» /
+     "Contact already shared" — existing keys).
+4. **Request.** Completing the gesture (≥85% release, or click/Enter/
+   Space) fires `oncomplete` once → the page calls
+   `shareContact({ to: counterpart.address, from:
+   identity.userAddress, content: localContactCard })` →
+   `POST /api/contact` (persona Bearer). **201 AND 409 both land the
+   shared state** (409 renders the "already shared" label). Any other
+   failure (network, 400/401/403/404/5xx) leaves the slide **armed for
+   retry** with an **inline hint** rendered under the track —
+   `role="status"`, 14px `--color-text-muted`, the
+   `chat.contact_share.footer.error` copy, auto-cleared on the next
+   gesture or successful share. **No footer alert/banner** — the §2.1
+   ErrorBanner pattern is deliberately not used here (owner: "inline
+   hint").
+5. **Pair consistency.** Completing in EITHER instance (sheet or footer)
+   flips the shared pair state for both within the same page view; the
+   server-side confirmation of the incoming direction arrives via the
+   existing `listContactsSharedWith` polling (§4.39.E/G).
+6. **Celebration.** The footer instance's completion burst = the
+   §4.15.A component-level 12-flake confetti (Deepa hues, from the
+   slide's top, gated on "gesture made here + shared landed"; a re-mount
+   replays nothing). The sheet-level 24-flake sequence stays sheet-only.
+7. **Supersession ledger.** §4.15.B.2 (footer Summarization button) —
+   superseded; §4.15.B.1's single-slide-instance rule — superseded;
+   §3.5's contact-exchange disabled stub row — superseded (the slide IS
+   the contact-exchange extension point that stub reserved); the sheet's
+   own slide (§4.15.A / §4.15.C-E) — unchanged.
+
+#### 4.39.B Summary badge pinned below the chat header (Concept §55.2)
+
+1. **What ships.** The Summarization control is NOT removed — it moves
+   out of the footer (§4.39.A) into a compact **badge/pill that is page
+   chrome**: the transcript page owns it as a sibling of the fixed
+   header, not as sheet content.
+2. **Placement (exact).** `position: fixed` over the transcript, top
+   edge exactly at the sheet's top-edge offset —
+   `top: max(10dvh, calc(56px + var(--space-2)))` — horizontally
+   centered on the content column (max-width 640px from 720px up,
+   §3.5); `z-index` above transcript content, below the sheet
+   scrim/sheet. The transcript's initial top padding grows by
+   `badge height + 12px` so the first message never sits under the
+   badge at first paint.
+3. **Anatomy.** Height **36px**; radius 9999px (§4.5: pills carry no
+   pixel-corners); padding `0 16px`; content = a 16px pixel glyph
+   (`dialog-lines`) + label, gap 8px; label 14px Inter medium
+   (`--font-body`); press state = `transform: scale(0.97)` over 90ms
+   (pixel press-state discipline); `:focus-visible` accent ring (§2.6).
+   - **Enabled (`Chat.done` true):** a `<button>`; background
+     `color-mix(in srgb, var(--color-accent) 18%, transparent)`,
+     1px border `color-mix(in srgb, var(--color-accent) 55%,
+     transparent)`, glyph + label ink `--color-accent`; label =
+     «Итоги встречи» / "Meeting summary" (`chat.summary.open`).
+   - **Disabled (`!Chat.done`):** transparent surface, 1px border
+     `--color-text-disabled-strong`, glyph + label
+     `--color-text-disabled`, label = the in-progress phrase
+     (`chat.summary.open.disabled`), rendered inert
+     (`aria-disabled="true"`, no handler).
+4. **Behavior (semantics unchanged).** Enabled only when the
+   authoritative `Chat.done` (§4.13.2) holds; pressing opens the summary
+   sheet on demand — re-opens over a stored Summary without a new
+   hard-match call (once-per-pair holds), and if no Summary is held yet
+   the §4.15.3.3 lazy background cadence owns the fetch (the sheet shows
+   its §4.15.4.4 loading view until it arrives); **NO new hardMatch is
+   issued on open**. The tz5-06 auto-open trigger stays exactly as
+   landed. Focus returns to the badge when the sheet closes (§4.39.C-5).
+
+#### 4.39.C Sheet top bar — Share / Import / Close (Concept §55.3)
+
+1. **What changes.** The top bar keeps its left pixel label MEETING
+   SUMMARY (§4.15.C-4, unchanged). The pixel X close is REMOVED; the
+   bar's right cluster becomes **three plain icon buttons — Share,
+   Import, Close, in that order** — bare ink with **no background chip,
+   no shadow, no border, no scrim** (owner: "the same color as the font
+   color"): each glyph renders in `--sheet-ink`, and the §4.15.5 per-hue
+   ink pairing keeps all three readable on any Deepa hue (§4.15.6.3's
+   visibility-on-any-background rule transfers from the old X to all
+   three buttons).
+2. **Buttons.** Each a 48×48 hit target (`--touch-target`) with a 16px
+   glyph; gap 8px between buttons; right-aligned to the bar's content
+   padding, vertically centered where the old X sat. Press state = the
+   old close's pixel scale-down `transform: scale(0.88)` over 90ms (no
+   opacity fade); `:focus-visible` ring in `--sheet-ink`. Icon-only
+   controls carry `aria-label` + `title` (§4.39.I).
+3. **Share — shares the SUMMARY RESULT, not the contact.** Pressing
+   composes the shared text = the summary **description + checklist**
+   (title = `chat.summary.title`), then:
+   - `navigator.share({ title, text })` where the Web Share API is
+     available;
+   - fallback: `navigator.clipboard.writeText(text)` + the success toast
+     `chat.summary.share.copied`; if the clipboard also fails, the error
+     toast `chat.summary.share.error`.
+   The sheet's drag-to-share-contact slide is **UNCHANGED** — it keeps
+   sharing the contact card.
+4. **Import — the §4.39.D `.md` export** (dialog + summary as one
+   file). Inert while the sheet's loading view is up (§4.15.4.4);
+   otherwise it always exports — with a Summary held, the
+   header/description/checklist sections are filled; without one, the
+   summary section carries the `(summary unavailable)` placeholder and
+   the transcript still exports in full (flagged §4.39.K-2).
+5. **Close.** Closes the sheet exactly as the old X did — the §4.15.C-2
+   dialog discipline holds (Escape keeps working; focus returns to the
+   opener, the §4.39.B badge).
+6. **Glyphs (registry entries in the §4.38.1 construction format: 16×16
+   grid, `currentColor`, 2px-weight pixel-stepped strokes, (7.5, 7.5)
+   span centering).** `close` **reuses the existing §4.4 v1 `close`
+   glyph** (already in the registry — no new entry, geometry unchanged).
+   Two new entries:
+
+```ts
+// SHEET TOP BAR (DESIGN §4.39.C): share — an up-arrow rising out of an
+// open tray; currentColor.
+share: [
+  [7, 1, 2, 7],    // arrow shaft             (x7..x8,   y1..y7)
+  [4, 3, 3, 2],    // arrow head, left step   (x4..x6,   y3..y4)
+  [9, 3, 3, 2],    // arrow head, right step  (x9..x11,  y3..y4)
+  [3, 9, 3, 2],    // tray top, left segment  (x3..x5,   y9..y10)
+  [10, 9, 3, 2],   // tray top, right segment (x10..x12, y9..y10)
+  [1, 11, 2, 4],   // tray left wall          (x1..x2,   y11..y14)
+  [13, 11, 2, 4],  // tray right wall         (x13..x14, y11..y14)
+  [3, 13, 10, 2]   // tray bottom wall        (x3..x12,  y13..y14)
+],
+// SHEET TOP BAR (DESIGN §4.39.C): import — the mirrored down-arrow
+// dropping into the same tray; currentColor.
+import: [
+  [7, 1, 2, 7],    // arrow shaft             (x7..x8,   y1..y7)
+  [4, 6, 3, 2],    // arrow head, left step   (x4..x6,   y6..y7)
+  [9, 6, 3, 2],    // arrow head, right step  (x9..x11,  y6..y7)
+  [3, 9, 3, 2],    // tray top, left segment  (x3..x5,   y9..y10)
+  [10, 9, 3, 2],   // tray top, right segment (x10..x12, y9..y10)
+  [1, 11, 2, 4],   // tray left wall          (x1..x2,   y11..y14)
+  [13, 11, 2, 4],  // tray right wall         (x13..x14, y11..y14)
+  [3, 13, 10, 2]   // tray bottom wall        (x3..x12,  y13..y14)
+]
+```
+
+   Both span x1..x14 / y1..y14 (the set's (7.5, 7.5) centering); every
+   wall is a 2-cell-thick stroke; the tray's open top (segments
+   x3..x5 + x10..x12) is where the arrow passes — the pair reads as
+   mirrored out/in glyphs matching Share/Import semantics.
+
+#### 4.39.D Import — dialog + summary as one Markdown file (Concept §55.4)
+
+1. **Mechanics (frontend-only, no backend, no new dependency).**
+   Pressing Import builds one string per the skeleton below, wraps it in
+   `new Blob([text], { type: 'text/markdown' })`, and downloads it via a
+   temporary `URL.createObjectURL` + `<a download>` click (object URL
+   revoked on the next tick). No endpoint is called.
+2. **Filename.** `bleak-dialog-<counterpart-name-or-address>-<yyyymmdd>.md`
+   — `<counterpart-name-or-address>` = the counterpart's `User.name`
+   slugified (lowercase; spaces → `-`; anything outside `a–z0–9-`
+   dropped; falls back to the chat `address` when the name slugifies
+   empty); `<yyyymmdd>` = the export day, local date.
+3. **Skeleton (exact order):**
+
+```markdown
+# Bleak dialog — {counterpart name}
+
+- Room: {room name}
+- Participants: {my name} (me), {counterpart name}
+- Date: {chat created_at, YYYY-MM-DD}
+- Match score: {ceil(score)}/100 — {tier label}
+
+## Summary
+
+{summary description}
+
+## Checklist
+
+- [x] {closed checkpoint label}
+- [ ] {open checkpoint label}
+
+## Transcript
+
+**{speaker name}** {hh:mm} — {message text}
+**{my name}** {hh:mm} — {contact card content} *(contact shared)*
+```
+
+4. **Line rules.** Transcript lines are `**speaker** hh:mm — text` per
+   message (hh:mm from `created_at`, 24-hour local; the speaker resolved
+   via the participants map, "me" for my address; multi-line message
+   text continues within its own logical line). **Contact shares are
+   included per §55.5:** each contact bubble (§4.39.E) renders as its
+   own line — the card content plus the trailing localized marker
+   `*(contact shared)*` (`chat.contact.exported`, §4.39.I). Contact
+   bubbles and messages are merged and ordered by timestamp (one
+   frontend-only pass).
+5. **Language.** Structural labels (tier label, the contact-shared
+   marker, the summary-unavailable placeholder) render in the **current
+   UI locale** (both dictionaries — §4.39.I); names, handles and message
+   text stay verbatim data (flagged §4.39.K-4).
+6. **States.** Sheet loading view (§4.15.4.4) → Import inert
+   (`aria-disabled`, no-op). Export failure → the
+   `chat.summary.share.error` toast; no partial file ever lands.
+
+#### 4.39.E Contact-as-message bubble (Concept §55.5)
+
+1. **What ships.** After a contact is shared, the contact content
+   appears in that chat as a **special bubble** — distinct from agent
+   dialog bubbles, visually tied to the contact-share motif, aligned by
+   direction exactly like regular messages (mine right on
+   `--color-surface-elevated`, theirs left on `--color-surface`;
+   `.pixel-corners`; max-width 80%; 14px Inter, `white-space: pre-wrap`).
+2. **Motif (exact).** Along the bubble's top edge a 3px candy-stripe
+   strip — `repeating-linear-gradient(45deg, var(--color-accent) 0 8px,
+   transparent 8px 16px)`, clipped to the bubble's shape — plus a header
+   row: a 16px pixel glyph (the §4.39.F strongest-kind glyph: `phone` /
+   `email` / `bubble`) in `--color-accent` + the muted chip label
+   `chat.contact.bubble.label` («Контакт» / "Contact", 11px
+   `--color-text-muted`), then the content text in `--color-text`. No
+   border; the background stays the per-direction surface (accent use =
+   the shared-state motif, the same discipline as the "handshake sent"
+   state, §2.4).
+3. **Anatomy.** An `<li>` in the transcript `<ol>`; header row 16px tall
+   with a 6px gap to the content; under the bubble the standard speaker
+   + relative-time caption (§3.5) — speaker = the sharer's name.
+   Accessible name = `chat.contact.bubble.aria` («{name} поделился
+   контактом: {first 60 chars}» / "{name} shared a contact: {first 60
+   chars}"). **No hover or press state on the bubble itself** — the
+   §4.39.F matches inside it are the interactive parts.
+4. **Outgoing.** Rendered locally **right after either share gesture
+   completes** — the sheet slide OR the §4.39.A footer slide (the local
+   pair mark; `created_at` = gesture completion time, persisted in the
+   page store + `localStorage` keyed by chat address so a reload keeps
+   the bubble). The server holds outgoing shares recipient-only, so the
+   outgoing bubble stays frontend-sourced.
+5. **Incoming.** Sourced from the existing `listContactsSharedWith`
+   polling (`GET /api/contact/{me}`, recipient Bearer): a record with
+   `from === counterpart.address && to === identity.userAddress` for
+   this chat renders as a theirs-side bubble at its `created_at`. The
+   transcript merge orders contact bubbles + agent messages by
+   timestamp (frontend-only; **no new endpoints**).
+
+#### 4.39.F Contact parsing + action icons (Concept §55.6)
+
+1. **Detection (transcript-wide, frontend-only).** Every contact bubble
+   (§4.39.E) AND every ordinary agent message runs the same detectors —
+   regex/heuristics only, executed inside a `try/catch` so a malformed
+   match renders plain text and can never crash the bubble; **no text
+   rewriting** (original text nodes are preserved; matches are wrapped):
+   - **phone** — `+`/digit-leading runs of 8–15 digits with optional
+     spaces, dashes, parentheses (one leading `+` allowed);
+   - **email** — `[^@\s]+@[^@\s]+\.[A-Za-z]{2,}`;
+   - **nickname** — an optional `tg:` / `inst:` / `signal:` prefix
+     followed by an `@`-token `[A-Za-z0-9_]{3,32}` (bare `@`-tokens
+     also match, kind = generic nick).
+   A message may contain several matches; each is wrapped independently.
+2. **Underline (exact).** Each match renders underlined:
+   `text-decoration: underline`, `text-decoration-thickness: 2px`,
+   `text-underline-offset: 3px`, `text-decoration-color:
+   var(--color-accent)`; the surrounding text keeps its token ink. The
+   underlined match is itself a tap target firing the same action as
+   the side icon for that match.
+3. **Side action icon.** One icon per bubble, vertically centered to
+   it, on the bubble's outer side — **mine → right of the bubble,
+   theirs → left** — a 48px hit target (`--touch-target`) with a 16px
+   glyph; glyph color `--color-accent` (it is an interactive control,
+   §2.4). The glyph shows the **strongest detected kind**, priority
+   phone > email > prefixed nick (tg > inst > signal) > bare nick;
+   tapping the icon acts on that strongest match.
+4. **Actions.**
+
+   | Detected | Prefix | Action |
+   | --- | --- | --- |
+   | nickname | `tg:` | `https://t.me/<nick>` |
+   | nickname | `inst:` | `https://instagram.com/<nick>` |
+   | nickname | `signal:` | `https://signal.me/#p/<nick>` (deep-link shape; flagged §4.39.K-1) |
+   | nickname | other/none | web search — `https://duckduckgo.com/?q=<url-encoded nick>` (§4.39.K-3) |
+   | phone | — | `tel:<digits>` (spaces/dashes/parens stripped, leading `+` kept) |
+   | email | — | `mailto:<address>` |
+
+   Web URLs open in a new context
+   (`target="_blank" rel="noopener noreferrer"`); `tel:` / `mailto:`
+   are plain scheme navigations from anchors. The **no-composer rule
+   (§1c-4)** is untouched: parsing adds no input affordance.
+5. **Glyphs (registry entries, §4.38.1 format).** `phone` **reuses** the
+   existing §4.15.A glyph; the "message" kind **reuses** `bubble`
+   (§4.38.1). Two new entries:
+
+```ts
+// CONTACT PARSING (DESIGN §4.39.F): email — an envelope with a chevron
+// flap; currentColor.
+email: [
+  [1, 3, 14, 2],   // envelope top wall    (x1..x14,  y3..y4)
+  [1, 11, 14, 2],  // envelope bottom wall (x1..x14,  y11..y12)
+  [1, 5, 2, 6],    // left wall            (x1..x2,   y5..y10)
+  [13, 5, 2, 6],   // right wall           (x13..x14, y5..y10)
+  [2, 5, 5, 2],    // flap, left stroke    (x2..x6,   y5..y6)
+  [9, 5, 5, 2],    // flap, right stroke   (x9..x13,  y5..y6)
+  [5, 7, 6, 2]     // flap vertex          (x5..x10,  y7..y8)
+],
+// CONTACT PARSING (DESIGN §4.39.F): at-sign — the nickname glyph; a
+// pixel 'a' in a chamfered ring with the @ tail stepping to the lower
+// right; currentColor.
+at: [
+  [5, 1, 6, 2],    // ring top wall           (x5..x10,  y1..y2)
+  [3, 3, 2, 10],   // ring left wall          (x3..x4,   y3..y12)
+  [11, 3, 2, 6],   // ring right wall, upper  (x11..x12, y3..y8)
+  [13, 9, 2, 2],   // tail step right         (x13..x14, y9..y10)
+  [9, 11, 4, 2],   // tail bottom             (x9..x12,  y11..y12)
+  [5, 13, 6, 2],   // ring bottom wall        (x5..x10,  y13..y14)
+  [6, 5, 4, 2],    // bowl top                (x6..x9,   y5..y6)
+  [5, 7, 2, 3],    // bowl left               (x5..x6,   y7..y9)
+  [9, 7, 2, 3],    // bowl right              (x9..x10,  y7..y9)
+  [6, 10, 4, 2]    // bowl bottom bar         (x6..x9,   y10..y11)
+]
+```
+
+   Both span x1..x14 (the (7.5, 7.5) centering); 2-cell strokes
+   throughout.
+
+#### 4.39.G Chat list right icon — 4 states (Concept §55.7)
+
+1. **What ships.** Every `/chats` chat card carries **one of four
+   right-side icons**, derived **entirely in the frontend** from
+   `Chat.done` + the contacts stores (`listContactsSharedWith` results +
+   the local outgoing pair marks, §4.39.E) — no new endpoints. Priority
+   when several apply: **handshake > contact-received > finished >
+   in-progress**. This supersedes §4.13.2/§4.13.4's list status
+   dot/loader **for the finished/active pair** (the in-progress spinner
+   simply becomes state #1); §4.15.2.2's Deepa-hue color dot is
+   superseded by states 2–4.
+2. **The four states:**
+
+   | # | State (derivation) | Visual | Ink |
+   | --- | --- | --- | --- |
+   | 1 | in-progress (`!Chat.done`) | the §4.13.4 spinner construction — 16px circle, `border: 2px solid`, transparent top arc, `loader-spin 0.9s linear infinite` | `--color-text-muted` |
+   | 2 | finished, no contacts (`Chat.done`, no incoming record, no outgoing pair mark) | solid 16px disc (CSS, `border-radius: 50%`) | the counterpart's Deepa hue `--color-deepa-<n>` (§4.15.2's hue coding preserved) |
+   | 3 | contact received (`Chat.done` + an incoming `listContactsSharedWith` record with `from` = the counterpart) | PixelIcon 16px: `phone` if the record's content matches the phone detector, else `email`, else `bubble` (nickname-only) | `--color-text` |
+   | 4 | mutual (an incoming record AND the outgoing pair mark for the same pair) | the new `handshake` PixelIcon 16px (below) | `--color-text` |
+
+3. **`handshake` glyph (registry entry, §4.38.1 format):**
+
+```ts
+// CHAT LIST (DESIGN §4.39.G): handshake — two clasped hands abstracted
+// to interlocking stepped shapes meeting at the center; currentColor.
+handshake: [
+  [1, 4, 4, 2],    // left arm, upper run   (x1..x4,   y4..y5)
+  [1, 6, 2, 4],    // left arm, lower drop  (x1..x2,   y6..y9)
+  [4, 6, 2, 2],    // left hand knuckle     (x4..x5,   y6..y7)
+  [6, 6, 4, 2],    // clasp, center bar     (x6..x9,   y6..y7)
+  [10, 6, 2, 2],   // right hand knuckle    (x10..x11, y6..y7)
+  [11, 4, 4, 2],   // right arm, upper run  (x11..x14, y4..y5)
+  [13, 6, 2, 4],   // right arm, lower drop (x13..x14, y6..y9)
+  [6, 8, 2, 2],    // left grip step        (x6..x7,   y8..y9)
+  [8, 8, 2, 2]     // right grip step       (x8..x9,   y8..y9)
+]
+```
+
+4. **Item-right-icon slot (exact).** The ChatCard's right column stacks
+   (top→bottom) the state icon above the relative time (§3.4 keeps the
+   time): a 16px icon in a 20px-high row, gap 8px between icon and
+   time, both right-aligned to the card's content padding, vertically
+   centered as a group. Icons are `aria-hidden`; the card's accessible
+   name (§3.4) gains the state label («Диалог идёт» / "Dialog in
+   progress" etc., §4.39.I) after the time. Reduced motion: state #1's
+   spinner freezes per the base.css catch-all (§4.6).
+
+#### 4.39.H Tab bar — contacts badge dot removed (Concept §55.8)
+
+The **Contacts tab's unseen-contacts badge dot** (`contactsUnseen`,
+established with the Contacts tab in §4.14.2) is **REMOVED** — no dot
+renders on the Contacts tab icon in any state. The Contacts tab itself
+stays (same glyph, same route). The **Chats tab's** notification dot
+(§1.2: accent dot when the newest chat beats `bleak.chatsSeen`) is
+UNTOUCHED. In §1.2 terms: the badge bullet's rule now applies to the
+Chats tab only, and the Contacts tab carries no badge variant.
+
+#### 4.39.I RU/EN parity — new copy (§4.7 format; both dictionaries required; parity test extended per the §14.1.5 precedent)
+
+| Key (suggested) | RU | EN |
+| --- | --- | --- |
+| `chat.contact_share.footer.error` | Не удалось отправить — смахните ещё раз | Couldn't send — swipe again |
+| `chat.contact_share.no_card` | Ваша карточка контакта пуста — добавьте её в профиле | Your contact card is empty — add it in profile |
+| `chat.summary.share.aria` | Поделиться итогами | Share summary |
+| `chat.summary.import.aria` | Скачать диалог и итоги файлом | Download dialog and summary as a file |
+| `chat.summary.share.copied` | Итоги скопированы | Summary copied to clipboard |
+| `chat.summary.share.error` | Не удалось поделиться | Couldn't share |
+| `chat.summary.import.hint` | Файл сохранён в загрузки | File saved to downloads |
+| `chat.summary.import.no_summary` | (итоги недоступны) | (summary unavailable) |
+| `chat.contact.bubble.label` | Контакт | Contact |
+| `chat.contact.bubble.aria` | {name} поделился контактом: {text} | {name} shared a contact: {text} |
+| `chat.contact.exported` | контактом поделились | contact shared |
+| `chat.list.state.loading` | Диалог идёт | Dialog in progress |
+| `chat.list.state.finished` | Диалог завершён | Dialog finished |
+| `chat.list.state.contact` | Контакт получен | Contact received |
+| `chat.list.state.mutual` | Контактами обменялись | Contacts exchanged |
+
+Reused unchanged (already in both dictionaries): `chat.summary.open` +
+`chat.summary.open.disabled` (the §4.39.B badge's enabled/disabled
+labels), `chat.contact_share.sheet_label` / `shared_done` / `shared`
+(both slide instances' hints — §4.15.E), `common.close` (the Close
+button's aria-label + title), the existing error pair. Every new key is
+present in BOTH `en.ts` and `ru.ts` in the same commit; the i18n parity
+suite enumerates the §4.39 keys.
+
+#### 4.39.J Acceptance criteria (checkable)
+
+**Footer slide (§4.39.A):**
+- [ ] The dialog footer contains no Summarization button; it contains a
+      sheet-variant `ShareContactSlide` (charcoal track, yellow
+      thumb/stripes, 64px high, 88–92% of the content column, pill-capped
+      striped fill) above the kickoff button.
+- [ ] With an empty local contact card the slide renders the disabled
+      state with the no-card hint and cannot complete; with a card it is
+      armed, and a ≥85% swipe (or click/Enter/Space) fires exactly one
+      `POST /api/contact` with `{to: counterpart, from: me,
+      content: card}`.
+- [ ] 201 and 409 both land the shared state (409 shows the
+      "already shared" label); any other failure keeps the slide armed
+      and shows the inline retry hint (`role="status"`) with no
+      ErrorBanner in the footer.
+- [ ] Sharing from the footer updates the sheet's slide to shared (and
+      vice versa) without a reload.
+- [ ] The footer completion plays the 12-flake confetti only for a
+      gesture made in the footer slide; a re-mount replays nothing.
+
+**Summary badge (§4.39.B):**
+- [ ] A 36px pill sits over the transcript with its top edge at
+      `max(10dvh, calc(56px + var(--space-2)))`, centered on the content
+      column, and is rendered by the transcript page (not the sheet).
+- [ ] With `Chat.done` true it shows «Итоги встречи»/"Meeting summary"
+      in the accent treatment and opens the sheet on press without
+      issuing `POST /api/hard-match` (once-per-pair holds).
+- [ ] With `Chat.done` false it renders the disabled pill with the
+      in-progress phrase and is inert.
+- [ ] The tz5-06 auto-open trigger still opens the sheet exactly as
+      before this amendment.
+
+**Sheet top bar (§4.39.C):**
+- [ ] The top bar shows MEETING SUMMARY on the left and three bare icon
+      buttons Share/Import/Close on the right, in that order, with no
+      chip/shadow/border, glyphs in `--sheet-ink`, 48px targets, 8px
+      gaps; the old X close is gone from the DOM.
+- [ ] Each button's press state is the 90ms scale(0.88) pixel
+      scale-down and `:focus-visible` shows a ring in `--sheet-ink`; all
+      three are legible on every Deepa hue (§4.15.5 ink pairing).
+- [ ] Share composes the summary description + checklist and calls
+      `navigator.share` where available; otherwise copies to the
+      clipboard and shows the copied toast; the sheet's contact slide
+      still shares the contact card, not the summary.
+- [ ] Close closes the sheet; Escape still closes it; focus returns to
+      the opener.
+
+**Import (§4.39.D):**
+- [ ] Import downloads one `.md` file named
+      `bleak-dialog-<slug>-<yyyymmdd>.md` containing, in order: the
+      header (room, participants, date, score/tier), the summary
+      description, the checklist, and the full transcript in
+      `**speaker** hh:mm — text` lines.
+- [ ] Contact bubbles appear in the transcript section with their card
+      content and the localized *(contact shared)* marker.
+- [ ] While the sheet's loading view is up Import is inert; after the
+      summary arrives the file includes it; with no Summary held the
+      file still downloads with the `(summary unavailable)` placeholder
+      and the full transcript.
+
+**Contact bubbles (§4.39.E):**
+- [ ] Completing either slide renders an outgoing contact bubble
+      immediately on the right, with the accent stripe strip, the kind
+      glyph and the «Контакт»/"Contact" chip label, aligned as mine.
+- [ ] A `listContactsSharedWith` record from the counterpart renders a
+      theirs-side bubble within one poll tick, ordered by timestamp
+      among the messages.
+- [ ] Contact bubbles use no endpoint beyond the existing
+      `GET /api/contact/{address}`; a reload keeps the outgoing bubble
+      (persisted pair mark).
+
+**Parsing (§4.39.F):**
+- [ ] Phones, emails and @nicks (with optional `tg:`/`inst:`/`signal:`
+      prefixes) are underlined (2px thickness, 3px offset, accent color)
+      in BOTH contact bubbles and ordinary messages, with the original
+      text otherwise unchanged.
+- [ ] The side action icon sits right of mine and left of theirs
+      bubbles, is a 48px target, and its glyph reflects the strongest
+      detected kind.
+- [ ] Tapping an underlined match or the icon opens the mapped action
+      (`tel:`, `mailto:`, `https://t.me/…`, `https://instagram.com/…`,
+      the Signal deep link, or a web search for a bare nick); web URLs
+      open in a new context with `rel="noopener noreferrer"`.
+- [ ] Malformed candidates (unbalanced `@`, over-long tokens) render
+      plain with no console error and no broken bubble.
+- [ ] The transcript still contains no composer/input of any kind
+      (the §1c-4 check).
+
+**Chat list icons (§4.39.G):**
+- [ ] Every chat card shows exactly one of the four right icons, with
+      the priority handshake > contact > finished > in-progress.
+- [ ] State #1 renders the §4.13.4 spinner; state #2 a 16px solid disc
+      in the counterpart's Deepa hue; state #3 the phone/email/bubble
+      glyph per the received contact's content; state #4 the new
+      `handshake` glyph.
+- [ ] Receiving a contact via the contacts poll flips state #2 → #3
+      within one poll tick; sending a contact (from either slide) flips
+      #3 → #4 locally.
+- [ ] No chat card renders the §4.15.2 color dot or the old reminder
+      mark anymore.
+
+**Tab bar (§4.39.H):**
+- [ ] The Contacts tab renders no badge dot in any state; the tab and
+      its icon remain; the Chats tab dot still appears and clears per
+      §1.2.
+
+**Copy (§4.39.I):**
+- [ ] Every §4.39.I key exists in both dictionaries in the same commit
+      and the parity suite enumerates them; no new hardcoded string
+      ships in the touched components.
+
+#### 4.39.K Flags for the owner / concept
+
+1. **Signal deep link:** a bare nick cannot reconstruct Signal's real
+   username link (it carries a server-side hash discriminator). Spec'd
+   `https://signal.me/#p/<nick>`; if the owner prefers, a failed
+   resolution could copy the nick to the clipboard instead — one
+   branch.
+2. **Import with no summary:** §55.4's "inert while summary loading" is
+   reconciled with "the transcript export works regardless" as: inert
+   ONLY while the sheet's loading view is on screen; otherwise export
+   always succeeds (summary section = the placeholder when absent). If
+   the owner wants Import hard-inert until the summary is ready, drop
+   the placeholder path (one condition).
+3. **Web search engine** for bare @nicks: spec'd DuckDuckGo; any engine
+   is a one-line swap.
+4. **Export language:** structural labels follow the current UI locale
+   (parity keys); message/contact content stays verbatim. A
+   fixed-language document is a constant swap if the owner prefers.
+5. **Footer row order:** the slide takes the former
+   Summarization-button slot (directly under the transcript) with the
+   kickoff button below it; if the owner wants kickoff on top, swap the
+   two rows (no other change). Flagged reversible.
+
+---
+
+### 4.40 routes/pages refactor batch (2026-11-25, owner-directed, autonomous)
+
+Owner ruling (end of `docs/Concept.md`, "Owner ruling — routes/pages refactor
+batch", 2026-11-25): the whole batch is designed autonomously — no design/TZ
+gates, micro-decisions resolved here and recorded as owner-visible rulings,
+truly blocking items flagged in §4.40.Z. This section is APPENDED after
+§4.39 without touching it; wherever §3.3, §3.4 or the §1.1 table conflict
+with §4.40, **§4.40 supersedes**. Backend API naming is untouched throughout
+(swagger still says "handshake income"; client method names —
+`listHandshakesOfUser`, `resolveInviteCode`, `createHandshake`,
+`listContactsSharedWith`, `listChatsOfUser`, `listRoomUsers`, `getRoom` — do
+not change): only user-facing routes, components, copy and tests rename.
+Shared UI kit (TZ-02), the §4.4 pixel-glyph registry (**append-only** — the
+parallel tz15 round adds glyphs too; every new glyph below lands AFTER the
+current last entry with a `§4.40` comment) and the existing QR building
+blocks (`lib/qr/svgQr.ts`, `InviteQr.svelte` — TZ13-01) are reused. No new
+endpoints, no new heavy dependencies (QR generation exists), `/mount`
+read-only, i18n complete in BOTH languages (RU/EN parity test extended per
+the §14.1.5/§4.35.E precedent).
+
+#### 4.40.A Rename `income` → `invite` (routes, code, copy, tests)
+
+The join flow's three routes rename; the route family keeps §4.34's
+contracts verbatim (auto-advance, param-only, resolve-on-mount, error
+treatments — §4.34.A–D all carry with the new names):
+
+| Old | New |
+| --- | --- |
+| `src/routes/income/+page.svelte` | `src/routes/invite/+page.svelte` |
+| `src/routes/income/[income_code]/+page.svelte` | `src/routes/invite/[code]/+page.svelte` |
+| `src/routes/income/[income_code]/create/+page.svelte` | `src/routes/invite/[code]/create/+page.svelte` |
+
+1. **Param rename:** `income_code` → `code` everywhere (`page.params.code`,
+   `resolve('/invite/[code]', { code })`, test mocks). The 6-digit semantics
+   are unchanged (§4.31.D/§4.34.D carry).
+2. **Every internal target updates:** the `+layout.svelte` path guard
+   (`startsWith('/income')` → `'/invite'` — this exclusion also keeps the
+   whole `/invite*` family off the tab bar, including the new §4.40.B QR
+   page); the `/` deep-link forwards (`goto('/invite?u=…')`,
+   `goto('/invite?code=…')`); the landing Start/TALK CTAs and their
+   `landing-page.test.ts` assertions; the leave-room and settings fallbacks
+   in `profile/+page.svelte` + `profile/settings/+page.svelte`; the
+   create-route dead-param fallback (`goto('/invite')`); §1.3 guard
+   enumerations in code (`requireIdentityOrRedirect` callers).
+3. **Naming sweep:** components/stores/props/tests rename income-named
+   identifiers (`JoinFlow`'s `incomeCodeParam` → `codeParam`, test describes
+   and route-import paths in `landing-page.test.ts` +
+   `keyboard-viewport.test.ts`). The i18n surface is tiny and stays:
+   **`hs.income_limit` KEEPS its key and copy** — it names the backend's
+   income rule (§2.9, swagger "handshake income"), not the invite route
+   (ruling).
+4. **No redirects:** `/income*` URLs are not preserved and no redirect route
+   ships (ruling — pre-release product; every EXTERNAL deep link targets `/?code=…`
+   / `/?u=…` on `/`, which never changes, and §3.8 scanner context (a) enters
+   the flow through `/invite` as before).
+5. **Host tree untouched:** `/host/[room_address]/invite/[code]/qr` already
+   exists and is a DIFFERENT nested route — not modified, not moved; the new
+   attendee QR page (§4.40.B) reuses its shared building blocks
+   (`InviteQr`/`svgQr`), not its page.
+6. **§4.34 text:** §4.34.A–D remain the flow contract under the new names;
+   the §1.1 table gains the invite rows (edited there).
+
+**Acceptance criteria (A).**
+
+- A1. `/invite`, `/invite/[code]`, `/invite/[code]/create` render the exact
+  §4.34 flows (auto-advance, param-only create, resolve-on-mount, the §4.34.C
+  error treatments) at the new URLs; `/income*` renders nothing (404).
+- A2. The route param is `code`; a valid 6-digit param resolves and a
+  dead/malformed one shows the code-not-found treatment with "Change code" →
+  `/invite` (§4.34.C carried).
+- A3. A `/?code=NNNNNN` deep link and a scanned invite QR land on `/invite`
+  with auto-resolve; a `/?u=…[&m=…]` persona link forwards to
+  `/invite?u=…` with the query preserved (§4.20.L carried).
+- A4. No file under `src/` or `tests/` contains the string `/income` or
+  `income_code` except `hs.income_limit` i18n keys and §2.9 income-rule
+  identifiers (grep-checkable).
+- A5. `make lint && make test && make build` green with all renamed suites;
+  the i18n RU/EN parity suite passes unchanged (`hs.income_limit` in both).
+
+#### 4.40.B `/invite/[code]/qr` — the attendee invite-QR page
+
+**Purpose.** Show/hand out one invite code: the QR of the invite deep link,
+the 6-digit code, and a copy-link control. Modeled on the host QR page
+(§3.7.4): same visual language, same hard ruling — **the link text is never
+rendered** (no text node, no `title`, no tooltip; buttons only).
+
+**Guard/chrome.** Public (no identity required — the code is public data);
+no tab bar (the §4.40.A layout exclusion covers `/invite*`). Top bar: back
+control (history back; fallback `→ /invite/[code]`) + h1 `invite.qr.title` —
+RU «QR-приглашение» / EN "Invite QR" (Handjet).
+
+**Layout.** Centered card, max-width 480px, single column at every width:
+
+1. **QR** — `InviteQr` (the shared `uqr` renderer; 280px, pixel-cornered
+   light frame) encoding `{INVITE_URL_BASE}?code={code}` — the exact payload
+   of §3.7.4 and of the helper's `GET /h/rooms/{code}/qr` PNG; `aria-label`
+   `invite.qr.aria` — RU «QR-код приглашения {code}» / EN "Invite QR code
+   {code}". Client-side only — no network QR call, no liveness resolve
+   (ruling: the visitor arrives from the resolved intro page; the page
+   renders from the param alone and performs zero fetches).
+2. **Code row** — the 6-digit code, Handjet 40px, rendered as ONE tappable
+   control: tapping the code itself copies it (`<button>` wrapping the
+   digits; `aria-label` `invite.qr.copy_code` — RU «Скопировать код {code}» /
+   EN "Copy code {code}"; clipboard receives the digits). A 16px `copy` glyph
+   (existing registry entry) trails the digits, `aria-hidden`.
+3. **Square copy-link button** — one square icon-button (56×56,
+   `--color-surface-elevated`, `pixel-corners`, `--radius-md`, `copy` glyph
+   20px, centered), `aria-label` + `title` = `invite.qr.copy_link` — RU
+   «Скопировать ссылку приглашения» / EN "Copy the invite link"; the
+   clipboard receives `{INVITE_URL_BASE}?code={code}`. No native Share on
+   this page (ruling: the owner's spec is copy-only; §3.7.4's Share stays
+   host-scoped).
+4. **Copy confirmation** — a transient `invite.qr.copied` — RU «Скопировано» /
+   EN "Copied" line under the actions (reuse the existing copied key if the
+   dictionaries already carry one), announced `aria-live="polite"`; clipboard
+   rejection → `invite.qr.copy_failed` — RU «Не удалось скопировать» / EN
+   "Copy failed", also `aria-live="polite"`.
+
+**States.** Loading: none (zero fetches). Error: the clipboard failure line
+above; the QR itself cannot fail on network. Empty: n/a. Invalid param
+(non-6-digit): the page still renders (ruling — no resolve to validate
+against; the digits render verbatim).
+
+**Motion/a11y/responsive.** Entrance 160ms ease-out opacity+scale (§4.6);
+reduced-motion → instant. Touch targets ≥ 48px (the square button 56px); the
+code button min-height 48px. Responsive: the same centered single column at
+every width.
+
+**Acceptance criteria (B).**
+
+- B1. The QR encodes `{INVITE_URL_BASE}?code={code}` and renders
+  client-side (no network request fires on mount).
+- B2. Tapping the 6-digit code copies the digits to the clipboard and shows
+  «Скопировано» announced politely.
+- B3. The square button copies `{INVITE_URL_BASE}?code={code}`; its
+  accessible name is «Скопировать ссылку приглашения» / "Copy the invite
+  link".
+- B4. The link URL is never rendered as text anywhere on the page (hard AC,
+  §3.7.4 ruling).
+- B5. No identity is required and no tab bar renders; back returns to
+  `/invite/[code]` (fallback when history is empty).
+- B6. A non-6-digit `[code]` still renders the page; no crash, no fetch.
+
+#### 4.40.C `/invite/[code]` header — the QR icon-button
+
+1. **Placement:** in the intro page's §30 FormShell header, a QR icon-button
+   sits immediately **left of the language switcher** (the `LocaleControl`):
+   `[QR icon-button] [LocaleControl]`. 48×48 touch target, 16px glyph `qr` —
+   a NEW registry entry (append-only, after the last tz15 entry, `§4.40.C`
+   comment; §4.38.1 construction format: 16×16 grid, `currentColor`,
+   2px-weight pixel-stepped strokes — a pixel QR frame: three 4×4 finder
+   squares + stepped dots), NOT the `scan` glyph (nothing opens a camera
+   here).
+2. **Action:** navigates to `/invite/[code]/qr` (`goto(resolve('/invite/[code]/qr',
+   { code }))`). `aria-label` + `title` = `invite.qr.open` — RU «QR-код
+   приглашения» / EN "Invite QR".
+3. **Visibility:** rendered only once the room context is present (the
+   §4.34.C resolved state); hidden during resolving and in error states
+   (ruling — a QR of an unverified code invites dead shares).
+4. **Copy:** the existing intro h1/copy carry (§4.40.D reworks the content
+   region only).
+
+**Acceptance criteria (C).**
+
+- C1. The intro page header shows the QR icon-button left of the language
+  switcher; tapping it navigates to `/invite/<code>/qr`.
+- C2. The button carries the `invite.qr.open` accessible name and a 48px
+  touch target.
+- C3. During the resolving state and in error states the button is absent.
+- C4. The `qr` glyph is a new append-only registry entry (the `scan` glyph
+  and camera code are untouched).
+
+#### 4.40.D `/invite/[code]` content rework + token auto-redirect
+
+**Purpose.** The intro page becomes the visitor's welcome surface: what Bleak
+is, which room they are joining, and the two ways in.
+
+**Content (top → bottom, inside the §30 FormShell; `BleakMascot` 96 idle
+carried at top):**
+
+1. **Welcome phrase** (h1): `invite.welcome.title` — RU «Вас пригласили» /
+   EN "You're invited".
+2. **Brief app description** (muted, 14–16px, 2 lines max):
+   `invite.welcome.about` — RU «Bleak — мессенджер для живых событий: ваши
+   агенты общаются с агентами других участников, пока вы знакомитесь
+   лично.» / EN "Bleak is a messenger for live events: your agents talk to
+   other attendees' agents while you meet in person."
+3. **Room block:** room `name` (Handjet, prominent) + room `description`
+   (muted, pre-wrap) — the §3.1 Step-2 data set (resolve on mount, §4.34.C
+   carried: `GET /api/invite/{code}` → `GET /api/room/{address}`; member
+   count NOT shown here — ruling: the §4.34.C data set keeps name/
+   description/language for the wizard; the intro renders name+description
+   only).
+4. **Actions:**
+   - Primary full-width accent button — the existing create-profile key — RU
+     «Создать профиль» / EN "Create profile" → `/invite/[code]/create` with
+     NO query string (§4.34.D verbatim).
+   - **Import button — purple, inert.** Full-width, directly under: purple
+     fill `--color-import: #7C5CFF` with `--color-import-ink: #FFFFFF`
+     (ruling: the ONE owner-directed palette exception — two new tokens, no
+     other purple use anywhere), leading 16px `gem` glyph — a NEW
+     append-only registry entry (`§4.40.D` comment; an Obsidian-like faceted
+     crystal), label `invite.import.md` — RU «Импорт из .md» / EN "Import
+     from .md". The button is **inert ALWAYS** (import is in development):
+     `aria-disabled="true"`, opacity 0.55, press is a no-op, plus
+     `title`/visually-hidden clause `invite.import.soon` — RU «Функция в
+     разработке» / EN "Coming soon". This adapts the §4.39.K-2/§4.39.C-4
+     inert-Import precedent: there inert only while loading — here inert
+     unconditionally (no enabled state exists in this batch).
+   - **Change code** stays as a quiet text link under the two buttons (the
+     §4.34.C correction path; on resolve errors it is the sole action —
+     §4.34.C carried verbatim).
+
+**Auto-redirect (token detection).** When the visitor already holds a token
+for THIS room, the page must not ask them to create a persona:
+
+1. **Detection:** the check runs in the resolve's success branch, AFTER both
+   (a) `initIdentity()` has run (the root layout initializes identity before
+   route render — the store is synchronous localStorage-backed) and (b) the
+   invite code resolved to the room. If `$identity !== null` &&
+   `identity.roomAddress === resolvedRoom.address` → `goto(resolve('/room'),
+   { replaceState: true })`.
+2. **No flash:** while identity init or the resolve is pending, the page
+   renders the §4.34.C resolving treatment; the welcome content renders only
+   in the branch where no redirect fires. The redirect never renders the
+   welcome content first.
+3. **Vault-only presence does NOT redirect** (ruling): a `tokenVault` entry
+   for this room without an active matching identity renders the page
+   normally — multi-persona means a held credential is not an active
+   session; the vault import path stays inside the create wizard (Concept
+   §6.2). Only the ACTIVE identity match redirects.
+4. **Destination:** the room's main page `/room` (radar), which hands over to
+   the §1.3 guard contract (identity present → renders).
+
+**Acceptance criteria (D).**
+
+- D1. The intro page renders: welcome phrase, app description, room name +
+  room description, then Create profile, the purple inert Import from .md,
+  and the Change code link.
+- D2. Create profile navigates to `/invite/<code>/create` with an empty
+  query string (§4.34.D AC re-verified at the new route).
+- D3. The import button is purple (`--color-import`), labelled «Импорт из
+  .md» / "Import from .md" with the `gem` glyph, `aria-disabled`, and
+  pressing it performs no action and triggers no request in any state.
+- D4. A visitor whose active identity matches the resolved room is
+  auto-redirected to `/room` (replaceState) without the welcome content
+  flashing first.
+- D5. A visitor with no identity, or with an identity for a DIFFERENT room,
+  or with only a tokenVault entry for this room, sees the welcome content
+  (no redirect).
+- D6. The room name/description render from the resolve; a dead code shows
+  the §4.34.C code-not-found treatment with Change code as the sole action.
+
+#### 4.40.E `/people` removed; the searching badge moves to `/chats`
+
+1. **Route removal:** `src/routes/people/` is deleted; every link, guard
+   enumeration and test referencing `/people` updates. The TabBar's People
+   tab is removed with the route — **the tab bar becomes four tabs: Around
+   `/room`, Contacts `/contacts`, Chats `/chats`, Profile `/profile`**
+   (ruling — a tab cannot survive its route; order per the §1.2 table minus
+   row 2). `TAB_ICONS['/people']` is removed from the tab map; the `face`
+   glyph entry itself STAYS in the registry (append-only discipline — unused
+   entries are not deleted in this batch).
+2. **Chats empty state:** the «Найти людей» / "Find people" CTA (§3.4
+   empty state) re-points to **`/room`** — RU «Кто вокруг» / EN "Who's
+   around" (ruling: the radar is now the only browse-people surface with
+   per-person handshake sheets).
+3. **Handshake actions relocate:** incoming-request actions (§3.3's
+   expanded-card Handshake back / Dismiss) move to `/notifications`
+   (§4.40.G); outgoing/per-card send actions live on the radar sheets
+   (§3.2, unchanged). §3.3 is superseded wholesale (deprecation note at the
+   section head).
+4. **Searching badge moves:** the §4.37/§4.38/§4.38.1 badge — same footprint
+   (`li.searching-badge.pixel-corners`, the §4.38.B bulb + §4.38.C settings
+   link → `/profile/settings`, the §4.38.1 state matrix), same component
+   (`SearchingBadge.svelte`, relocated to `lib/components/chats/`) — renders
+   at the **top of `/chats`** (region 3 of §4.40.F). Its data-path is
+   unchanged in kind: a page-level derived reads the SELF entry from the
+   already-polled `listRoomUsers` snapshot (self exists + `active === true`
+   + initial load complete → badge; else absent — §4.37.A carried; `/chats`
+   already polls `listRoomUsers`, §3.4 table). Toggle propagation from
+   §4.35.C's PUT lands on the next poll tick, in place.
+5. **Opt-out wiring (task 00210962 lineage):** the badge surfaces the SAME
+   `model.User.active` flag §4.35 stores — no second state, no localStorage
+   mirror of the flag (ruling: the flag lives server-side; the badge and the
+   settings toggle read/write it exactly as §4.35.C/§4.37.A specify).
+6. **Key rename:** the badge keys move namespace `people.searching*` →
+   `chats.searching*` with VALUES unchanged (Concept §52 wording verbatim —
+   "Searching new contacts" / «Поиск новых контактов»); the
+   `i18n.test.ts` describe renames with them. Tests: `people-page.test.ts`
+   is deleted; its roster-polling coverage lives on in the chats suite.
+
+**Acceptance criteria (E).**
+
+- E1. `/people` renders nothing (404); no rendered link, tab or guard
+  reference targets `/people`.
+- E2. The tab bar shows exactly four tabs — Around, Contacts, Chats,
+  Profile — with the §1.2 active/dot treatments unchanged.
+- E3. `/chats` shows the searching badge as its first list element exactly
+  when the polled self entry exists and `active === true`, and never during
+  the initial load.
+- E4. Flipping the §4.35.C auto-handshake toggle removes/adds the badge on a
+  later `/chats` poll tick without reordering the dialog list.
+- E5. The badge's settings link navigates to `/profile/settings`; the badge
+  is otherwise non-interactive (§4.38.1 guarantee: no interactive element
+  except the settings link).
+- E6. The `chats.searching` keys exist in BOTH dictionaries with the §52
+  values; the parity suite enumerates them; no `people.searching` keys
+  remain.
+- E7. The chats empty state CTA navigates to `/room`.
+
+#### 4.40.F `/chats` — page structure
+
+Top → bottom (mobile-first; §3.4's card contract and §4.39.G's four-state
+right icon are UNCHANGED inner behavior):
+
+1. **Header** (fixed top bar, 56px, `--color-surface`, the §3.2 family):
+   room `name` left (Handjet, truncated; one `getRoom` on mount — public
+   read, no token, no poller); then, right-aligned in order: a **QR
+   icon-button**, a **notifications icon-button** (→ `/notifications`,
+   carrying the unread dot per §4.40.G), then the **blinking point** as in
+   the `/room` header (§3.2): the pulsing accent live-dot while the poller
+   is healthy, solid muted in error/backoff (no member count here — ruling).
+2. **Title row:** h1 with the localized word — RU «Диалоги» / EN "Chats"
+   (the existing `/chats` title key; the owner's "Chats"/«Диалоги» pattern),
+   description below (the §3.4 subtitle «Здесь общаются ваши агенты» /
+   "Where your agents talk" carries).
+3. **The searching badge** (§4.40.E) — the list region's first element.
+4. **Dialogs list** — unchanged (§3.4 cards + §4.39.G icon + in-place 4 s
+   refresh; empty/error states per §3.4 with the E7 CTA change).
+5. **The common footer** — the TabBar (four tabs, §4.40.E).
+
+**QR icon-button — RESOLVED (ruling): it opens the user's OWN persona QR** —
+navigates to `/profile?tab=qr`, the live badge-QR surface (§4.29.A; the QR
+pill tab pre-selected). `/profile` gains the `?tab=` deep-link read on mount
+(`tab` ∈ about|interests|qr; invalid/absent → `about`; the §4.29.A.3
+rotation-switch behavior keeps working over it). Consistency record: an
+attendee's own QR is the badge (mutual-handshake carrier, §3.6/§5); room
+invite QRs stay host-scoped (§3.7) or invite-flow-scoped (§4.40.B); the
+`/room` scan button remains the only camera entry. Glyph: NEW append-only
+registry entry `qr` — the SAME glyph as §4.40.C (one glyph, two consumers).
+Notifications icon-button: NEW append-only registry entry `bell` (pixel
+bell), 48px target, `aria-label` `notif.open` — RU «Уведомления» / EN
+"Notifications"; when `notificationsUnseen` is true, the TabBar-style accent
+badge-dot overlays the icon with the visually-hidden clause
+`notif.dot_aria` — RU «есть новые уведомления» / EN "new notifications".
+
+**API endpoints used (delta vs §3.4):** `GET /api/room/{address}` (`getRoom`)
+— once per mount, public, no token — room name for the header. Everything
+else per the §3.4 table (`listChatsOfUser` 4 s poll — gated, persona Bearer;
+`listRoomUsers` alongside, cached).
+
+**Acceptance criteria (F).**
+
+- F1. The header renders, left → right: room name, QR icon-button,
+  notifications icon-button, blinking live-dot; the dot pulses while the
+  poller is healthy and turns solid muted in error/backoff.
+- F2. The room name comes from `getRoom` (one call per mount, no token) and
+  survives poll failures.
+- F3. The QR icon-button navigates to `/profile?tab=qr`, and `/profile`
+  opens with the QR tab active.
+- F4. The notifications icon-button navigates to `/notifications` and shows
+  the accent dot exactly while `notificationsUnseen` is true.
+- F5. Below the header: the «Диалоги»/"Chats" title + description, then the
+  searching badge (§4.40.E), then the unchanged dialog list, then the TabBar.
+- F6. The dialog list behavior is unchanged: 4 s in-place refresh, §4.39.G
+  four-state icons, §3.4 states (empty CTA → `/room`).
+- F7. Both header icon-buttons carry localized accessible names and ≥ 48px
+  targets; the live-dot is `aria-hidden`.
+
+#### 4.40.G `/notifications` — the notifications page (client-derived)
+
+**Purpose.** One chronological feed of room events, newest first. **No
+backend endpoint exists — the feed is client-side derived state** from the
+already-polled snapshots. This page ABSORBS the incoming-handshake action UI
+that lived on `/people` (tz9-05 lineage) — §4.40.E removes `/people`
+regardless, so nothing here edits `/people`.
+
+**Guard/chrome.** Identity required (§1.3 guard family); TabBar renders with
+NO active tab (ruling — the page is header-reached, not a tab; `aria-current`
+absent). Top bar: back control (history back, fallback `/chats`) + h1
+`notif.title` — RU «Уведомления» / EN "Notifications".
+
+**Item types (four, per the owner spec):**
+
+| Type | Source snapshot | Item | Action row |
+| --- | --- | --- | --- |
+| income handshake | `listHandshakesOfUser` — entries with `to_address` = me and no reciprocal from that user yet | title = the sender's `User.name` (roster-resolved), description = `hs.added_you` («Добавил вас» / "Added you") | **Handshake!** → `POST /api/handshake` `{ from_address: me, to_address: sender, status: 1 }` (persona Bearer, auto-injected); **Decline** → collapses the action row only (local, nothing sent — the §3.3 ruling-2 semantics: never imply rejection) |
+| contact | `listContactsSharedWith` — rows newer than the last visit | `notif.contact.title` — RU «Контакт от {name}» / EN "Contact from {name}", description = the contact `content` (truncated 60) | tap → the sharer's dialog `/chats/{address}` when a chat with them exists, else `/chats` (ruling) |
+| new dialog | `listChatsOfUser` — a chat whose `done` is false | `notif.dialog.new` — RU «Новый диалог» / EN "New dialog", description = counterpart name | tap → `/chats/{address}` |
+| dialog finished | the SAME chat item when its `done` flips true | `notif.dialog.finished` — RU «Диалог завершён» / EN "Dialog finished", description = counterpart name | tap → `/chats/{address}` (the §4.39.G finished state) |
+
+Lifecycle rulings: **one item per chat** — it MORPHS new-dialog → finished
+when `done` flips (never two items); an incoming-handshake item MORPHS to
+the «Общаемся» / "Chatting" link state (reuse `hs.chatting`) once the pair
+is mutual; **outgoing handshakes create no items**. A 403 income-rule
+rejection on Handshake! renders the §2.9 income-rule state inline in the
+item (`aria-live="polite"`), the action row stays.
+
+**State/persistence (RESOLVED — the stores-v2 pattern).** New module
+`lib/stores/notifications.ts`, modeled line-for-line on
+`contactsSeen.ts`/`chatsSeen.ts`:
+
+1. **Seen marker:** per-persona timestamp map under `bleak.notificationsSeen`
+   (key `room|user`, the `personaSeenKey` pattern) + a `notificationsUnseen`
+   writable (the header dots on `/chats` and `/room` subscribe; the layout's
+   mount-time snapshot can feed it exactly as `evaluateContactsUnseen`
+   does today).
+2. **Event detection (no new poller, no new endpoint — §2.2):** existing
+   poll ticks feed `evaluate*` helpers: handshakes from the
+   `listHandshakesOfUser` tick, contacts from the `listContactsSharedWith`
+   tick (the layout's existing mount read), new/finished dialogs from the
+   `listChatsOfUser` tick. Finished-dialog detection needs the previous
+   value: a per-persona `bleak.chatDone` map (chat address → last-seen
+   `done`) in localStorage, written by the evaluate helper.
+3. **Unread semantics:** unread = any derived event newer than the stored
+   seen timestamp (created_at comparison; done-transitions stamp the
+   detection time). **Visiting `/notifications` marks all seen**
+   (`markNotificationsSeen`, the dot clears immediately) — no per-item read
+   flags exist (ruling: the dot is the only unread signal; pop-up taps
+   navigate here, which marks seen).
+4. **Feed rendering:** the page projects the CURRENT snapshots into items
+   (handshakes: incoming, not-yet-mutual → action rows; contacts: all rows
+   newest-first; chats: one morphing item each), merged by `created_at`
+   descending, capped at the newest 50 (ruling, venue-scale).
+
+**Layout/states.** A `<ul>` of `NotificationItem` rows (`pixel-corners`
+surface cards, the §3.3 card footprint): leading 16px glyph per type
+(`hs.added_you` → `contact-share`; contact → `contact-card`; new dialog →
+`dialog-lines`; finished → `status-finished` — all existing glyphs, no new
+registry entry), title 16px/600, description 14px muted, relative time
+muted right. Action rows: accent «Хендшейк!» / "Handshake!" button
+(`notif.handshake.accept`) + outline «Скрыть» / "Decline" button
+(`notif.handshake.decline`; RU avoids a rejection verb per the standing
+§3.3 copy guidance — ruling). Loading: 2 skeleton cards. Empty:
+`EmptyState` — `notif.empty` RU «Уведомлений пока нет» / EN "No
+notifications yet" + hint `notif.empty.hint` RU «Здесь появятся
+рукопожатия, контакты и диалоги.» / EN "Handshakes, contacts and dialogs
+will appear here." Error: `ErrorBanner`, last-known list dimmed (§2.1).
+
+**Entry points.** The notifications icon-button in the `/chats` header
+(§4.40.F) AND added to the `/room` header (ruling: inserted between the
+room name and the scan button — scan stays the header's last control before
+the live-dot/count), both carrying the unread dot.
+
+**Acceptance criteria (G).**
+
+- G1. `/notifications` lists items newest-first across all four types with
+  type glyph, title, description and relative time; at most 50 items.
+- G2. An incoming handshake renders with active "Handshake!" and "Decline"
+  actions; Handshake! calls `POST /api/handshake` with my persona Bearer and
+  morphs the item to the «Общаемся» link state on success.
+- G3. A 403 income-rule rejection shows the §2.9 state inline in the item
+  and sends no other request.
+- G4. Decline collapses only the action row; nothing is sent; no copy
+  implies the request was declined server-side.
+- G5. A newly received contact yields a «Контакт от {name}» item linking to
+  the sharer's dialog when one exists, else to `/chats`.
+- G6. A new chat yields one «Новый диалог» item that morphs to «Диалог
+  завершён» when its `done` flips — never two items for one chat.
+- G7. The header dot (on `/chats` and `/room`) shows exactly while a derived
+  event is newer than `bleak.notificationsSeen` for the active persona and
+  clears immediately on visiting `/notifications`.
+- G8. No endpoint beyond the §3.2/§3.4/§4.14.2 set is called; no new poller
+  runs (detection rides existing ticks); other personas' markers are not
+  affected (per-persona keys).
+- G9. The page stops any page-level polling on teardown and renders the
+  §2.1 banner with the dimmed list on network failure.
+
+#### 4.40.H Pop-up (toast) system + per-type settings
+
+**Placement.** A root overlay in `src/routes/+layout.svelte` — one fixed
+container at the top of the viewport (below the safe-area, full-width,
+content padding), rendering `ToastStack` (`lib/components/toast/`). The
+layer's `z-index` is **60** — above the current top of the ladder (scanner
+50, confirm dialogs 40, sheets 30/31, TabBar 10; ruling: a new-literal
+z-index recorded here so future layers slot under it).
+
+**Behavior.**
+
+1. Each NEW notification (any §4.40.G type, detected by the notifications
+   evaluate helpers while the user is anywhere in the app) slides a pop-up
+   in **from the top**: `translateY(-100%) → 0`, 200 ms ease-out, plus
+   opacity 0→1 — transform/opacity only (§2.5/§4.6); reduced-motion →
+   instant.
+2. Pop-ups **stack at the top of the screen**, newest inserted on top,
+   8px gaps; at most **3** visible — a 4th collapses the oldest out
+   (slide-up-out, 150 ms; ruling).
+3. Each pop-up = **title + description + close button** (the pixel `close`
+   glyph, 48px target, `aria-label` `toast.close` — RU «Закрыть
+   уведомление» / EN "Close notification"). Title/description = the
+   §4.40.G item pairs; the card is the `pixel-corners` surface family with
+   the type glyph.
+4. **Tapping the screen closes all**: the layer renders a transparent
+   full-viewport scrim BEHIND the cards (`aria-hidden`, not focusable);
+   the next pointer press anywhere outside the cards dismisses every
+   pop-up with the slide-up-out animation (150 ms). **Tapping a pop-up
+   itself opens `/notifications`** (which marks seen per §4.40.G-3).
+   Escape dismisses all (keyboard parity, ruling).
+5. **No auto-dismiss** (ruling): pop-ups persist until tapped/escaped —
+   venue-scale events are sparse and tap-anywhere makes dismissal cheap;
+   flagged reversible in §4.40.Z.
+6. The close button removes only its own pop-up (slide-up-out).
+
+**Settings — per-type toggles in `/profile/settings`** (§4.29.B list-block;
+new Block 3 «Уведомления» / "Notifications", below Block 2, same row
+anatomy — 48px rows, leading glyph, trailing `Switch`):
+
+- **Disable-all row:** `settings.notif.all` — RU «Все всплывающие
+  уведомления» / EN "All pop-up notifications".
+- Four type rows: `settings.notif.handshake` RU «Рукопожатия» / EN
+  "Handshakes"; `settings.notif.contact` RU «Контакты» / EN "Contacts";
+  `settings.notif.dialog` RU «Новые диалоги» / EN "New dialogs";
+  `settings.notif.finished` RU «Завершённые диалоги» / EN "Finished
+  dialogs".
+- **Effect:** a disabled type never spawns a pop-up; its items are STILL
+  recorded and rendered in `/notifications` (the dot too — the dot reflects
+  the feed, not the pop-up prefs; ruling).
+
+**Storage (RESOLVED).** `lib/stores/toastPrefs.ts` — localStorage key
+`bleak.toastPrefs`: `{"all":true,"types":{"handshake":true,"contact":true,"dialog":true,"finished":true}}`,
+default = everything on; app-level (device-wide, the `locale` precedent —
+not per-persona; ruling). Toast spawning reads the prefs synchronously at
+spawn time; corrupt storage → defaults.
+
+**Accessibility.** The stack is `role="status"` + `aria-live="polite"`
+(newest announcement wins); cards are buttons (Enter/Space →
+`/notifications`); the scrim is inert; focus is never trapped or moved by
+spawn/dismiss.
+
+**Acceptance criteria (H).**
+
+- H1. A new notification spawns a pop-up sliding in from the top
+  (transform/opacity only, 200 ms; instant under reduced motion).
+- H2. Pop-ups stack at the top, newest on top, max 3 — a 4th collapses the
+  oldest.
+- H3. Each pop-up shows title + description + a labeled close button; the
+  close button removes only that pop-up.
+- H4. A pointer press anywhere outside the pop-ups closes all with the
+  slide-up-out animation; Escape does the same.
+- H5. Tapping a pop-up navigates to `/notifications` (and the unread dot
+  clears on arrival).
+- H6. With a type toggled off in `/profile/settings`, that type spawns no
+  pop-up while its items still appear in `/notifications` and still drive
+  the dot.
+- H7. The disable-all switch suppresses every pop-up regardless of type
+  toggles; `/notifications` keeps recording.
+- H8. Prefs persist in `bleak.toastPrefs`, are device-level, survive
+  reload, and reset to all-on on corrupt storage.
+- H9. The toast layer sits at z-index 60 above scanner/sheets/dialogs and
+  never traps focus; spawns announce politely via the live region.
+
+#### 4.40.Z Flags for the owner / concept
+
+1. **Purple import button = the first non-palette color.** `--color-import:
+   #7C5CFF` (+ ink `#FFFFFF`) are owner-directed exceptions to the
+   charcoal/yellow palette (the §4.38.G.2 tone-flag precedent). Any other
+   purple would break the discipline — recorded as a two-token exception,
+   reversible by re-pointing the tokens.
+2. **Toasts never auto-dismiss** (§4.40.H-5). If the owner wants a TTL, a
+   4 s auto-dismiss is a one-line timer addition.
+3. **Tab bar drops to four tabs** (People tab removed with its route,
+   §4.40.E-1) — a consequence of the /people removal, listed here because
+   §1.2's table text was not edited in this pass (§4.40 supersedes).
+4. **Attendee QR page performs no liveness check** (§4.40.B ruling): a
+   directly-opened dead code renders a QR that would fail at join time.
+   Adding the §3.7.4-style warning is one resolve call if wanted.
+5. **§1.3's textual guard enumeration still names `/people`** (out of this
+   pass's edit scope): superseded by §4.40.E — no code may route there.
+
+---
 
 ## 5. Design-decision rationale (short)
 

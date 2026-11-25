@@ -3,7 +3,7 @@
  * PERSONAGE (the promoted agent-card figure, one source of truth with the
  * landing card), the §23.1 item 1 no-background treatment, the sway idle
  * (the §4.20.J card-portrait motion; the ghost's 2-frame blink retired),
- * and the four §4.22.E mascot-at-top mounts on the /income surfaces
+ * and the four §4.22.E mascot-at-top mounts on the /invite surfaces
  * (CodeEntry 96, RoomPreview 96, CreationWizard 96 + 112, MessageBubble
  * mascot rows 28). */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -174,7 +174,7 @@ describe('BleakMascot — the shared BLEAK personage (§4.22.E)', () => {
     expect(row?.querySelector('.mascot')?.classList.contains('idle')).toBe(true);
   });
 
-  it('all four §4.22.E mounts render the personage through BleakMascot at the contract sizes (96 / 96 / 96 + 112 / 28) — the ghost art appears nowhere on /income*', () => {
+  it('all four §4.22.E mounts render the personage through BleakMascot at the contract sizes (96 / 96 / 96 + 112 / 28) — the ghost art appears nowhere on /invite*', () => {
     // CodeEntry (the 6-digit entry form) + RoomPreview (the room intro)
     const entry = source('src/lib/components/join/CodeEntry.svelte');
     const room = source('src/lib/components/join/RoomPreview.svelte');

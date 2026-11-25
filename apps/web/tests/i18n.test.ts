@@ -18,7 +18,7 @@ describe('i18n dictionaries (RU primary, EN second)', () => {
     expect(ruKeys).toEqual(enKeys);
   });
 
-  it('Concept §47 (2026-11-23): the resume-card keys are GONE from BOTH dictionaries — the 6-digit form is the only form on /income', () => {
+  it('Concept §47 (2026-11-23): the resume-card keys are GONE from BOTH dictionaries — the 6-digit form is the only form on /invite', () => {
     for (const dict of [en, ru]) {
       expect(Object.keys(dict).filter((k) => k.startsWith('join.resume'))).toEqual([]);
     }
@@ -581,6 +581,28 @@ describe('§4.15.E arcade-sheet keys (Concept §15.3, DESIGN §4.15.C/E)', () =>
     expect(en['chat.contact_share.shared_done']).toBe('Contact shared!');
     expect(ru['chat.contact_share.shared']).toBe('Контакт уже передан');
     expect(en['chat.contact_share.shared']).toBe('Contact already shared');
+  });
+});
+
+describe('§4.39.I dialog-revamp keys — TZ15-01 block (Concept §55.1, footer slide)', () => {
+  it('the TZ15-01 keys exist in BOTH dictionaries (RU/EN parity)', () => {
+    // this task's §4.39.I block: the footer retry hint (new) + the
+    // no-card hint (check-then-add: the equivalent key already shipped —
+    // reused, never redefined)
+    for (const key of [
+      'chat.contact_share.footer.error',
+      'chat.contact_share.no_card'
+    ] as const) {
+      expect(en[key]?.trim().length).toBeGreaterThan(0);
+      expect(ru[key]?.trim().length).toBeGreaterThan(0);
+    }
+    // verbatim spot-checks (DESIGN §4.39.I table)
+    expect(ru['chat.contact_share.footer.error']).toBe('Не удалось отправить — смахните ещё раз');
+    expect(en['chat.contact_share.footer.error']).toBe("Couldn't send — swipe again");
+    expect(ru['chat.contact_share.no_card']).toBe(
+      'Добавьте контактную карточку в настройках профиля'
+    );
+    expect(en['chat.contact_share.no_card']).toBe('Add your contact card in profile settings');
   });
 });
 

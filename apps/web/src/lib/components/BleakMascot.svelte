@@ -4,7 +4,7 @@
    * §4.22.E — Concept §34): the Bleak mascot is now the shared BLEAK
    * PERSONAGE — the agent-card pixel personage (renamed from the old
    * landing name per §4.22.D, the rect art UNCHANGED), promoted to the
-   * shared module `personage/bleakFigure.ts` so EVERY `/income*` mascot
+   * shared module `personage/bleakFigure.ts` so EVERY `/invite*` mascot
    * mount renders the same figure the landing agent card does:
    * CodeEntry 96, RoomPreview 96, CreationWizard intro 96 + steps 112,
    * MessageBubble mascot rows 28. The old 12×12 ghost art retires

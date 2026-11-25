@@ -69,17 +69,18 @@ const CLEAR_LABELS = [ru['host.drill.clear'], en['host.drill.clear']];
 /** Allowed interactive-control labels per attendee state (Concept §7.1.4;
  * the kickoff button left the dialog view — Concept §8.1.9 — so the allowed
  * set shrank to the back control, the jump chip and the not-found link;
- * §4.15.B (Concept §15.2) adds the footer SUMMARIZATION button — disabled
- * with the "dialog in progress" phrase while the dialog is not done; the
- * footer share slide is removed, the slide lives only in the sheet). */
+ * §4.39.A/B (TZ15-01): the summary BADGE is page chrome — disabled with the
+ * "dialog in progress" phrase while the dialog is not done — and the
+ * FOOTER slide thumb carries the no-card hint as its accessible name). */
 const SUMMARY_LOCKED = ru['chat.summary.open.disabled'];
+const NO_CARD = ru['chat.contact_share.no_card'];
 const PINS = {
-  transcript: [ru['common.back'], SUMMARY_LOCKED],
-  chip: [ru['common.back'], ru['chat.scroll_bottom'], SUMMARY_LOCKED],
-  // The footer (summarization button, disabled while not done) renders in
+  transcript: [ru['common.back'], SUMMARY_LOCKED, NO_CARD],
+  chip: [ru['common.back'], ru['chat.scroll_bottom'], SUMMARY_LOCKED, NO_CARD],
+  // The badge (disabled while not done) + the footer slide render in
   // every state, not-found included.
-  notFound: [ru['common.back'], ru['chat.back_to_list'], SUMMARY_LOCKED],
-  hostView: [ru['common.back'], SUMMARY_LOCKED]
+  notFound: [ru['common.back'], ru['chat.back_to_list'], SUMMARY_LOCKED, NO_CARD],
+  hostView: [ru['common.back'], SUMMARY_LOCKED, NO_CARD]
 };
 
 const fixture = {
@@ -223,12 +224,13 @@ describe('attendee chat clear guard (Concept §7.1.4 — no clear-history contro
 
     expectExactly(PINS[state as keyof typeof PINS]);
 
-    // The §4.15.B footer summarization button is present in every state and
-    // disabled while the dialog is not finished; the share slide lives only
-    // inside the summary sheet — none in the footer.
-    const button = document.querySelector('.summary-open') as HTMLButtonElement;
-    expect(button.hasAttribute('disabled')).toBe(true);
-    expect(document.querySelector('footer .slide')).toBeNull();
+    // The §4.39.B summary badge is present in every state and disabled
+    // while the dialog is not finished; the §4.39.A footer slide thumb is
+    // present too (disabled with the no-card hint in these fixtures).
+    const badge = document.querySelector('.summary-badge') as HTMLButtonElement;
+    expect(badge.hasAttribute('disabled')).toBe(true);
+    expect(document.querySelector('footer .share .slide')).toBeTruthy();
+    expect(document.querySelector('footer .summary-open')).toBeNull();
   });
 
   it('scrolled-up transcript: only the jump-to-bottom chip is added; still no clear', async () => {

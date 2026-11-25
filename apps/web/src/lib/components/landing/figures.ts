@@ -11,7 +11,7 @@
  * mascot-chat strip (§4.22.1 owner amendment).
  *
  * BLEAK's rect data lives in `personage/bleakFigure.ts` (the ONE shared
- * source consumed by both the landing card and every `/income*` mascot
+ * source consumed by both the landing card and every `/invite*` mascot
  * mount) and is re-exported here as the `bleak` entry — byte-identical art,
  * only the name changed (§4.22.D).
  *
@@ -48,7 +48,7 @@ export const LANDING_FIGURES: Record<FigureName, Figure> = {
   /* BLEAK (renamed per §4.22.D): the agent character card portrait — an
    * agent in a sharp suit, monocle visor, accent tie. 32×32 → 96px. The
    * rect data is the shared personage module's (byte-identical to the
-   * pre-rename agent-card art; §4.22.E: also the /income* mascot figure). */
+   * pre-rename agent-card art; §4.22.E: also the /invite* mascot figure). */
   bleak: BLEAK_FIGURE,
 
   /* BLOOM (§4.20.G-a): the stat-card glyph — a pixel flower with a

@@ -1,9 +1,9 @@
 <script lang="ts">
   /**
-   * `/income` — the room-income (entry) page (tz12-02 route re-homing,
-   * Concept §31): the whole pre-room join flow re-homed here from `/` —
-   * the §2.8 notice card, the deep-link handshake and JoinFlow (the
-   * 6-digit code entry → room intro → creation/vault).
+   * `/invite` — the invite (entry) page (tz12-02 route re-homing,
+   * Concept §31; the §4.40.A route rename): the whole pre-room
+   * join flow lives here — the §2.8 notice card, the deep-link handshake
+   * and JoinFlow (the 6-digit code entry → room intro → creation/vault).
    * Pre-room screen, no tab bar (layout).
    *
    * - §2.8 global-401 notice: the `bleak.authNotice` sessionStorage flag is
@@ -21,17 +21,17 @@
    *   tz12-02.) The auto-submit now rides the §4.34.B auto-advance (the
    *   mount-time completion fires the resolve).
    * - §4.34.A route map (Concept §48, 2026-11-23): a successful resolve
-   *   here NAVIGATES to the room intro route /income/[income_code]
+   *   here NAVIGATES to the room intro route /invite/[code]
    *   (§4.34.B) — the in-card Step-2 swap is superseded; the creation
-   *   wizard lives under /income/[income_code]/create (the clean
+   *   wizard lives under /invite/[code]/create (the clean
    *   redirect, §4.34.D — no query string).
    * - Resume card: REMOVED (Concept §47, 2026-11-23) — the default form
    *   with the 6-digit input ALWAYS shows; JoinFlow renders
    *   unconditionally, there is no stored-session resume variant on the
    *   entry surface. The identity read stays: the §3.8 persona panel is
    *   still gated on an existing identity.
-   * - The room intro itself lives at /income/[income_code] and the
-   *   creation wizard under /income/[income_code]/create (§4.34.A).
+   * - The room intro itself lives at /invite/[code] and the
+   *   creation wizard under /invite/[code]/create (§4.34.A).
    */
   import { page } from '$app/state';
   import { identity } from '#lib/stores/identity';

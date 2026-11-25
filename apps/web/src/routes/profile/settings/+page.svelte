@@ -39,7 +39,7 @@
    * Leave room is PURELY LOCAL (Concept §11.1.1, DESIGN §4.12.1): no server
    * delete — `clearIdentity` clears the identity + the one-time mutual
    * code; `bleak.tokenVault` keeps the entry, so return-to-event (§10.1.1)
-   * always works. → `/income` (tz12-02 re-homing).
+   * always works. → `/invite` (tz12-02 re-homing; renamed by §4.40.A).
    *
    * Sub-page chrome (§4.29.B.1, carried): NO tab bar (the
    * /chats/[address] scoped-style pattern), back control top-left (history
@@ -195,7 +195,7 @@
     leaveOpen = false;
     // tz12-02 re-homing: the return-to-event entry (the vault) lives on
     // the join entry page now.
-    void goto(resolve('/income'));
+    void goto(resolve('/invite'));
   }
 
   // --- back control (§1.3): history back, fallback /profile --------------------

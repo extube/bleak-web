@@ -198,6 +198,10 @@ export const en = {
   'chat.contact_share.locked': 'Available once the dialog is finished',
   'chat.contact_share.no_card': 'Add your contact card in profile settings',
   'chat.contact_share.error': 'Could not share the contact — try again.',
+  // §4.39.I (Concept §55.1, TZ15-01): the inline retry hint UNDER the
+  // dialog-footer slide's track (role="status", no ErrorBanner — the
+  // owner's ruling). The no_card key above already ships and is reused.
+  'chat.contact_share.footer.error': "Couldn't send — swipe again",
   // §4.13.5 summary sheet (Concept §13.1.5): the finished-chat sheet heading,
   // its checklist heading and the donut's accessible name. The checkpoint
   // LABELS are server-provided English — displayed verbatim, never i18n'd.

@@ -307,7 +307,7 @@ describe('leave room (§4.29.B.3.3; AC 16; Concept §11.1.1 local-only exit)', (
     expect(mockedApi.deleteRoomUser).not.toHaveBeenCalled();
   });
 
-  it('confirms, clears identity + the one-time mutual code, and navigates to the join entry /income (tz12-02) — purely local, NO server delete (Concept §11.1.1)', async () => {
+  it('confirms, clears identity + the one-time mutual code, and navigates to the join entry /invite (tz12-02) — purely local, NO server delete (Concept §11.1.1)', async () => {
     localStorage.setItem('bleak.mutualCode', JSON.stringify({ userAddress: ME, code: 'LIVE' }));
     mutualCode.set({ userAddress: ME, code: 'LIVE' });
     await renderPage();
@@ -322,7 +322,7 @@ describe('leave room (§4.29.B.3.3; AC 16; Concept §11.1.1 local-only exit)', (
     await waitFor(() => expect(localStorage.getItem('bleak.mutualCode')).toBeNull());
     expect(get(mutualCode)).toBeNull();
     const { goto } = await import('$app/navigation');
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite'));
   });
 
   it('owner round-trip (§11.1.1 + §10.1.1): the vault entry survives the leave; the return-to-event pick validates the stored token and restores the identity', async () => {

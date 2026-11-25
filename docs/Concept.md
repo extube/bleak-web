@@ -2357,6 +2357,220 @@ approval after this round unless the owner directs otherwise.
 
 ---
 
+## 55. Owner batch: dialog revamp — footer share slide, summary badge, sheet Share/Import/Close, contact-as-message, contact parsing, chat-list state icons, tab-bar badge removal — ✅ APPROVED (2026-11-25)
+
+Seven owner change requests on the attendee dialog (`/chats/<id>/`), the
+summary sheet and the chat list. Owner clarifications (in chat,
+2026-11-25) are binding where they reshape the original points.
+
+**Round naming: `tz15-*`. Merge mode: AUTONOMOUS** (owner directive in
+chat, 2026-11-25 — see §55.9).
+
+### 55.1 Dialog footer → the share-contact slide (owner point 1a + copy)
+
+The dialog footer's **Summarization button is REPLACED** by a second
+instance of the **"swipe to share contact" control** — the SAME button
+as in the summary modal sheet (`ShareContactSlide`, sheet-variant
+palette: charcoal track, yellow thumb/stripes). The owner: *"just now we
+will have two copy of 'swipe to share contact' button, in sheet modal
+and in dialog instead summary button."*
+
+- Behavior identical to the sheet's slide: swipe → `shareContact(to=
+  counterpart, from=me, content=card)`; 201 AND 409 land the shared
+  state; other failures leave the slide armed for retry (inline hint,
+  no footer alert).
+- States mirror the sheet's slide: armed (local card non-empty) /
+  disabled with the no-card hint (empty card) / pending / shared.
+- Supersedes the §4.15.B.2 footer summarization button and the §4.15.B
+  "single slide instance" rule — TWO slide instances now exist (sheet +
+  dialog footer), sharing the same pair state.
+
+### 55.2 Summary badge below the header (owner point 1b)
+
+The Summarization control is **NOT removed — it moves**: it becomes a
+compact **badge/pill pinned STRICTLY below the chat header, at the same
+height as the modal sheet's top edge** (top offset = the sheet's
+`top: max(10dvh, calc(56px + var(--space-2)))` — the badge's top edge
+sits exactly on the sheet's top-edge line, over the transcript).
+
+- Behavior unchanged: enabled only when `Chat.done`, opens the sheet on
+  demand; disabled (`!done`) keeps the in-progress phrase; NO new
+  hardMatch on open (§4.15.3.3 — the background cadence owns the fetch);
+  the tz5-06 auto-open trigger stays as landed.
+- Placement is page chrome (the page owns it, like the header), not
+  sheet content.
+
+### 55.3 Sheet top bar → Share / Import / Close (owner point 2 + copy)
+
+The X close in the sheet's top bar is **REMOVED**. Three plain buttons
+replace it — **no background chip** ("remove shadow background from
+this buttons just create it the same color as the font color"): bare
+ink-colored buttons in `--sheet-ink`, 48px targets, readable on any
+Deepa hue (the §4.15.5 ink pairing holds).
+
+- **Share** — a **share icon button that shares the RESULT (the
+  summary) to social networks** (owner clarification; NOT the contact
+  share). Native share surface where available (Web Share API,
+  `navigator.share`), with a sane fallback (clipboard + toast) when the
+  API/permission is unavailable. Shared text = the meeting summary
+  (description + checklist), not the contact card. The drag-to-share-
+  contact slide in the sheet is **UNCHANGED**.
+- **Import** — §55.4.
+- **Close** — closes the sheet (same as the old X; Escape keeps
+  working).
+- Icons via the existing PixelIcon registry (share/import/close glyphs
+  as needed); pixel press-state discipline as the old close had.
+
+### 55.4 Import: dialog + summary as a `.md` file (owner point 3)
+
+The **Import** button exports the dialog and the summary as **one
+Markdown file** (frontend-only, Blob download — no backend):
+
+- Content: a small header (room, counterpart + me, date, score/tier),
+  the summary description, the checklist, then the full transcript
+  (`**speaker** hh:mm — text` per line, contact shares included per
+  §55.5).
+- Filename: `bleak-dialog-<counterpart-name-or-address>-<yyyymmdd>.md`.
+- Works for a finished chat (summary present — loading state shows the
+  sheet's loading view and the button is inert until the summary is
+  ready; the transcript export works regardless).
+
+### 55.5 Contact-as-message (owner point 4 — both directions, owner-approved)
+
+After a contact is shared, the contact content **appears in the chat as
+a message**:
+
+- **Outgoing** (owner): rendered locally right after the share gesture
+  (the local pair mark; the sheet's slide OR the §55.1 footer slide —
+  either completion adds it).
+- **Incoming** (counterpart shared with me): also rendered as a message
+  in that chat, sourced from the existing `listContactsSharedWith`
+  polling (frontend-only; no new endpoints).
+- Rendered as a **special bubble** (distinct from agent dialog bubbles;
+  visually tied to the contact-share motif), aligned by direction like
+  regular messages.
+
+### 55.6 Contact parsing + action icons (owner point 5 — agent messages included)
+
+Detect `phone`, `email`, `@nickname` inside the text and **underline**
+the matches, with a **special action icon on the side** of the message
+(mine → icon on the right, counterpart's → icon on the left; the
+icon's glyph reflects the strongest detected kind).
+
+Tapping the icon (and/or the underlined match) opens:
+
+| Detected | Prefix | Action |
+| --- | --- | --- |
+| nickname | `tg:` | Telegram (`https://t.me/<nick>`) |
+| nickname | `inst:` | Instagram (`https://instagram.com/<nick>`) |
+| nickname | `signal:` | Signal deep link |
+| nickname | other/none | **web search** (search engine query for the nick) |
+| phone | — | `tel:` (phone call) |
+| email | — | `mailto:` |
+
+- Parsing applies to **contact bubbles AND ordinary agent messages**
+  (owner decision, 2026-11-25) — i.e. transcript-wide.
+- Frontend-only regex/heuristic detection (phone digits/+ patterns,
+  email pattern, `@`-prefixed token with the optional `tg:/inst:/
+  signal:` prefix); no new endpoints; unknown/malformed matches render
+  plain (never crash the bubble).
+- Underline + icon are additive to the bubble text (no text rewriting);
+  external links open in a new context; the no-composer rule (§1c-4)
+  is untouched.
+
+### 55.7 Chat list right icon — 4 states (owner point 6)
+
+Every chat list item (`/chats` cards) carries **one of FOUR right-side
+icons**, derived **entirely in the frontend** (owner: *"all types you
+determine in frontend without special endpoints in backend yet"*):
+
+1. **Loading circle** (spinner) — chat in progress (`!done`).
+2. **Round solid circle** — chat finished, no contacts exchanged.
+3. **Contact icon** — the opponent's contact RECEIVED (I hold their
+   contact): **phone icon** if a phone is detected, else **email
+   icon**, else **message icon** (nickname-only content).
+4. **Handshake icon** — mutual contact share (both directions shared).
+
+Priority when several apply: **handshake > contact-received >
+finished > in-progress**. Data sources: `Chat.done` + the contacts
+stores (`listContactsSharedWith` results + the local outgoing pair
+marks). Supersedes the §4.13.2/§4.13.4 list status dot/loader for the
+finished/active pair (the in-progress spinner stays as state #1).
+
+### 55.8 Tab bar: contacts badge removed (owner point 7)
+
+The **contact badge dot on the Contacts tab in the bottom tab bar is
+REMOVED** (the unseen-contacts indicator, `contactsUnseen`). The tab
+itself stays; the chats tab's dot is untouched.
+
+### 55.9 Round notes
+
+- **Merge mode: AUTONOMOUS** — owner directive in chat (2026-11-25),
+  standing for this round until the owner says otherwise: the process
+  merges immediately on `ready-for-merge`; the single pre-merge CI
+  round (`make lint && make test && make build` on the feat branch)
+  still gates every landing; red CI = bug + reopen; the owner gets
+  completion reports via concept.
+- Concept → process → (DESIGN pass where the owner-visible surface
+  changes: sheet top bar, footer slide, summary badge, contact bubbles,
+  list icons) → owner DESIGN approval → architect TZ pass → owner TZ
+  approval → build loop. Suggested task split (process decides final):
+  (a) footer slide + summary badge relocation; (b) sheet top bar
+  Share/Import/Close + .md export; (c) contact-as-message + parsing +
+  action icons; (d) chat-list 4-state icons + tab-bar badge removal.
+
+**Owner rulings on the round flow (chat, 2026-11-25):** DESIGN §4.39
+**APPROVED** as-is (all five §4.39.K defaults stand: signal.me deep
+link; import inert only during the loading view; DuckDuckGo web search;
+locale-following export labels; slide in the former Summarization
+slot). **The owner TZ gate is WAIVED** — the TZ pass runs autonomously:
+the process relays the TZ summary to concept for the record but does
+NOT stop for owner TZ approval; it proceeds directly into the
+autonomous build loop.
+
+**Owner ruling — routes/pages refactor batch (chat, 2026-11-25,
+autonomous):** the owner directed a full routes/pages refactor batch and
+explicitly waived design/TZ approvals and per-feature gates ("Act
+autonomously without design and tz approves"). For this batch the
+process runs the build loop fully autonomously: design/TZ passes are
+relayed for the record only, and each feature lands into `dev` as soon
+as its single pre-merge CI round is green (red CI = bug + reopen, per
+AGENTS.md). The batch:
+
+1. **Route standardization `income` → `invite`:** rename
+   `/income` and `/income/[income_code]` to `/invite` and
+   `/invite/[code]` (code, stores, i18n keys — standardize naming).
+2. **`/invite/[code]/qr` page:** QR of the 6-digit invite code + a
+   square button copying the invite link; tapping the 6-digit code
+   copies it automatically.
+3. **`/invite/[code]` header:** QR icon-button in the header, left of
+   the language switcher.
+4. **`/invite/[code]` page content:** short welcome phrase + app
+   description, then room name and room description; create new user
+   or import (import still in development — purple button labelled
+   "import from .md" with an Obsidian-like icon, inert/blocked state);
+   if the visitor already holds a token for this room, auto-redirect
+   to the room's main page.
+5. **`/people` removed:** replaced by an "Automatic contact search
+   mode" badge/control at the top of `/chats`.
+6. **`/chats` structure:** header with room name (left), QR
+   icon-button, notifications icon-button, blinking point as in
+   `/room`'s header; below: "Chats/Диалоги" title + description; badge
+   of the automatic contact-search mode; dialogs list; common footer.
+7. **New `/notifications` page:** items in chronological order
+   (newest first); types — income handshakes (with Handshake! /
+   Decline actions), contact (new contact shared → link to the chat),
+   new dialog started, dialog finished. Entry from the header
+   (notifications icon); unread indicator dot on the icon.
+8. **Site pop-up system:** each new notification spawns a pop-up that
+   slides in from the top and stacks in the top part of the screen;
+   pop-up = title + description + close button; tapping the screen
+   closes all with a slide-up-out animation; tapping a pop-up opens
+   `/notifications`. Notification settings live in the user profile's
+   settings (per-type toggles + disable-all).
+
+---
+
 
 ---
 

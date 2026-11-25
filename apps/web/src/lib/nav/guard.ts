@@ -9,7 +9,7 @@ import { identity } from '#lib/stores/identity';
 
 /**
  * True when an identity exists; otherwise redirects to the join entry
- * `/income` (tz12-02 re-homing: the pre-room 6-digit entry lives there —
+ * `/invite` (tz12-02 re-homing: the pre-room 6-digit entry lives there —
  * never a dead screen, §1.3) and returns false. `redirect` is injectable
  * for tests.
  */
@@ -20,5 +20,5 @@ export function requireIdentityOrRedirect(redirect: () => void = defaultRedirect
 }
 
 function defaultRedirect(): void {
-  void goto(resolve('/income'));
+  void goto(resolve('/invite'));
 }

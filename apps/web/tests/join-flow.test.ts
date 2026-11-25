@@ -24,8 +24,8 @@ import { ApiError, NetworkError, type Room, type User } from '@bleak/api-client'
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/paths', () => ({
-  resolve: (route: string, params?: { income_code?: string }) =>
-    params?.income_code ? route.replace('[income_code]', params.income_code) : route
+  resolve: (route: string, params?: { code?: string }) =>
+    params?.code ? route.replace('[code]', params.code) : route
 }));
 
 vi.mock('#lib/api/invite-resolve', () => {
@@ -75,13 +75,13 @@ const room: Room = {
 };
 
 /**
- * §4.34 (Concept §48): the entry-flow route map — /income (6-digit entry,
- * auto-advance → navigates) → /income/[income_code] (the intro route,
+ * §4.34 (Concept §48): the entry-flow route map — /invite (6-digit entry,
+ * auto-advance → navigates) → /invite/[code] (the intro route,
  * `introParam` mode: resolve on mount, both actions) →
- * /income/[income_code]/create (the wizard, SEEDED via `incomeCodeParam`
+ * /invite/[code]/create (the wizard, SEEDED via `codeParam`
  * — the param IS the 6-digit invite code, resolved on mount, NO ?code=).
  */
-const SEEDED = { incomeCodeParam: '123456' };
+const SEEDED = { codeParam: '123456' };
 
 function user(address: string, name: string, privateBio = ''): User {
   return {
@@ -145,7 +145,7 @@ describe('JoinFlow — 6th-digit auto-advance (§4.34.B, Concept §48)', () => {
    * prefilled by the ?code= deep link / the scanner — the entry form
    * AUTOMATICALLY performs the resolve; the submit button stays as the
    * redundant affordance. Success NAVIGATES to the room intro route
-   * /income/[income_code] (§4.34.A — the in-card Step-2 swap is
+   * /invite/[code] (§4.34.A — the in-card Step-2 swap is
    * superseded); failure shows the existing codeErrorOf treatments with
    * the digits preserved. No double-submit: while a resolve is in flight
    * the form is busy (digit edits do not re-trigger, a submit press is a
@@ -158,7 +158,7 @@ describe('JoinFlow — 6th-digit auto-advance (§4.34.B, Concept §48)', () => {
     await waitFor(() => expect(mockedResolve).toHaveBeenCalledWith('123456'));
     // Success → the intro route with the code in the PATH (nothing in the
     // query); the room preview does NOT render in the card anymore.
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income/123456'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite/123456'));
     expect(screen.queryByText(room.name)).toBeNull();
   });
 
@@ -173,7 +173,7 @@ describe('JoinFlow — 6th-digit auto-advance (§4.34.B, Concept §48)', () => {
     expect(mockedResolve).not.toHaveBeenCalled(); // five digits — no fire
     fireEvent.input(cells()[5]!, { target: { value: '6' } });
     await waitFor(() => expect(mockedResolve).toHaveBeenCalledWith('123456'));
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income/123456'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite/123456'));
   });
 
   it('?code=NNNNNN deep link prefills the cells and auto-submits through the same completion path (AC 4)', async () => {
@@ -181,7 +181,7 @@ describe('JoinFlow — 6th-digit auto-advance (§4.34.B, Concept §48)', () => {
 
     expect(cells().map((c) => c.value).join('')).toBe('654321');
     await waitFor(() => expect(mockedResolve).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income/654321'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite/654321'));
   });
 
   it('unknown code shows the 404 copy inline, keeps the digits, does not navigate, does NOT auto-retry (AC 5)', async () => {
@@ -212,7 +212,7 @@ describe('JoinFlow — 6th-digit auto-advance (§4.34.B, Concept §48)', () => {
     // The user edits a digit — the fresh completion fires the resolve.
     fireEvent.input(cells()[5]!, { target: { value: '8' } });
     await waitFor(() => expect(mockedResolve).toHaveBeenCalledWith('999998'));
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income/999998'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite/999998'));
   });
 
   it('seam unreachable shows the NetworkError banner, preserves the code; the redundant submit button re-runs the resolve (AC 6)', async () => {
@@ -228,7 +228,7 @@ describe('JoinFlow — 6th-digit auto-advance (§4.34.B, Concept §48)', () => {
     mockedApi.getRoom.mockResolvedValue(room);
     mockedApi.listRoomUsers.mockResolvedValue([]);
     await submitViaCta();
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income/111111'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite/111111'));
   });
 
   it('no double-submit: a CTA click while the auto-attempt is in flight is a no-op (the resolving guard)', async () => {
@@ -248,7 +248,7 @@ describe('JoinFlow — 6th-digit auto-advance (§4.34.B, Concept §48)', () => {
     await tick();
     expect(mockedResolve).toHaveBeenCalledTimes(1);
     release({ roomAddress: room.address });
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income/123456'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite/123456'));
     // Still exactly one resolve for the one completion.
     expect(mockedResolve).toHaveBeenCalledTimes(1);
   });
@@ -265,14 +265,14 @@ describe('JoinFlow — 6th-digit auto-advance (§4.34.B, Concept §48)', () => {
     // The auto-advance resolves immediately; the CTA is busy (disabled)
     // while the resolve is in flight.
     await waitFor(() => expect(mockedResolve).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income/123456'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite/123456'));
   });
 });
 
 describe('JoinFlow — the entry-flow route map (§4.34.A, Concept §48)', () => {
   /**
-   * /income → /income/[income_code] (the intro route, §4.34.C) →
-   * /income/[income_code]/create (§4.34.D): the income code (the 6-digit
+   * /invite → /invite/[code] (the intro route, §4.34.C) →
+   * /invite/[code]/create (§4.34.D): the invite code (the 6-digit
    * invite code) travels in the PATH PARAM ONLY on both parametrized
    * routes — never in a query string.
    */
@@ -287,20 +287,20 @@ describe('JoinFlow — the entry-flow route map (§4.34.A, Concept §48)', () =>
     expect(screen.getByRole('button', { name: ru['join.change_code'] })).toBeTruthy();
   });
 
-  it('"Create profile" on the intro route navigates to /income/<income_code>/create with an EMPTY query string (the ?code= append is removed, §4.34.D)', async () => {
+  it('"Create profile" on the intro route navigates to /invite/<code>/create with an EMPTY query string (the ?code= append is removed, §4.34.D)', async () => {
     render(JoinFlow, { props: { introParam: '123456' } });
     await screen.findByText(room.name);
     await screen.getByRole('button', { name: ru['join.create_persona'] }).click();
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income/123456/create'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite/123456/create'));
     // Negative: NO internal consumer emits ?code= on the create route.
     expect(goto).not.toHaveBeenCalledWith(expect.stringContaining('?code='));
   });
 
-  it('"Change code" on the intro route goes back to /income (§4.34.C)', async () => {
+  it('"Change code" on the intro route goes back to /invite (§4.34.C)', async () => {
     render(JoinFlow, { props: { introParam: '123456' } });
     await screen.findByText(room.name);
     await screen.getByRole('button', { name: ru['join.change_code'] }).click();
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite'));
   });
 
   it('the intro route resolving treatment: shell + spinner only, the footer actions disabled until the room context is present (no skeleton)', async () => {
@@ -332,13 +332,13 @@ describe('JoinFlow — the entry-flow route map (§4.34.A, Concept §48)', () =>
     expect(resolvedButtons.every((b) => !b.disabled)).toBe(true);
   });
 
-  it('a dead param (404 on the resolve) shows the code-not-found treatment; Change code goes back to /income (§4.34.C)', async () => {
+  it('a dead param (404 on the resolve) shows the code-not-found treatment; Change code goes back to /invite (§4.34.C)', async () => {
     mockedResolve.mockRejectedValue(new InviteResolveError('not_found'));
     render(JoinFlow, { props: { introParam: '999999' } });
     await screen.findByText(ru['join.error.unknown']);
     expect(goto).not.toHaveBeenCalled();
     await screen.getByRole('button', { name: ru['join.change_code'] }).click();
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite'));
   });
 
   it('a malformed-looking param shows the same treatment with NO API call (§4.34.C)', async () => {
@@ -347,12 +347,12 @@ describe('JoinFlow — the entry-flow route map (§4.34.A, Concept §48)', () =>
     expect(mockedResolve).not.toHaveBeenCalled();
   });
 
-  it('a room deleted meanwhile (404 on the room read) shows the gone card; its Change code action goes back to /income', async () => {
+  it('a room deleted meanwhile (404 on the room read) shows the gone card; its Change code action goes back to /invite', async () => {
     mockedApi.getRoom.mockRejectedValue(new ApiError(404, '/api/room/x', 'room deleted'));
     render(JoinFlow, { props: { introParam: '123456' } });
     await screen.findByText(ru['join.error.gone']);
     await screen.getByRole('button', { name: ru['join.change_code'] }).click();
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite'));
   });
 
   it('a network failure on the intro route shows the banner with a working retry (§4.34.C)', async () => {
@@ -394,18 +394,18 @@ describe('JoinFlow — the entry-flow route map (§4.34.A, Concept §48)', () =>
     await screen.findByText(ru['join.wizard.intro.title']);
   });
 
-  it('the seeded create route: an unresolvable param redirects to /income with replaceState (the §4.31.D rule, §4.34.D)', async () => {
+  it('the seeded create route: an unresolvable param redirects to /invite with replaceState (the §4.31.D rule, §4.34.D)', async () => {
     mockedResolve.mockRejectedValue(new InviteResolveError('not_found'));
     render(JoinFlow, { props: SEEDED });
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income', { replaceState: true }));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite', { replaceState: true }));
   });
 
-  it('wizard back on the create route lands on the INTRO route (param-only — the /income?code= round-trip is superseded, §4.34.D)', async () => {
+  it('wizard back on the create route lands on the INTRO route (param-only — the /invite?code= round-trip is superseded, §4.34.D)', async () => {
     render(JoinFlow, { props: SEEDED });
     await screen.findByText(ru['join.wizard.intro.title']);
     // The intro's revert arrow (the back control, §24 item 2).
     await screen.getByRole('button', { name: ru['common.back'] }).click();
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income/123456'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite/123456'));
     // Negative: no ?code= emission anywhere.
     expect(goto).not.toHaveBeenCalledWith(expect.stringContaining('?code='));
   });
@@ -426,7 +426,7 @@ describe('JoinFlow — the entry-flow route map (§4.34.A, Concept §48)', () =>
     await tick();
     await tick();
     release({ roomAddress: room.address });
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income/123456'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite/123456'));
     expect(mockedResolve).toHaveBeenCalledTimes(1);
   });
 });
@@ -451,8 +451,8 @@ describe('JoinFlow — persona creation via the creation wizard (v3.9 + §23.2 a
   }
 
   async function openWizard(): Promise<void> {
-    // Seeded render (§4.34.D): the flow mounts at /income/[income_code]/create
-    // directly IN the wizard step — the income-code param (resolved on
+    // Seeded render (§4.34.D): the flow mounts at /invite/[code]/create
+    // directly IN the wizard step — the invite-code param (resolved on
     // mount).
     render(JoinFlow, { props: SEEDED });
     await screen.findByText(ru['join.wizard.intro.title']);
@@ -1062,9 +1062,9 @@ describe('JoinFlow — phone full-screen forms (Concept §12, DESIGN §4.12.1 it
   });
 
   it('the resume card is REMOVED (Concept §47): the phone treatment lives only on the .join wrapper', () => {
-    // tz12-02: the join entry (JoinFlow) lives on /income — the route
+    // tz12-02: the join entry (JoinFlow) lives on /invite — the route
     // file re-homed from routes/+page.svelte.
-    const src = source('src/routes/income/+page.svelte');
+    const src = source('src/routes/invite/+page.svelte');
     const phone = phoneBlock(src);
     expect(phone).toMatch(/\.join\s*\{[^}]*max-width:\s*none/);
     expect(phone).toMatch(/\.join\s*\{[^}]*padding:\s*0/);
@@ -1087,9 +1087,9 @@ describe('JoinFlow — phone full-screen forms (Concept §12, DESIGN §4.12.1 it
         'clip-path: none',
         'max-width: none'
       ],
-      // tz12-02: the join entry (JoinFlow) lives on /income — the route
+      // tz12-02: the join entry (JoinFlow) lives on /invite — the route
       // file re-homed from routes/+page.svelte.
-      'src/routes/income/+page.svelte': ['max-width: none']
+      'src/routes/invite/+page.svelte': ['max-width: none']
     };
     for (const [file, decls] of Object.entries(phoneOverrides)) {
       let css = source(file);
@@ -1169,7 +1169,7 @@ describe('JoinFlow — §23.2 5.9 fade on every creation step boundary (owner am
   it('behavior: after the creation 2xx the card takes the leaving fade, then the flow enters /room', async () => {
     mockedApi.createRoomUser.mockResolvedValue(user('0xme', 'Я'));
     // Seeded mount (tz12-02): the create route opens the flow IN the
-    // persona step (the income-code param, resolved on mount §4.34.D).
+    // persona step (the invite-code param, resolved on mount §4.34.D).
     render(JoinFlow, { props: SEEDED });
     await screen.findByText(ru['join.wizard.intro.title']);
     await screen.getByRole('button', { name: ru['join.wizard.intro.start'] }).click();
@@ -1252,7 +1252,7 @@ describe('JoinFlow — creation-chat geometry (tz11-06 bug round, task 107 + Con
   it('tz11-08 (task 109, bug round 2): the page-level .join wrapper link ABOVE JoinFlow is bounded for the persona step — the task-107 recurrence root cause', () => {
     const css = source('src/lib/components/join/JoinFlow.svelte');
     // Task 107 bounded this component's own links; the join route page
-    // (routes/income/+page.svelte — tz12-02 re-homing of routes/+page.svelte)
+    // (routes/invite/+page.svelte — tz12-02 re-homing of routes/+page.svelte)
     // still renders JoinFlow inside its own padded 480px <div class="join">
     // wrapper whose automatic minimum size grew with the transcript — the
     // shell then outgrew the viewport, the PAGE scrolled and logEl.scrollTo
@@ -1304,7 +1304,7 @@ describe('JoinFlow — creation-chat geometry (tz11-06 bug round, task 107 + Con
 
   it('structure: in the rendered persona step the composer follows the log — the input bar cannot cover the newest message', async () => {
     // Seeded mount (tz12-02): the create route opens the flow IN the
-    // persona step (the income-code param, resolved on mount §4.34.D).
+    // persona step (the invite-code param, resolved on mount §4.34.D).
     render(JoinFlow, { props: SEEDED });
     await screen.findByText(ru['join.wizard.intro.title']);
     await screen.getByRole('button', { name: ru['join.wizard.intro.start'] }).click();
@@ -1335,11 +1335,11 @@ describe('JoinFlow — creation-chat REAL-GEOMETRY cascade contract (tz11-08, ta
    *   1. the components' REAL <style> blocks are read from source at test
    *      time (no transcription) and injected into the document;
    *   2. the REAL app-shell + page-level .join wrapper structure is seeded
-   *      exactly as routes/+layout.svelte + routes/income/+page.svelte
+   *      exactly as routes/+layout.svelte + routes/invite/+page.svelte
    *      (tz12-02: the join entry route) render it;
    *   3. the real JoinFlow is mounted into that fixture — the persona
-   *      step via the /income/[income_code]/create seed (the entry steps via the
-   *      unseeded /income mount);
+   *      step via the /invite/[code]/create seed (the entry steps via the
+   *      unseeded /invite mount);
    *   4. the COMPUTED cascade of the actual rendered chain is asserted
    *      (happy-dom resolves stylesheet cascade incl. :has()).
    *
@@ -1389,7 +1389,7 @@ describe('JoinFlow — creation-chat REAL-GEOMETRY cascade contract (tz11-08, ta
   function injectCascadeFixtureCss(): void {
     for (const file of [
       'src/routes/+layout.svelte',
-      'src/routes/income/+page.svelte',
+      'src/routes/invite/+page.svelte',
       'src/lib/components/join/JoinFlow.svelte',
       'src/lib/components/join/CreationWizard.svelte'
     ]) {
@@ -1402,9 +1402,9 @@ describe('JoinFlow — creation-chat REAL-GEOMETRY cascade contract (tz11-08, ta
   }
 
   function seedShellAndWrapper(): HTMLElement {
-    // The exact rendered ancestor chain of JoinFlow on /income and
-    // /income/[income_code]/create (tz12-02 re-homing)
-    // (routes/+layout.svelte → routes/income/+page.svelte → JoinFlow).
+    // The exact rendered ancestor chain of JoinFlow on /invite and
+    // /invite/[code]/create (tz12-02 re-homing)
+    // (routes/+layout.svelte → routes/invite/+page.svelte → JoinFlow).
     shell = document.createElement('div');
     shell.className = 'app-shell';
     const wrapper = document.createElement('div');
@@ -1429,13 +1429,13 @@ describe('JoinFlow — creation-chat REAL-GEOMETRY cascade contract (tz11-08, ta
 
   it('the computed chain from div.log to the app-shell is a bounded flex column ending in the log as the single scroll container (tz11-10: the two-region root is the DEFINITE 100dvh wrapper height)', async () => {
     injectCascadeFixtureCss();
-    // TWO MOUNTS (tz12-02): the off-state (the code step on /income) and
-    // the on-state (the persona step seeded on /income/[income_code]/create) —
+    // TWO MOUNTS (tz12-02): the off-state (the code step on /invite) and
+    // the on-state (the persona step seeded on /invite/[code]/create) —
     // the room intro's "Create profile" navigates to the create route, so
     // one mount can no longer hold both steps.
     const wrapper = seedShellAndWrapper();
     // Svelte mount options: mount INTO the seeded wrapper (the page-level
-    // .join wrapper is JoinFlow's real DOM parent on /income).
+    // .join wrapper is JoinFlow's real DOM parent on /invite).
     render(JoinFlow, { props: {}, target: wrapper });
 
     // GATE, off-state: at the code step the wrapper does not match the
@@ -1452,7 +1452,7 @@ describe('JoinFlow — creation-chat REAL-GEOMETRY cascade contract (tz11-08, ta
     cleanup();
     (shell as HTMLElement).remove();
 
-    // ON-state mount: the create route's seed (the income-code param,
+    // ON-state mount: the create route's seed (the invite-code param,
     // §4.34.D) opens
     // the flow IN the persona step (the creation chat).
     seedShellAndWrapper();
@@ -1576,7 +1576,7 @@ describe('JoinFlow — creation-chat REAL-GEOMETRY cascade contract (tz11-08, ta
     injectCascadeFixtureCss();
     const wrapper = seedShellAndWrapper();
     // Seeded mount (tz12-02): the create route opens the flow IN the
-    // persona step (the income-code param, resolved on mount §4.34.D).
+    // persona step (the invite-code param, resolved on mount §4.34.D).
     render(JoinFlow, { props: SEEDED, target: wrapper });
     await screen.findByText(ru['join.wizard.intro.title']);
     await screen.getByRole('button', { name: ru['join.wizard.intro.start'] }).click();
@@ -1731,7 +1731,7 @@ describe('JoinFlow — viewport-bounded main block (tz11-13, task 114, Concept �
   function injectCascadeFixtureCss(): void {
     for (const file of [
       'src/routes/+layout.svelte',
-      'src/routes/income/+page.svelte',
+      'src/routes/invite/+page.svelte',
       'src/lib/components/join/JoinFlow.svelte',
       'src/lib/components/join/CreationWizard.svelte'
     ]) {
@@ -1803,7 +1803,7 @@ describe('JoinFlow — viewport-bounded main block (tz11-13, task 114, Concept �
     shell.appendChild(wrapper);
     document.body.appendChild(shell);
     // Seeded mount (tz12-02): the create route opens the flow IN the
-    // persona step (the income-code param, resolved on mount §4.34.D).
+    // persona step (the invite-code param, resolved on mount §4.34.D).
     render(JoinFlow, { props: SEEDED, target: wrapper });
 
     // Drive to the THEMES step — the real tall multi-button form
@@ -2169,7 +2169,7 @@ describe('JoinFlow — unified three-block form shell (Concept §30, DESIGN §4.
   it('behavior (room intro, the §4.34.C intro route): the footer holds BOTH create-profile and change-code actions (the 1..n footer region), the header carries the language switch', async () => {
     // The intro route mode: the flow mounts AT the room (intro) step and
     // resolves the param code on mount (§4.34.C) — the in-card Step-2 swap
-    // on /income is superseded by the route map (§4.34.A).
+    // on /invite is superseded by the route map (§4.34.A).
     const { container } = render(JoinFlow, { props: { introParam: '123456' } });
     await screen.findByText(room.name);
     // The 1..n footer: create profile FIRST, change code second.
@@ -2216,7 +2216,7 @@ describe('JoinFlow — unified three-block form shell (Concept §30, DESIGN §4.
     // persona cascade tests above (no new deps, no headless browser).
     for (const file of [
       'src/routes/+layout.svelte',
-      'src/routes/income/+page.svelte',
+      'src/routes/invite/+page.svelte',
       'src/lib/components/join/JoinFlow.svelte',
       'src/lib/components/join/FormShell.svelte',
       'src/lib/components/join/CodeEntry.svelte'

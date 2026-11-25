@@ -52,11 +52,11 @@
    * Join CTA: the panel (rev. 4) links `/?code={code}` — the §3.1
    * deep-link flow (the landing forwards the query to the join entry).
    * The LEGACY pre-rework entry console passes `inviteUrl`; it keeps the
-   * delivered tz12-02 re-homing (`/income?code=`) until TZ13-02's
+   * delivered tz12-02 re-homing (`/invite?code=`) until TZ13-02's
    * console rework removes the old call site.
    */
   const joinHref = $derived(
-    inviteUrl !== undefined ? `${resolve('/income')}?code=${code}` : `/?code=${code}`
+    inviteUrl !== undefined ? `${resolve('/invite')}?code=${code}` : `/?code=${code}`
   );
 </script>
 
