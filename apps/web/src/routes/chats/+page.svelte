@@ -1,22 +1,40 @@
 <script lang="ts">
   /**
-   * /chats — Dialog list (DESIGN §3.4 as amended by §4.11.5–7, TZ-07).
+   * /chats — Dialog list (DESIGN §3.4 as amended by §4.11.5–7, TZ-07;
+   * page structure RESTRUCTURED by §4.40.F, TZ16-04).
+   *
+   * §4.40.F top → bottom: (1) a FIXED 56px header on --color-surface (the
+   * §3.2 family) — the room `name` left (Handjet, truncated; ONE `getRoom`
+   * per mount — public read, no token, no poller; the address stands in
+   * until it resolves and on failure, so the name survives poll failures),
+   * then the right-aligned cluster: the QR icon-button (→ /profile?tab=qr —
+   * the user's OWN persona QR, §4.29.A live badge-QR surface; consumes the
+   * `qr` glyph from TZ16-02), the notifications icon-button (→
+   * /notifications; the `bell` glyph + `notif.open`/`notif.dot_aria` from
+   * TZ16-03; the accent badge-dot exactly while `$notificationsUnseen`),
+   * then the blinking point per §3.2 — the pulsing accent live-dot while
+   * the poller is healthy, solid muted in error/backoff (NO member count
+   * here — §4.40.F ruling); (2) the title row: h1 «Диалоги»/"Chats" + the
+   * §3.4 subtitle; (3) the searching badge (§4.40.E — the list region's
+   * first element); (4) the dialogs list UNCHANGED; (5) the common TabBar
+   * footer.
    *
    * One Poller (route file only, §2.2): listChatsOfUser + cached
-   * listRoomUsers (name resolution) at 4 s, refresh() on mount and
-   * visibility regain, stop() on teardown. Visiting /chats writes the
-   * chatsSeen store — the TabBar badge dot clears (§1.2, AC 6). Cards show
-   * the counterpart (participants minus me; «+N» when ≠ 2) with the
-   * v2.4 §4.11.5–7 item content: NO theme text; instead the LAST-MESSAGE
-   * preview + its time — per the owner's 2026-11-18 frontend-only decision
-   * each listed chat's transcript is fetched (`api.listChatMessages`,
-   * light: chats are capped ≈26 messages) and the last message lands in
-   * the session-local `lastMessages` cache. Cadence (owner ruling: mount +
-   * every poll cycle for the visible list is acceptable): on mount and on
-   * EVERY poll tick the visible chat addresses are refreshed through
-   * `refreshLastMessages` — the store's in-flight guard keeps the 4 s
-   * cadence from piling up requests, failures keep the previous cached
-   * entry, and an empty transcript (fresh/cleared chat) shows no preview.
+   * listRoomUsers (name resolution AND the §4.40.E badge derivation) at
+   * 4 s, refresh() on mount and visibility regain, stop() on teardown.
+   * Visiting /chats writes the chatsSeen store — the TabBar badge dot
+   * clears (§1.2, AC 6). Cards show the counterpart (participants minus
+   * me; «+N» when ≠ 2) with the v2.4 §4.11.5–7 item content: NO theme
+   * text; instead the LAST-MESSAGE preview + its time — per the owner's
+   * 2026-11-18 frontend-only decision each listed chat's transcript is
+   * fetched (`api.listChatMessages`, light: chats are capped ≈26 messages)
+   * and the last message lands in the session-local `lastMessages` cache.
+   * Cadence (owner ruling: mount + every poll cycle for the visible list
+   * is acceptable): on mount and on EVERY poll tick the visible chat
+   * addresses are refreshed through `refreshLastMessages` — the store's
+   * in-flight guard keeps the 4 s cadence from piling up requests,
+   * failures keep the previous cached entry, and an empty transcript
+   * (fresh/cleared chat) shows no preview.
    *
    * §4.15.7 time sort (owner change, Concept §20): the list is ordered by
    * `stableChats` — a single time-based sort, newest `created_at` first —
@@ -32,21 +50,37 @@
    * `divider` prop, rendered on every item after the first). The
    * unfinished item's muted look is DIMMED CONTENT inside ChatCard (the
    * block background itself is untouched).
+   *
+   * §4.40.E searching badge (Concept §51/§52; the /people badge moved
+   * here): a page-level derived reads the SELF entry from the
+   * ALREADY-POLLED `listRoomUsers` snapshot — the same entry the cards
+   * resolution uses — and renders the badge when the self entry EXISTS
+   * (not deleted_at-flagged) AND `active === true` AND the initial load
+   * has completed (`loading === false`). NO new endpoint call, no new
+   * poller, NO second state, no localStorage mirror of the flag (the flag
+   * lives server-side, §4.35.C): flipping the auto-handshake toggle lands
+   * on the next poll tick, in place. The badge is the first list child
+   * (§4.37.B) — pinned above every dialog, never reordered by the time
+   * sort, never part of the `cards` derived array.
    */
   import { get } from 'svelte/store';
   import { ApiError, NetworkError, type Chat, type User } from '@bleak/api-client';
+  import { resolve } from '$app/paths';
   import { identity, initIdentity } from '#lib/stores/identity';
   import { requireIdentityOrRedirect } from '#lib/nav/guard';
   import { api } from '#lib/api/client';
   import { Poller } from '#lib/polling/poller';
   import { markChatsSeen } from '#lib/stores/chatsSeen';
   import { refreshLastMessages, lastMessages } from '#lib/stores/lastMessage';
+  import { notificationsUnseen } from '#lib/stores/notifications';
   import { describeChat, mergeChats, stableChats } from '#lib/chats/view';
   import { locale, translate } from '#lib/i18n/locale';
   import ChatCard from '#lib/components/chats/ChatCard.svelte';
+  import SearchingBadge from '#lib/components/chats/SearchingBadge.svelte';
   import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
   import ErrorBanner from '#lib/components/ErrorBanner.svelte';
   import EmptyState from '#lib/components/EmptyState.svelte';
+  import PixelIcon from '#lib/components/icons/PixelIcon.svelte';
 
   // Hard reload on a tab route: hydrate identity defensively (idempotent)
   // so the guard sees the persisted identity instead of bouncing to /.
@@ -111,8 +145,30 @@
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   });
 
-  // --- derived view --------------------------------------------------------
+  // --- header room name (§4.40.F: ONE getRoom per mount) -------------------
+  // Public read, no token, NO poller — the /room header pattern. The effect
+  // rides the identity only: a poll failure never touches the name (the
+  // address stands in until getRoom resolves; a getRoom failure keeps it).
   const me = $derived($identity);
+  let roomName = $state<string | null>(null);
+  $effect(() => {
+    const id = me;
+    if (!id) return;
+    let alive = true;
+    api
+      .getRoom(id.roomAddress)
+      .then((room) => {
+        if (alive) roomName = room.name;
+      })
+      .catch(() => {
+        /* the address stands in as the label; poll failures surface via banner */
+      });
+    return () => {
+      alive = false;
+    };
+  });
+
+  // --- derived view --------------------------------------------------------
   const userByAddress = $derived(new Map(users.map((user) => [user.address, user])));
   const lastByAddress = $derived($lastMessages);
   const cards = $derived(
@@ -129,14 +185,59 @@
         })
       : []
   );
+
+  // §4.40.E (§4.37.A carried): the SELF entry of the ALREADY-POLLED roster —
+  // the badge renders when the self entry EXISTS (not deleted_at-flagged)
+  // AND `active === true` AND the initial load has completed. Self entry
+  // absent or `active: false` → no badge. The §4.35.C PUT lands on the
+  // next poll tick (the flag lives server-side — no mirror).
+  const selfUser = $derived(
+    me
+      ? (users.find((user) => !user.deleted_at && user.address === me.userAddress) ?? null)
+      : null
+  );
+  const searching = $derived(selfUser !== null && selfUser.active === true && !loading);
+
+  // §3.2 family live-dot: pulsing accent while the poller is healthy,
+  // solid muted in error/backoff (and during the initial load).
+  const healthy = $derived(!loading && pollError === null);
 </script>
 
 <svelte:head>
   <title>{translate($locale, 'chats.title')}</title>
 </svelte:head>
 
+<!-- §4.40.F region 1: the fixed 56px header (the §3.2 family) — room name
+     left, then the right-aligned QR icon-button, notifications icon-button
+     and the blinking live-dot (no member count here — ruling). -->
+<header class="top-bar">
+  <h2 class="room-name">{me ? (roomName ?? me.roomAddress) : ''}</h2>
+  <div class="tools">
+    <!-- The QR icon-button → the user's OWN persona QR (§4.40.F ruling:
+         /profile?tab=qr — the live badge-QR surface, §4.29.A). -->
+    <a
+      class="icon-btn"
+      href="{resolve('/profile')}?tab=qr"
+      aria-label={translate($locale, 'profile.tab.qr')}
+    >
+      <PixelIcon name="qr" size={16} />
+    </a>
+    <!-- §4.40.G: the notifications icon-button carries the unread dot; the
+         dot state is announced by the visually-hidden dot_aria clause. -->
+    <a class="bell" href={resolve('/notifications')} aria-label={translate($locale, 'notif.open')}>
+      <PixelIcon name="bell" size={16} />
+      {#if $notificationsUnseen}
+        <span class="badge-dot" aria-hidden="true"></span>
+        <span class="vh">{translate($locale, 'notif.dot_aria')}</span>
+      {/if}
+    </a>
+    <span class="live-dot" class:stalled={!healthy} aria-hidden="true"></span>
+  </div>
+</header>
+
 <main class="chats-page">
-  <header class="header">
+  <!-- §4.40.F region 2: the title row. -->
+  <header class="title-row">
     <h1>{translate($locale, 'chats.title')}</h1>
     <p class="subtitle">{translate($locale, 'chats.subtitle')}</p>
   </header>
@@ -164,14 +265,22 @@
       {/each}
     </ul>
   {:else if me && !loading && chats.length === 0}
+    <!-- §4.40.E-2: the empty-state CTA re-points to /room — the radar is
+         now the only browse-people surface. -->
     <EmptyState
       message={translate($locale, 'chats.empty')}
       icon="dialog-lines"
-      ctaLabel={translate($locale, 'chats.find_people')}
-      href="/people"
+      ctaLabel={translate($locale, 'chats.empty.cta')}
+      href="/room"
     />
   {:else}
     <ul class="cards common-block" class:dimmed={pollError !== null}>
+      {#if searching}
+        <!-- §4.40.E/§4.37.B: the badge is the FIRST list child, above every
+             dialog — pinned first, it never participates in the time sort,
+             the poll diffing or the dialog ordering (pure markup). -->
+        <SearchingBadge />
+      {/if}
       {#each cards as card, index (card.chat.address)}
         <ChatCard
           chat={card.chat}
@@ -192,11 +301,125 @@
     width: 100%;
     max-width: 720px;
     margin: 0 auto;
-    padding: var(--space-5) var(--space-4) calc(var(--bottom-tabbar-height) + var(--space-5));
+    /* the fixed 56px top bar overlays the viewport top — the content
+     * column clears it (the TabBar clearance stays, §4.40.F) */
+    padding: calc(56px + var(--space-5)) var(--space-4)
+      calc(var(--bottom-tabbar-height) + var(--space-5));
     display: flex;
     flex-direction: column;
   }
-  .header h1 {
+  /* §4.40.F region 1: the fixed header — the /room top-bar recipe (§3.2
+   * family): fixed, 56px, --color-surface. */
+  .top-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 0 var(--space-3);
+    background: var(--color-surface);
+    z-index: 20;
+  }
+  .room-name {
+    font-size: 24px;
+    margin: 0;
+    min-width: 0;
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-shrink: 0;
+  }
+  /* Both header icon-buttons: the shared 48px icon-button pattern
+   * (≥48px targets, F7), muted glyph, hover/active → --color-text. */
+  .icon-btn {
+    width: var(--touch-target);
+    height: var(--touch-target);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    color: var(--color-text-muted);
+    border-radius: var(--radius-pill);
+    transition: color 120ms ease-out;
+  }
+  .icon-btn:hover,
+  .icon-btn:active {
+    color: var(--color-text);
+  }
+  /* §4.40.G: the notifications icon-button — the same 48px icon-button
+   * pattern; the unread dot rides the icon's top-right corner (the TabBar
+   * badge-dot geometry) and its state is announced by the visually-hidden
+   * dot_aria clause in the accessible name. */
+  .bell {
+    position: relative;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text-muted);
+    border-radius: var(--radius-pill);
+    transition: color 120ms ease-out;
+  }
+  .bell:hover,
+  .bell:active {
+    color: var(--color-text);
+  }
+  .badge-dot {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-accent);
+  }
+  .vh {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  /* Live dot: pulsing accent while the poller is healthy; solid muted
+   * in error/backoff (§3.2 top bar; §4.40.F). Opacity/scale only (§4.6). */
+  .live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    animation: live-pulse 1.6s ease-in-out infinite;
+  }
+  .live-dot.stalled {
+    background: var(--color-text-muted);
+    animation: none;
+  }
+  @keyframes live-pulse {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.4;
+      transform: scale(0.75);
+    }
+  }
+  /* §4.40.F region 2: the title row. */
+  .title-row h1 {
     font-size: 32px;
   }
   .subtitle {

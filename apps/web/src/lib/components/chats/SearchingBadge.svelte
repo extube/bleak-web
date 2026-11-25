@@ -1,34 +1,36 @@
 <script lang="ts">
   /**
-   * SearchingBadge (DESIGN §4.38, Concept §52): the "searching new contacts"
-   * badge on /people — the FIRST <li> of the `.cards` list, styled in the
-   * PersonCard footprint (§3.3 card family: surface card, pixel-corners,
-   * 56px left slot, .row gap) but NOT a user: no navigation, no PersonCard
-   * behavior, no relationship data, no real user fields. Content = the
-   * blinking chat-bubble pixel glyph (§4.38.1 — the §4.38.B glyph was
-   * superseded) + the muted title (the .name family 16px/600 in
-   * --color-text-muted — the "muted/secondary styling" that reads as a
-   * system state) + the settings remark link (§4.38.C).
+   * SearchingBadge (DESIGN §4.38, Concept §52; relocated to /chats by
+   * §4.40.E, TZ16-04): the "searching new contacts" badge — the FIRST <li>
+   * of the dialogs list, styled in the PersonCard footprint (§3.3 card
+   * family: surface card, pixel-corners, 56px left slot, .row gap) but NOT
+   * a user: no navigation, no PersonCard behavior, no relationship data, no
+   * real user fields. Content = the blinking chat-bubble pixel glyph
+   * (§4.38.1 — the §4.38.B glyph was superseded) + the muted title (the
+   * .name family 16px/600 in --color-text-muted — the "muted/secondary
+   * styling" that reads as a system state) + the settings remark link
+   * (§4.38.C).
    *
    * Presentational: the route derives the §49 `active` flag from the
    * already-polled listRoomUsers roster (self entry) and conditionally
    * renders this badge; no props beyond the locale machinery. It is not
    * part of the `cards` derived array — pure markup as the first list child
-   * (§4.37.B), never reordered, never filtered by the search (§4.37.C).
+   * (§4.37.B), never reordered, never touching the dialog list's ordering
+   * (§4.40.E-4).
    *
    * Interactivity guarantees (§4.38.C — supersedes the §4.37.A blanket):
    * the badge's ONLY interactive element is the settings remark link (a
    * real <a>, natively focusable, SvelteKit intercepts it) — no button, no
    * role="button", no tabindex, no other anchor, no tap handler, no
    * `cursor: pointer` on the root; clicking anywhere outside the link does
-   * nothing.
+   * nothing (§4.38.1 / E5).
    */
   import { resolve } from '$app/paths';
   import PixelIcon from '#lib/components/icons/PixelIcon.svelte';
   import { locale, translate } from '#lib/i18n/locale';
 
-  const title = $derived(translate($locale, 'people.searching'));
-  const remark = $derived(translate($locale, 'people.searching_settings'));
+  const title = $derived(translate($locale, 'chats.searching'));
+  const remark = $derived(translate($locale, 'chats.searching_settings'));
 </script>
 
 <li class="searching-badge pixel-corners">

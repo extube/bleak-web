@@ -8,8 +8,10 @@
   import { resolve } from '$app/paths';
   import type { IconName } from './icons/registry';
 
-  /** Literal in-app routes allowed as CTA targets (resolve()-typed). */
-  type EmptyStateRoute = '/people' | '/chats' | '/room' | '/profile' | '/host';
+  /** Literal in-app routes allowed as CTA targets (resolve()-typed).
+   * §4.40.E (TZ16-04): the people route is gone — the route and every
+   * reference to it. */
+  type EmptyStateRoute = '/chats' | '/room' | '/profile' | '/host';
 
   interface Props {
     message: string;

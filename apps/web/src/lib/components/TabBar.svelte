@@ -18,11 +18,13 @@
   import { contactsUnseen } from '#lib/stores/contactsSeen';
   import { TAB_ICONS, type IconName } from '#lib/components/icons/registry';
 
-  type TabRoute = '/room' | '/people' | '/contacts' | '/chats' | '/profile';
+  type TabRoute = '/room' | '/contacts' | '/chats' | '/profile';
 
+  // §4.40.E (TZ16-04): FOUR tabs — the /people tab died with its route
+  // (§1.2 order minus row 2; the `face` glyph entry stays in the registry,
+  // the `nav.people` key pair stays unused/inert).
   const tabs = $derived([
     { route: '/room', label: translate($locale, 'nav.room'), icon: TAB_ICONS['/room'], active: page.url.pathname.startsWith('/room') },
-    { route: '/people', label: translate($locale, 'nav.people'), icon: TAB_ICONS['/people'], active: page.url.pathname.startsWith('/people') },
     { route: '/contacts', label: translate($locale, 'nav.contacts'), icon: TAB_ICONS['/contacts'], active: page.url.pathname.startsWith('/contacts'), badge: $contactsUnseen, dotAria: translate($locale, 'nav.contacts.dot_aria') },
     { route: '/chats', label: translate($locale, 'nav.chats'), icon: TAB_ICONS['/chats'], active: page.url.pathname.startsWith('/chats'), badge: $chatsUnseen, dotAria: translate($locale, 'nav.chats.dot_aria') },
     { route: '/profile', label: translate($locale, 'nav.profile'), icon: TAB_ICONS['/profile'], active: page.url.pathname.startsWith('/profile') }
@@ -79,7 +81,7 @@
     letter-spacing: 0.02em;
     transition: color 120ms ease-out;
   }
-  /* Five tabs (DESIGN §4.14.2): labels stay on one line at phone widths —
+  /* Four tabs (DESIGN §4.40.E): labels stay on one line at phone widths —
    * the label shrinks below the base size before it may wrap. */
   .tabbar .label {
     white-space: nowrap;

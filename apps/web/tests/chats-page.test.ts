@@ -11,7 +11,7 @@
  * AUTHORITATIVE Chat.done (CONCEPT §13 R2 / DESIGN §4.13.2) — the dot's
  * size matches the loader's outer diameter (§4.15.3.2, Concept §18.2),
  * «+N»,
- * empty state CTA → /people,
+ * empty state CTA → /room («Кто вокруг»/"Who's around", §4.40.E-2),
  * §4.15.7 time sort (Concept §20, owner change): the list orders by
  * `stableChats` — a single time-based sort, newest first — with NO
  * match/v2 fetch wiring (the score-first ordering + score cache retired),
@@ -20,6 +20,11 @@
  * the color dot in the chat's message color; the avatar carries the
  * coding like /people), chatsSeen write-through on visit, error banner
  * with dimmed last-known list, poller teardown,
+ * §4.40.F restructure (TZ16-04): the fixed 56px header (room name via ONE
+ * getRoom per mount + the QR icon-button → /profile?tab=qr + the
+ * notifications icon-button → /notifications with the unread dot + the
+ * §3.2 live-dot), the title row, the §4.40.E searching badge as the list's
+ * first element (self exists + active + initial load complete).
  * §4.15.8 (Concept §21): the list on ONE common background block (the
  * container carries the surface; items are transparent) split by thin
  * dividers in the page background color (centered, ≤95% width), the
@@ -31,7 +36,7 @@ import { join, sep } from 'node:path';
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
-import { NetworkError, type Chat, type Message, type User } from '@bleak/api-client';
+import { NetworkError, type Chat, type Message, type Room, type User } from '@bleak/api-client';
 import { chatsUnseen } from '../src/lib/stores/chatsSeen';
 import { lastMessages } from '../src/lib/stores/lastMessage';
 import { codeHue, fnv1a, CODE_HUES } from '../src/lib/avatar/traits';
@@ -45,6 +50,7 @@ vi.mock('$app/paths', () => ({
 
 vi.mock('#lib/api/client', () => ({
   api: {
+    getRoom: vi.fn(),
     listChatsOfUser: vi.fn(),
     listRoomUsers: vi.fn(),
     listChatMessages: vi.fn(),
@@ -54,12 +60,24 @@ vi.mock('#lib/api/client', () => ({
 
 import { api } from '#lib/api/client';
 import { identity } from '#lib/stores/identity';
+import { notificationsUnseen } from '#lib/stores/notifications';
 import Page from '../src/routes/chats/+page.svelte';
 import ChatCard from '../src/lib/components/chats/ChatCard.svelte';
 
 const ME = '0xme';
 const ROOM = '0xroom';
 const mockedApi = vi.mocked(api, true);
+
+const room: Room = {
+  address: ROOM,
+  name: 'Хостел «Пиксель»',
+  description: 'Митап по пиксель-арту',
+  language: 'ru',
+  max_user: 50,
+  created_at: '',
+  updated_at: '',
+  deleted_at: null
+};
 
 // Source-level CSS assertions (§4.12.2 restyle) read the component file —
 // same pattern as the radar orbit tests (jsdom resolves no component CSS).
@@ -130,9 +148,11 @@ beforeEach(() => {
   );
   identity.set({ roomAddress: ROOM, userAddress: ME, token: 'p-tok' });
   chatsUnseen.set(false);
+  notificationsUnseen.set(false);
   lastMessages.set(new Map());
   fixture.chats = [];
   fixture.users = [];
+  mockedApi.getRoom.mockResolvedValue(structuredClone(room));
   mockedApi.listChatsOfUser.mockImplementation(async () => structuredClone(fixture.chats));
   mockedApi.listRoomUsers.mockImplementation(async () => structuredClone(fixture.users));
   // Default: no transcripts fetched yet → cards render without a preview.
@@ -153,6 +173,7 @@ afterEach(() => {
   identity.set(null);
   localStorage.clear();
   lastMessages.set(new Map());
+  notificationsUnseen.set(false);
 });
 
 async function renderPage(): Promise<void> {
@@ -423,11 +444,11 @@ describe('/chats — states (§3.4 AC 5, 7, 8)', () => {
     expect(document.querySelectorAll('.skeleton-card')).toHaveLength(0);
   });
 
-  it('zero chats → the empty state with the specified copy and a Find-people CTA (AC 5)', async () => {
+  it('zero chats → the empty state with the specified copy and a Who-s-around CTA → /room (§4.40.E-2, E7)', async () => {
     await renderPage();
     expect(screen.getByText(ru['chats.empty'])).toBeTruthy();
-    const cta = screen.getByRole('link', { name: ru['chats.find_people'] });
-    expect(cta.getAttribute('href')).toBe('/people');
+    const cta = screen.getByRole('link', { name: ru['chats.empty.cta'] });
+    expect(cta.getAttribute('href')).toBe('/room');
   });
 
   it('the list refreshes in place every 4 s; a removed chat disappears without a reload (AC 7)', async () => {
@@ -792,4 +813,237 @@ describe('/chats — §4.15.7 time sort + no score-fetch wiring (Concept §20)',
       timeout: 6000
     });
   }, 20_000);
+});
+
+describe('/chats — §4.40.F header anatomy (TZ16-04: F1/F2/F3/F4/F7)', () => {
+  beforeEach(() => {
+    fixture.users = [person(ME, 'Я', 30), person('0xa', 'Алиса', 10)];
+    fixture.chats = [chat('0xchat1', [ME, '0xa'], 5)];
+  });
+
+  function headerParts(): {
+    bar: Element | null;
+    roomName: Element | null;
+    tools: Element | null;
+    qr: Element | null;
+    bell: Element | null;
+    dot: Element | null;
+  } {
+    const bar = document.querySelector('.top-bar');
+    return {
+      bar,
+      roomName: bar?.querySelector('.room-name') ?? null,
+      tools: bar?.querySelector('.tools') ?? null,
+      qr: bar?.querySelector('.tools a.icon-btn') ?? null,
+      bell: bar?.querySelector('.tools a.bell') ?? null,
+      dot: bar?.querySelector('.tools .live-dot') ?? null
+    };
+  }
+
+  it('F1: the fixed header renders left → right: room name, QR icon-button, notifications icon-button, blinking live-dot', async () => {
+    await renderPage();
+    const { bar, roomName, tools, qr, bell, dot } = headerParts();
+    expect(bar).toBeTruthy();
+    expect(roomName?.textContent).toBe(room.name);
+    expect(qr).toBeTruthy();
+    expect(bell).toBeTruthy();
+    expect(dot).toBeTruthy();
+    if (!roomName || !tools) return;
+    // room name LEFT of the right-aligned cluster
+    expect(roomName.compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // inside the cluster: QR → bell → live-dot (F1 order; no member count)
+    if (!qr || !bell || !dot) return;
+    expect(qr.compareDocumentPosition(bell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(bell.compareDocumentPosition(dot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tools.querySelector('.members')).toBeNull();
+  });
+
+  it('F3: the QR icon-button navigates to /profile?tab=qr (the user\'s OWN persona QR) with a localized accessible name', async () => {
+    await renderPage();
+    const { qr } = headerParts();
+    expect(qr?.getAttribute('href')).toBe('/profile?tab=qr');
+    expect(qr?.getAttribute('aria-label')).toBe(ru['profile.tab.qr']);
+  });
+
+  it('F4: the notifications icon-button navigates to /notifications and shows the accent dot exactly while notificationsUnseen is true', async () => {
+    await renderPage();
+    const { bell } = headerParts();
+    expect(bell?.getAttribute('href')).toBe('/notifications');
+    expect(bell?.getAttribute('aria-label')).toBe(ru['notif.open']);
+    // seen → no dot, no clause
+    expect(bell?.querySelector('.badge-dot')).toBeNull();
+    expect(bell?.textContent).not.toContain(ru['notif.dot_aria']);
+    // unseen → the accent badge-dot + the visually-hidden dot_aria clause
+    notificationsUnseen.set(true);
+    await waitFor(() => expect(bell?.querySelector('.badge-dot')).toBeTruthy());
+    expect(bell?.textContent).toContain(ru['notif.dot_aria']);
+    // "exactly while": cleared again → the dot leaves
+    notificationsUnseen.set(false);
+    await waitFor(() => expect(bell?.querySelector('.badge-dot')).toBeNull());
+  });
+
+  it('F1/F7: both header icon-buttons are ≥48px targets with localized names; the live-dot is aria-hidden (source contract)', async () => {
+    await renderPage();
+    const { qr, bell, dot } = headerParts();
+    expect(qr?.getAttribute('aria-label')).toBeTruthy();
+    expect(bell?.getAttribute('aria-label')).toBeTruthy();
+    expect(dot?.getAttribute('aria-hidden')).toBe('true');
+    // happy-dom resolves no component CSS — the ≥48px contract is asserted
+    // on the page source (the shared var(--touch-target) = 48px pattern).
+    const pageCss = source('src/routes/chats/+page.svelte');
+    expect(pageCss).toMatch(/\.icon-btn\s*\{[^}]*width:\s*var\(--touch-target\)/);
+    expect(pageCss).toMatch(/\.icon-btn\s*\{[^}]*height:\s*var\(--touch-target\)/);
+    expect(pageCss).toMatch(/\.bell\s*\{[^}]*width:\s*var\(--touch-target\)/);
+    expect(pageCss).toMatch(/\.bell\s*\{[^}]*height:\s*var\(--touch-target\)/);
+  });
+
+  it('F2: the room name comes from ONE getRoom per mount (public read, no poller) and survives poll failures', async () => {
+    await renderPage();
+    await screen.findByText(room.name);
+    expect(mockedApi.getRoom).toHaveBeenCalledTimes(1);
+    expect(mockedApi.getRoom).toHaveBeenCalledWith(ROOM);
+    // one mount-time call — the 4 s poll ticks never re-fetch the room
+    await waitFor(
+      () => expect(mockedApi.listChatsOfUser.mock.calls.length).toBeGreaterThan(1),
+      { timeout: 6000 }
+    );
+    expect(mockedApi.getRoom).toHaveBeenCalledTimes(1);
+    // a poll failure dims the list and shows the banner — the name stands
+    mockedApi.listChatsOfUser.mockRejectedValueOnce(
+      new NetworkError('/api/user/x/chat', new Error('offline'))
+    );
+    await screen.findByText(ru['common.error.network'], undefined, { timeout: 5000 });
+    expect(screen.getByText(room.name)).toBeTruthy();
+  }, 20_000);
+
+  it('F1: the live-dot pulses while the poller is healthy and turns solid muted (stalled) in error/backoff', async () => {
+    await renderPage();
+    const { dot } = headerParts();
+    // healthy after the first arrival: no .stalled class (pulsing accent)
+    await waitFor(() => expect(dot?.classList.contains('stalled')).toBe(false));
+    // a poll failure → onStall → solid muted
+    mockedApi.listChatsOfUser.mockRejectedValueOnce(
+      new NetworkError('/api/user/x/chat', new Error('offline'))
+    );
+    await waitFor(() => expect(dot?.classList.contains('stalled')).toBe(true), { timeout: 5000 });
+    // recovery → pulsing again
+    await waitFor(() => expect(dot?.classList.contains('stalled')).toBe(false), { timeout: 6000 });
+  }, 20_000);
+
+  it('F5: below the header — the title row, then the list region (structure order)', async () => {
+    await renderPage();
+    const main = document.querySelector('main.chats-page');
+    const titleRow = main?.querySelector('.title-row');
+    const h1 = titleRow?.querySelector('h1');
+    expect(h1?.textContent).toBe(ru['chats.title']);
+    expect(titleRow?.querySelector('.subtitle')?.textContent).toBe(ru['chats.subtitle']);
+    // the title row renders BELOW the fixed header (DOM: header.top-bar first)
+    const bar = document.querySelector('.top-bar');
+    if (!bar || !main) return;
+    expect(bar.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('/chats — §4.40.E searching badge (TZ16-04: E3/E4/E5/E6)', () => {
+  beforeEach(() => {
+    fixture.chats = [chat('0xchat1', [ME, '0xa'], 5)];
+  });
+
+  it.each([
+    ['self + active → the badge IS the first list element', true, true],
+    ['self + inactive → no badge', false, true],
+    ['no self entry → no badge', true, false]
+  ])('E3 visibility matrix: %s', async (_name, active, withSelf) => {
+    fixture.users = withSelf
+      ? [person(ME, 'Я', 30), person('0xa', 'Алиса', 10)]
+      : [person('0xa', 'Алиса', 10)];
+    if (!active) {
+      fixture.users = fixture.users.map((user) =>
+        user.address === ME ? { ...user, active: false } : user
+      );
+    }
+    await renderPage();
+    if (active && withSelf) {
+      const list = document.querySelector('ul.cards.common-block');
+      expect(list).toBeTruthy();
+      // FIRST list element — above every dialog card
+      expect(list?.querySelector(':scope > .searching-badge')).toBeTruthy();
+      expect(list?.firstElementChild?.classList.contains('searching-badge')).toBe(true);
+      expect(list?.querySelectorAll('.chat-item')).toHaveLength(1);
+    } else {
+      expect(document.querySelector('.searching-badge')).toBeNull();
+    }
+  });
+
+  it('E3: the badge NEVER renders during the initial load (the skeleton phase)', async () => {
+    fixture.users = [person(ME, 'Я', 30), person('0xa', 'Алиса', 10)];
+    mockedApi.listChatsOfUser.mockImplementation(() => new Promise<Chat[]>(() => undefined));
+    mockedApi.listRoomUsers.mockImplementation(async () => structuredClone(fixture.users));
+    render(Page, { props: {} });
+    expect(document.querySelectorAll('.skeleton-card')).toHaveLength(2);
+    expect(document.querySelector('.searching-badge')).toBeNull();
+  });
+
+  it('E4: flipping the auto-handshake flag removes/adds the badge on a LATER poll tick without reordering the dialog list', async () => {
+    fixture.users = [person(ME, 'Я', 30), person('0xa', 'Алиса', 10), person('0xb', 'Борис', 8)];
+    fixture.chats = [chat('0xchat1', [ME, '0xa'], 5), chat('0xchat2', [ME, '0xb'], 3)];
+    await renderPage();
+    expect(document.querySelector('.searching-badge')).toBeTruthy();
+    const orderBefore = [...document.querySelectorAll('.chat-card')].map((link) =>
+      link.getAttribute('href')
+    );
+    // the flag flips OFF server-side (§4.35.C PUT) → lands on the next tick
+    fixture.users = fixture.users.map((user) =>
+      user.address === ME ? { ...user, active: false } : user
+    );
+    await waitFor(() => expect(document.querySelector('.searching-badge')).toBeNull(), {
+      timeout: 6000
+    });
+    // …and back ON: the badge returns on a later tick
+    fixture.users = fixture.users.map((user) =>
+      user.address === ME ? { ...user, active: true } : user
+    );
+    await waitFor(() => expect(document.querySelector('.searching-badge')).toBeTruthy(), {
+      timeout: 6000
+    });
+    // the dialog list itself never reordered
+    const orderAfter = [...document.querySelectorAll('.chat-card')].map((link) =>
+      link.getAttribute('href')
+    );
+    expect(orderAfter).toEqual(orderBefore);
+  }, 20_000);
+
+  it('E5: the badge\'s ONLY interactive element is the settings remark link → /profile/settings (§4.38.1 matrix)', async () => {
+    fixture.users = [person(ME, 'Я', 30), person('0xa', 'Алиса', 10)];
+    await renderPage();
+    const badge = document.querySelector('.searching-badge') as HTMLElement;
+    expect(badge).toBeTruthy();
+    // E6 keys: the Concept §52 copy under the chats.* namespace
+    expect(badge.querySelector('.title')?.textContent).toBe(ru['chats.searching']);
+    const remark = badge.querySelector('a.remark');
+    expect(remark?.textContent).toBe(ru['chats.searching_settings']);
+    expect(remark?.getAttribute('href')).toBe('/profile/settings');
+    // non-interactive otherwise: no button, no extra anchor, no tabindex
+    expect(badge.querySelectorAll('button')).toHaveLength(0);
+    expect(badge.querySelectorAll('a')).toHaveLength(1);
+    expect(badge.querySelector('[tabindex]')).toBeNull();
+    expect(badge.classList.contains('pixel-corners')).toBe(true);
+  });
+
+  it('E6: the relocated badge keeps the §4.38 footprint on the page source (li.searching-badge.pixel-corners, surface card)', () => {
+    const css = source('src/lib/components/chats/SearchingBadge.svelte');
+    expect(css).toMatch(/<li class="searching-badge pixel-corners">/);
+    expect(css).toMatch(/\.searching-badge\s*\{[^}]*background:\s*var\(--color-surface\)/);
+    expect(css).toMatch(/\.searching-badge\s*\{[^}]*border-radius:\s*var\(--radius-md\)/);
+    expect(css).toMatch(/\.searching-badge\s*\{[^}]*padding:\s*var\(--space-4\)/);
+    // the §4.38.C guarantee: the remark link is the only anchor in the
+    // markup (HTML + block comments stripped first — the docs mention `<a>`)
+    const markup = css
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(markup.match(/<a\b/g)).toHaveLength(1);
+    expect(markup).not.toMatch(/<button\b/);
+    // the keys moved namespace — no people.searching consumers anywhere
+    expect(css).not.toContain('people.searching');
+  });
 });

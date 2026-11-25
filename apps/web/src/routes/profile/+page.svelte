@@ -33,12 +33,18 @@
    * edit affordance exists on it (G.3); persona editing lives on
    * /profile/edit, app settings on /profile/settings.
    *
+   * §4.40.F (TZ16-04): the page reads the `?tab=` deep-link param on mount
+   * (tab ∈ about|interests|qr; invalid/absent → about) — the /chats header
+   * QR icon-button lands here with ?tab=qr (the user's OWN persona QR, the
+   * §4.29.A live badge-QR surface).
+   *
    * Interests are the local mirror of the real interest endpoints
    * (DESIGN §4.13.1 — the API has no interests GET); the Interests tab is
    * DISPLAY-ONLY over the mirror (§23.2 5.6, §4.29 I-rec 12).
    */
   import { get } from 'svelte/store';
   import { goto } from '$app/navigation';
+  import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import { ApiError, NetworkError, type Handshake, type User } from '@bleak/api-client';
   import { identity, initIdentity, clearIdentity, type Identity } from '#lib/stores/identity';
@@ -79,6 +85,16 @@
   // live rotation switches it from outside. The QR tab itself stays
   // reachable through its tab-panel affordance (§43 A.2 carried).
   let activeTab = $state<ProfileTab>('about');
+
+  // §4.40.F (TZ16-04): the /chats header QR icon-button deep-links here —
+  // on mount read the `?tab=` param: tab ∈ about|interests|qr; invalid or
+  // absent → `about`. The §4.29.A.3 rotation-switch keeps working over it:
+  // the effect only re-runs when the URL itself changes, so the live
+  // rotation's own `activeTab = 'qr'` writes are never clobbered.
+  $effect(() => {
+    const raw = page.url.searchParams.get('tab');
+    activeTab = raw === 'interests' || raw === 'qr' ? raw : 'about';
+  });
 
   // --- the §3.8 scanner (Concept §50) ----------------------------------------
   // The header scan icon opens the shared QrScanner overlay (context

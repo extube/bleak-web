@@ -52,10 +52,12 @@ export type IconName =
   // reorder/rename.
   | 'gem';
 
-/** Tab glyphs (§1.2) reference the same set. */
+/** Tab glyphs (§1.2) reference the same set. §4.40.E (TZ16-04): the people
+ * tab entry is REMOVED from the tab map with its route; the `face`
+ * GLYPH entry itself STAYS in the registry above (append-only discipline —
+ * unused entries are not deleted in this batch). */
 export const TAB_ICONS = {
   '/room': 'radar-dot',
-  '/people': 'face',
   '/contacts': 'contact-card',
   '/chats': 'dialog-lines',
   '/profile': 'badge',

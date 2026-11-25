@@ -62,7 +62,8 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       // listHandshakesOfUser + listContactsSharedWith + listChatsOfUser);
       // the event DETECTION rides those existing ticks (no new poller kind).
       'src/routes/notifications/+page.svelte',
-      'src/routes/people/+page.svelte',
+      // §4.40.E (TZ16-04): the /people route is REMOVED — the radar is the
+      // browse surface; the searching badge lives on /chats now.
       'src/routes/profile/+page.svelte',
       'src/routes/room/+page.svelte'
       // rev. 4 (TZ13-02): `/host` is the ENTRY route — no poller. The 5 s
@@ -83,10 +84,9 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
     }
   });
 
-  it('poll cadences match the §2.2 table (4s room/people/chats/contacts/profile, 2s transcript, 5s host)', () => {
+  it('poll cadences match the §2.2 table (4s room/chats/contacts/profile, 2s transcript, 5s host)', () => {
     const expected: Record<string, string> = {
       'src/routes/room/+page.svelte': '4000',
-      'src/routes/people/+page.svelte': '4000',
       'src/routes/chats/+page.svelte': '4000',
       'src/routes/chats/[address]/+page.svelte': '2000',
       // §4.14.2 row: /contacts polls the recipient-only listContactsSharedWith

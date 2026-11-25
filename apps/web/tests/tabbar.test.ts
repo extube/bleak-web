@@ -13,15 +13,16 @@ afterEach(() => {
 });
 
 describe('TabBar', () => {
-  it('renders the five tabs with the localized aria-label', () => {
+  it('renders the FOUR tabs with the localized aria-label (§4.40.E: /people died with its route)', () => {
     render(TabBar, { props: {} });
     const nav = screen.getByRole('navigation', { name: ru['nav.aria'] });
     expect(nav).toBeTruthy();
-    for (
-      const key of ['nav.room', 'nav.people', 'nav.contacts', 'nav.chats', 'nav.profile'] as const
-    ) {
+    for (const key of ['nav.room', 'nav.contacts', 'nav.chats', 'nav.profile'] as const) {
       expect(screen.getByText(ru[key])).toBeTruthy();
     }
+    // exactly four tabs — Around, Contacts, Chats, Profile (§1.2 minus row 2)
+    expect(screen.getAllByRole('link')).toHaveLength(4);
+    expect(screen.queryByText(ru['nav.people'])).toBeNull();
   });
 
   it('marks the active tab with aria-current', () => {
@@ -77,9 +78,9 @@ describe('TabBar', () => {
     expect(nav.querySelector('a[href="/chats"]')?.textContent).toContain(ru['nav.chats.dot_aria']);
   });
 
-  it('resolves tab hrefs to literal routes (5 tabs, Contacts between People and Chats)', () => {
+  it('resolves tab hrefs to literal routes in §1.2 order minus row 2 (four tabs: Around, Contacts, Chats, Profile — §4.40.E)', () => {
     render(TabBar, { props: {} });
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
-    expect(hrefs).toEqual(['/room', '/people', '/contacts', '/chats', '/profile']);
+    expect(hrefs).toEqual(['/room', '/contacts', '/chats', '/profile']);
   });
 });

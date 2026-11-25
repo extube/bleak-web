@@ -444,26 +444,35 @@ describe('§4.35.E auto-handshake keys (Concept §49, DESIGN §4.35.E)', () => {
   });
 });
 
-describe('§4.38.D searching-badge keys (Concept §52, DESIGN §4.38.D)', () => {
-  it('exactly the two §4.38.D keys exist in BOTH dictionaries (RU/EN parity)', () => {
-    // The only `people.searching*` keys in either dictionary: the
-    // repurposed title + the new remark key (net +1 per dictionary — no
-    // retired keys, no reuse-of-convenience).
+describe('§4.40.E searching-badge keys moved to chats.* (Concept §52 wording verbatim, TZ16-04)', () => {
+  it('exactly the two chats.searching* keys exist in BOTH dictionaries (RU/EN parity)', () => {
+    // §4.40.E-6: the namespace rename people.searching* → chats.searching* is
+    // this task's ONE sanctioned cross-namespace move — the values are
+    // verbatim, and NO people.searching key remains in either dictionary.
     for (const dict of [en, ru]) {
-      expect(Object.keys(dict).filter((k) => k.startsWith('people.searching'))).toEqual([
-        'people.searching',
-        'people.searching_settings'
+      expect(Object.keys(dict).filter((k) => k.startsWith('chats.searching'))).toEqual([
+        'chats.searching',
+        'chats.searching_settings'
       ]);
-      expect(dict['people.searching']?.trim().length).toBeGreaterThan(0);
-      expect(dict['people.searching_settings']?.trim().length).toBeGreaterThan(0);
+      expect(Object.keys(dict).filter((k) => k.startsWith('people.searching'))).toEqual([]);
+      expect(dict['chats.searching']?.trim().length).toBeGreaterThan(0);
+      expect(dict['chats.searching_settings']?.trim().length).toBeGreaterThan(0);
     }
   });
 
-  it('the keys carry the verbatim concept-adopted copy (owner, 2026-11-24)', () => {
-    expect(en['people.searching']).toBe('Automatic contact search mode');
-    expect(ru['people.searching']).toBe('Режим автоматического поиска контактов');
-    expect(en['people.searching_settings']).toBe('Change it in settings');
-    expect(ru['people.searching_settings']).toBe('Изменить можно в настройках');
+  it('the keys carry the verbatim concept-adopted copy (owner, 2026-11-24 — unchanged by the move)', () => {
+    expect(en['chats.searching']).toBe('Automatic contact search mode');
+    expect(ru['chats.searching']).toBe('Режим автоматического поиска контактов');
+    expect(en['chats.searching_settings']).toBe('Change it in settings');
+    expect(ru['chats.searching_settings']).toBe('Изменить можно в настройках');
+  });
+
+  it('§4.40.E-2: the chats empty-state CTA key exists in BOTH dictionaries («Кто вокруг» / "Who\'s around" — the /room radar)', () => {
+    for (const dict of [en, ru]) {
+      expect(dict['chats.empty.cta']?.trim().length).toBeGreaterThan(0);
+    }
+    expect(ru['chats.empty.cta']).toBe('Кто вокруг');
+    expect(en['chats.empty.cta']).toBe("Who's around");
   });
 });
 

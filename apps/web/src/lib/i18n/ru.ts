@@ -161,16 +161,24 @@ export const ru: Record<MessageKey, string> = {
   // чат» (ведёт в существующий диалог, как убранная иконка).
   'people.action.back': 'Привет!',
   'people.action.open_chat': 'Открыть чат',
-  // §4.38 (Concept §52): заголовок системного бейджа «ищу новые контакты»
-  // на /people (состояние авто-маткинга — не пользователь) + примечание
-  // о настройках (§4.38.C — вся строка ведёт в /profile/settings).
-  'people.searching': 'Режим автоматического поиска контактов',
-  'people.searching_settings': 'Изменить можно в настройках',
+  // §4.38 (Concept §52) — ПЕРЕНЕСЕНО на /chats (§4.40.E, TZ16-04): ключи
+  // `people.searching*` переименованы в `chats.searching*`, значения
+  // дословно (заголовок системного бейджа «ищу новые контакты» — состояние
+  // авто-маткинга, не пользователь + примечание о настройках, §4.38.C —
+  // вся строка ведёт в /profile/settings).
 
   /* --- chats --- */
   'chats.title': 'Диалоги',
   'chats.subtitle': 'Здесь общаются ваши агенты',
   'chats.empty': 'Диалогов пока нет. Взаимный хендшейк запускает разговор агентов.',
+  // §4.40.E-2 (TZ16-04): the empty-state CTA re-points to /room (the radar —
+  // the only browse-people surface); the old 'chats.find_people' pair stays
+  // unused (an unused key is inert, §11.4.1).
+  'chats.empty.cta': 'Кто вокруг',
+  // §4.40.E-6 (TZ16-04): the searching badge keys moved from the people.*
+  // namespace — VALUES verbatim (Concept §52 wording).
+  'chats.searching': 'Режим автоматического поиска контактов',
+  'chats.searching_settings': 'Изменить можно в настройках',
   'chats.find_people': 'Найти людей',
   // §4.11.5–7 (Concept §10.1.5–7): тема ушла из элемента списка; в
   // доступном имени — статус диалога (иконка справа).

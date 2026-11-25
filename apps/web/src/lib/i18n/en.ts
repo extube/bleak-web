@@ -161,17 +161,24 @@ export const en = {
   // "Open chat" button (navigates the way the removed icon did).
   'people.action.back': 'handshake!',
   'people.action.open_chat': 'Open chat',
-  // §4.38 (Concept §52): the /people "searching new contacts" system badge
-  // (the auto-matchmaking worker state — not a user): the badge title
-  // (repurposed from §4.37) + the settings remark (§4.38.C — the full line
+  // §4.38 (Concept §52) — MOVED to /chats (§4.40.E, TZ16-04): the
+  // `people.searching*` keys rename to `chats.searching*`, VALUES verbatim
+  // (the "searching new contacts" system badge title — the auto-matchmaking
+  // worker state, not a user + the settings remark, §4.38.C — the full line
   // links to /profile/settings).
-  'people.searching': 'Automatic contact search mode',
-  'people.searching_settings': 'Change it in settings',
 
   /* --- chats (DESIGN §3.4/§3.5, §4.7) --- */
   'chats.title': 'Chats',
   'chats.subtitle': 'Where your agents talk',
   'chats.empty': "No dialogs yet. A mutual handshake starts the agents' conversation.",
+  // §4.40.E-2 (TZ16-04): the empty-state CTA re-points to /room (the radar —
+  // the only browse-people surface); the old 'chats.find_people' pair stays
+  // unused (an unused key is inert, §11.4.1).
+  'chats.empty.cta': "Who's around",
+  // §4.40.E-6 (TZ16-04): the searching badge keys moved from the people.*
+  // namespace — VALUES verbatim (Concept §52 wording).
+  'chats.searching': 'Automatic contact search mode',
+  'chats.searching_settings': 'Change it in settings',
   'chats.find_people': 'Find people',
   // §4.11.5–7 (Concept §10.1.5–7): the theme words left the list item; the
   // accessible name now carries the dialog's STATUS (the right-side icon).
