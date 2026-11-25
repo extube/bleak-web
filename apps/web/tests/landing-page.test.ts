@@ -1058,11 +1058,11 @@ describe('/ — the §4.22.D BLEAK rename + the §4.22.G supersessions', () => {
     const agents = container.querySelector('#agents');
     expect(agents?.querySelector('[data-figure="bleak"]')).toBeTruthy();
     expect(agents?.querySelector('.agent-name')?.textContent).toBe(ru['landing.agent.name']);
-    expect(ru['landing.agent.name']).toBe('БЛИК');
-    expect(en['landing.agent.name']).toBe('BLEAK');
-    // RU follows the live dict's established transliteration («Блик»,
+    expect(ru['landing.agent.name']).toBe('НОУТЕКСТ');
+    expect(en['landing.agent.name']).toBe('NOTEXT');
+    // RU follows the live dict's established transliteration («Ноутекст»,
     // join.wizard.agent.name) — untouched there
-    expect(ru['join.wizard.agent.name']).toBe('Блик');
+    expect(ru['join.wizard.agent.name']).toBe('Ноутекст');
     // ONE source of truth: the landing card's figure IS the shared personage
     expect(LANDING_FIGURES.bleak).toBe(BLEAK_FIGURE);
     // the §4.20.G card shape is unchanged (single TALK action)
@@ -1343,7 +1343,7 @@ describe('/ — the §4.20 unchanged zones (headline, cards, steps, footer) as r
     expect(contact?.className).not.toContain('pixel-corners');
     expect(contact?.className).not.toContain('pixel-frame');
     expect(contact?.querySelector('.foot-body.pixel-corners')).toBeNull();
-    expect(contact?.querySelector('.brand-name')?.textContent).toBe('bleak-web');
+    expect(contact?.querySelector('.brand-name')?.textContent).toBe('notext.tech');
     expect(contact?.querySelector('.foot-year')?.textContent).toBe('· 2026');
     const links = [...(contact?.querySelectorAll('a.foot-link') ?? [])];
     expect(links).toHaveLength(2);
@@ -1446,9 +1446,9 @@ describe('/ — RU/EN parity (the 55 §4.20.M + §4.26.L/§4.27.G keys, the work
     }
   });
 
-  it('verbatim §4.22.H copy in both languages (the BLEAK rename)', () => {
-    expect(ru['landing.agent.name']).toBe('БЛИК');
-    expect(en['landing.agent.name']).toBe('BLEAK');
+  it('verbatim §4.22.H copy in both languages (the NOTEXT rename)', () => {
+    expect(ru['landing.agent.name']).toBe('НОУТЕКСТ');
+    expect(en['landing.agent.name']).toBe('NOTEXT');
   });
 
   it('the switch re-renders EVERY landing string (headline, accent word, cards, steps, footer labels) without a reload', async () => {

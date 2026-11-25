@@ -41,9 +41,9 @@ export const en = {
   // dictionaries — RU/EN parity kept).
   // §4.16.2 creation wizard (Concept §22.3 item 2): the chat-style
   // auto-chat interview copy — the mascot asks every question in a bubble.
-  'join.wizard.agent.name': 'Bleak',
+  'join.wizard.agent.name': 'Notext',
   'join.wizard.log': 'Profile interview',
-  'join.wizard.intro.title': "Hi! I'm Bleak.",
+  'join.wizard.intro.title': "Hi! I'm Notext.",
   // §24 item 6: calm and friendly — the agent explains its role (the
   // necessary context) and prepares the user for a simple dialog.
   'join.wizard.intro.line':
@@ -111,7 +111,7 @@ export const en = {
   'scan.fallback.enter_code': 'Enter code manually',
   'scan.fallback.find_list': 'Find in the list',
   'scan.again': 'Scan again',
-  'scan.invalid_qr': 'This is not a bleak-web QR code.',
+  'scan.invalid_qr': 'This is not a Notext QR code.',
   'scan.code_used': 'Code already used — ask them to refresh their badge QR.',
   'scan.own_qr': "That's your own QR — show it to someone else.",
   'scan.foreign_persona': 'This profile is from another event.',
@@ -513,7 +513,7 @@ export const en = {
   'landing.stat.line1': 'No empty chats.',
   'landing.stat.line2': 'No cold DMs.',
   'landing.stat.line3': 'Only encounters that matter.',
-  'landing.agent.name': 'BLEAK',
+  'landing.agent.name': 'NOTEXT',
   'landing.agent.badge': 'AGENT · Lv 1',
   'landing.agent.traits': 'SWIFT · SHARP · LOYAL',
   'landing.agent.quote': '"I break the ice. You keep the contact."',
@@ -526,7 +526,7 @@ export const en = {
   'landing.steps.share.desc': 'One handshake — and contacts are exchanged.',
   'landing.footer.contact.email.label': 'EMAIL',
   'landing.footer.contact.github.label': 'GITHUB',
-  'landing.footer.copyright': 'bleak-web · 2026',
+  'landing.footer.copyright': 'notext.tech · 2026',
 
   /* --- landing v3.20 (Concept §38 owner batch, DESIGN §4.26.L — 35 new
    * --- keys: floating glass header anchors, glass banner, step micro-
@@ -556,7 +556,7 @@ export const en = {
     'Zero cold DMs. Contacts unlock only after a mutual handshake.',
   'landing.privacy.gps.title': 'EPHEMERAL GPS',
   'landing.privacy.gps.desc': 'Your location is processed live and never stored.',
-  'landing.usecases.title': 'WHERE BLEAK SHINES',
+  'landing.usecases.title': 'WHERE NOTEXT SHINES',
   'landing.usecases.conferences': 'CONFERENCES',
   'landing.usecases.parties': 'PARTIES & BARS',
   'landing.usecases.coworkings': 'COWORKINGS',

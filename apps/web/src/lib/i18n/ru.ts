@@ -41,9 +41,9 @@ export const ru: Record<MessageKey, string> = {
   // dictionaries — RU/EN parity kept).
   // §4.16.2 мастер создания (Concept §22.3 item 2): копия авто-чат-интервью
   // — маскот задаёт каждый вопрос в облачке диалога.
-  'join.wizard.agent.name': 'Блик',
+  'join.wizard.agent.name': 'Ноутекст',
   'join.wizard.log': 'Интервью профиля',
-  'join.wizard.intro.title': 'Привет! Я Блик.',
+  'join.wizard.intro.title': 'Привет! Я Ноутекст.',
   // §24 item 6: calm and friendly — the agent explains its role (the
   // necessary context) and prepares the user for a simple dialog.
   'join.wizard.intro.line':
@@ -111,7 +111,7 @@ export const ru: Record<MessageKey, string> = {
   'scan.fallback.enter_code': 'Ввести код вручную',
   'scan.fallback.find_list': 'Найти в списке',
   'scan.again': 'Сканировать снова',
-  'scan.invalid_qr': 'Это не QR-код bleak-web.',
+  'scan.invalid_qr': 'Это не QR-код Ноутекст.',
   'scan.code_used': 'Код уже использован — попросите обновить QR на карточке.',
   'scan.own_qr': 'Это ваш собственный QR — покажите его кому-нибудь другому.',
   'scan.foreign_persona': 'Этот профиль из другого события.',
@@ -514,7 +514,7 @@ export const ru: Record<MessageKey, string> = {
   'landing.stat.line1': 'Никаких пустых чатов.',
   'landing.stat.line2': 'Никаких холодных сообщений.',
   'landing.stat.line3': 'Только встречи, которые важны.',
-  'landing.agent.name': 'БЛИК',
+  'landing.agent.name': 'НОУТЕКСТ',
   'landing.agent.badge': 'АГЕНТ · УР 1',
   'landing.agent.traits': 'БЫСТРЫЙ · ТОЧНЫЙ · НАДЁЖНЫЙ',
   'landing.agent.quote': '«Я начинаю разговор. Вы сохраняете контакт.»',
@@ -527,7 +527,7 @@ export const ru: Record<MessageKey, string> = {
   'landing.steps.share.desc': 'Одно рукопожатие — и контакты обменяны.',
   'landing.footer.contact.email.label': 'ПОЧТА',
   'landing.footer.contact.github.label': 'ГИТХАБ',
-  'landing.footer.copyright': 'bleak-web · 2026',
+  'landing.footer.copyright': 'notext.tech · 2026',
 
   /* --- лендинг v3.20 (Concept §38, DESIGN §4.26.L — 35 новых ключей:
    * --- якорная навигация, стеклянный баннер, микро-пилюли шагов,
@@ -558,7 +558,7 @@ export const ru: Record<MessageKey, string> = {
   'landing.privacy.gps.title': 'GPS БЕЗ СЛЕДОВ',
   'landing.privacy.gps.desc':
     'Ваша геопозиция обрабатывается в реальном времени и никогда не сохраняется.',
-  'landing.usecases.title': 'ГДЕ БЛИК РАСКРЫВАЕТСЯ',
+  'landing.usecases.title': 'ГДЕ НОУТЕКСТ РАСКРЫВАЕТСЯ',
   'landing.usecases.conferences': 'КОНФЕРЕНЦИИ',
   'landing.usecases.parties': 'ВЕЧЕРИНКИ И БАРЫ',
   'landing.usecases.coworkings': 'КОУОРКИНГИ',

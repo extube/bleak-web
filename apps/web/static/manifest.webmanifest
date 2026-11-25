@@ -1,6 +1,6 @@
 {
-  "name": "bleak-web",
-  "short_name": "bleak",
+  "name": "Notext",
+  "short_name": "notext",
   "description": "Живой нетворкинг на мероприятиях: персона-агент, хендшейки, диалоги",
   "start_url": "/",
   "scope": "/",

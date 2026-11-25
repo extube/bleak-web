@@ -221,7 +221,7 @@
 </script>
 
 <svelte:head>
-  <title>{title} — bleak-web</title>
+  <title>{title} — Notext</title>
 </svelte:head>
 
 <main class="invite-page">
