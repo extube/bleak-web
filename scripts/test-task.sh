@@ -58,11 +58,12 @@ T="python3 $SCRATCH/task.py"
 
 run_ok "init" $T init
 
-run_ok "new: create task" $T new "Feature A" "-" feature/aaaa0001-feat-a aaaa0001 - --as 51a3949b
-run_ko "new: bad worker hash" $T new "X" "-" feature/12345678-x 1234567 - --as 51a3949b
-run_ko "new: branch prefix mismatch" $T new "X" "-" feature/bbbb0002-x aaaa0001 - --as 51a3949b
+run_ok "new: create task" $T new "Feature A" "-" feat/aaaa0001-feat-a aaaa0001 - --as 51a3949b
+run_ko "new: bad worker hash" $T new "X" "-" feat/12345678-x 1234567 - --as 51a3949b
+run_ko "new: branch prefix mismatch" $T new "X" "-" feat/bbbb0002-x aaaa0001 - --as 51a3949b
+run_ko "new: old feature/ prefix rejected" $T new "X" "-" feature/aaaa0001-x aaaa0001 - --as 51a3949b
 run_ko "new: not a feature branch" $T new "X" "-" dev aaaa0001 - --as 51a3949b
-run_ko "new: missing --as" $T new "X" "-" feature/aaaa0001-x aaaa0001 -
+run_ko "new: missing --as" $T new "X" "-" feat/aaaa0001-x aaaa0001 -
 
 run_ko "assign-tester is deprecated" $T assign-tester 1 eeee1111 --as 51a3949b
 
@@ -73,8 +74,8 @@ run_ko "unknown actor rejected" $T status 1 ready-for-merge --as ffff0009
 run_ko "process cannot hand over" $T status 1 ready-for-merge --as 51a3949b
 run_ok "worker hands over (MR auto-opens)" $T status 1 ready-for-merge --as aaaa0001
 run_ok "show 1 after handover" $T show 1
-contains "ready-for-merge auto-opens the MR" "mr #1 auto-opened for branch feature/aaaa0001-feat-a"
-contains "MR record exists as open" "mr #1 \[open\] feature/aaaa0001-feat-a"
+contains "ready-for-merge auto-opens the MR" "mr #1 auto-opened for branch feat/aaaa0001-feat-a"
+contains "MR record exists as open" "mr #1 \[open\] feat/aaaa0001-feat-a"
 run_ko "worker cannot merge" $T status 1 merged --as aaaa0001
 run_ok "process merges (the merge moment)" $T status 1 merged --as 51a3949b
 run_ko "worker cannot record CI" $T ci 1 green --as aaaa0001
@@ -83,12 +84,12 @@ contains "green CI auto-closes" "auto-closed \(done\)"
 run_ko "done is terminal" $T status 1 in-progress --as aaaa0001
 run_ko "done is terminal (process)" $T status 1 merged --as 51a3949b
 run_ok "show 1" $T show 1
-contains "MR record shown as merged+green" "mr #1 \[merged\] feature/aaaa0001-feat-a.*ci=green"
+contains "MR record shown as merged+green" "mr #1 \[merged\] feat/aaaa0001-feat-a.*ci=green"
 contains "show: status done" "status: +done"
 not_contains "show: no tester line" "tester:"
 
-# --- red path (merge -> ci red -> bug -> reopen -> second round -> done)
-run_ok "new task 2" $T new "Feature B" "TZ-2" feature/bbbb0002-feat-b bbbb0002 - --as 51a3949b
+# --- red path (handover -> pre-merge ci red -> bug -> reopen -> second round -> done)
+run_ok "new task 2" $T new "Feature B" "TZ-2" feat/bbbb0002-feat-b bbbb0002 - --as 51a3949b
 run_ok "criteria set by process" $T criteria 2 "criterion one; criterion two" --as 51a3949b
 contains "criteria recorded" "criteria set"
 run_ko "worker cannot set criteria" $T criteria 2 "x" --as bbbb0002
@@ -102,20 +103,21 @@ run_ok "worker self-blocks with reason" $T status 2 blocked --as bbbb0002 --reas
 run_ko "worker cannot reopen" $T status 2 in-progress --as bbbb0002
 run_ok "process reopens blocked" $T status 2 in-progress --as 51a3949b
 run_ok "worker hands over again" $T status 2 ready-for-merge --as bbbb0002
-run_ok "process merges task 2" $T status 2 merged --as 51a3949b
 run_ko "ci red without logfile rejected" $T ci 2 red --as 51a3949b
 run_ko "invalid CI result rejected" $T ci 2 orange --as 51a3949b
-run_ok "CI red recorded" $T ci 2 red docs/bugs/ci-feat-b-1.log --as 51a3949b
+run_ok "CI red recorded (pre-merge, nothing merged)" $T ci 2 red docs/bugs/ci-feat-b-1.log --as 51a3949b
+run_ko "green CI rejected on an unmerged task" $T ci 2 green --as 51a3949b
 run_ko "bug by worker rejected (QA is CI by process)" $T bug 2 bbbb0002 fix-ci-red high docs/bugs/ci-feat-b-1.log --as bbbb0002
 run_ko "bug rejected while todo" $T bug 3 cccc0003 fix-early low docs/bugs/ci-x-1.log --as 51a3949b
 run_ko "bug with missing context file rejected" $T bug 2 bbbb0002 fix-ci-red high docs/bugs/nonexistent.log --as 51a3949b
+run_ko "reopen before the bug is filed rejected" $T status 2 in-progress --as 51a3949b
 mkdir -p docs/bugs && echo "make: *** error" > docs/bugs/ci-feat-b-1.log
 run_ok "bug filed by process with context" $T bug 2 bbbb0002 fix-ci-red high docs/bugs/ci-feat-b-1.log --as 51a3949b
 contains "bug branch recorded" "bug/bbbb0002-fix-ci-red"
 run_ok "process reopens after CI red + bug" $T status 2 in-progress --as 51a3949b
-run_ok "second handover opens MR #2" $T status 2 ready-for-merge --as bbbb0002
-run_ok "second merge" $T status 2 merged --as 51a3949b
-run_ok "second CI green closes task 2" $T ci 2 green --as 51a3949b
+run_ok "second handover opens MR #3" $T status 2 ready-for-merge --as bbbb0002
+run_ok "feat branch lands (the merge moment)" $T status 2 merged --as 51a3949b
+run_ok "CI green closes task 2" $T ci 2 green --as 51a3949b
 run_ok "show 2" $T show 2
 contains "first MR marked failed+red" "mr #2 \[failed\].*ci=red"
 contains "second MR merged+green" "mr #3 \[merged\].*ci=green"
@@ -123,7 +125,7 @@ contains "bug_branches listed" "bug/bbbb0002-fix-ci-red"
 contains "task branch points at fix branch" "branch: +bug/bbbb0002-fix-ci-red"
 
 # --- invalid transitions & statuses
-run_ok "new task 3" $T new "Feature C" "-" feature/cccc0003-feat-c cccc0003 - --as 51a3949b
+run_ok "new task 3" $T new "Feature C" "-" feat/cccc0003-feat-c cccc0003 - --as 51a3949b
 run_ko "todo -> ready-for-merge rejected" $T status 3 ready-for-merge --as cccc0003
 run_ko "todo -> merged rejected" $T status 3 merged --as 51a3949b
 run_ko "todo -> done rejected" $T status 3 done --as 51a3949b
@@ -148,7 +150,7 @@ run_ok "open-feature creates hash+branch+task" \
   scripts/open-feature.sh test-feature - --as 51a3949b
 contains "open-feature prints a hash" "^hash: +[0-9a-f]{8}"
 contains "open-feature prints a task id" "^task: +[0-9]+"
-contains "open-feature prints the branch" "^branch: +feature/[0-9a-f]{8}-test-feature"
+contains "open-feature prints the branch" "^branch: +feat/[0-9a-f]{8}-test-feature"
 HASH=$(echo "$LAST_OUT" | sed -n 's/^hash: *//p')
 TASKID=$(echo "$LAST_OUT" | sed -n 's/^task: *//p')
 BRANCH=$(echo "$LAST_OUT" | sed -n 's/^branch: *//p')

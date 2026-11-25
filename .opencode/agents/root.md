@@ -37,9 +37,11 @@ afterwards.
 1. **Commit identity** — `extube <extube@proton.me>` only (repo-local git
    config enforces it; never override).
 2. **Git flow** — never merge into `main`; land work on `dev` with
-   **squash** (`git merge --squash <branch>` + a single commit — the
-   `.githooks/post-merge` hook unwinds merge commits); branch naming
-   `feature/<hash>-<slug>`.
+   **squash only** (`git merge --squash <branch>` + a single commit — the
+   `.githooks/post-merge` hook unwinds merge commits); branch hierarchy
+   `feat/<hash>-<slug>` with worker `sub/<hash>-*` / `bug/<hash>-*`
+   branches under it, deleted after the feat branch lands (owner directive
+   2026-11-25).
 3. **Pushes to `main`** stay approval-gated — that prompt is the owner's
    explicit consent for publishing, the ONE thing you may still surface.
 4. **Audit trail** — for work that changes product code or system rules,
