@@ -4,11 +4,13 @@
  * render + header (public bio replaces theme chips), 2 s live poll, network
  * banner + recovery, poller teardown, warming row, 404 state, the §4.13.5
  * summary sheet (hardMatch on finished open, §4.15.C arcade contracts), the
- * §4.39.A/B placement (TZ15-01: the footer's second ShareContactSlide in
- * the former Summarization slot + the summary badge as page chrome — the
- * badge's disabled/enabled states, press opens the sheet with no new
- * hard-match, the tz5-06 auto-open unchanged; the sheet's embedded slide
- * share contracts), the permanent NO-COMPOSER check (owner ruling 4; the
+ * §4.39.A/B placement keyed on Chat.done (TZ15-01 + Concept §55.10: the
+ * footer's second ShareContactSlide in the former Summarization slot ONLY
+ * when done — a non-interactive in-progress status while !done; the
+ * summary badge as page chrome ONLY when done — the not-done disabled pill
+ * removed; press opens the sheet with no new hard-match, the tz5-06
+ * auto-open unchanged; the sheet's embedded slide share contracts), the
+ * permanent NO-COMPOSER check (owner ruling 4; the
  * kickoff button left the dialog view — Concept §8.1.9), the v2.2 polish
  * (hh:mm times, date label, no kickoff, public info header), and the viewer
  * fallback (room-token retry, host-401 gate replication, no-token 401). */
@@ -680,12 +682,16 @@ describe('states: 404 + §4.39.A/B placement (footer slide; the badge is page ch
     expect(goto).toHaveBeenCalledWith('/chats');
   });
 
-  it('§4.39.A: the footer holds the second ShareContactSlide (no Summarization button) — in any state; the control moved into the badge', async () => {
+  it('§4.39.A/§4.39.B placement, keyed on Chat.done (§55.10): !done → the non-interactive footer status + no badge; done → the slide + the badge', async () => {
     withMessages(message('tx1', '0xa', 'Привет.', 60));
-    await renderPage(); // active dialog
-    expect(document.querySelector('footer .share .slide')).toBeTruthy();
+    await renderPage(); // active dialog (baseChat() carries no done field)
+    expect(document.querySelector('footer .share .slide')).toBeNull();
+    const status = document.querySelector('footer .footer-status');
+    expect(status).toBeTruthy();
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.textContent).toContain(ru['chat.summary.open.disabled']);
+    expect(document.querySelector('.summary-badge')).toBeNull();
     expect(document.querySelector('footer .summary-open')).toBeNull();
-    expect(document.querySelector('.summary-badge')).toBeTruthy();
 
     cleanup();
     withMessages(message('tx1', '0xa', 'Прощальный ответ агентов.', 60));
@@ -694,21 +700,27 @@ describe('states: 404 + §4.39.A/B placement (footer slide; the badge is page ch
     await screen.findByText('Прощальный ответ агентов.', undefined, { timeout: 4000 });
     await tick();
     expect(document.querySelector('footer .share .slide')).toBeTruthy();
+    expect(document.querySelector('footer .footer-status')).toBeNull();
+    expect(document.querySelector('.summary-badge')).toBeTruthy();
     expect(document.querySelector('footer .summary-open')).toBeNull();
   });
 
-  it('§4.39.B: an ACTIVE dialog → the badge is the disabled pill with the "dialog in progress" phrase, inert', async () => {
+  it('§55.10: while !done NOTHING shares — the footer status is a plain status <p>, no swipe target, no badge markup at all', async () => {
     withMessages(message('tx1', '0xa', 'Привет.', 60));
     await renderPage(); // baseChat() carries no done field
-    const badge = document.querySelector('.summary-badge') as HTMLButtonElement;
-    expect(badge).toBeTruthy();
-    expect(badge.disabled).toBe(true);
-    expect(badge.getAttribute('aria-disabled')).toBe('true');
-    expect(badge.textContent).toContain(ru['chat.summary.open.disabled']);
-    // inert: pressing the disabled pill never opens the sheet
-    await badge.click();
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
-    expect(mockedApi.hardMatch).not.toHaveBeenCalled();
+    // the in-progress phrase is carried by NO interactive control: the
+    // badge is gone (§55.10 removes the disabled pill) and the status is
+    // a plain <p role="status"> — no button/a renders the phrase
+    const phrase = ru['chat.summary.open.disabled'];
+    const phraseButtons = Array.from(document.querySelectorAll('button, a')).filter(
+      (el) => el.textContent?.includes(phrase)
+    );
+    expect(phraseButtons).toHaveLength(0);
+    // no swipe affordance / share gesture target while !done
+    expect(document.querySelector('footer .share .slide')).toBeNull();
+    expect(document.querySelector('footer .thumb')).toBeNull();
+    // and no share call fires (there is nothing to fire it)
+    expect(mockedApi.shareContact).not.toHaveBeenCalled();
   });
 
   it('§4.39.B: a FINISHED dialog → the badge shows the Meeting-summary label in the accent treatment; pressing it opens the sheet', async () => {
@@ -765,11 +777,21 @@ describe('states: 404 + §4.39.A/B placement (footer slide; the badge is page ch
     expect(columnBlock).toContain('padding-top: 48px');
   });
 
-  it('§4.39.B: the disabled badge carries the disabled ink pair and no accent surface (CSS source)', () => {
-    const disabledBlock = PAGE_SOURCE.match(/\.summary-badge:disabled\s*\{[\s\S]*?\}/)?.[0] ?? '';
-    expect(disabledBlock).toContain('background: transparent');
-    expect(disabledBlock).toContain('border-color: var(--color-text-disabled-strong)');
-    expect(disabledBlock).toContain('color: var(--color-text-disabled)');
+  it('§55.10: the disabled/not-done badge state is GONE from the source — the badge renders only under {#if done}', () => {
+    // the disabled ink/surface block was removed with the state (§55.10)
+    expect(PAGE_SOURCE).not.toContain('.summary-badge:disabled');
+    // the badge button carries no disabled wiring and no phrase ternary:
+    // it renders ONLY when `done`, always the enabled opener
+    const badgeButton = PAGE_SOURCE.match(/<button[^>]*class="summary-badge"[^>]*>/)?.[0] ?? '';
+    expect(badgeButton).not.toContain('disabled');
+    expect(badgeButton).not.toContain('aria-disabled');
+    // the badge renders inside a `{#if done}` block whose body carries no
+    // disabled/in-progress phrase (the ternary label is gone)
+    const badgeBlock = PAGE_SOURCE.match(
+      /\{#if done\}\s*\n\s*<button[\s\S]*?class="summary-badge"[\s\S]*?\{\/if\}/
+    );
+    expect(badgeBlock).toBeTruthy();
+    expect(badgeBlock?.[0]).not.toContain('chat.summary.open.disabled');
   });
 
   it('§4.15.B: a finished dialog + no local card → the SHEET slide stays disabled with the no-card hint', async () => {
@@ -964,7 +986,7 @@ describe('NO-COMPOSER (owner ruling 4, permanent — §3.5 AC 13)', () => {
     expect(mockedApi).not.toHaveProperty('sendMessage');
   });
 
-  it('the ACTIVE dialog has the back control, the disabled badge and the footer slide thumb', async () => {
+  it('the ACTIVE dialog has the back control and the non-interactive footer status — no badge, no slide thumb (§55.10)', async () => {
     withMessages(message('tx1', '0xa', 'Привет.', 60));
     await renderPage(); // baseChat() carries no done field
 
@@ -977,12 +999,16 @@ describe('NO-COMPOSER (owner ruling 4, permanent — §3.5 AC 13)', () => {
         button.textContent?.trim() || button.getAttribute('aria-label') || ''
     );
     expect(labels).toContain(ru['common.back']);
-    expect(labels).toContain(ru['chat.summary.open.disabled']);
+    // §55.10: while !done the badge is GONE (no disabled pill) and the
+    // footer slide thumb is GONE (the non-interactive status replaces it)
+    expect(labels).not.toContain(ru['chat.summary.open.disabled']);
+    expect(labels).not.toContain(ru['chat.contact_share.no_card']);
+    // the only control outside the sheet is the back button
+    expect(buttons).toHaveLength(1);
+    // the footer status carries the phrase as plain status text
     expect(
-      (document.querySelector('.summary-badge') as HTMLButtonElement).disabled
-    ).toBe(true);
-    // no card in this fixture → the footer slide's disabled no-card hint
-    expect(labels).toContain(ru['chat.contact_share.no_card']);
+      document.querySelector('footer .footer-status')?.textContent
+    ).toContain(ru['chat.summary.open.disabled']);
     expect(mockedApi).not.toHaveProperty('sendMessage');
   });
 });
@@ -997,6 +1023,9 @@ describe('§4.39.E/F contact bubbles + contact parsing (TZ15-03, Concept §55.5/
       to: '0xa'
     });
     withMessages(message('tx1', '0xa', 'Привет, я твой новый контакт.', 120));
+    // §55.10: the footer slide exists only on the finished dialog — the
+    // done flag arms it (the auto-opened sheet sits on top, harmless)
+    fixture.chat = { ...baseChat(), done: true };
     await renderPage();
     expect(document.querySelector('.bubble.contact')).toBeNull();
 

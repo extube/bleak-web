@@ -70,18 +70,17 @@ const CLEAR_LABELS = [ru['host.drill.clear'], en['host.drill.clear']];
 /** Allowed interactive-control labels per attendee state (Concept §7.1.4;
  * the kickoff button left the dialog view — Concept §8.1.9 — so the allowed
  * set shrank to the back control, the jump chip and the not-found link;
- * §4.39.A/B (TZ15-01): the summary BADGE is page chrome — disabled with the
- * "dialog in progress" phrase while the dialog is not done — and the
- * FOOTER slide thumb carries the no-card hint as its accessible name). */
-const SUMMARY_LOCKED = ru['chat.summary.open.disabled'];
-const NO_CARD = ru['chat.contact_share.no_card'];
+ * §4.39.A/B (TZ15-01) as amended by §55.10: while the dialog is not done
+ * the summary BADGE is GONE (the disabled pill removed) and the FOOTER
+ * slide is GONE — a non-interactive "dialog in progress" status <p>
+ * replaces it (not a control, so it adds no label). */
 const PINS = {
-  transcript: [ru['common.back'], SUMMARY_LOCKED, NO_CARD],
-  chip: [ru['common.back'], ru['chat.scroll_bottom'], SUMMARY_LOCKED, NO_CARD],
-  // The badge (disabled while not done) + the footer slide render in
-  // every state, not-found included.
-  notFound: [ru['common.back'], ru['chat.back_to_list'], SUMMARY_LOCKED, NO_CARD],
-  hostView: [ru['common.back'], SUMMARY_LOCKED, NO_CARD]
+  transcript: [ru['common.back']],
+  chip: [ru['common.back'], ru['chat.scroll_bottom']],
+  // §55.10: the badge and the footer slide render on the FINISHED dialog
+  // only — none of these !done fixtures shows them.
+  notFound: [ru['common.back'], ru['chat.back_to_list']],
+  hostView: [ru['common.back']]
 };
 
 const fixture = {
@@ -225,12 +224,15 @@ describe('attendee chat clear guard (Concept §7.1.4 — no clear-history contro
 
     expectExactly(PINS[state as keyof typeof PINS]);
 
-    // The §4.39.B summary badge is present in every state and disabled
-    // while the dialog is not finished; the §4.39.A footer slide thumb is
-    // present too (disabled with the no-card hint in these fixtures).
-    const badge = document.querySelector('.summary-badge') as HTMLButtonElement;
-    expect(badge.hasAttribute('disabled')).toBe(true);
-    expect(document.querySelector('footer .share .slide')).toBeTruthy();
+    // §55.10: while the dialog is not done the summary badge is GONE (the
+    // disabled pill removed entirely) and the footer slide is GONE — the
+    // non-interactive status <p> replaces it (no swipe affordance).
+    expect(document.querySelector('.summary-badge')).toBeNull();
+    expect(document.querySelector('footer .share .slide')).toBeNull();
+    expect(document.querySelector('footer .footer-status')).toBeTruthy();
+    expect(document.querySelector('footer .footer-status')?.textContent).toContain(
+      ru['chat.summary.open.disabled']
+    );
     expect(document.querySelector('footer .summary-open')).toBeNull();
   });
 

@@ -2217,6 +2217,15 @@ delivered).*
 > §4.39 is approved as-is; all five §4.39.K defaults STAND. The owner TZ gate
 > is WAIVED** — the process relays the TZ summary to concept for the record
 > and proceeds directly into the build loop.
+>
+> **Follow-up amendment (2026-11-25, owner micro-order Concept §55.10 —
+> binding):** §55.1/§55.2 behavior is amended by dialog phase (`Chat.done`):
+> while `!done` the dialog footer shows a **non-interactive "Dialog in
+> progress" status instead of the share-contact slide** (the slide renders
+> only when finished), and the summary badge renders **only when `done`** —
+> the `!done` disabled/in-progress badge state is REMOVED entirely. Run as
+> the follow-up feature task `tz15-01b-footer-states` (DESIGN §4.39
+> amendment note added at §4.39's head).
 
 **Charter:** Concept §55 (owner batch: dialog revamp; merge mode AUTONOMOUS
 per §55.9) → `docs/ARCHITECTURE.md` (standing) → `docs/DESIGN.md` **§4.39**

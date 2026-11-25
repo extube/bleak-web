@@ -10,7 +10,12 @@
  * - cross-instance sync (a gesture in either flips both, no reload);
  * - the 12-flake confetti gates on "gesture made here + shared landed"
  *   (a re-mount replays nothing) and exactly one POST /api/contact fires
- *   per completed gesture. */
+ *   per completed gesture.
+ *
+ * Concept §55.10: the FOOTER slide exists only on the FINISHED dialog
+ * (Chat.done) — while !done a non-interactive status replaces it — so every
+ * test here runs on the done path; the slide states themselves are
+ * unchanged from the TZ15-01 landing. */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
@@ -213,13 +218,14 @@ describe('§4.39.A: the four slide states across BOTH mounts (one pair state)', 
     ['shared', 'footer'],
     ['shared', 'sheet']
   ] as const)('%s × %s: both instances read the SAME pair state (§4.39.A-3)', async (state, mount) => {
+    // §55.10: both mounts live on the finished dialog (done = true)
     if (state === 'disabled') {
       // no local card → the disabled state with the no-card hint
-      await renderPage(mount === 'sheet');
+      await renderPage(true);
     } else {
       seedCard();
       if (state === 'shared') seedSharedMark();
-      await renderPage(mount === 'sheet');
+      await renderPage(true);
     }
 
     if (state === 'pending') {
@@ -279,7 +285,7 @@ describe('§4.39.A: the footer response matrix — {201, 409, failure}', () => {
     ['400 failure', 400]
   ])('%s: the footer slide lands the right state, the sheet untouched otherwise', async (_name, status) => {
     seedCard();
-    await renderPage(false); // active dialog: the footer slide only
+    await renderPage(true); // §55.10: the footer slide lives on the done dialog
     if (status === 201) {
       mockedApi.shareContact.mockResolvedValue(contactFixture());
     } else {
@@ -334,7 +340,7 @@ describe('§4.39.A: the footer response matrix — {201, 409, failure}', () => {
 
   it('a network failure also keeps the footer armed with the retry hint', async () => {
     seedCard();
-    await renderPage(false);
+    await renderPage(true);
     mockedApi.shareContact.mockRejectedValue(
       new NetworkError('/api/contact', new Error('offline'))
     );
@@ -349,7 +355,7 @@ describe('§4.39.A: the footer response matrix — {201, 409, failure}', () => {
 
   it('exactly ONE POST /api/contact fires per completed gesture (no double-submit)', async () => {
     seedCard();
-    await renderPage(false);
+    await renderPage(true);
     mockedApi.shareContact.mockResolvedValue(contactFixture());
     const thumb = slideIn('footer').querySelector('.thumb') as HTMLButtonElement;
     await thumb.click();
@@ -398,7 +404,7 @@ describe('§4.39.A-5: cross-instance sync without a reload', () => {
 describe('§4.39.A-6: the footer confetti gates on "gesture made here + shared"', () => {
   it('a re-mount after a footer share replays nothing (the hydrated mark is not a gesture)', async () => {
     seedCard();
-    await renderPage(false);
+    await renderPage(true);
     mockedApi.shareContact.mockResolvedValue(contactFixture());
     await (slideIn('footer').querySelector('.thumb') as HTMLButtonElement).click();
     await waitFor(() =>
@@ -409,6 +415,8 @@ describe('§4.39.A-6: the footer confetti gates on "gesture made here + shared"'
     // re-mount the same chat: the mark hydrates → shared, no confetti
     render(Page, { props: {} });
     await waitFor(() => expect(mockedApi.listChatMessages).toHaveBeenCalled());
+    // §55.10: the footer slide mounts once the (done) chat resolves
+    await waitFor(() => expect(document.querySelector('footer .share .slide')).toBeTruthy());
     await tick();
     await tick();
     const slide = slideIn('footer');
@@ -423,7 +431,7 @@ describe('§4.39.A-6: the footer confetti gates on "gesture made here + shared"'
 describe('§4.39.A footer geometry + NO-COMPOSER (§1c-4)', () => {
   it('the footer renders the sheet-variant track at 90% of the content column; no Summarization button remains', async () => {
     seedCard();
-    await renderPage(false);
+    await renderPage(true); // §55.10: the footer slide lives on the done dialog
     expect(document.querySelector('footer .share .slide')).toBeTruthy();
     expect(document.querySelector('footer .summary-open')).toBeNull();
     // no composer of any kind anywhere in the dialog

@@ -12350,6 +12350,8 @@ assertion).
 
 ### 4.39 tz15 dialog revamp feature design (2026-11-25, owner-approved Concept §55): footer share slide + summary badge + sheet Share/Import/Close + contact-as-message + contact parsing + chat-list 4-state icons + tab-bar badge removal
 
+> **Amendment (2026-11-25, Concept §55.10 — footer/badge states by dialog phase):** §4.39.A and §4.39.B are amended by this owner micro-order, keyed on `Chat.done`: (1) while the dialog is in progress (`!done`) the footer shows a **non-interactive "Dialog in progress" status INSTEAD of the share-contact slide** — the slide renders only when the dialog is finished; (2) the summary badge renders **ONLY when `done`** (the enabled summary opener) — the badge's `!done` disabled/in-progress state on top of the chat is REMOVED entirely. When `done`, footer and badge behave exactly as specified in §4.39.A/§4.39.B below.
+
 **Scope & round.** Owner batch `tz15-*` (Concept §55, approved 2026-11-25;
 merge mode AUTONOMOUS per §55.9). Seven owner changes: (1) the dialog
 footer's Summarization button becomes a second share-contact slide

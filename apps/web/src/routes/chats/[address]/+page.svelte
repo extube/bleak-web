@@ -785,27 +785,23 @@
       </div>
     {/if}
 
-    <!-- §4.39.B (Concept §55.2): the summary badge — PAGE CHROME (a sibling
-         of the fixed header, NOT sheet content): a 36px pill pinned over
-         the transcript with its top edge exactly on the sheet's top-edge
-         line, centered on the content column. `Chat.done` → the accent
-         treatment + the Meeting-summary label, press opens the sheet on
-         demand with NO new hard-match (once-per-pair holds); `!done` →
-         the transparent disabled pill with the in-progress phrase, inert. -->
-    <button
-      type="button"
-      class="summary-badge"
-      disabled={!done}
-      aria-disabled={!done || undefined}
-      onclick={openSummary}
-    >
-      <PixelIcon name="dialog-lines" size={16} />
-      <span class="badge-label">
-        {done
-          ? translate($locale, 'chat.summary.open')
-          : translate($locale, 'chat.summary.open.disabled')}
-      </span>
-    </button>
+    <!-- §4.39.B (Concept §55.2, amended by §55.10): the summary badge — PAGE
+         CHROME (a sibling of the fixed header, NOT sheet content): a 36px
+         pill pinned over the transcript with its top edge exactly on the
+         sheet's top-edge line, centered on the content column. It renders
+         ONLY when the dialog is finished (Chat.done): the accent treatment
+         + the Meeting-summary label, press opens the sheet on demand with
+         NO new hard-match (once-per-pair holds). The !done disabled pill
+         state is REMOVED (§55.10) — no badge markup while the dialog is in
+         progress. -->
+    {#if done}
+      <button type="button" class="summary-badge" onclick={openSummary}>
+        <PixelIcon name="dialog-lines" size={16} />
+        <span class="badge-label">
+          {translate($locale, 'chat.summary.open')}
+        </span>
+      </button>
+    {/if}
 
     <main class="scroll" bind:this={scrollEl}>
       <div class="column">
@@ -848,10 +844,13 @@
     </main>
 
     <footer class="footer">
-      <!-- §4.39.A (Concept §55.1): the footer's second ShareContactSlide
-           instance REPLACED the Summarization button in this exact slot —
-           below the transcript scroll (no Summarization button anymore;
-           the control moved into the summary badge above). The SHEET
+      <!-- §4.39.A (Concept §55.1, amended by §55.10): keyed on `Chat.done`.
+           While the dialog is in progress the footer shows a NON-INTERACTIVE
+           "Dialog in progress" status instead of the slide — no swipe
+           affordance, no share gesture target, nothing fires while !done.
+           When the dialog is FINISHED the footer's second ShareContactSlide
+           instance renders in this exact slot (the Summarization button is
+           gone; the control moved into the summary badge above). The SHEET
            variant (locked charcoal/yellow palette), driven by the SAME
            pair state as the sheet's slide (§4.39.A-3/§4.39.A-5): armed
            (card non-empty) / disabled + no-card hint / pending / shared —
@@ -860,26 +859,35 @@
            with the inline retry hint under the track (role="status", no
            ErrorBanner in the footer — §4.39.A-4). The 12-flake confetti
            plays only for a gesture made HERE; a re-mount replays nothing. -->
-      <div class="share">
-        <ShareContactSlide
-          label={translate($locale, 'chat.contact_share.sheet_label')}
-          sharedLabel={footerCompleted
-            ? translate($locale, 'chat.contact_share.shared_done')
-            : translate($locale, 'chat.contact_share.shared')}
-          disabledHint={translate($locale, 'chat.contact_share.no_card')}
-          disabled={!hasCard}
-          pending={sharing}
-          shared={cardShared}
-          variant="sheet"
-          oncomplete={shareFromFooter}
-        />
-        {#if shareError && !cardShared}
-          <!-- §4.39.A-4: the inline retry hint under the track. -->
-          <p class="share-hint" role="status">
-            {translate($locale, 'chat.contact_share.footer.error')}
-          </p>
-        {/if}
-      </div>
+      {#if done}
+        <div class="share">
+          <ShareContactSlide
+            label={translate($locale, 'chat.contact_share.sheet_label')}
+            sharedLabel={footerCompleted
+              ? translate($locale, 'chat.contact_share.shared_done')
+              : translate($locale, 'chat.contact_share.shared')}
+            disabledHint={translate($locale, 'chat.contact_share.no_card')}
+            disabled={!hasCard}
+            pending={sharing}
+            shared={cardShared}
+            variant="sheet"
+            oncomplete={shareFromFooter}
+          />
+          {#if shareError && !cardShared}
+            <!-- §4.39.A-4: the inline retry hint under the track. -->
+            <p class="share-hint" role="status">
+              {translate($locale, 'chat.contact_share.footer.error')}
+            </p>
+          {/if}
+        </div>
+      {:else}
+        <!-- §55.10: the non-interactive in-progress status (the existing
+             `chat.summary.open.disabled` phrase, «Диалог ещё идёт» / "Dialog
+             in progress" — plain status text, NOT a control). -->
+        <p class="footer-status" role="status">
+          {translate($locale, 'chat.summary.open.disabled')}
+        </p>
+      {/if}
     </footer>
 
     <!-- §4.13.5 → §4.15.C summary sheet: the overlay over the transcript;
@@ -1150,14 +1158,6 @@
     /* the pixel press state (§4.39.B-3): scale DOWN over 90ms */
     transform: translateX(-50%) scale(0.97);
   }
-  .summary-badge:disabled {
-    /* disabled (!done): transparent surface + the disabled ink pair,
-     * inert (aria-disabled + no handler) — §4.39.B-3 */
-    background: transparent;
-    border-color: var(--color-text-disabled-strong);
-    color: var(--color-text-disabled);
-    cursor: default;
-  }
   .badge-label {
     /* keep the pill's one-line anatomy on narrow screens */
     white-space: nowrap;
@@ -1184,6 +1184,15 @@
   /* §4.39.A-4: the inline retry hint under the track — 14px muted text,
    * announced politely (role="status"); no ErrorBanner in the footer. */
   .share-hint {
+    margin: var(--space-2) 0 0;
+    text-align: center;
+    font-size: 14px;
+    color: var(--color-text-muted);
+  }
+  /* §55.10: the !done footer — the NON-INTERACTIVE "Dialog in progress"
+   * status (the same 14px muted, centered status styling as the retry
+   * hint; no swipe affordance, no share gesture target). */
+  .footer-status {
     margin: var(--space-2) 0 0;
     text-align: center;
     font-size: 14px;
