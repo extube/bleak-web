@@ -46,8 +46,9 @@
 
 <FormShell>
   {#snippet headerActions()}
-    <!-- §4.40.C: the QR icon-button — 48×48 target, 16px `qr` glyph (NOT
-         `scan`); opens /invite/[code]/qr. -->
+    <!-- §4.40.C: the QR icon-button — 16px `qr` glyph (NOT `scan`); opens
+         /invite/[code]/qr. §4.42.F amendment: no plate (transparent) and
+         40px height, matching the other header items. -->
     <button
       type="button"
       class="qr-btn"
@@ -130,11 +131,17 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  /* §4.40.C: the header QR icon-button — the room bell/scan icon-button
-   * pattern: a 48×48 touch target around the 16px glyph. */
+  /* §4.40.C: the header QR icon-button — the muted-ink icon-button
+   * pattern of the room bell/scan header buttons (§4.42.F: no plate —
+   * background: transparent + border: none; the UA-default chip is gone)
+   * around the 16px glyph; height 40px to match the other header items
+   * (the §30 app mark and the header-scoped 40px locale switch —
+   * supersedes the 48px touch target). */
   .qr-btn {
-    width: var(--touch-target);
-    height: var(--touch-target);
+    width: 40px;
+    height: 40px;
+    background: transparent;
+    border: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;

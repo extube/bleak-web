@@ -467,16 +467,22 @@ describe('JoinFlow — the intro rework: header QR button, welcome content, auto
     await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite/123456/qr'));
   });
 
-  it('C2: the button carries the invite.qr.open accessible name + title and a 48px touch target (source pin — happy-dom runs no layout)', async () => {
+  it('C2: the button carries the invite.qr.open accessible name + title', async () => {
     render(JoinFlow, { props: { introParam: '123456' } });
     await screen.findByText(room.name);
     const btn = qrButton() as HTMLElement;
     expect(btn.getAttribute('aria-label')).toBe(ru['invite.qr.open']);
     expect(btn.getAttribute('title')).toBe(ru['invite.qr.open']);
+  });
+
+  it.each([
+    ['no plate: transparent background', /background:\s*transparent/],
+    ['no plate: no border', /border:\s*none/],
+    ['header-item height: 40px (not the 48px touch target)', /height:\s*40px/]
+  ])('C2 (§4.42.F): the qr-btn is %s (source pin — happy-dom runs no layout)', (_name, pattern) => {
     const css = src('src/lib/components/join/RoomPreview.svelte');
     const rule = css.match(/\.qr-btn\s*\{[^}]*\}/)?.[0] ?? '';
-    expect(rule).toMatch(/width:\s*var\(--touch-target\)/);
-    expect(rule).toMatch(/height:\s*var\(--touch-target\)/);
+    expect(rule).toMatch(pattern);
   });
 
   it('C3: the QR button is ABSENT while resolving and in the error states (dead code, banner, gone)', async () => {

@@ -2705,6 +2705,10 @@ features land into `dev` on green pre-merge CI; red CI = bug + reopen):
    left message, right edge matches the right edge of the right message.
    Same alignment for the share-contact button in the modal sheet
    (TZ15-02 sheet).
+5. **QR icon in the `/invite/[code]` header (owner addition, later the
+   same day):** remove the background from the QR icon-button — it must
+   render at the same height as the other header items (no chip/plate
+   behind it).
 
 ---
 

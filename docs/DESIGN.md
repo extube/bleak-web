@@ -13135,6 +13135,12 @@ every width.
    2px-weight pixel-stepped strokes — a pixel QR frame: three 4×4 finder
    squares + stepped dots), NOT the `scan` glyph (nothing opens a camera
    here).
+   **Amendment (§4.42.F, 2026-11-26 owner item 5):** the plate is removed —
+   the button renders **transparent** (no chip/background behind the glyph)
+   and its **height drops to 40px to match the other header items** (the
+   §30 app mark and the header-scoped 40px locale switch); glyph, naming
+   and behavior unchanged; C2's 48px target is superseded by the 40px
+   header-item height.
 2. **Action:** navigates to `/invite/[code]/qr` (`goto(resolve('/invite/[code]/qr',
    { code }))`). `aria-label` + `title` = `invite.qr.open` — RU «QR-код
    приглашения» / EN "Invite QR".
@@ -13980,7 +13986,7 @@ components.
 
 ---
 
-### 4.42 tz17b notifications + UI fixes micro-batch feature design (2026-11-26, owner ruling recorded in Concept, autonomous continuation): notifications feed v2 + import #9B0CFF + settings entry title + share-slide column width
+### 4.42 tz17b notifications + UI fixes micro-batch feature design (2026-11-26, owner ruling recorded in Concept, autonomous continuation): notifications feed v2 + import #9B0CFF + settings entry title + share-slide column width + invite QR plate removal
 
 > **Round record (design/TZ passes relayed for the record only — no
 > owner gate, per the owner's autonomous-continuation ruling; process
@@ -14027,6 +14033,18 @@ components.
   (`notif.dialog.new`, `notif.dialog.finished`, `settings.notif.dialog`,
   `settings.notif.finished`) die with their last consumers in one
   commit, parity suite green; the PixelIcon registry stays append-only.
+- **4.42.F Invite header QR plate removal (task 169, owner item 5 —
+  added later the same day).** On `/invite/<code>` the header QR
+  icon-button (§4.40.C, TZ16-02) renders **transparent** — the
+  UA-default button plate (background + border, never styled in
+  TZ16-02) is removed: `background: transparent; border: none`, the
+  muted-ink icon-button pattern of the room bell/scan header buttons.
+  Its **height matches the other header items — 40px** (the §30 app
+  mark and the header-scoped 40px locale switch) instead of the 48px
+  touch target (supersedes §4.40.C AC C2, owner-directed). Placement
+  (left of the switcher), the 16px `qr` glyph, `invite.qr.open` naming
+  and the `/invite/<code>/qr` navigation are unchanged (§4.40.C.2–.4
+  hold); no other header or form styling changes.
 
 ---
 
