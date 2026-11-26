@@ -29,8 +29,25 @@ import { writable } from 'svelte/store';
 const STORAGE_KEY = 'bleak.notificationsSeen';
 const CHAT_DONE_KEY = 'bleak.chatDone';
 
-/** Reactive flag rendered by the /room header bell (and the /chats bell, TZ16-04). */
+/** Reactive flag rendered by the notifications unread dots (the §4.41.B
+ * footer Notifications tab, TZ17-01; formerly the /chats + /room header
+ * bells, §4.40.F/§4.40.G — both bells are removed per §4.41.C). */
 export const notificationsUnseen = writable(false);
+
+/**
+ * §4.41.I-4 (TZ17-01): the /notifications page's dot-health signal — the
+ * SHARED header's (RoomHeaderBar) `healthy` source on this page. The
+ * page's EXISTING poller publishes it (a successful tick → healthy; an
+ * onStall error/backoff → error) — no new poller, no new endpoint (§2.2).
+ * No active error state in the feed/error derivation = healthy. The
+ * visual contract is fixed in RoomHeaderBar (pulse ↔ solid muted).
+ */
+export const feedHealthy = writable(true);
+
+/** Publish one health transition from the page's poller (see feedHealthy). */
+export function setFeedHealth(healthy: boolean): void {
+  feedHealthy.set(healthy);
+}
 
 /** Per-persona storage key inside the `bleak.notificationsSeen` map. */
 export function personaSeenKey(room: string, user: string): string {

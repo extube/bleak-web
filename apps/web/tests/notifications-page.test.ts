@@ -28,6 +28,7 @@ vi.mock('$app/paths', () => ({
 
 vi.mock('#lib/api/client', () => ({
   api: {
+    getRoom: vi.fn(),
     listRoomUsers: vi.fn(),
     listHandshakesOfUser: vi.fn(),
     listContactsSharedWith: vi.fn(),
@@ -38,10 +39,22 @@ vi.mock('#lib/api/client', () => ({
 
 import { api } from '#lib/api/client';
 import Page from '../src/routes/notifications/+page.svelte';
+import { setFeedHealth } from '../src/lib/stores/notifications';
 
 const ME = '0xme';
 const ROOM = '0xroom';
 const mockedApi = vi.mocked(api, true);
+
+const room = {
+  address: ROOM,
+  name: 'Хостел «Пиксель»',
+  description: 'Митап по пиксель-арту',
+  language: 'ru',
+  max_user: 50,
+  created_at: '',
+  updated_at: '',
+  deleted_at: null
+};
 
 const fixture = {
   users: [] as User[],
@@ -121,6 +134,8 @@ beforeEach(() => {
   mockedApi.listContactsSharedWith.mockImplementation(async () => structuredClone(fixture.contacts));
   mockedApi.listChatsOfUser.mockImplementation(async () => structuredClone(fixture.chats));
   mockedApi.createHandshake.mockResolvedValue({} as Handshake);
+  // §4.41.C: the SHARED RoomHeaderBar gets the room name via ONE getRoom.
+  mockedApi.getRoom.mockResolvedValue(structuredClone(room));
 });
 
 afterEach(() => {
@@ -128,6 +143,7 @@ afterEach(() => {
   identity.set(null);
   localStorage.clear();
   notificationsUnseen.set(false);
+  setFeedHealth(true);
 });
 
 async function renderPage(): Promise<void> {
@@ -313,6 +329,104 @@ describe('/notifications — links (G5) + morph (G6)', () => {
     });
     expect(screen.queryByText(ru['notif.dialog.new'])).toBeNull();
     expect(document.querySelectorAll('.feed > li')).toHaveLength(1); // never two
+  });
+});
+
+describe('/notifications — §4.41.C SHARED header + title row + feedHealthy (TZ17-01: C3/C4)', () => {
+  function headerParts(): {
+    bar: Element | null;
+    roomName: Element | null;
+    qr: Element | null;
+    around: Element | null;
+    dot: Element | null;
+  } {
+    const bar = document.querySelector('.top-bar');
+    return {
+      bar,
+      roomName: bar?.querySelector('.room-name') ?? null,
+      qr: bar?.querySelector('.tools a.icon-btn') ?? null,
+      around: bar?.querySelector('.tools a.around') ?? null,
+      dot: bar?.querySelector('.tools .live-dot') ?? null
+    };
+  }
+
+  it('C3: the SAME shared header structure renders — room name, QR, Around, blinking dot (one component with /chats)', async () => {
+    await renderPage();
+    const { bar, roomName, qr, around, dot } = headerParts();
+    expect(bar).toBeTruthy();
+    expect(roomName?.textContent).toBe(room.name);
+    expect(qr?.getAttribute('href')).toBe('/profile?tab=qr');
+    expect(around?.getAttribute('href')).toBe('/room');
+    expect(around?.getAttribute('aria-label')).toBe(ru['nav.room']);
+    expect(dot).toBeTruthy();
+    // the SAME component as /chats renders it (the shared import)
+    const pageSrc = await import('node:fs').then((fs) =>
+      fs.readFileSync(
+        (process.cwd().endsWith('/apps/web') ? process.cwd() : process.cwd() + '/apps/web') +
+          '/src/routes/notifications/+page.svelte',
+        'utf8'
+      )
+    );
+    expect(pageSrc).toContain('RoomHeaderBar');
+    // the header shows NO bell and NO member count (the shared anatomy)
+    expect(bar?.querySelector('a.bell')).toBeNull();
+    expect(bar?.querySelector('.members')).toBeNull();
+  });
+
+  it('C3: the room name comes from ONE getRoom per mount (public read, no poller)', async () => {
+    await renderPage();
+    await screen.findByText(room.name);
+    expect(mockedApi.getRoom).toHaveBeenCalledTimes(1);
+    expect(mockedApi.getRoom).toHaveBeenCalledWith(ROOM);
+    // the 4 s feed ticks never re-fetch the room
+    await waitFor(
+      () => expect(mockedApi.listChatsOfUser.mock.calls.length).toBeGreaterThan(1),
+      { timeout: 6000 }
+    );
+    expect(mockedApi.getRoom).toHaveBeenCalledTimes(1);
+  }, 20_000);
+
+  it('C3: the «Уведомления» title row renders BELOW the header; NO back control remains', async () => {
+    await renderPage();
+    const main = document.querySelector('main.notifications-page');
+    const titleRow = main?.querySelector('.title-row');
+    const h1 = titleRow?.querySelector('h1');
+    expect(h1?.textContent).toBe(ru['notif.title']);
+    // the back control is REMOVED (the footer Notifications tab is the
+    // return path, §4.41.B)
+    expect(document.querySelector('.back')).toBeNull();
+    expect(screen.queryByRole('button', { name: ru['common.back'] })).toBeNull();
+    // DOM order: the shared header first, the title row after it
+    const bar = document.querySelector('.top-bar');
+    if (!bar || !main || !titleRow) return;
+    expect(bar.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      main.compareDocumentPosition(titleRow) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ['healthy → the dot pulses (no .stalled)', true],
+    ['error/backoff → the dot turns solid muted (.stalled)', false]
+  ])('C4 feedHealthy matrix: %s', async (_name, healthy) => {
+    await renderPage();
+    const { dot } = headerParts();
+    // the store-published health signal drives the shared component
+    setFeedHealth(healthy);
+    await tick();
+    await tick();
+    expect(dot?.classList.contains('stalled')).toBe(!healthy);
+  });
+
+  it('C4: the feedHealthy store publishes the health (no active error = healthy; no new poller)', async () => {
+    const { feedHealthy, setFeedHealth: setHealth } = await import(
+      '../src/lib/stores/notifications'
+    );
+    expect(get(feedHealthy)).toBe(true); // default = healthy
+    setHealth(false);
+    expect(get(feedHealthy)).toBe(false);
+    setHealth(true);
+    expect(get(feedHealthy)).toBe(true);
   });
 });
 

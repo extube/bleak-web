@@ -11,24 +11,21 @@
    * (§4.40.G — detection rides the EXISTING ticks, no new poller). The scan
    * icon-button mounts the QrScanner (context *b*); closing forces a
    * refresh so a scanner-success counterpart lands on the inner ring (AC
-   * 14). The notifications icon-button (§4.40.G) sits between the room name
-   * and the scan button (scan stays the header's last control before the
-   * live-dot/count) and carries the unread dot.
+   * 14). §4.41.C-5 (TZ17-01): the header NOTIFICATIONS BELL is REMOVED —
+   * the footer Notifications tab (§4.41.B) renders on /room with the same
+   * destination and the same $notificationsUnseen dot; the header returns
+   * to room name · scan button · live-dot · members count (`notif.open`
+   * goes inert — key kept, unused).
    */
   import { ApiError, NetworkError } from '@bleak/api-client';
   import type { Chat, Handshake, User } from '@bleak/api-client';
-  import { resolve } from '$app/paths';
   import { api } from '#lib/api/client';
   import { locale, translate } from '#lib/i18n/locale';
   import { identity, initIdentity, type Identity } from '#lib/stores/identity';
   import { requireIdentityOrRedirect } from '#lib/nav/guard';
   import { Poller } from '#lib/polling/poller';
   import { evaluateChatsUnseen } from '#lib/stores/chatsSeen';
-  import {
-    evaluateChatEvents,
-    evaluateHandshakeEvents,
-    notificationsUnseen
-  } from '#lib/stores/notifications';
+  import { evaluateChatEvents, evaluateHandshakeEvents } from '#lib/stores/notifications';
   import { evaluateToastEvents } from '#lib/stores/toastPrefs';
   import { deriveRelationships, type Relationship } from '#lib/room/relationships';
   import {
@@ -370,16 +367,10 @@
     <header class="top-bar">
       <h2 class="room-name">{roomName ?? me.roomAddress}</h2>
       <div class="tools">
-        <!-- §4.40.G: the notifications icon-button sits between the room
-             name and the scan button (scan stays the header's last control
-             before the live-dot/count) and carries the unread dot. -->
-        <a class="bell" href={resolve('/notifications')} aria-label={translate($locale, 'notif.open')}>
-          <PixelIcon name="bell" size={16} />
-          {#if $notificationsUnseen}
-            <span class="badge-dot" aria-hidden="true"></span>
-            <span class="vh">{translate($locale, 'notif.dot_aria')}</span>
-          {/if}
-        </a>
+        <!-- §4.41.C-5 (TZ17-01): the header notifications bell is REMOVED —
+             the footer Notifications tab carries the same destination and
+             the same $notificationsUnseen dot (§4.41.B); the header
+             returns to room name · scan · live-dot · members count. -->
         <button
           type="button"
           class="scan"
@@ -551,30 +542,9 @@
     border-radius: var(--radius-pill);
     transition: color 120ms ease-out;
   }
-  /* §4.40.G: the notifications icon-button — the same 48px icon-button
-   * pattern as the scan control; the unread dot rides the icon's top-right
-   * corner (the TabBar badge-dot geometry) and its state is announced by
-   * the visually-hidden dot_aria clause in the accessible name. */
-  .bell {
-    position: relative;
-    width: var(--touch-target);
-    height: var(--touch-target);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--color-text-muted);
-    border-radius: var(--radius-pill);
-    transition: color 120ms ease-out;
-  }
-  .badge-dot {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--color-accent);
-  }
+  /* §4.41.C-5 (TZ17-01): the header bell (and its badge-dot/vh styles)
+   * are REMOVED with the button — the footer Notifications tab carries the
+   * unread dot now (§4.41.B). */
   /* Live dot: pulsing accent while the poller is healthy; solid muted
    * in error/backoff (§3.2 top bar). Opacity/scale only (§4.6). */
   .live-dot {

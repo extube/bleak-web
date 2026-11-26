@@ -134,9 +134,9 @@ describe('locale store', () => {
  */
 const DESIGN_4_7_KEYS: string[] = [
   // navigation ('nav.host' retired — Concept §10.1.8: Host left the tab bar;
-  // 'nav.contacts' + the dot-aria clauses added by §4.14.2, asserted in the
-  // dedicated describe below)
-  'nav.room', 'nav.people', 'nav.chats', 'nav.profile',
+  // the §4.41.A dead Contacts-tab keys are removed with their tab —
+  // asserted ABSENT in the §4.41.G describe below)
+  'nav.room', 'nav.people', 'nav.notifications', 'nav.chats', 'nav.profile',
   // join
   'join.title', 'join.enter', 'join.error.unknown', 'join.scan.open',
   // camera scanner
@@ -203,7 +203,8 @@ describe('DESIGN §4.7 copy table coverage', () => {
       expect((ru as Record<string, string>)[key]?.trim().length).toBeGreaterThan(0);
       expect((en as Record<string, string>)[key]?.trim().length).toBeGreaterThan(0);
     }
-    expect(DESIGN_4_7_KEYS).toHaveLength(94);
+    // §4.41.G (TZ17-01): nav.notifications joins the §4.7 nav block (95 rows)
+    expect(DESIGN_4_7_KEYS).toHaveLength(95);
   });
 
   it('the retired v1 key host.token.label is gone (renamed to host.gate.label)', () => {
@@ -501,30 +502,44 @@ describe('§4.13.3 contact-share keys (Concept §13.1.3, DESIGN §4.13.3)', () =
   });
 });
 
-describe('§4.14.2 contacts footer page keys (Concept §14.1.2)', () => {
-  it('the tab label, dot aria, page title/subtitle and empty state exist in BOTH dictionaries', () => {
+describe('§4.41.G nav/contacts i18n delta — TZ17-01 block (5 dead keys + nav.notifications)', () => {
+  it('the FIVE dead Contacts keys are ABSENT from BOTH dictionaries (removed in the same commit as their last consumer — §4.41.A-5/§4.41.G)', () => {
     for (const key of [
       'nav.contacts',
       'nav.contacts.dot_aria',
-      'nav.chats.dot_aria',
       'contacts.title',
       'contacts.subtitle',
       'contacts.empty'
     ] as const) {
-      expect(en[key]?.trim().length).toBeGreaterThan(0);
-      expect(ru[key]?.trim().length).toBeGreaterThan(0);
+      expect(en).not.toHaveProperty(key);
+      expect(ru).not.toHaveProperty(key);
     }
-    // verbatim spot-checks
-    expect(ru['nav.contacts']).toBe('Контакты');
-    expect(en['nav.contacts']).toBe('Contacts');
-    expect(ru['nav.contacts.dot_aria']).toBe('есть новые контакты');
-    expect(en['nav.contacts.dot_aria']).toBe('new contacts');
+  });
+
+  it('the new nav.notifications key exists in BOTH dictionaries with the §4.41.G copy («Уведомления» / "Notifications")', () => {
+    expect(ru['nav.notifications']).toBe('Уведомления');
+    expect(en['nav.notifications']).toBe('Notifications');
+  });
+
+  it('the re-pointed keys keep their values: nav.room (the Around header button), notif.dot_aria (the footer tab clause), notif.title (the title row)', () => {
+    expect(ru['nav.room']).toBe('Рядом');
+    expect(en['nav.room']).toBe('Around');
+    expect(ru['notif.dot_aria']).toBe('есть новые уведомления');
+    expect(en['notif.dot_aria']).toBe('new notifications');
+    expect(ru['notif.title']).toBe('Уведомления');
+    expect(en['notif.title']).toBe('Notifications');
+  });
+
+  it('the inert keys stay INERT (kept, unused): notif.open and nav.people (§4.41.C-5 / the §4.40.E precedent)', () => {
+    expect(ru['notif.open']).toBe('Открыть уведомления');
+    expect(en['notif.open']).toBe('Open notifications');
+    expect(ru['nav.people']).toBe('Люди');
+    expect(en['nav.people']).toBe('People');
+  });
+
+  it('the Chats dot clause stays (the Chats tab dot is untouched, §4.41.B-3)', () => {
     expect(ru['nav.chats.dot_aria']).toBe('есть новые диалоги');
     expect(en['nav.chats.dot_aria']).toBe('new chats');
-    expect(ru['contacts.title']).toBe('Контакты');
-    expect(en['contacts.title']).toBe('Contacts');
-    expect(ru['contacts.empty']).toBe('Пока никто не поделился с вами контактом.');
-    expect(en['contacts.empty']).toBe('Nobody has shared a contact with you yet.');
   });
 
   it('the superseded §4.13.3 settings-list keys are retired from BOTH dictionaries', () => {

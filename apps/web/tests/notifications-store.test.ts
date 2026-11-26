@@ -73,7 +73,7 @@ beforeEach(() => {
   markNotificationsSeen(ROOM, ME, 0);
 });
 
-describe('notifications store — seen marker (the contactsSeen pattern)', () => {
+describe('notifications store — seen marker (the chatsSeen pattern, §4.40.G-1)', () => {
   it('the per-persona key is room|user', () => {
     expect(personaSeenKey('0xr', '0xu')).toBe('0xr|0xu');
   });

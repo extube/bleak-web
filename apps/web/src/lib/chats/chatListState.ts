@@ -3,8 +3,9 @@
  * every /chats card carries ONE of four right-side icons, derived
  * ENTIRELY in the frontend from `Chat.done` + the contacts stores — the
  * recipient-side `listContactsSharedWith` results (the incoming records,
- * the same read the /contacts tab and the layout's mount read use —
- * §4.39.E-5) and the local outgoing pair marks (the TZ15-01
+ * the same read the layout's mount read use — §4.39.E-5; the data source
+ * STAYS after the §4.41.A /contacts route removal, §4.41.A-3) and the
+ * local outgoing pair marks (the TZ15-01
  * `contactPairMarks` store, consumed READ-ONLY). No new endpoints.
  *
  * Priority when several apply (§4.39.G-1): handshake > contact-received >

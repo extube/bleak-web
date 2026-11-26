@@ -5,11 +5,14 @@
  * (parity is CI-enforced, see tests/i18n.test.ts).
  */
 export const en = {
-  /* --- shell / navigation (DESIGN §1.2, §4.7, §4.14.2) --- */
+  /* --- shell / navigation (DESIGN §1.2 as amended by §4.41.B, §4.7) ---
+   * §4.41.A/§4.41.G (TZ17-01): the Contacts tab's two nav keys are DEAD —
+   * removed with the tab; §4.40.E kept nav.people inert (the §4.40.E
+   * precedent — kept, unused). §4.41.B adds nav.notifications for the
+   * icon-only Notifications tab. */
   'nav.room': 'Around',
   'nav.people': 'People',
-  'nav.contacts': 'Contacts',
-  'nav.contacts.dot_aria': 'new contacts',
+  'nav.notifications': 'Notifications',
   'nav.chats': 'Chats',
   'nav.chats.dot_aria': 'new chats',
   'nav.profile': 'Profile',
@@ -252,12 +255,6 @@ export const en = {
   'profile.contact.label': 'Your contact card',
   'profile.contact.note':
     'For example: telegram: @handle. Only people you share it with see it.',
-  // §4.14.2 contacts footer page (Concept §14.1.2): the /contacts tab is the
-  // PRIMARY "shared with you" surface — the §4.13.3 settings-side list is
-  // superseded (its keys retired with the list).
-  'contacts.title': 'Contacts',
-  'contacts.subtitle': 'Contacts shared with you',
-  'contacts.empty': 'Nobody has shared a contact with you yet.',
   'chat.not_found': 'Dialog not found — it may have been deleted.',
   'chat.back_to_list': 'Back to dialogs',
   'chat.scroll_bottom': 'Jump to latest',

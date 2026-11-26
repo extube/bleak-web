@@ -6,11 +6,14 @@ import type { MessageKey } from './en';
  * keys must match en.ts exactly (parity is CI-enforced).
  */
 export const ru: Record<MessageKey, string> = {
-  /* --- shell / navigation (DESIGN §1.2, §4.7, §4.14.2) --- */
+  /* --- shell / navigation (DESIGN §1.2 as amended by §4.41.B, §4.7) ---
+   * §4.41.A/§4.41.G (TZ17-01): the Contacts tab's two nav keys are DEAD —
+   * removed with the tab; §4.40.E kept nav.people inert (the §4.40.E
+   * precedent — kept, unused). §4.41.B adds nav.notifications for the
+   * icon-only Notifications tab. */
   'nav.room': 'Рядом',
   'nav.people': 'Люди',
-  'nav.contacts': 'Контакты',
-  'nav.contacts.dot_aria': 'есть новые контакты',
+  'nav.notifications': 'Уведомления',
   'nav.chats': 'Диалоги',
   'nav.chats.dot_aria': 'есть новые диалоги',
   'nav.profile': 'Профиль',
@@ -250,12 +253,6 @@ export const ru: Record<MessageKey, string> = {
   'profile.contact.label': 'Ваша контактная карточка',
   'profile.contact.note':
     'Например: telegram: @handle. Видят только те, кому вы её передадите.',
-  // §4.14.2 contacts footer page (Concept §14.1.2): вкладка «Контакты» —
-  // основная поверхность «поделились с вами»; минимальный список в
-  // настройках (§4.13.3) заменён ею (ключи retired вместе со списком).
-  'contacts.title': 'Контакты',
-  'contacts.subtitle': 'Контактами с вами поделились',
-  'contacts.empty': 'Пока никто не поделился с вами контактом.',
   'chat.not_found': 'Диалог не найден — возможно, он был удалён.',
   'chat.back_to_list': 'К списку диалогов',
   'chat.scroll_bottom': 'К последним сообщениям',

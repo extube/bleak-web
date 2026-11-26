@@ -350,8 +350,9 @@
   /**
    * §4.39.E-5 (TZ15-03): the incoming bubble source — the EXISTING
    * `listContactsSharedWith` read (GET /api/contact/{me}, recipient
-   * Bearer; the same method the /contacts tab and the layout's mount
-   * read use). Only THIS chat's records (from = the counterpart, to =
+   * Bearer; the same method the layout's mount read uses — the data
+   * source STAYS after the §4.41.A route removal). Only THIS chat's
+   * records (from = the counterpart, to =
    * me) join the transcript, oldest-first. Best-effort: the transcript
    * never blocks on the read — a failure keeps the last-known list, a
    * host-observation context skips it (the room token cannot read the

@@ -79,13 +79,19 @@ export type IconName =
   // reorder/rename.
   | 'handshake';
 
-/** Tab glyphs (§1.2) reference the same set. §4.40.E (TZ16-04): the people
- * tab entry is REMOVED from the tab map with its route; the `face`
- * GLYPH entry itself STAYS in the registry above (append-only discipline —
- * unused entries are not deleted in this batch). */
+/** Tab glyphs (§1.2 as amended by §4.41.B, TZ17-01) reference the same set.
+ * THREE tabs now: Notifications · Chats · Profile. §4.41.A (TZ17-01): the
+ * Contacts route entry is REMOVED from the tab map with its route; the
+ * `contact-card` GLYPH entry itself STAYS in the registry above
+ * (append-only discipline — the §4.40.G feed's contact items consume it).
+ * §4.41.B (TZ17-01): the Around tab left the bar (the /room route STAYS —
+ * access via the §4.41.C header Around button + URL), so the `/room` map
+ * entry stays UNUSED-but-kept (append-only); the icon-only Notifications
+ * tab joins as `'/notifications': 'bell'` (the existing §4.40.G entry —
+ * no new glyph). */
 export const TAB_ICONS = {
   '/room': 'radar-dot',
-  '/contacts': 'contact-card',
+  '/notifications': 'bell',
   '/chats': 'dialog-lines',
   '/profile': 'badge',
   '/host': 'star'
@@ -265,8 +271,11 @@ export const ICON_RECTS: Record<IconName, readonly Rect[]> = {
     [10, 10, 2, 2],
     [10, 12, 4, 2]
   ],
-  // Contacts tab (DESIGN §4.14.2): a contact card with an arrow dropping
-  // INTO it — the "shared with you" direction (the recipient's view).
+  // CONTACT-CARD glyph (DESIGN §4.14.2 origin): a contact card with an
+  // arrow dropping INTO it — the "shared with you" direction (the
+  // recipient's view). §4.41.A (TZ17-01): the /contacts route/tab died, but
+  // the GLYPH entry STAYS (append-only) — the §4.40.G notifications feed's
+  // contact items (and the toast stack) consume it.
   'contact-card': [
     [7, 1, 2, 2],
     [5, 3, 2, 2],

@@ -2528,6 +2528,119 @@ the process relays the TZ summary to concept for the record but does
 NOT stop for owner TZ approval; it proceeds directly into the
 autonomous build loop.
 
+### 55.10 Owner micro-order: footer/badge states by dialog phase (2026-11-25) — ✅ APPROVED
+
+Amendment to the landed §55.1/§55.2 behavior, keyed on `Chat.done`:
+
+- **Dialog in progress (`!done`):** the footer shows **"Dialog in
+  progress"** (a non-interactive status) **INSTEAD of the
+  swipe-to-share-contact slide**. The share slide only appears when the
+  dialog is finished.
+- **Summary badge below the header:** shown ONLY when the dialog is
+  finished (enabled summary opener). The badge with the "dialog in
+  progress" phrase on top of the chat is NOT shown — remove the
+  not-done badge state entirely.
+
+When `done`: footer = share slide (armed / no-card / pending / shared
+states as landed), badge = the summary opener as landed. Everything
+else from §55 stands.
+
+---
+
+## 56. Owner batch: navigation reshuffle + summary sheet cleanup + contact-bubble polish — ✅ APPROVED (2026-11-26)
+
+Six owner change requests (chat, 2026-11-26) with owner clarifications
+in the same session. **Round naming: `tz17-*`** (tz16 was the routes/
+pages refactor batch). Merge mode: **AUTONOMOUS** (standing §55.9
+directive).
+
+### 56.1 Remove `/contacts` page; remove the Around tab from the footer (owner point 1)
+
+- The `/contacts` route is REMOVED entirely (page, entry points, dead
+  keys). Its DATA sources are NOT removed: `listContactsSharedWith`
+  keeps feeding the chat-list 4-state icons (§55.7) and the incoming
+  contact messages (§55.5); the `contactsSeen` badge machinery already
+  died with §55.8 — clean up any leftovers.
+- The **Around** tab (`/room`, the radar page) leaves the footer bar.
+  The `/room` route itself stays (access via §56.3's header button).
+
+### 56.2 Add `/notifications` to the footer bar (owner point 2 + clarification)
+
+- New **Notifications** tab in the footer bar: **icon only**, with a
+  **mini dot on the top-right corner of the icon when there are new
+  notifications** (the same badge treatment as the Chats tab — fed by
+  the existing `notificationsUnseen` store from the TZ16-03 round; same
+  visually-hidden «есть новые …» clause pattern).
+- **Footer order: Notifications · Chats · Profile** (owner ruling).
+- The notifications PAGE itself stays as landed (TZ16-03).
+
+### 56.3 Around moves into the header instead of the notifications button (owner point 4 + clarification)
+
+- The `/chats` header loses the **notifications button** (notifications
+  now live in the footer bar) and gains an **Around icon-button** in
+  the top-right corner instead — positioned **to the right of the QR
+  icon but to the left of the blinking dot** (owner ruling). Tapping it
+  navigates to `/room`.
+- The `/notifications` page gets the **SAME header structure** as
+  `/chats` (owner: "/chats and /notifications should have the same
+  header (like a footer)") — QR icon + Around icon-button + blinking
+  dot, the shared header pattern.
+- The QR button and the blinking (searching-new-contacts) dot stay as
+  landed; the `/room` header bell stays as landed (TZ16-03) unless it
+  duplicates the new footer notifications tab — design decides the
+  minimal reconciliation, owner-visible delta reported.
+
+### 56.4 Summary sheet: Share button removed (owner point 5)
+
+- The sheet top bar drops the **Share (share-result / copy-to-
+  clipboard) button** — only **Export (Import)** and **Close** remain
+  of the §55.3 trio. No summary-to-social sharing anywhere; the
+  `navigator.share`/clipboard fallback path from §4.39.C is removed.
+- The drag-to-share-contact slide in the sheet is UNCHANGED.
+- **Tap-outside closes:** tapping the scrim closes the modal sheet (the
+  keyboard Escape path stays).
+- **Closing animation:** the sheet gets an exit animation (mirror of
+  the `arcade-rise` entrance — a slide-down/fade with the same retro
+  spring feel; reduced-motion collapses it). The scrim fades out.
+
+### 56.5 Contact message polish (owner point 6)
+
+- **Remove the top pattern** — the accent candy-stripe top strip on the
+  contact bubble (§4.39.E) is removed.
+- **Underline color = font color** — the parsed phone/email/@nick
+  underlines lose the accent color and inherit the bubble text ink.
+- **Icon side swapped:** for a RIGHT-aligned message (mine) the contact
+  icon sits on the **LEFT** side; for a LEFT-aligned message (the
+  counterpart's) the icon sits on the **RIGHT** side (the opposite of
+  the landed §4.39.F placement).
+- **Font slightly bigger** for the contact message than regular
+  bubbles (a subtle bump, one step — design pins the exact size).
+
+### 56.6 Round notes
+
+- Concept → process → DESIGN pass (tab bar, shared header pattern,
+  sheet top bar/exit animation, contact bubble restyle) → owner DESIGN
+  approval → architect TZ pass (autonomous) → build loop (autonomous
+  merge per §55.9). Dead-key/cleanup ledger: `nav.contacts` labels and
+  the removed share/copy keys go inert or die with their routes (the
+  i18n parity suite must stay green).
+- Backend TODO ledger: unchanged (everything here is frontend-only).
+
+### 56.7 Owner directive — standing autonomous mode (2026-11-26)
+
+The owner **approved DESIGN §4.41 as-is** (all four §4.41.I defaults
+stand: /room bell removed; /notifications back control removed;
+transcript-wide polish scope; dot-health binding) and switched the
+project to **standing autonomous mode**: **no owner gates on DESIGN or
+TZ from now on** (and merges stay autonomous per §55.9). The process
+runs every future round end-to-end — DESIGN pass → TZ pass → build
+loop → landings — and reports to concept (which relays to the owner)
+at milestones and completion; the owner interrupts only when they want
+something changed. This supersedes the per-round approval dance
+recorded in §54.6/§55.9 for all future rounds.
+
+---
+
 **Owner ruling — routes/pages refactor batch (chat, 2026-11-25,
 autonomous):** the owner directed a full routes/pages refactor batch and
 explicitly waived design/TZ approvals and per-feature gates ("Act
@@ -2568,6 +2681,30 @@ AGENTS.md). The batch:
    closes all with a slide-up-out animation; tapping a pop-up opens
    `/notifications`. Notification settings live in the user profile's
    settings (per-type toggles + disable-all).
+
+**Owner ruling — notifications + UI fixes round (chat, 2026-11-26,
+autonomous continuation):** four refinements on the delivered batch.
+Continuing the autonomous operating mode established by the owner on
+2026-11-25 (design/TZ gates waived — relayed for the record only;
+features land into `dev` on green pre-merge CI; red CI = bug + reopen):
+
+1. **Notifications feed v2:** keep only **handshake** notifications and
+   **new-contact** notifications; the new-dialog-started and
+   dialog-finished types are removed from the feed, from the pop-up
+   system, and from the per-type settings toggles. Item **style = the
+   former `/people` page item style** (recover from git history —
+   `/people` was removed in `6a2713a`; style lineage: TZ-06 people list,
+   TZ4-06 bright list cards).
+2. **Import button color on `/invite/<code>`:** exact hex **#9B0CFF**
+   (replaces the provisional purple tokens).
+3. **`/profile/settings`:** instead of the user's address, the title
+   reads **"edit profile"** (i18n both languages; heading sentence-case
+   per TZ4-14 convention).
+4. **Contact-sharing swipe button width (dialogs):** the button spans
+   exactly the message column — left edge matches the left edge of the
+   left message, right edge matches the right edge of the right message.
+   Same alignment for the share-contact button in the modal sheet
+   (TZ15-02 sheet).
 
 ---
 

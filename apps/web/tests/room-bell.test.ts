@@ -1,10 +1,11 @@
-/** /room header bell tests (DESIGN §4.40.G, TZ16-03 — G7): the
- * notifications icon-button sits BETWEEN the room name and the scan button
- * (scan stays the header's last control before the live-dot/count), is a
- * 48px target linking to /notifications, carries the accent badge-dot while
- * `$notificationsUnseen` with the visually-hidden notif.dot_aria clause in
- * its accessible name, and the dot state is fed by the EXISTING
- * listHandshakesOfUser/listChatsOfUser poll ticks (no new poller, G8). */
+/** /room header tests (DESIGN §4.41.C-5, TZ17-01): the notifications BELL
+ * is REMOVED from the header (the footer Notifications tab — §4.41.B —
+ * renders on /room with the same destination and the same unread dot, so
+ * the header bell duplicated it; `notif.open` goes inert, key kept
+ * unused). The header returns to room name · scan button · live-dot ·
+ * members count — the §3.2 family; notifications stay reachable via the
+ * footer tab and the §4.40.G detection still rides the EXISTING poll
+ * ticks (no new poller, G8). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
@@ -27,7 +28,6 @@ import { api } from '#lib/api/client';
 import { identity } from '#lib/stores/identity';
 import { notificationsUnseen } from '#lib/stores/notifications';
 import RoomPage from '../src/routes/room/+page.svelte';
-import { ru } from '../src/lib/i18n/ru';
 
 const ME = '0xme';
 
@@ -110,46 +110,41 @@ afterEach(() => {
   notificationsUnseen.set(false);
 });
 
-describe('/room — the notifications bell (§4.40.G, G7)', () => {
-  it('renders between the room name and the scan button — scan stays the header\u2019s last control before the live-dot/count', async () => {
+describe('/room — the header bell is REMOVED (§4.41.C-5, TZ17-01)', () => {
+  it('the header shows NO bell in any state — even while $notificationsUnseen is lit', async () => {
+    mountIdentity();
+    notificationsUnseen.set(true);
+    render(RoomPage, { props: {} });
+    await screen.findByText(room.name);
+    const tools = document.querySelector('.top-bar .tools');
+    expect(tools).toBeTruthy();
+    expect(tools?.querySelector('a.bell')).toBeNull();
+    // no /notifications link lives in the header at all
+    expect(tools?.querySelector('a[href="/notifications"]')).toBeNull();
+    // the header's room name still renders
+    expect(screen.getByText(room.name)).toBeTruthy();
+  });
+
+  it('the header returns to room name · scan button · live-dot · members count (the §3.2 family; scan is the last control before the dot/count)', async () => {
     mountIdentity();
     render(RoomPage, { props: {} });
     await screen.findByText(room.name);
     const tools = document.querySelector('.top-bar .tools');
     expect(tools).toBeTruthy();
-    const bell = tools?.querySelector('a.bell');
     const scan = tools?.querySelector('button.scan');
     const liveDot = tools?.querySelector('.live-dot');
-    // DOM order: bell → scan → live-dot → members count
-    expect(bell).toBeTruthy();
+    const members = tools?.querySelector('.members');
     expect(scan).toBeTruthy();
     expect(liveDot).toBeTruthy();
-    if (!bell || !scan || !liveDot) return; // narrowed for compareDocumentPosition
-    const order = bell.compareDocumentPosition(scan) & Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(order).toBeTruthy();
-    // scan stays the header's LAST control before the live-dot/count
+    expect(members).toBeTruthy();
+    if (!scan || !liveDot || !members) return; // narrowed for compareDocumentPosition
     expect(scan.compareDocumentPosition(liveDot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // the bell navigates to /notifications with the §4.40.G accessible name
-    expect(bell.getAttribute('href')).toBe('/notifications');
-    expect(bell.getAttribute('aria-label')).toBe(ru['notif.open']);
+    expect(
+      liveDot.compareDocumentPosition(members) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
-  it('carries the accent badge-dot while $notificationsUnseen with the visually-hidden dot_aria clause; clears when seen', async () => {
-    mountIdentity();
-    notificationsUnseen.set(true);
-    render(RoomPage, { props: {} });
-    await screen.findByText(room.name);
-    const bell = document.querySelector('a.bell');
-    expect(bell?.querySelector('.badge-dot')).toBeTruthy();
-    expect(bell?.textContent).toContain(ru['notif.dot_aria']);
-    // visiting /notifications marks seen (markNotificationsSeen) — the dot clears immediately
-    const { markNotificationsSeen } = await import('../src/lib/stores/notifications');
-    markNotificationsSeen(room.address, ME);
-    await waitFor(() => expect(get(notificationsUnseen)).toBe(false));
-    expect(bell?.querySelector('.badge-dot')).toBeNull();
-  });
-
-  it('the dot lights from the EXISTING poll ticks — a newer incoming handshake on a tick sets it (no new poller, G8)', async () => {
+  it('notifications stay reachable via the footer tab: a newer incoming handshake on a poll tick still lights $notificationsUnseen (no new poller, G8)', async () => {
     mountIdentity();
     render(RoomPage, { props: {} });
     await screen.findByText(room.name);
@@ -157,13 +152,14 @@ describe('/room — the notifications bell (§4.40.G, G7)', () => {
     // incoming handshake on the FIRST tick is newer than the seen marker
     data.handshakes = [hs('0xalice', ME, '2026-11-25T11:30:00Z')];
     await waitFor(() => expect(get(notificationsUnseen)).toBe(true), { timeout: 6000 });
-    await waitFor(() => expect(document.querySelector('a.bell .badge-dot')).toBeTruthy());
+    // the footer Notifications tab renders the same dot (the TabBar suite
+    // covers its anatomy) — here only the store wiring matters
+    expect(get(notificationsUnseen)).toBe(true);
     // outgoing handshakes create no events — the dot stays off for them
     notificationsUnseen.set(false);
     data.handshakes = [hs(ME, '0xalice', '2026-11-25T11:30:00Z')];
     await waitFor(() => {
-      // the tick re-evaluates: no incoming → the dot stays cleared
-      return expect(document.querySelector('a.bell .badge-dot')).toBeNull();
+      return expect(get(notificationsUnseen)).toBe(false);
     }, { timeout: 6000 });
   });
 });

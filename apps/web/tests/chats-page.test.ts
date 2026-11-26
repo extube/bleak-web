@@ -64,7 +64,6 @@ vi.mock('#lib/api/client', () => ({
 
 import { api } from '#lib/api/client';
 import { identity } from '#lib/stores/identity';
-import { notificationsUnseen } from '#lib/stores/notifications';
 import {
   clearAllContactPairMarks,
   getChatPairMark,
@@ -158,7 +157,6 @@ beforeEach(() => {
   );
   identity.set({ roomAddress: ROOM, userAddress: ME, token: 'p-tok' });
   chatsUnseen.set(false);
-  notificationsUnseen.set(false);
   lastMessages.set(new Map());
   clearAllContactPairMarks();
   fixture.chats = [];
@@ -188,7 +186,6 @@ afterEach(() => {
   identity.set(null);
   localStorage.clear();
   lastMessages.set(new Map());
-  notificationsUnseen.set(false);
   clearAllContactPairMarks();
 });
 
@@ -953,7 +950,7 @@ describe('/chats — §4.15.7 time sort + no score-fetch wiring (Concept §20)',
   }, 20_000);
 });
 
-describe('/chats — §4.40.F header anatomy (TZ16-04: F1/F2/F3/F4/F7)', () => {
+describe('/chats — §4.41.C header anatomy via the SHARED RoomHeaderBar (TZ17-01: C1/C2)', () => {
   beforeEach(() => {
     fixture.users = [person(ME, 'Я', 30), person('0xa', 'Алиса', 10)];
     fixture.chats = [chat('0xchat1', [ME, '0xa'], 5)];
@@ -964,7 +961,7 @@ describe('/chats — §4.40.F header anatomy (TZ16-04: F1/F2/F3/F4/F7)', () => {
     roomName: Element | null;
     tools: Element | null;
     qr: Element | null;
-    bell: Element | null;
+    around: Element | null;
     dot: Element | null;
   } {
     const bar = document.querySelector('.top-bar');
@@ -973,27 +970,36 @@ describe('/chats — §4.40.F header anatomy (TZ16-04: F1/F2/F3/F4/F7)', () => {
       roomName: bar?.querySelector('.room-name') ?? null,
       tools: bar?.querySelector('.tools') ?? null,
       qr: bar?.querySelector('.tools a.icon-btn') ?? null,
-      bell: bar?.querySelector('.tools a.bell') ?? null,
+      around: bar?.querySelector('.tools a.around') ?? null,
       dot: bar?.querySelector('.tools .live-dot') ?? null
     };
   }
 
-  it('F1: the fixed header renders left → right: room name, QR icon-button, notifications icon-button, blinking live-dot', async () => {
+  it('C1: the fixed header renders left → right: room name, QR icon-button, Around icon-button, blinking live-dot', async () => {
     await renderPage();
-    const { bar, roomName, tools, qr, bell, dot } = headerParts();
+    const { bar, roomName, tools, qr, around, dot } = headerParts();
     expect(bar).toBeTruthy();
     expect(roomName?.textContent).toBe(room.name);
     expect(qr).toBeTruthy();
-    expect(bell).toBeTruthy();
+    expect(around).toBeTruthy();
     expect(dot).toBeTruthy();
     if (!roomName || !tools) return;
     // room name LEFT of the right-aligned cluster
     expect(roomName.compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // inside the cluster: QR → bell → live-dot (F1 order; no member count)
-    if (!qr || !bell || !dot) return;
-    expect(qr.compareDocumentPosition(bell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(bell.compareDocumentPosition(dot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // inside the cluster: QR → Around → live-dot (§4.41.C-1 order; no member count)
+    if (!qr || !around || !dot) return;
+    expect(qr.compareDocumentPosition(around) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(around.compareDocumentPosition(dot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(tools.querySelector('.members')).toBeNull();
+  });
+
+  it('C1: NO notifications bell button — the footer Notifications tab supersedes it (§4.41.C-1)', async () => {
+    await renderPage();
+    const { bar, tools } = headerParts();
+    expect(bar).toBeTruthy();
+    expect(tools?.querySelector('a.bell')).toBeNull();
+    // no /notifications link lives in the header at all
+    expect(tools?.querySelector('a[href="/notifications"]')).toBeNull();
   });
 
   it('F3: the QR icon-button navigates to /profile?tab=qr (the user\'s OWN persona QR) with a localized accessible name', async () => {
@@ -1003,36 +1009,37 @@ describe('/chats — §4.40.F header anatomy (TZ16-04: F1/F2/F3/F4/F7)', () => {
     expect(qr?.getAttribute('aria-label')).toBe(ru['profile.tab.qr']);
   });
 
-  it('F4: the notifications icon-button navigates to /notifications and shows the accent dot exactly while notificationsUnseen is true', async () => {
+  it('C2: the Around button navigates to /room with the radar-dot glyph, the nav.room aria-label and the 90ms scale(0.88) press (source contract)', async () => {
     await renderPage();
-    const { bell } = headerParts();
-    expect(bell?.getAttribute('href')).toBe('/notifications');
-    expect(bell?.getAttribute('aria-label')).toBe(ru['notif.open']);
-    // seen → no dot, no clause
-    expect(bell?.querySelector('.badge-dot')).toBeNull();
-    expect(bell?.textContent).not.toContain(ru['notif.dot_aria']);
-    // unseen → the accent badge-dot + the visually-hidden dot_aria clause
-    notificationsUnseen.set(true);
-    await waitFor(() => expect(bell?.querySelector('.badge-dot')).toBeTruthy());
-    expect(bell?.textContent).toContain(ru['notif.dot_aria']);
-    // "exactly while": cleared again → the dot leaves
-    notificationsUnseen.set(false);
-    await waitFor(() => expect(bell?.querySelector('.badge-dot')).toBeNull());
+    const { around } = headerParts();
+    expect(around?.getAttribute('href')).toBe('/room');
+    expect(around?.getAttribute('aria-label')).toBe(ru['nav.room']);
+    // the glyph is the existing radar-dot registry entry (no new entry)
+    const registry = source('src/lib/components/icons/registry.ts');
+    expect(registry).toMatch(/'radar-dot':\s*\[/);
+    // the §4.41.C-2 press spec: scale(0.88) over 90ms, no opacity fade;
+    // :focus-visible accent ring; 48px target
+    const css = source('src/lib/components/chats/RoomHeaderBar.svelte');
+    expect(css).toMatch(/\.around\s*\{[^}]*transition:[^;]*transform\s+90ms\s+ease-out/);
+    expect(css).toMatch(/\.around:active\s*\{[^}]*transform:\s*scale\(0\.88\)/);
+    expect(css).toMatch(/\.around:focus-visible\s*\{[^}]*var\(--color-accent\)/);
+    expect(css).toMatch(/\.around\s*\{[^}]*width:\s*var\(--touch-target\)/);
+    expect(css).toMatch(/\.around\s*\{[^}]*height:\s*var\(--touch-target\)/);
   });
 
-  it('F1/F7: both header icon-buttons are ≥48px targets with localized names; the live-dot is aria-hidden (source contract)', async () => {
+  it('C1/F7: the header icon-buttons are ≥48px targets with localized names; the live-dot is aria-hidden (shared-component source contract)', async () => {
     await renderPage();
-    const { qr, bell, dot } = headerParts();
+    const { qr, around, dot } = headerParts();
     expect(qr?.getAttribute('aria-label')).toBeTruthy();
-    expect(bell?.getAttribute('aria-label')).toBeTruthy();
+    expect(around?.getAttribute('aria-label')).toBeTruthy();
     expect(dot?.getAttribute('aria-hidden')).toBe('true');
     // happy-dom resolves no component CSS — the ≥48px contract is asserted
-    // on the page source (the shared var(--touch-target) = 48px pattern).
-    const pageCss = source('src/routes/chats/+page.svelte');
-    expect(pageCss).toMatch(/\.icon-btn\s*\{[^}]*width:\s*var\(--touch-target\)/);
-    expect(pageCss).toMatch(/\.icon-btn\s*\{[^}]*height:\s*var\(--touch-target\)/);
-    expect(pageCss).toMatch(/\.bell\s*\{[^}]*width:\s*var\(--touch-target\)/);
-    expect(pageCss).toMatch(/\.bell\s*\{[^}]*height:\s*var\(--touch-target\)/);
+    // on the SHARED component source (the var(--touch-target) = 48px pattern).
+    const css = source('src/lib/components/chats/RoomHeaderBar.svelte');
+    expect(css).toMatch(/\.icon-btn\s*\{[^}]*width:\s*var\(--touch-target\)/);
+    expect(css).toMatch(/\.icon-btn\s*\{[^}]*height:\s*var\(--touch-target\)/);
+    expect(css).toMatch(/\.top-bar\s*\{[^}]*height:\s*56px/);
+    expect(css).toMatch(/\.top-bar\s*\{[^}]*background:\s*var\(--color-surface\)/);
   });
 
   it('F2: the room name comes from ONE getRoom per mount (public read, no poller) and survives poll failures', async () => {
@@ -1054,7 +1061,7 @@ describe('/chats — §4.40.F header anatomy (TZ16-04: F1/F2/F3/F4/F7)', () => {
     expect(screen.getByText(room.name)).toBeTruthy();
   }, 20_000);
 
-  it('F1: the live-dot pulses while the poller is healthy and turns solid muted (stalled) in error/backoff', async () => {
+  it('C4: the live-dot pulses while the poller is healthy and turns solid muted (stalled) in error/backoff — the healthy prop feeds the SHARED component', async () => {
     await renderPage();
     const { dot } = headerParts();
     // healthy after the first arrival: no .stalled class (pulsing accent)

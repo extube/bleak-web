@@ -1,8 +1,9 @@
 <script lang="ts">
   /**
-   * /notifications — the notifications page (DESIGN §4.40.G, TZ16-03): ONE
-   * chronological feed of room events, newest first, CLIENT-DERIVED from the
-   * already-polled snapshots — no backend endpoint exists for it.
+   * /notifications — the notifications page (DESIGN §4.40.G, TZ16-03;
+   * header re-amended by §4.41.C, TZ17-01): ONE chronological feed of room
+   * events, newest first, CLIENT-DERIVED from the already-polled snapshots
+   * — no backend endpoint exists for it.
    *
    * One Poller (route file only, §2.2): listRoomUsers (roster name
    * resolution) + listHandshakesOfUser + listContactsSharedWith +
@@ -11,10 +12,16 @@
    * evaluate helpers (lib/stores/notifications.ts) — the detection rides
    * the EXISTING ticks, no new poller kind, no new endpoint (G8).
    *
-   * Guard/chrome: identity required (§1.3 guard family); the TabBar renders
-   * with NO active tab (the page is header-reached, not a tab — aria-current
-   * absent). Top bar: back control (history back, fallback /chats) + h1.
-   * Visiting marks ALL seen (markNotificationsSeen — the header dot clears
+   * §4.41.C (TZ17-01): the landed back-control + h1 top bar is REPLACED by
+   * the SHARED RoomHeaderBar (§4.41.C-4 — byte-identical anatomy with
+   * /chats: room name via ONE getRoom per mount, QR icon-button, Around
+   * icon-button, blinking live-dot fed by the §4.41.I-4 `feedHealthy`
+   * derived); the h1 «Уведомления»/"Notifications" moves to an in-page
+   * TITLE ROW below the header (the /chats title-row pattern); the BACK
+   * CONTROL IS REMOVED — the footer Notifications tab is the return path
+   * (§4.41.B). Guard/chrome: identity required (§1.3 guard family); the
+   * TabBar renders with NO active tab (aria-current absent). Visiting
+   * marks ALL seen (markNotificationsSeen — the footer tab's dot clears
    * immediately, G7); no per-item read flags exist.
    *
    * Items (§4.40.G): incoming not-yet-mutual handshakes → action rows
@@ -28,8 +35,6 @@
    * Merged by created_at descending, capped at the newest 50.
    */
   import { get } from 'svelte/store';
-  import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
   import { ApiError, NetworkError, type Chat, type Contact, type Handshake, type User } from '@bleak/api-client';
   import { identity, initIdentity } from '#lib/stores/identity';
   import { requireIdentityOrRedirect } from '#lib/nav/guard';
@@ -40,17 +45,18 @@
     evaluateChatEvents,
     evaluateContactEvents,
     evaluateHandshakeEvents,
+    feedHealthy,
     markNotificationsSeen,
+    setFeedHealth,
     type FeedItem
   } from '#lib/stores/notifications';
-  import { backTarget } from '#lib/chats/view';
   import { relativeTime } from '#lib/people/view';
   import { locale, translate } from '#lib/i18n/locale';
+  import RoomHeaderBar from '#lib/components/chats/RoomHeaderBar.svelte';
   import NotificationItem, { type NotificationLink } from '#lib/components/notifications/NotificationItem.svelte';
   import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
   import ErrorBanner from '#lib/components/ErrorBanner.svelte';
   import EmptyState from '#lib/components/EmptyState.svelte';
-  import PixelIcon from '#lib/components/icons/PixelIcon.svelte';
 
   // Hard reload on a guarded route: hydrate identity defensively (idempotent).
   initIdentity();
@@ -97,13 +103,43 @@
     evaluateChatEvents(id.roomAddress, id.userAddress, chats);
     loading = false;
     pollError = null;
+    // §4.41.I-4: a successful tick IS a healthy feed — the store-published
+    // health signal recovers here (the dot pulses again).
+    setFeedHealth(true);
   }
 
   const poller = new Poller({
     intervalMs: 4000,
     backoffMs: 12_000,
     tick: pollTick,
-    onStall: (cause) => (pollError = errorFrom(cause))
+    // §4.41.I-4: onStall publishes the error state — the shared header's
+    // live-dot turns solid muted while the feed is in error/backoff.
+    onStall: (cause) => {
+      pollError = errorFrom(cause);
+      setFeedHealth(false);
+    }
+  });
+
+  // --- header room name (§4.41.C: ONE getRoom per mount, as /chats) -------
+  // Public read, no token, NO poller. The address stands in until getRoom
+  // resolves; a poll failure never touches the name.
+  const me = $derived($identity);
+  let roomName = $state<string | null>(null);
+  $effect(() => {
+    const id = me;
+    if (!id) return;
+    let alive = true;
+    api
+      .getRoom(id.roomAddress)
+      .then((room) => {
+        if (alive) roomName = room.name;
+      })
+      .catch(() => {
+        /* the address stands in as the label; poll failures surface via banner */
+      });
+    return () => {
+      alive = false;
+    };
   });
 
   // Identity guard (§1.3) + poller lifecycle (route file only, §2.2 — G9:
@@ -128,7 +164,6 @@
   });
 
   // --- derived feed ---------------------------------------------------------
-  const me = $derived($identity);
   const userByAddress = $derived(new Map(users.map((user) => [user.address, user])));
 
   function nameOf(address: string | null): string {
@@ -318,32 +353,25 @@
     });
   });
 
-  // --- back control (§1.3): history back, fallback /chats --------------------
-  function goBack(): void {
-    if (backTarget(globalThis.history.length) === 'history') {
-      globalThis.history.back();
-    } else {
-      void goto(resolve('/chats'));
-    }
-  }
+  // §4.41.C-3: the back control is REMOVED — the footer Notifications tab
+  // (§4.41.B) is the return path; no back handler survives.
 </script>
 
 <svelte:head>
   <title>{translate($locale, 'notif.title')}</title>
 </svelte:head>
 
+<!-- §4.41.C-3: the SHARED header (RoomHeaderBar — byte-identical anatomy
+     with /chats): room name · QR · Around · blinking live-dot fed by the
+     §4.41.I-4 feedHealthy derived. -->
+<RoomHeaderBar roomName={me ? (roomName ?? me.roomAddress) : null} healthy={$feedHealthy} />
+
 <main class="notifications-page">
-  <header class="top-bar">
-    <button
-      type="button"
-      class="back"
-      aria-label={translate($locale, 'common.back')}
-      onclick={goBack}
-    >
-      <PixelIcon name="back" size={16} />
-    </button>
+  <!-- §4.41.C-3: the «Уведомления»/"Notifications" title row below the
+       header (the /chats title-row pattern) — the h1 moved here from the
+       landed top bar. -->
+  <header class="title-row">
     <h1>{translate($locale, 'notif.title')}</h1>
-    <span class="spacer" aria-hidden="true"></span>
   </header>
 
   {#if pollError}
@@ -403,39 +431,18 @@
     width: 100%;
     max-width: 720px;
     margin: 0 auto;
-    padding: 0 var(--space-4) calc(var(--bottom-tabbar-height) + var(--space-5));
+    /* the SHARED fixed 56px header overlays the viewport top — the content
+     * column clears it (the /chats recipe; the TabBar clearance stays) */
+    padding: calc(56px + var(--space-5)) var(--space-4)
+      calc(var(--bottom-tabbar-height) + var(--space-5));
     display: flex;
     flex-direction: column;
   }
-  .top-bar {
-    position: sticky;
-    top: 0;
-    display: grid;
-    grid-template-columns: 48px 1fr 48px;
-    align-items: center;
-    height: 56px;
-    background: var(--color-bg);
-    z-index: 5;
-  }
-  .top-bar h1 {
+  /* §4.41.C-3: the title row below the shared header (the /chats
+   * title-row pattern; the h1 moved here from the landed top bar). */
+  .title-row h1 {
     margin: 0;
-    font-size: 24px;
-    text-align: center;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .back {
-    width: var(--touch-target);
-    height: var(--touch-target);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: transparent;
-    border: none;
-    color: var(--color-text-muted);
-    border-radius: var(--radius-pill);
-    transition: color 120ms ease-out;
+    font-size: 32px;
   }
   .feed {
     list-style: none;

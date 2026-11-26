@@ -27,6 +27,13 @@ approved 2026-11-14) → **this document**.
 > §4.40 supersedes where it conflicts, and the two rounds' shared files are
 > **append-only** across both (§11.4).
 
+> **Dated pointer note (2026-11-26, tz17 pass):** **Part VI (§12, appended
+> 2026-11-26)** = the navigation reshuffle + summary sheet cleanup +
+> contact-bubble polish build loop (Concept §56 / DESIGN §4.41, owner-approved
+> as-is; §56.7 **standing autonomous mode** — no owner gates on DESIGN or TZ
+> from now on, merges autonomous per §55.9). The newest part at the end of
+> the file is the active loop.
+
 **What TZ is:** the ordered, worker-sized implementation plan for v1. DESIGN §3
 owns the *what* (per-page specs + 100 acceptance criteria); ARCHITECTURE owns
 the *how* (stack, boundaries, polling, tokens); TZ owns the *in what order, by
@@ -3450,3 +3457,565 @@ end-of-Concept owner ruling); per-task sessions get their own hashes via
 above. Amends the §3.3/§3.4/§1.1-§1.2 surfaces per DESIGN §4.40's
 supersession ledger; no git operations were performed by this pass — the
 process lands this text with the batch's first squash-landing.*
+
+---
+
+# Part VI — navigation reshuffle + sheet cleanup + bubble polish build loop (TZ pass 6, architect `d9569dd5`, 2026-11-26)
+
+> **Numbering note:** the orderer's heading said "Part V / TZ pass 5", but
+> Part V is taken (tz16, §11 above) — this part continues the sequence as
+> **Part VI (§12)**. The **round naming stays `tz17-*`** as ordered; all
+> other headings follow the orderer's text verbatim.
+
+**Charter:** Concept **§56** (owner batch: navigation reshuffle + summary
+sheet cleanup + contact-bubble polish; six owner change requests, 2026-11-26)
+→ `docs/ARCHITECTURE.md` (standing) → `docs/DESIGN.md` **§4.41** (owner-
+approved **as-is** per Concept §56.7) → **Part VI**. Format follows Part IV:
+each task = **one worker instance = one branch `feat/<hash>-<slug>` = one
+task card** (`open-feature.sh <slug>`, `tz-section` = the `tz17-NN` reference
+below); acceptance criteria are listed **verbatim** from DESIGN §4.41.H —
+the coverage map stays 1:1 with §4.41.H's numbering.
+
+**Owner rulings encoded here (Concept §56.7, 2026-11-26 — binding):** DESIGN
+§4.41 is approved as-is and **all four §4.41.I defaults STAND** — (1) the
+`/room` header bell is **REMOVED** (`notif.open` goes inert, kept unused);
+(2) the `/notifications` back control is **REMOVED** (return path = the
+footer Notifications tab); (3) the underline-ink + icon-side polish applies
+**TRANSCRIPT-WIDE** (the shared §4.39.F path — contact bubbles AND ordinary
+agent messages); (4) the `/notifications` header dot-health binds to the
+page's error-state derivation (sharpened below into a store derived — TZ17-01
+owns it). **STANDING AUTONOMOUS MODE:** no owner gates on DESIGN or TZ from
+now on; the process runs DESIGN pass → TZ pass → build loop → landings
+end-to-end and merges per the standing §55.9 directive.
+
+**Merge mode: AUTONOMOUS** (standing §55.9 + §56.7): the process merges each
+feature immediately on `ready-for-merge` once the single pre-merge CI round
+is green — `make lint && make test && make build` on the `feat/<hash>-<slug>`
+branch, at the last moment before landing into `dev`.
+
+**Hard worker rules (binding, all three tasks):** **NO message composer
+anywhere** — parsing/links add no input affordance (Concept §1c ruling 4,
+re-checked per task and in the DoD grep); **never touch `/mount/bleak-node`**
+(read-only); **no new dependencies**; **no new endpoints** — this round is
+**frontend-only** (§56.6): the entire API surface is the existing reads
+(`getRoom`, `listChatsOfUser`, `listRoomUsers`, the TZ16-03 notifications
+feed reads, `GET /api/contact/{address}` = `listContactsSharedWith`), all
+unchanged; **no new PixelIcon registry entries expected** — `bell`,
+`contact-card`, `radar-dot` and `share` are reused/stay (append-only
+discipline; a worker finding a genuinely needed new glyph flags it, never
+invents one silently).
+
+**i18n rule:** RU primary / EN second — the §4.41.G ledger is **binding**:
+**7 dead keys** (`nav.contacts`, `nav.contacts.dot_aria`, `contacts.title`,
+`contacts.subtitle`, `contacts.empty`, `chat.summary.share.aria`,
+`chat.summary.share.copied`) are removed from **BOTH** `ru.ts` and `en.ts`
+**in the same commit that removes their last consumer** (each task deletes
+ONLY its own ledger-assigned keys — see §12.4.1); **1 new key**
+(`nav.notifications` — RU «Уведомления» / EN "Notifications") ships in both
+dictionaries; the re-pointed keys (`chat.summary.share.error` → the Import
+path, `nav.room` → the Around button, `notif.dot_aria` → the footer
+Notifications tab, `notif.title` → the title-row h1) keep their values; the
+inert keys (`notif.open`, `nav.people`) are kept, unused. The parity suite
+(`i18n.test.ts`) stays green and is extended per §4.41.G.
+
+**Standing invariants (all tasks):** the transcript page's scoped
+tab-bar-hide (`<svelte:head><style> nav.tabbar { display: none !important; }
+</style>`) keeps working unchanged — the reshuffle touches only the tabs
+array + icon map, never the bar's `nav.tabbar` identity (§4.41.B-5); the
+§4.39.G chat-list 4-state icons and §4.39.E contact messages keep working
+after `/contacts` dies — the contacts DATA sources are NOT removed
+(`listContactsSharedWith`, `contactPairMarks`, `contactCard` all stay,
+§4.41.A-3).
+
+## 12. Navigation reshuffle + sheet cleanup + bubble polish work breakdown (build order)
+
+### 12.1 Task table
+
+| # | Task (`tz-section`) | Slug (branch suffix) | Size | Depends on | DESIGN § | Inherited ACs |
+| --- | --- | --- | --- | --- | --- | --- |
+| TZ17-01 | `/contacts` removed + footer Notifications·Chats·Profile + header Around button + shared `RoomHeaderBar` | `tz17-nav-reshuffle` | L | — | 4.41.A + 4.41.B + 4.41.C (+4.41.G keys) | §4.41.H A1–A5 + B1–B5 + C1–C5 (15) |
+| TZ17-02 | sheet top bar Import+Close only + scrim-close + `arcade-drop` exit | `tz17-sheet-cleanup` | M | — | 4.41.D + 4.41.E (+4.41.G keys) | §4.41.H D1–D3 + E1–E3 (6) |
+| TZ17-03 | contact-bubble polish: stripe removed, `currentColor` underlines, icon sides swapped, 15px | `tz17-bubble-polish` | S | — | 4.41.F | §4.41.H F1–F5 (5) |
+
+**Coverage:** all 26 DESIGN §4.41.H criteria map to exactly one
+implementation task (§12.3); the §4.41.G copy ledger is jointly owned — each
+task ships/deletes only its own keys, the parity suite enumerates the whole
+§4.41 delta. Split = the process's suggested three tasks, adopted verbatim.
+
+**Token-budget note (per §8.8):** worker sessions are lean — spawn prompts
+reference §4.41 subsections by number instead of restating them; test growth
+is `it.each`-parametrized (§8.8 rule 6); targeted runs during development,
+full `make test` → lint → build at handover; the process runs the single
+pre-merge CI round per feature (AUTONOMOUS, §55.9/§56.7).
+
+### 12.2 Per-task TZ sections
+
+### TZ17-01 — nav reshuffle (`tz17-nav-reshuffle`)
+
+**Scope** (DESIGN §4.41.A + §4.41.B + §4.41.C):
+
+1. **`/contacts` removal (§4.41.A):** delete `src/routes/contacts/`
+   wholesale (§4.14.2 superseded) and delete `contacts-page.test.ts` with
+   it; remove every remaining link/pointer targeting `/contacts`. TabBar:
+   the `'/contacts'` tabs-array entry, the `'/contacts'` member of the
+   `TabRoute` type, and `TAB_ICONS['/contacts']` are REMOVED — the
+   **`contact-card` GLYPH entry STAYS** in the registry (append-only,
+   §4.40.E-1 precedent; consumed by the §4.40.G feed's contact items).
+   `contactsSeen`/`contactsUnseen` stragglers (comment/test references only)
+   cleaned in the same round — run the §4.41.A-2 grep-audit list verbatim.
+   **What STAYS:** `listContactsSharedWith` keeps feeding the §4.39.G
+   chat-list icons (states 3–4), §4.39.E incoming bubbles, §4.40.G contact
+   items and the layout mount read; `contactPairMarks` and `contactCard`
+   untouched — no consumer regresses.
+2. **Footer reshuffle (§4.41.B):** the Around tab leaves the bar
+   (`/room` route itself STAYS; `TAB_ICONS['/room']` map entry stays,
+   unused, append-only); the Contacts tab died with its route; a new
+   **Notifications** tab joins. **Final order: Notifications · Chats ·
+   Profile** — three tabs. Notifications tab anatomy exactly per §4.41.B-2:
+   icon-only 16px `bell` glyph (`TAB_ICONS['/notifications'] = 'bell'`, no
+   visible label); the 8px accent badge dot at `top: -2px; right: -6px`
+   rendered exactly while `$notificationsUnseen` (`lib/stores/
+   notifications.ts`, cleared on visiting `/notifications` — landed
+   §4.40.G-3 semantics, no change); inactive `--color-text-muted`, active
+   `--color-accent` with the 2px accent active-dot **under the icon** (the
+   dot's anchor moves from under-label to under-icon because no label
+   exists); accessible name `nav.notifications` + the visually-hidden
+   `notif.dot_aria` clause while the dot is up; `aria-current="page"` when
+   active; 48px+ target (`--touch-target`). Chats (icon + label +
+   `chatsSeen` dot + `nav.chats.dot_aria`) and Profile unchanged; bar chrome
+   unchanged (64px, `--color-surface`, `.pixel-corners`, `nav.aria`,
+   z-index 10). `/room` and `/notifications` render the bar with **no
+   active tab**; `/chats` activates Chats, `/profile` Profile.
+3. **Header Around button + shared header (§4.41.C):** new
+   **`lib/components/chats/RoomHeaderBar.svelte`** (this task owns it) —
+   props `roomName: string | null` (one `getRoom` per mount, page-supplied,
+   as landed) and `healthy: boolean` (the dot state); renders room name ·
+   QR icon-button · **Around icon-button** · blinking live-dot, left→right.
+   Around button: the existing **`radar-dot`** glyph (no new entry), 48×48
+   target, 16px glyph, bare ink style (no chip/shadow/border), press =
+   `scale(0.88)` over 90ms, `:focus-visible` accent ring, `aria-label`
+   `nav.room`, navigates to `/room`. `/chats`: the bell notifications
+   button is REMOVED (§4.40.F-1/F4 amended) — the page mounts
+   `RoomHeaderBar` passing its existing poller health (pulse ↔ solid muted
+   unchanged). `/notifications`: the landed back-control + h1 top bar
+   (§4.40.G) is REPLACED by the same `RoomHeaderBar`; the h1 `notif.title`
+   moves to an in-page **title row below the header**; the back control is
+   REMOVED (the footer Notifications tab is the return path). Dot health
+   for `/notifications` (the §4.41.I-4 sharpening — this task owns it):
+   expose a **`feedHealthy` derived** in `lib/stores/notifications.ts`
+   (no active error state in the feed/error derivation = healthy; no new
+   poller), consumed by the page and passed as `healthy`. `/room`: the
+   header **bell is REMOVED** (§4.41.C-5 — the footer tab renders on
+   `/room` with the same destination and the same unread dot); the header
+   returns to room name · scan button · live-dot · members count;
+   `notif.open` goes inert (key kept, unused). The `bell` glyph entry STAYS
+   in the registry (append-only; still consumed by the footer tab).
+4. **i18n (§4.41.G, this task's block):** DELETE from BOTH dictionaries in
+   the same commit that removes the last consumer: `nav.contacts`,
+   `nav.contacts.dot_aria`, `contacts.title`, `contacts.subtitle`,
+   `contacts.empty`; ADD `nav.notifications` (RU «Уведомления» / EN
+   "Notifications") in both; re-pointed `nav.room` / `notif.dot_aria` /
+   `notif.title` keep their values; `notif.open` + `nav.people` stay inert.
+   Extend `i18n.test.ts`'s §4.41 enumeration in the same commit.
+
+**Verbatim acceptance criteria** (DESIGN §4.41.H, groups A + B + C):
+
+1. `/contacts` renders nothing (404); `src/routes/contacts/` is deleted; no
+   rendered link, tab, guard or test reference targets `/contacts` (the
+   §4.41.A-2 grep audit is clean).
+2. The TabBar renders no Contacts tab; `TAB_ICONS['/contacts']` is gone from
+   the map while the `contact-card` glyph entry stays in the registry.
+3. `listContactsSharedWith` still polls and still feeds the §4.39.G
+   chat-list icons (states 3–4), the §4.39.E incoming bubbles and the
+   §4.40.G contact items — no endpoint removed, no consumer regressed.
+4. No `contactsSeen`/`contactsUnseen` code remains (comment-only references
+   updated).
+5. The five dead contacts keys are absent from BOTH dictionaries; the parity
+   suite stays green.
+6. The footer bar shows exactly three tabs in the order Notifications ·
+   Chats · Profile; the Around and Contacts tabs are gone.
+7. The Notifications tab is icon-only (16px `bell` glyph, no visible label)
+   with the accessible name «Уведомления»/"Notifications"
+   (`nav.notifications`), `aria-current="page"` when on `/notifications`,
+   and a 2px accent active-dot under the icon when active.
+8. The Notifications tab shows the 8px accent dot (top −2px / right −6px on
+   the icon) exactly while `notificationsUnseen` is true, and it clears
+   after visiting `/notifications`; while the dot is up the tab's accessible
+   name carries the visually-hidden «есть новые уведомления»/"new
+   notifications" clause.
+9. The Chats tab's `chatsSeen` dot and the Profile tab are unchanged; all
+   targets ≥48px; the bar chrome (64px height, surface, pixel-corners,
+   `nav.aria` label) is unchanged.
+10. `/room` and `/notifications` render the bar with no active tab; the
+    transcript page still hides the tab bar via its scoped
+    `nav.tabbar { display: none !important }` style and restores it on
+    unmount.
+11. The `/chats` header shows, left→right: room name, QR icon-button, Around
+    icon-button, blinking live-dot; no notifications bell button.
+12. The Around button navigates to `/room`, is a 48px target with the
+    `radar-dot` glyph and aria-label «Рядом»/"Around", and presses with the
+    90ms scale(0.88) state.
+13. The `/notifications` header shows the SAME structure (room name, QR,
+    Around, dot) rendered by the same shared component; the page keeps its
+    «Уведомления»/"Notifications" title row below the header and renders no
+    back control.
+14. The blinking dot pulses while the consuming page's health signal is
+    healthy and turns solid muted in error/backoff on both pages.
+15. The `/room` header shows no bell; its tools are scan + live-dot + members
+    count; notifications are reachable via the footer tab with the same
+    unread dot.
+
+**Endpoints/citations:** none new (frontend-only); §4.41.A/B/C, §4.41.G;
+§4.40.F-1/F4 + §4.40.G (amended), §4.39.G/H (data paths stay), §1.2
+(superseded four-tab table).
+
+**Implementation notes (files):** delete `src/routes/contacts/` +
+`tests/contacts-page.test.ts`; `lib/components/TabBar.svelte` (tabs array +
+`TabRoute` + `TAB_ICONS` + badge dot on the icon-only tab);
+`lib/components/chats/RoomHeaderBar.svelte` (NEW, this task owns it);
+`routes/chats/+page.svelte` (bell out, header out to RoomHeaderBar);
+`routes/notifications/+page.svelte` (header swap + title row + no back);
+`routes/room/+page.svelte` (bell out); `lib/stores/notifications.ts`
+(`feedHealthy` derived — additive, the unseen/seen logic untouched);
+`lib/components/icons/registry.ts` (NO new entries — verify only);
+`lib/i18n/ru.ts` + `en.ts` (this task's 5 deletions + 1 addition, one
+commit); `i18n.test.ts` (enumeration same commit).
+
+**Test guidance:** extend `tabbar.test.ts` — `it.each` over the three-tab
+order × {rendered, icon/label anatomy, active state} and a badge-dot matrix
+(`notificationsUnseen` true/false × {dot shown, aria clause, cleared on
+visit}); extend `chats-page.test.ts` — header anatomy `it.each` (room name /
+QR / Around / live-dot states / NO bell) via the shared component; extend
+`notifications-page.test.ts` — same shared header rendered, no back control,
+title row present, `feedHealthy` pulse/muted matrix; `room-page.test.ts`
+(update the `room-bell.test.ts` suite: bell removed → its bell cases die
+with the button, scan/dot/members cases stay green); `kit.test.ts` +
+`radar-placement.test.ts` keep green (`radar-dot` reuse, no registry
+change); keep green: `chats-view.test.ts`, `chats-seen.test.ts`,
+`contact-store.test.ts`, `chat-transcript.test.ts` (tab-bar-hide intact),
+`transcript-page.test.ts`, `storage-inventory.test.ts`, `i18n.test.ts`
+(parity: `nav.notifications` present in both, the five dead keys absent in
+both).
+
+**Dependencies:** none. **Out of scope:** the summary sheet (TZ17-02), the
+transcript bubbles/parsing (TZ17-03).
+
+---
+
+### TZ17-02 — summary sheet cleanup (`tz17-sheet-cleanup`)
+
+**Scope** (DESIGN §4.41.D + §4.41.E):
+
+1. **Top bar (§4.41.D):** keep the left MEETING SUMMARY pixel label; REMOVE
+   the Share button — the right cluster becomes **two bare icon buttons —
+   Import (Export), Close, in that order**; all §4.39.C-2 layout numbers
+   carried verbatim: 48×48 targets (`--touch-target`) with 16px glyphs, 8px
+   gap, right-aligned to the bar's content padding, vertically centered,
+   bare `--sheet-ink` glyphs (no chip/shadow/border), press = 90ms
+   `scale(0.88)`, `:focus-visible` ring in `--sheet-ink`, `aria-label` +
+   `title` per button. The `share` GLYPH registry entry STAYS (append-only,
+   unused after this round).
+2. **Share path dies (§4.41.D-3):** remove the `navigator.share` call, the
+   `navigator.clipboard.writeText` fallback and the copied-toast wiring —
+   **no summary-to-social sharing exists anywhere**. The
+   `chat.summary.share.error` toast STAYS: re-pointed to the **Import
+   path only** (the §4.39.D-6 export-failure toast, value unchanged). The
+   sheet's **drag-to-share-contact slide is UNCHANGED** (still shares the
+   contact card); Import behaves exactly as §4.39.D (the `.md` export,
+   loading-view inertness, the `(summary unavailable)` placeholder path);
+   Close closes as landed plus §4.41.E.
+3. **Scrim-close (§4.41.E-1):** tapping the scrim closes the sheet — the
+   same close path as the Close button; the scrim stays `aria-hidden` and
+   not focusable; the click target is the **backdrop element only**, so
+   presses/drag gestures on the sheet surface never close; the **keyboard
+   Escape path stays**; focus returns to the opener (the §4.39.B badge) at
+   close, as landed.
+4. **Exit animation (§4.41.E-2/3/4):** new keyframes **`arcade-drop`** — the
+   exact mirror of the landed `arcade-rise`: `0% translateY(0) → 18%
+   translateY(4px) → 38% translateY(-12px) → 100% translateY(100%)`, same
+   **460ms, same `cubic-bezier(0.22, 1, 0.36, 1)`**, plus **opacity 1 → 0**
+   over the same 460ms (slide-down/fade); transform/opacity only (§2.5/§4.6);
+   the sheet's inner sections do NOT re-cascade on exit — the root animates
+   as one. The scrim fades out with its landed **200ms fade** in parallel.
+   The sheet **unmounts when the exit completes** (`animationend` on the
+   sheet root, with a **500ms timeout fallback**); the OPEN path is
+   untouched (`arcade-rise` + cascade as landed).
+5. **Reduced motion (§4.41.E-5):** the base.css `prefers-reduced-motion`
+   catch-all (§2.5) collapses `arcade-drop` and the scrim fade to instant —
+   the sheet disappears immediately on close; **CSS-only exit, no explicit
+   JS guard** (the §4.15.C-6a rationale carries).
+6. **i18n (§4.41.G, this task's block):** DELETE from BOTH dictionaries in
+   the same commit that removes the last consumer: `chat.summary.share.aria`
+   and `chat.summary.share.copied`; `chat.summary.share.error` STAYS
+   (re-pointed, value unchanged — do not delete); the
+   `chat.summary.import.*` keys stay. Extend `i18n.test.ts`'s §4.41
+   enumeration in the same commit.
+
+**Verbatim acceptance criteria** (DESIGN §4.41.H, groups D + E):
+
+1. The top bar shows MEETING SUMMARY left and exactly two bare icon buttons
+   — Import, Close — right (48px targets, 8px gap, `--sheet-ink`, no
+   chip/shadow/border); no Share button remains and no
+   `navigator.share`/clipboard summary path remains in the sheet.
+2. Import still downloads the §4.39.D `.md` file; export failure still shows
+   the (kept) error toast; the drag-to-share-contact slide is unchanged.
+3. Close and Escape close the sheet; focus returns to the opener.
+4. Tapping the scrim closes the sheet; tapping the sheet surface does not;
+   Escape still closes.
+5. Closing plays `arcade-drop` — the slide to translateY(100%) with the
+   18%/38% spring mirror, 460ms `cubic-bezier(0.22, 1, 0.36, 1)`, opacity
+   1→0 — then unmounts; the scrim fades out over 200ms.
+6. Under reduced motion the sheet and scrim disappear instantly on close;
+   the entrance (`arcade-rise` + cascade) is unchanged.
+
+**Endpoints/citations:** none new (pure frontend); §4.41.D/E, §4.41.G;
+§4.39.C-2/C-3/D-6 (carried numbers + re-pointed toast), §4.15.C-2
+(dialog discipline), §2.5 (reduced motion).
+
+**Implementation notes (files):** `lib/components/SummarySheet.svelte` (top
+bar trim + scrim-close handler on the backdrop element only + exit state
+machine: closing flag → `arcade-drop` class → `animationend`/500ms fallback
+→ unmount event); the `arcade-drop` keyframes live next to `arcade-rise`
+(the sheet's stylesheet block or base.css — same file as the entrance, with
+a `§4.41.E` comment); `lib/components/icons/registry.ts` (NO change —
+`share` stays unused); `lib/i18n/ru.ts` + `en.ts` (this task's 2 deletions,
+one commit); `i18n.test.ts` (enumeration same commit).
+
+**Test guidance:** extend `summary-sheet.test.ts` — `it.each` over
+{Import, Close} × {press state, aria, action}; scrim-tap closes vs
+sheet-surface tap does not vs Escape closes; exit matrix (`animationend`
+unmount / 500ms fallback / reduced-motion instant / open path unchanged);
+a share-absence case (no `navigator.share`/clipboard calls on any sheet
+interaction); keep green: `dialog-export.test.ts` (Import unchanged incl.
+the error toast re-point), `contact-slide-footer.test.ts` (the sheet slide
+untouched), `summary-cache.test.ts`, `chat-transcript.test.ts`,
+`transcript-page.test.ts` (badge opener → focus return), `kit.test.ts`
+(`share` glyph still registered), `i18n.test.ts` (parity: the two dead keys
+absent in both, `chat.summary.share.error` still present in both).
+
+**Dependencies:** none. **Out of scope:** nav/footer/header (TZ17-01), the
+transcript bubbles (TZ17-03).
+
+---
+
+### TZ17-03 — contact-bubble polish (`tz17-bubble-polish`)
+
+**Scope** (DESIGN §4.41.F):
+
+1. **Candy-stripe removed (§4.41.F-1):** delete the §4.39.E-2 3px
+   `repeating-linear-gradient(45deg, …)` top strip from the contact bubble
+   motif. The bubble keeps its header row (the 16px kind glyph + the muted
+   `chat.contact.bubble.label` chip) and the content text; the accent glyph
+   + chip remain the shared-state motif (accent use stays §2.4-disciplined).
+2. **Underline ink = font ink (§4.41.F-2):** every §4.39.F parsed match
+   (phone / email / @nick) renders `text-decoration-color: currentColor` —
+   inheriting the bubble text ink (`--color-text` in both directions) —
+   replacing the landed `var(--color-accent)`; `text-decoration-thickness:
+   2px` and `text-underline-offset: 3px` are unchanged. **Scope: the SHARED
+   §4.39.F mechanism** — contact bubbles AND ordinary agent messages (one
+   code path renders both; §4.41.I-3 resolved, transcript-wide).
+3. **Icon sides swapped (§4.41.F-3):** the §4.39.F-3 side action icon flips:
+   **mine (right-aligned) → icon on the LEFT of the bubble; theirs
+   (left-aligned) → icon on the RIGHT** — the exact opposite of the landed
+   placement. Everything else unchanged: 48px hit target, 16px glyph,
+   `--color-accent` glyph color, strongest-kind priority (phone > email >
+   prefixed nick > bare nick), the §4.39.F-4 action mapping. Same
+   shared-mechanism scope as item 2.
+4. **Font 15px (§4.41.F-4):** contact bubble content text = **15px** Inter
+   (`--font-body`), up from 14px — one step on the 14 → 15 → 16 ladder;
+   line-height and `white-space: pre-wrap` unchanged; applied to both
+   directions. **Regular agent bubbles stay 14px.**
+5. **Everything else stands (§4.41.F-5):** §4.39.E alignment by direction,
+   `.pixel-corners`, max-width 80%, `<li>` anatomy, speaker/time captions,
+   accessible name, outgoing/incoming sourcing; §4.39.F detection, actions
+   and glyphs — all unchanged. **`contactParse.ts` is a read-only
+   consumer here: NO parse API change** (§12.4.3).
+
+**Verbatim acceptance criteria** (DESIGN §4.41.H, group F):
+
+1. Contact bubbles render no candy-stripe top strip; the kind glyph +
+   «Контакт»/"Contact" chip header row remains.
+2. Parsed phone/email/@nick underlines render in the bubble text ink
+   (`currentColor`), 2px thickness / 3px offset unchanged, in contact
+   bubbles and ordinary messages alike; no accent underline remains.
+3. The side action icon sits LEFT of mine and RIGHT of theirs bubbles (48px
+   target, accent glyph, strongest-kind semantics and actions unchanged).
+4. Contact bubble text renders at 15px; regular agent bubbles stay 14px.
+5. No §4.39.E/F data path changed: same endpoints, same outgoing/incoming
+   sourcing, same accessible-name pattern.
+
+**Endpoints/citations:** none new; §4.41.F; §4.39.E-1/E-2, §4.39.F-2/F-3/F-4
+(superseded clauses), §4.39.J parsing/bubble criteria (as amended).
+
+**Implementation notes (files):** `lib/components/chats/ContactBubble.svelte`
+(stripe deletion + 15px text, both directions);
+`lib/components/chats/MessageBubble.svelte` + the shared §4.39.F
+parse-render markup (underline `currentColor`, icon-side swap — the flex
+row order flips per direction); `lib/utils/contactParse.ts` (READ-ONLY —
+detector, priority and action mapping untouched); `lib/components/chats/
+ChatTranscript.svelte` (no structural change expected — verify the shared
+path renders both bubble kinds); `lib/i18n/*` (NO key changes expected —
+§4.41.F adds none).
+
+**Test guidance:** extend `contact-bubble.test.ts` — `it.each` over
+{mine, theirs} × {no stripe, header row intact, 15px text}; extend
+`chat-transcript.test.ts` / the message-bubble-related suites — `it.each`
+over the parsed kinds {phone, email, @nick} × {mine, theirs} × {underline
+= currentColor (no accent computed style), thickness 2px, offset 3px, icon
+side left/right}; keep green: `contact-parse.test.ts` (the detector API is
+untouched — its whole suite must pass unchanged), `bubble-contrast.test.ts`,
+`contact-store.test.ts`, `transcript-page.test.ts`, `i18n.test.ts` (no §4.41.F
+deltas expected — suite stays green as-is).
+
+**Dependencies:** none hard (wave 2 per §12.5 — it touches the shared
+transcript render path TZ17-02 leaves alone). **Out of scope:** nav/footer/
+header (TZ17-01), the summary sheet (TZ17-02).
+
+---
+
+### 12.3 Criteria-coverage map (summary)
+
+| §4.41.H criterion group | Criteria (§4.41.H numbering) | Task | Count |
+| --- | --- | --- | --- |
+| A — /contacts removal | A1–A5 | TZ17-01 | 5 |
+| B — footer reshuffle | B1–B5 | TZ17-01 | 5 |
+| C — header Around + shared header | C1–C5 | TZ17-01 | 5 |
+| D — sheet top bar | D1–D3 | TZ17-02 | 3 |
+| E — scrim-close + exit animation | E1–E3 | TZ17-02 | 3 |
+| F — contact bubble polish | F1–F5 | TZ17-03 | 5 |
+| §4.41.G copy ledger | (joint) | TZ17-01 (5 dead + `nav.notifications` + re-points) · TZ17-02 (2 dead + `share.error` re-point) · TZ17-03 (none) — parity suite enumerates the whole §4.41 delta | — |
+
+**Coverage: 26/26 DESIGN §4.41.H criteria mapped to exactly one
+implementation task** (5+5+5+3+3+5), same numbering as §4.41.H — the map is
+1:1.
+
+### 12.4 Contract caveats & cross-task rules for workers
+
+1. **Shared-file ownership — TabBar + i18n dictionaries (the one real
+   collision risk):** `TabBar.svelte` and `ru.ts`/`en.ts` are touched by
+   more than one task's *neighborhood*, so ownership is pinned: **TZ17-01
+   owns `TabBar.svelte` and ALL nav/contacts dictionary edits**; **TZ17-02
+   owns `SummarySheet.svelte` and its `chat.summary.share.*` dictionary
+   edits**. Append-vs-delete discipline: each task **deletes ONLY its own
+   §4.41.G-assigned dead keys, in ONE commit, with the `i18n.test.ts`
+   enumeration updated in the SAME commit** — TZ17-01 deletes
+   `nav.contacts`, `nav.contacts.dot_aria`, `contacts.title`,
+   `contacts.subtitle`, `contacts.empty`; TZ17-02 deletes
+   `chat.summary.share.aria`, `chat.summary.share.copied`. No task edits
+   another task's dictionary blocks or the other's keys; a textual merge
+   conflict in the dictionaries is resolved by the §11.4.6 rule (latest-dev
+   base, later landing wins; a semantic conflict → bug branch).
+2. **`chat.summary.share.error` is TZ17-02's key alone:** it STAYS
+   (re-pointed to the Import/export-failure path, value unchanged) — TZ17-01
+   must not delete or edit it; `notif.open` and `nav.people` stay INERT
+   (kept, unused — never deleted this round); `notif.dot_aria`,
+   `notif.title`, `nav.room` are re-pointed by TZ17-01 only (values
+   unchanged).
+3. **`contactParse.ts` consumers:** TZ17-03 reads the parse module and its
+   API — it must NOT change the detection/priority/action API (only the
+   render/CSS consumers change); TZ17-01 and TZ17-02 never touch it. If any
+   task believes a parse change is needed, that is a flag, not an edit.
+4. **`RoomHeaderBar.svelte` is TZ17-01's component:** TZ17-02/TZ17-03 never
+   touch it; TZ17-01 guarantees the byte-identical anatomy on `/chats` and
+   `/notifications` (one component, one a11y surface, one parity/test
+   target — the lean ruling §4.41.C-4).
+5. **Transcript tab-bar-hide invariant:** no task may change the bar's
+   `nav.tabbar` identity or the transcript page's scoped-hide pattern — the
+   §4.41.B-5 reconciliation is verified per task (the transcript stays
+   tab-bar-less).
+6. **No-composer re-check:** every task runs the §1c-4 check on its own
+   surface at handover (grep `composer|textarea|<input` on the touched
+   components); no input affordance anywhere.
+7. **Regression guard:** every task runs the full existing suite; the
+   §4.39.G chat-list 4-state icons and §4.39.E contact messages must keep
+   working after `/contacts` dies (the data sources are NOT removed,
+   §4.41.A-3) — a red unrelated test anywhere is a bug, not a license to
+   change behavior. QA = CI per §8.8 (targeted runs during development;
+   full test → lint → build at handover; the process runs the single
+   pre-merge CI round per feature — **merge mode AUTONOMOUS**, §55.9/§56.7).
+8. **Registry discipline:** no new PixelIcon entries this round; `bell`,
+   `contact-card`, `radar-dot`, `share` stay (append-only; `share` and —
+   after TZ17-01 — `TAB_ICONS['/room']` are unused-but-kept). A worker
+   needing a genuinely new glyph flags it in the handover; never invents
+   one silently.
+
+### 12.5 Sequencing & parallelism plan
+
+| Wave | Tasks running in parallel | Gate to enter |
+| --- | --- | --- |
+| 1 | TZ17-01, TZ17-02 | — (both depend only on the delivered post-tz16 plumbing) |
+| 2 | TZ17-03 | TZ17-02 landed (wave-2 rationale: TZ17-03 touches the shared transcript render path TZ17-02's sheet work sits above) |
+
+**Why this is safe in parallel:**
+- Wave-1 surfaces are disjoint: TZ17-01 = TabBar + `/contacts` deletion +
+  three page headers + the notifications store derived; TZ17-02 = the sheet
+  component + its two dictionary deletions. The one coupling (the i18n
+  dictionaries) is resolved by the §12.4.1 delete-only-your-own-keys rule.
+- TZ17-03 is deliberately alone in wave 2: it edits the shared §4.39.F/E
+  transcript render path that wave-1 tasks read but do not restyle; landing
+  it last keeps every rebase trivial.
+- **The wave plan is a dependency statement, not a parallelism
+  requirement** — the process runs tasks sequentially in the shared working
+  tree anyway. Merge order: TZ17-01 and TZ17-02 in either order, then
+  TZ17-03 last. AUTONOMOUS merge mode (§55.9/§56.7): the process merges each
+  feature immediately on green CI, in that order.
+
+### 12.6 Definition of Done — tz17
+
+1. **All three tasks merged into `dev`** (squash-only landings, feat-branch
+   hierarchy deleted after landing); the single pre-merge CI round
+   (`make lint && make test && make build`) green on each `feat/<hash>-*`
+   branch before its landing; any red CI → bug branch per AGENTS.md.
+2. **All 26 DESIGN §4.41.H acceptance criteria pass**, recorded with
+   evidence in the workers'/process's handover records.
+3. **Grep-audits clean:**
+   - no `/contacts` residue (routes, links, guards, tests; `contacts-page`
+     gone; §4.41.A-2 list verbatim);
+   - no `chat.summary.share` consumers left except the re-pointed
+     `share.error` (Import path only); no `navigator.share`/clipboard
+     summary path in the sheet;
+   - no `notif.open` consumer re-added (inert, kept unused);
+   - the transcript tab-bar-hide intact (`nav.tabbar` scoped style +
+     restore on unmount verified by test);
+   - no-composer grep clean on all touched components.
+4. **i18n complete:** the 7 dead keys absent from BOTH dictionaries, in the
+   same commits as their last consumers; `nav.notifications` present in
+   both; RU/EN parity suite extended and green; locale switch works
+   mid-flow.
+5. **API surface unchanged:** no new endpoints, no new pollers (`feedHealthy`
+   is a derived, not a poll), no new runtime dependencies; the frontend-only
+   rule holds (§56.6).
+6. **Ownership trail complete:** every task closed via the task DB with
+   criteria/test-cases/constraints; bug branches attributable to the feature
+   worker's hash; session records and logs per AGENTS.md.
+
+### 12.7 Flags for the concept agent (unbuildable/ambiguous — flagged, not resolved)
+
+1. **None blocking.** All four §4.41.I items are resolved by the §56.7
+   owner rulings (encoded in the preamble as binding) and need no owner
+   input.
+2. **For the record — one sharpening within TZ authority (§4.41.I-4):** the
+   `/notifications` dot-health binding is pinned as a **`feedHealthy`
+   derived in `lib/stores/notifications.ts`** (no active error state =
+   healthy; no new poller), owned by TZ17-01 (§12.2, TZ17-01 item 3). This
+   is the sanctioned §4.41.I-4 sharpening — additive, no visual-contract
+   change (pulse ↔ solid muted as designed).
+3. **For the record — numbering deviation:** the orderer's heading named
+   this part "Part V / TZ pass 5"; Part V already exists (tz16, §11), so
+   this part is **Part VI / TZ pass 6** (§12) — round naming stays `tz17-*`
+   as ordered. Purely editorial; no owner decision needed.
+4. **For the record — residue after this round (deliberate):** the `share`
+   glyph, `TAB_ICONS['/room']`, `notif.open` and `nav.people` remain as
+   unused entries (append-only discipline, §4.40.E-1 precedent) — a
+   cosmetic cleanup candidate for a future owner-directed pass, not a bug.
+
+---
+
+*End of Part VI — TZ pass 6, architect `d9569dd5`, 2026-11-26. The process
+agent owns the `tz17` build loop (merge mode AUTONOMOUS per the standing
+§55.9 directive + §56.7); per-task sessions get their own hashes via
+`open-feature.sh` with `tz-section` pointing at the `tz17-NN` references
+above. Amends the §1.1/§1.2/§3.4 tab-bar and header surfaces, the §4.39.C/E/F
+sheet-and-bubble surfaces and §4.40.F/G per DESIGN §4.41's supersession
+ledger; no git operations were performed by this pass — the process lands
+this text with the round's first squash-landing.*
