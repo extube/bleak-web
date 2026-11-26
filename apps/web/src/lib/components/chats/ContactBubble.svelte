@@ -1,17 +1,17 @@
 <script lang="ts">
   /**
-   * ContactBubble (DESIGN §4.39.E, TZ15-03 / Concept §55.5): the
-   * contact-as-message SPECIAL bubble — distinct from agent dialog
-   * bubbles, visually tied to the contact-share motif, aligned by
-   * direction exactly like regular messages (mine right on
-   * --color-surface-elevated, theirs left on --color-surface;
-   * .pixel-corners; max-width 80%; 14px Inter, pre-wrap).
+   * ContactBubble (DESIGN §4.39.E, TZ15-03 / Concept §55.5; amended
+   * §4.41.F / Concept §56, TZ17-03): the contact-as-message SPECIAL
+   * bubble — distinct from agent dialog bubbles, visually tied to the
+   * contact-share motif, aligned by direction exactly like regular
+   * messages (mine right on --color-surface-elevated, theirs left on
+   * --color-surface; .pixel-corners; max-width 80%; 15px Inter,
+   * pre-wrap — one step up from the regular 14px, §4.41.F-4).
    *
-   * Motif: a 3px candy-stripe strip along the top edge (the repeating
-   * 45° accent gradient, clipped to the bubble shape by the shared
-   * .pixel-corners clip-path) + a header row (16px strongest-kind glyph
-   * in --color-accent + the muted 11px chip label
-   * `chat.contact.bubble.label`) then the content text; no border. NO
+   * Motif (§4.41.F-1): the candy-stripe top strip is REMOVED — the
+   * header row stays: a 16px strongest-kind glyph in --color-accent +
+   * the muted 11px chip label
+   * `chat.contact.bubble.label`, then the content text; no border. NO
    * hover/press state on the bubble itself — the parsed matches inside
    * it (§4.39.F, the shared contactParse.ts detectors) are the
    * interactive parts, plus the outer-side action icon.
@@ -73,13 +73,14 @@
 <li class="row" class:mine aria-label={label}>
   <div class="body">
     {#snippet actionLink(icon: ContactMatch)}
-      <!-- §4.39.F-3: the side action icon — one per bubble, vertically
-           centered, OUTER side (mine → right, theirs → left), a 48px
-           target with the 16px accent glyph of the strongest kind;
-           tapping acts on that strongest match. The accessible name is
-           the verbatim match text (data, not a UI string — §4.39.K-4).
-           The href is an external action (tel:/mailto:/https), never a
-           SvelteKit route — exempted from the resolve rule. -->
+      <!-- §4.39.F-3 as amended §4.41.F-3: the side action icon — one per
+           bubble, vertically centered, INNER-opposite side (mine → LEFT
+           of the bubble, theirs → RIGHT), a 48px target with the 16px
+           accent glyph of the strongest kind; tapping acts on that
+           strongest match. The accessible name is the verbatim match
+           text (data, not a UI string — §4.39.K-4). The href is an
+           external action (tel:/mailto:/https), never a SvelteKit
+           route — exempted from the resolve rule. -->
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
       <a class="action" href={icon.href}
         target={icon.external ? '_blank' : undefined}
@@ -89,7 +90,7 @@
         <PixelIcon name={kindGlyph(icon.kind)} size={16} />
       </a>
     {/snippet}
-    {#if !mine && parsed.icon}
+    {#if mine && parsed.icon}
       {@render actionLink(parsed.icon)}
     {/if}
     <div class="bubble contact pixel-corners" class:mine class:theirs={!mine}>
@@ -115,7 +116,7 @@
         {/each}
       </p>
     </div>
-    {#if mine && parsed.icon}
+    {#if !mine && parsed.icon}
       {@render actionLink(parsed.icon)}
     {/if}
   </div>
@@ -141,8 +142,9 @@
     align-self: flex-start;
     align-items: flex-start;
   }
-  /* The body row: bubble + the outer-side action icon, vertically
-   * centered to the bubble (§4.39.F-3). */
+  /* The body row: the side action icon + bubble, vertically centered
+   * to the bubble (§4.39.F-3 as amended §4.41.F-3: mine → icon LEFT,
+   * theirs → icon RIGHT). */
   .body {
     display: flex;
     align-items: center;
@@ -164,22 +166,9 @@
   .bubble.contact.theirs {
     background: var(--color-surface);
   }
-  /* §4.39.E-2 motif (exact): the 3px candy-stripe strip along the top
-   * edge — the repeating 45° accent gradient, clipped to the bubble's
-   * shape (the .pixel-corners clip-path clips descendants too). */
-  .bubble.contact::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
-    background: repeating-linear-gradient(
-      45deg,
-      var(--color-accent) 0 8px,
-      transparent 8px 16px
-    );
-  }
+  /* §4.41.F-1: the §4.39.E-2 3px candy-stripe top strip is REMOVED —
+   * the accent glyph + chip header row below remains the shared-state
+   * motif (accent use stays §2.4-disciplined). */
   /* The header row: 16px tall, the strongest-kind glyph in the accent +
    * the muted chip label; a 6px gap to the content below. */
   .header {
@@ -201,21 +190,24 @@
   .content {
     margin: 0;
     font-family: var(--font-body);
-    font-size: 14px;
+    /* §4.41.F-4: contact bubble text = 15px — one step up from the
+     * regular 14px agent bubble (the 14 → 15 → 16 ladder). */
+    font-size: 15px;
     line-height: 1.45;
     letter-spacing: 0.02em;
     color: var(--color-text);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  /* §4.39.F-2 (exact): the underlined match — 2px thickness, 3px offset,
-   * accent color; the surrounding text keeps its token ink. */
+  /* §4.39.F-2 as amended §4.41.F-2: the underlined match — 2px
+   * thickness, 3px offset, the underline ink = the bubble text ink
+   * (currentColor; no accent underline remains). */
   .match {
     color: inherit;
     text-decoration: underline;
     text-decoration-thickness: 2px;
     text-underline-offset: 3px;
-    text-decoration-color: var(--color-accent);
+    text-decoration-color: currentColor;
   }
   /* §4.39.F-3: the side action icon — a 48px hit target with a 16px
    * accent glyph (an interactive control, §2.4). */

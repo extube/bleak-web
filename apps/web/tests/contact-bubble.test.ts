@@ -1,13 +1,14 @@
-/** ContactBubble tests (DESIGN §4.39.E/F, TZ15-03): the contact-as-message
- * special bubble + the shared transcript merge. Parametrized `it.each`
- * per TZ §8.8 rule 6:
- * - direction alignment × the outer-side action icon (mine → right of the
- *   bubble, theirs → left), the 48px target, the strongest-kind glyph;
- * - the candy-stripe motif + the «Контакт»/"Contact" chip label (the
- *   source-level CSS contract);
+/** ContactBubble tests (DESIGN §4.39.E/F as amended §4.41.F, TZ15-03 /
+ * TZ17-03): the contact-as-message special bubble + the shared transcript
+ * merge. Parametrized `it.each` per TZ §8.8 rule 6:
+ * - direction alignment × the side action icon (§4.41.F-3: mine → LEFT of
+ *   the bubble, theirs → RIGHT), the 48px target, the strongest-kind
+ *   glyph;
+ * - the §4.41.F-1 no-stripe + intact header row + §4.41.F-4 15px text
+ *   ({mine, theirs} × {no stripe, header row intact, 15px});
  * - the accessible name truncation (first 60 chars);
  * - parsed matches inside the bubble (underline anchors, verbatim text,
- *   the new-context web links);
+ *   the new-context web links; §4.41.F-2 currentColor underline);
  * - the §4.39.E-5 timestamp merge (messages + contact records, ties
  *   keep messages first) incl. the persisted outgoing + incoming shapes;
  * - the no-composer grep (Concept §1c ruling 4) over the touched chat
@@ -63,10 +64,10 @@ afterEach(() => {
   cleanup();
 });
 
-describe('ContactBubble — direction alignment + the outer-side action icon (§4.39.E-1/§4.39.F-3)', () => {
+describe('ContactBubble — direction alignment + the side action icon (§4.39.E-1/§4.39.F-3 as amended §4.41.F-3)', () => {
   it.each([
-    { mine: true, description: 'mine → right-aligned, the icon AFTER the bubble' },
-    { mine: false, description: 'theirs → left-aligned, the icon BEFORE the bubble' }
+    { mine: true, description: 'mine → right-aligned, the icon LEFT of the bubble (before it)' },
+    { mine: false, description: 'theirs → left-aligned, the icon RIGHT of the bubble (after it)' }
   ])('$description', ({ mine }) => {
     const container = renderBubble('me@example.com', mine);
     const row = container.querySelector('li') as HTMLElement;
@@ -75,12 +76,13 @@ describe('ContactBubble — direction alignment + the outer-side action icon (§
     expect(bubble).toBeTruthy();
     const icon = row.querySelector('a.action') as HTMLAnchorElement;
     expect(icon).toBeTruthy();
-    // outer side: mine → icon follows the bubble; theirs → icon precedes it
+    // §4.41.F-3: mine → the icon precedes the bubble (left);
+    // theirs → the icon follows the bubble (right)
     const position = icon.compareDocumentPosition(bubble);
     if (mine) {
-      expect(position & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
-    } else {
       expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    } else {
+      expect(position & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     }
     // the 48px hit target (--touch-target) with the strongest-kind glyph
     const css = source('src/lib/components/chats/ContactBubble.svelte');
@@ -120,7 +122,7 @@ describe('ContactBubble — direction alignment + the outer-side action icon (§
   });
 });
 
-describe('ContactBubble — the §4.39.E-2 motif', () => {
+describe('ContactBubble — the §4.41.F polish: no stripe, header intact, 15px (it.each: {mine, theirs} × {no stripe, header row, 15px})', () => {
   it.each([
     { content: '+7 (999) 123-45-67', header: 'phone' },
     { content: 'me@example.com', header: 'email' },
@@ -136,18 +138,46 @@ describe('ContactBubble — the §4.39.E-2 motif', () => {
     expect(css).toMatch(/\.header \.glyph\s*\{[\s\S]*?color:\s*var\(--color-accent\)/);
   });
 
-  it('the candy-stripe strip is the exact 3px repeating 45° accent gradient, clipped to the bubble shape (CSS source)', () => {
+  it.each([
+    { mine: true, check: 'no stripe', description: 'mine — no candy-stripe top strip (§4.41.F-1)' },
+    { mine: true, check: 'header row', description: 'mine — the kind glyph + Contact chip header row remains' },
+    { mine: true, check: '15px', description: 'mine — the content text renders at 15px (§4.41.F-4)' },
+    { mine: false, check: 'no stripe', description: 'theirs — no candy-stripe top strip (§4.41.F-1)' },
+    { mine: false, check: 'header row', description: 'theirs — the kind glyph + Contact chip header row remains' },
+    { mine: false, check: '15px', description: 'theirs — the content text renders at 15px (§4.41.F-4)' }
+  ])('$description', ({ mine, check }) => {
+    const container = renderBubble('me@example.com', mine);
+    const bubble = container.querySelector('.bubble.contact') as HTMLElement;
     const css = source('src/lib/components/chats/ContactBubble.svelte');
-    const stripe = css.match(/\.bubble\.contact::before\s*\{[\s\S]*?\}/)?.[0] ?? '';
-    expect(stripe).toContain('height: 3px');
-    expect(stripe.replace(/\s+/g, ' ')).toContain(
-      'repeating-linear-gradient( 45deg, var(--color-accent) 0 8px, transparent 8px 16px )'
-    );
-    // the motif sits inside the .pixel-corners bubble (clipped to its shape)
-    expect(css).toMatch(/\.bubble\.contact\s*\{[\s\S]*?position:\s*relative/);
+    if (check === 'no stripe') {
+      // §4.41.F-1: the ::before candy-stripe strip is GONE — no 3px
+      // repeating 45° accent gradient ships anywhere in the component
+      expect(css).not.toMatch(/\.bubble\.contact::before/);
+      expect(css).not.toContain('repeating-linear-gradient');
+      // no stripe pseudo-element renders into the bubble's content tree
+      expect(bubble.children).toHaveLength(2); // header + content only
+    } else if (check === 'header row') {
+      const headerRow = bubble.querySelector('.header') as HTMLElement;
+      expect(headerRow).toBeTruthy();
+      expect(headerRow.querySelector('.chip')?.textContent).toBe(
+        ru['chat.contact.bubble.label']
+      );
+      // the 16px header glyph in the accent (CSS source contract, unchanged)
+      expect(css).toMatch(/\.header \.glyph\s*\{[\s\S]*?color:\s*var\(--color-accent\)/);
+    } else {
+      const contentEl = bubble.querySelector('.content') as HTMLElement;
+      expect(contentEl).toBeTruthy();
+      // §4.41.F-4: 15px Inter, line-height + pre-wrap unchanged
+      expect(css).toMatch(/\.content\s*\{[\s\S]*?font-size:\s*15px/);
+      expect(css).toMatch(/\.content\s*\{[\s\S]*?font-family:\s*var\(--font-body\)/);
+      expect(css).toMatch(/\.content\s*\{[\s\S]*?line-height:\s*1\.45/);
+      expect(css).toMatch(/\.content\s*\{[\s\S]*?white-space:\s*pre-wrap/);
+      // the content renders the parsed anchor text at that size (sanity)
+      expect(contentEl.textContent).toBe('me@example.com');
+    }
   });
 
-  it('no border; mine on the elevated surface, theirs on the surface (CSS source)', () => {
+  it('no border; mine on the elevated surface, theirs on the surface (CSS source, unchanged)', () => {
     const css = source('src/lib/components/chats/ContactBubble.svelte');
     expect(css).not.toMatch(/\.bubble\.contact\s*\{[^}]*border:/);
     expect(css).toMatch(/\.bubble\.contact\.mine\s*\{[^}]*var\(--color-surface-elevated\)/);
@@ -184,13 +214,15 @@ describe('ContactBubble — accessible name + parsed content (§4.39.E-3/§4.39.
     expect(matches[0]?.getAttribute('target')).toBe('_blank');
     expect(matches[0]?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(matches[1]?.getAttribute('target')).toBeNull();
-    // the exact underline (CSS source contract, §4.39.F-2)
+    // the exact underline (CSS source contract, §4.39.F-2 as amended
+    // §4.41.F-2: the ink is the bubble text ink — currentColor)
     const css = source('src/lib/components/chats/ContactBubble.svelte');
     const underline = css.match(/\.match\s*\{[\s\S]*?\}/)?.[0] ?? '';
     expect(underline).toContain('text-decoration: underline');
     expect(underline).toContain('text-decoration-thickness: 2px');
     expect(underline).toContain('text-underline-offset: 3px');
-    expect(underline).toContain('text-decoration-color: var(--color-accent)');
+    expect(underline).toContain('text-decoration-color: currentColor');
+    expect(underline).not.toContain('--color-accent');
   });
 
   it('the caption carries the sharer + the time; the bubble itself is not interactive', () => {
@@ -263,24 +295,72 @@ describe('§4.39.E-5 mergeTranscript — messages + contact records ordered by c
   });
 });
 
-describe('MessageBubble — §4.39.F parsing on ordinary messages (transcript-wide)', () => {
-  it('a message with a phone renders the underlined match + the outer-side icon per direction', () => {
+describe('MessageBubble — §4.39.F parsing on ordinary messages (transcript-wide; §4.41.F-2/-3 amended)', () => {
+  it.each([
+    {
+      kind: 'phone',
+      text: 'звони +7 (999) 123-45-67',
+      href: 'tel:+79991234567',
+      glyph: 'phone',
+      matchText: '+7 (999) 123-45-67'
+    },
+    {
+      kind: 'email',
+      text: 'пиши me@example.com ок',
+      href: 'mailto:me@example.com',
+      glyph: 'email',
+      matchText: 'me@example.com'
+    },
+    {
+      kind: '@nick',
+      text: 'лови tg: @ivan',
+      href: 'https://t.me/ivan',
+      glyph: 'at',
+      matchText: 'tg: @ivan'
+    }
+  ])('kind $kind × direction: $mine — underlined match (currentColor, 2px/3px), verbatim text, side icon', ({ kind, text, href, glyph, matchText }) => {
     for (const mine of [false, true]) {
-      const { container } = render(MessageBubble, {
-        props: { text: 'звони +7 (999) 123-45-67', mine }
-      });
+      const { container } = render(MessageBubble, { props: { text, mine } });
       const row = container.querySelector('li') as HTMLElement;
+      expect(row.classList.contains('mine')).toBe(mine);
       const bubble = row.querySelector('.bubble') as HTMLElement;
       const icon = row.querySelector('a.action') as HTMLAnchorElement;
       expect(icon).toBeTruthy();
-      expect(icon.getAttribute('href')).toBe('tel:+79991234567');
-      expect(glyphName(icon.querySelector('svg'))).toBe('phone');
+      expect(icon.getAttribute('href')).toBe(href);
+      expect(glyphName(icon.querySelector('svg'))).toBe(glyph);
+      // §4.41.F-3: mine → the icon LEFT of the bubble (it precedes the
+      // bubble); theirs → the icon RIGHT (it follows the bubble)
+      const position = icon.compareDocumentPosition(bubble);
+      if (mine) {
+        expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      } else {
+        expect(position & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+      }
       // no text rewriting: the bubble text stays verbatim
-      expect(bubble.textContent).toBe('звони +7 (999) 123-45-67');
+      expect(bubble.textContent).toBe(text);
       const match = bubble.querySelector('a.match') as HTMLAnchorElement;
-      expect(match.getAttribute('href')).toBe('tel:+79991234567');
+      expect(match.textContent).toBe(matchText);
+      expect(match.getAttribute('href')).toBe(href);
+      // web matches open in a new context with rel="noopener noreferrer"
+      if (kind === '@nick') {
+        expect(match.getAttribute('target')).toBe('_blank');
+        expect(match.getAttribute('rel')).toBe('noopener noreferrer');
+      } else {
+        expect(match.getAttribute('target')).toBeNull();
+        expect(match.getAttribute('rel')).toBeNull();
+      }
       cleanup();
     }
+    // the shared §4.39.F-2 underline contract (§4.41.F-2: the ink is the
+    // bubble text ink — currentColor, no accent; 2px/3px unchanged)
+    const underline = source('src/lib/components/chats/MessageBubble.svelte').match(
+      /\.match\s*\{[\s\S]*?\}/
+    )?.[0] ?? '';
+    expect(underline).toContain('text-decoration: underline');
+    expect(underline).toContain('text-decoration-thickness: 2px');
+    expect(underline).toContain('text-underline-offset: 3px');
+    expect(underline).toContain('text-decoration-color: currentColor');
+    expect(underline).not.toContain('--color-accent');
   });
 
   it('a malformed candidate renders plain — no match anchors, no action icon', () => {
@@ -294,14 +374,20 @@ describe('MessageBubble — §4.39.F parsing on ordinary messages (transcript-wi
     expect(container.querySelectorAll('a')).toHaveLength(0);
   });
 
-  it('the underline + action CSS contract ships in the shared bubble (source)', () => {
+  it('the underline + action CSS contract ships in the shared bubble (source, §4.41.F-amended)', () => {
     const css = source('src/lib/components/chats/MessageBubble.svelte');
     const underline = css.match(/\.match\s*\{[\s\S]*?\}/)?.[0] ?? '';
     expect(underline).toContain('text-decoration: underline');
     expect(underline).toContain('text-decoration-thickness: 2px');
     expect(underline).toContain('text-underline-offset: 3px');
-    expect(underline).toContain('text-decoration-color: var(--color-accent)');
+    expect(underline).toContain('text-decoration-color: currentColor');
+    expect(underline).not.toContain('--color-accent');
     expect(css).toMatch(/\.action\s*\{[\s\S]*?width:\s*var\(--touch-target\)/);
+    expect(css).toMatch(/\.action\s*\{[\s\S]*?color:\s*var\(--color-accent\)/);
+    // regular agent bubbles stay 14px (§4.41.F-4: the 15px step is
+    // contact-bubble-only)
+    expect(css).toMatch(/\.content\s*\{[\s\S]*?font-size:\s*14px/);
+    expect(css).not.toMatch(/font-size:\s*15px/);
   });
 });
 

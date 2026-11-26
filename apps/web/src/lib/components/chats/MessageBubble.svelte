@@ -26,10 +26,12 @@
   import { codeHue } from '#lib/avatar/traits';
   import BleakMascot from '#lib/components/BleakMascot.svelte';
   import PixelIcon from '#lib/components/icons/PixelIcon.svelte';
-  // §4.39.F (TZ15-03): transcript-wide contact parsing — the ONE shared
-  // detector source (lib/transcript/contactParse.ts). Matches are wrapped
-  // (underlined 2px/3px accent), the original text nodes stay verbatim;
-  // the guarded parser renders malformed candidates plain.
+  // §4.39.F (TZ15-03; amended §4.41.F, TZ17-03): transcript-wide
+  // contact parsing — the ONE shared detector source
+  // (lib/transcript/contactParse.ts). Matches are wrapped (underlined
+  // 2px/3px in the bubble text ink — currentColor), the original text
+  // nodes stay verbatim; the guarded parser renders malformed
+  // candidates plain.
   import { kindGlyph, parseSegments, strongestMatch, type ContactMatch } from '#lib/transcript/contactParse';
 
   interface Props {
@@ -80,14 +82,14 @@
   {/if}
   <div class="body">
     {#snippet actionLink(icon: ContactMatch)}
-      <!-- §4.39.F-3: the side action icon — one per bubble with parsed
-           matches, vertically centered, OUTER side (mine → right,
-           theirs → left), a 48px target with the 16px accent glyph of
-           the strongest kind; tapping acts on that strongest match. The
-           accessible name is the verbatim match text (data, not a UI
-           string — §4.39.K-4). The href is an external action
-           (tel:/mailto:/https), never a SvelteKit route — exempted
-           from the resolve rule. -->
+      <!-- §4.39.F-3 as amended §4.41.F-3: the side action icon — one per
+           bubble with parsed matches, vertically centered (mine → LEFT
+           of the bubble, theirs → RIGHT), a 48px target with the 16px
+           accent glyph of the strongest kind; tapping acts on that
+           strongest match. The accessible name is the verbatim match
+           text (data, not a UI string — §4.39.K-4). The href is an
+           external action (tel:/mailto:/https), never a SvelteKit
+           route — exempted from the resolve rule. -->
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
       <a class="action" href={icon.href}
         target={icon.external ? '_blank' : undefined}
@@ -97,7 +99,7 @@
         <PixelIcon name={kindGlyph(icon.kind)} size={16} />
       </a>
     {/snippet}
-    {#if !mine && parsed.icon}
+    {#if mine && parsed.icon}
       {@render actionLink(parsed.icon)}
     {/if}
     <div class="bubble pixel-corners {hueClass}" class:mine class:theirs={!mine}>
@@ -119,7 +121,7 @@
         {/each}
       </p>
     </div>
-    {#if mine && parsed.icon}
+    {#if !mine && parsed.icon}
       {@render actionLink(parsed.icon)}
     {/if}
   </div>
@@ -152,8 +154,9 @@
   .avatar {
     margin-left: calc(var(--space-2) * -1);
   }
-  /* §4.39.F-3 (TZ15-03): the body row — bubble + the outer-side action
-   * icon, vertically centered to the bubble. */
+  /* §4.39.F-3 as amended §4.41.F-3 (TZ17-03): the body row — the side
+   * action icon + bubble, vertically centered to the bubble (mine →
+   * icon LEFT, theirs → icon RIGHT). */
   .body {
     display: flex;
     align-items: center;
@@ -207,14 +210,16 @@
     white-space: pre-wrap; /* plain text; a 255-symbol message never overflows (AC 10) */
     overflow-wrap: anywhere;
   }
-  /* §4.39.F-2 (TZ15-03, exact): the underlined match — 2px thickness,
-   * 3px offset, accent color; the surrounding text keeps its token ink. */
+  /* §4.39.F-2 as amended §4.41.F-2 (TZ17-03, exact): the underlined
+   * match — 2px thickness, 3px offset, the underline ink = the bubble
+   * text ink (currentColor; no accent underline remains, transcript
+   * wide per the §4.41.I-3 ruling). */
   .match {
     color: inherit;
     text-decoration: underline;
     text-decoration-thickness: 2px;
     text-underline-offset: 3px;
-    text-decoration-color: var(--color-accent);
+    text-decoration-color: currentColor;
   }
   /* §4.39.F-3: the side action icon — a 48px hit target with a 16px
    * accent glyph (an interactive control, §2.4). */

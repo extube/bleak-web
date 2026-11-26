@@ -29,12 +29,14 @@
     /** Keyed each identity (tx_id in the main room). */
     key?: string | number;
     /**
-     * §4.39.E (TZ15-03): a CONTACT-SHARE line — when set the row renders
-     * the special ContactBubble (candy-stripe motif + chip label +
-     * parsed content) instead of a MessageBubble; `who` keeps driving
-     * the direction alignment (mine right / theirs left). The caption
-     * carries the sharer's name + hh:mm time; the accessible name is
-     * built inside ContactBubble (`chat.contact.bubble.aria`).
+     * §4.39.E (TZ15-03; motif amended §4.41.F, TZ17-03): a
+     * CONTACT-SHARE line — when set the row renders the special
+     * ContactBubble (chip label header + parsed content; the
+     * candy-stripe strip removed) instead of a MessageBubble; `who`
+     * keeps driving the direction alignment (mine right / theirs
+     * left). The caption carries the sharer's name + hh:mm time; the
+     * accessible name is built inside ContactBubble
+     * (`chat.contact.bubble.aria`).
      */
     contact?: ContactBubbleLine;
   }

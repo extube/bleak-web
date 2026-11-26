@@ -1095,7 +1095,7 @@ describe('§4.39.E/F contact bubbles + contact parsing (TZ15-03, Concept §55.5/
     expect(mockedApi.shareContact).not.toHaveBeenCalled();
   });
 
-  it('§4.39.F: phones/emails/@nicks are underlined in ordinary messages with the side icon on the outer side (theirs left, mine right)', async () => {
+  it('§4.39.F as amended §4.41.F: phones/emails/@nicks are underlined in ordinary messages (currentColor ink) with the side icon swapped (mine LEFT, theirs RIGHT)', async () => {
     withMessages(
       message('tx1', '0xa', 'звони +7 (999) 123-45-67', 120),
       message('tx2', ME, 'лови tg: @ivan', 60)
@@ -1108,17 +1108,17 @@ describe('§4.39.E/F contact bubbles + contact parsing (TZ15-03, Concept §55.5/
     expect(theirsMatch.getAttribute('href')).toBe('tel:+79991234567');
     const theirsBubble = theirsRow.querySelector('.bubble') as HTMLElement;
     const theirsIcon = theirsRow.querySelector('a.action') as HTMLElement;
-    // theirs → the icon LEFT of the bubble (the bubble follows it)
+    // §4.41.F-3: theirs → the icon RIGHT of the bubble (it follows the bubble)
     expect(
-      theirsIcon.compareDocumentPosition(theirsBubble) & Node.DOCUMENT_POSITION_FOLLOWING
+      theirsIcon.compareDocumentPosition(theirsBubble) & Node.DOCUMENT_POSITION_PRECEDING
     ).toBeTruthy();
     const mineRow = rows[1] as HTMLElement;
     expect(mineRow.classList.contains('mine')).toBe(true);
     const mineBubble = mineRow.querySelector('.bubble') as HTMLElement;
     const mineIcon = mineRow.querySelector('a.action') as HTMLElement;
-    // mine → the icon RIGHT of the bubble (the bubble precedes it)
+    // §4.41.F-3: mine → the icon LEFT of the bubble (it precedes the bubble)
     expect(
-      mineIcon.compareDocumentPosition(mineBubble) & Node.DOCUMENT_POSITION_PRECEDING
+      mineIcon.compareDocumentPosition(mineBubble) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     const mineMatch = mineRow.querySelector('a.match') as HTMLAnchorElement;
     expect(mineMatch.getAttribute('href')).toBe('https://t.me/ivan');
@@ -1127,12 +1127,14 @@ describe('§4.39.E/F contact bubbles + contact parsing (TZ15-03, Concept §55.5/
     expect(mineMatch.getAttribute('rel')).toBe('noopener noreferrer');
     expect(theirsMatch.getAttribute('target')).toBeNull();
     expect(theirsMatch.getAttribute('rel')).toBeNull();
-    // the exact underline contract (source-level CSS)
+    // the exact underline contract (source-level CSS, §4.41.F-2: the ink
+    // is the bubble text ink — currentColor, no accent)
     const underline = MESSAGE_BUBBLE_SOURCE.match(/\.match\s*\{[\s\S]*?\}/)?.[0] ?? '';
     expect(underline).toContain('text-decoration: underline');
     expect(underline).toContain('text-decoration-thickness: 2px');
     expect(underline).toContain('text-underline-offset: 3px');
-    expect(underline).toContain('text-decoration-color: var(--color-accent)');
+    expect(underline).toContain('text-decoration-color: currentColor');
+    expect(underline).not.toContain('--color-accent');
   });
 
   it('§4.39.F: malformed candidates render plain with no console error and no broken bubble', async () => {
