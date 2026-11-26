@@ -29,12 +29,14 @@
    *             (§7.1.6/§4.9.3 roles verbatim: border --color-danger, font
    *             --color-danger-text, TRANSPARENT background) + its
    *             ConfirmDialog.
-   *   Block 3 (DESIGN §4.40.H, TZ16-05) — the pop-up (toast) notification
-   *             settings: the disable-all row + the four §4.40.G type rows,
-   *             the SAME toggle-row anatomy, writing bleak.toastPrefs
-   *             (device-level, the locale precedent). A disabled type never
-   *             spawns a pop-up while its items still record + drive the dot
-   *             (H6); disable-all suppresses every pop-up (H7).
+   *   Block 3 (DESIGN §4.40.H, TZ16-05; amended §4.42.A) — the pop-up
+   *             (toast) notification settings: EXACTLY THREE rows — the
+   *             disable-all row + the handshake row + the contact row (the
+   *             §4.42.A type surface), the SAME toggle-row anatomy, writing
+   *             bleak.toastPrefs (device-level, the locale precedent). A
+   *             disabled type never spawns a pop-up while its items still
+   *             record + drive the dot (H6); disable-all suppresses every
+   *             pop-up (H7).
    *
    * Token rotation (§8.1.3 — UNTOUCHED): confirm dialog (other-device
    * lockout copy) → generate the new secret → `rotateUserToken` (Bearer =
@@ -345,13 +347,15 @@
       {/if}
     </section>
 
-    <!-- §4.40.H (TZ16-05): Block 3 «Уведомления» — the pop-up (toast)
-         notification settings, below Block 2, the SAME §4.29.B row anatomy
-         (48px rows, leading glyph, trailing Switch). The disable-all row
-         gates every pop-up regardless of the type toggles (H7); a disabled
-         type never spawns a pop-up while its items still record + drive the
-         dot (H6). The block's accessible name reuses the existing
-         notif.title key (check-then-add). -->
+    <!-- §4.40.H (TZ16-05) as amended by §4.42.A: Block 3 «Уведомления» —
+         the pop-up (toast) notification settings, below Block 2, the SAME
+         §4.29.B row anatomy (48px rows, leading glyph, trailing Switch).
+         EXACTLY THREE rows: the disable-all row + the handshake row + the
+         contact row (the §4.42.A type surface). The disable-all row gates
+         every pop-up regardless of the type toggles (H7); a disabled type
+         never spawns a pop-up while its items still record + drive the dot
+         (H6). The block's accessible name reuses the existing notif.title
+         key (check-then-add). -->
     <section class="block" aria-label={translate($locale, 'notif.title')}>
       <div class="row toggle-row">
         <PixelIcon name="bell" size={16} />
@@ -396,36 +400,6 @@
           checked={$toastPrefs.types.contact}
           aria-checked={$toastPrefs.types.contact}
           onchange={(event) => toggleToastType('contact', event)}
-        />
-      </div>
-      <div class="row toggle-row">
-        <PixelIcon name="dialog-lines" size={16} />
-        <label class="row-label" for="toast-dialog-switch">
-          {translate($locale, 'settings.notif.dialog')}
-        </label>
-        <input
-          id="toast-dialog-switch"
-          type="checkbox"
-          role="switch"
-          class="switch"
-          checked={$toastPrefs.types.dialog}
-          aria-checked={$toastPrefs.types.dialog}
-          onchange={(event) => toggleToastType('dialog', event)}
-        />
-      </div>
-      <div class="row toggle-row">
-        <PixelIcon name="status-finished" size={16} />
-        <label class="row-label" for="toast-finished-switch">
-          {translate($locale, 'settings.notif.finished')}
-        </label>
-        <input
-          id="toast-finished-switch"
-          type="checkbox"
-          role="switch"
-          class="switch"
-          checked={$toastPrefs.types.finished}
-          aria-checked={$toastPrefs.types.finished}
-          onchange={(event) => toggleToastType('finished', event)}
         />
       </div>
     </section>

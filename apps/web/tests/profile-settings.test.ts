@@ -613,23 +613,22 @@ describe('auto-handshake toggle row (§4.35.C)', () => {
 
 // ---------------------------------------------------------------------------
 // Block 3 — the pop-up (toast) notification settings (DESIGN §4.40.H,
-// TZ16-05): below Block 2, the SAME §4.29.B row anatomy (48px rows, leading
-// glyph, trailing Switch). The disable-all row + the four §4.40.G type rows
-// write bleak.toastPrefs (device-level); a disabled type never spawns a
-// pop-up while its items still record + drive the dot (H6); disable-all
-// suppresses every pop-up regardless of the type toggles (H7).
+// TZ16-05; amended §4.42.A): below Block 2, the SAME §4.29.B row anatomy
+// (48px rows, leading glyph, trailing Switch). EXACTLY THREE rows — the
+// disable-all row + the handshake row + the contact row (the §4.42.A type
+// surface) — write bleak.toastPrefs (device-level); a disabled type never
+// spawns a pop-up while its items still record + drive the dot (H6);
+// disable-all suppresses every pop-up regardless of the type toggles (H7).
 // ---------------------------------------------------------------------------
 
 const NOTIF_ROWS = [
   { id: 'toast-all-switch', key: 'settings.notif.all', glyph: 'bell' },
   { id: 'toast-handshake-switch', key: 'settings.notif.handshake', glyph: 'contact-share' },
-  { id: 'toast-contact-switch', key: 'settings.notif.contact', glyph: 'contact-card' },
-  { id: 'toast-dialog-switch', key: 'settings.notif.dialog', glyph: 'dialog-lines' },
-  { id: 'toast-finished-switch', key: 'settings.notif.finished', glyph: 'status-finished' }
+  { id: 'toast-contact-switch', key: 'settings.notif.contact', glyph: 'contact-card' }
 ] as const;
 
-describe('Block 3 — notification settings (§4.40.H, TZ16-05)', () => {
-  it('Block 3 renders below Block 2 with FIVE toggle rows — the verbatim §4.40.H copy, named by label[for] (RU + EN)', async () => {
+describe('Block 3 — notification settings (§4.40.H, TZ16-05; §4.42.A three rows)', () => {
+  it('Block 3 renders below Block 2 with EXACTLY THREE toggle rows — the verbatim §4.40.H copy, named by label[for] (RU + EN)', async () => {
     const { setLocale } = await import('../src/lib/i18n/locale');
     const { en } = await import('../src/lib/i18n/en');
     await renderPage();
@@ -644,12 +643,16 @@ describe('Block 3 — notification settings (§4.40.H, TZ16-05)', () => {
     // the block's accessible name reuses the existing notif.title key
     const section = source.match(/<section class="block" aria-label=\{translate\(\$locale, 'notif\.title'\)\}/);
     expect(section).toBeTruthy();
-    // five switches with their §4.40.H labels — RU first
+    // three switches with their §4.40.H labels — RU first
     for (const row of NOTIF_ROWS) {
       const sw = screen.getByRole('switch', { name: ru[row.key] }) as HTMLInputElement;
       expect(sw.id).toBe(row.id);
       expect(sw.getAttribute('aria-checked')).toBe('true'); // default all-on
     }
+    // §4.42.A: the dialog/finished rows are GONE — no switches remain
+    expect(document.body.textContent).not.toContain('Новые диалоги');
+    expect(document.body.textContent).not.toContain('New dialogs');
+    expect(document.body.textContent).not.toContain('Finished dialogs');
     // EN parity: the same rows re-render through the locale store
     setLocale('en');
     await tick();
@@ -677,20 +680,25 @@ describe('Block 3 — notification settings (§4.40.H, TZ16-05)', () => {
     }
     // the disable-all row is the FIRST row of the block (§4.40.H order)
     expect(block3.indexOf('toast-all-switch')).toBeLessThan(block3.indexOf('toast-handshake-switch'));
+    // §4.42.A: no dialog/finished rows survive in the section
+    expect(block3).not.toContain('toast-dialog-switch');
+    expect(block3).not.toContain('toast-finished-switch');
+    expect(block3).not.toContain('settings.notif.dialog');
+    expect(block3).not.toContain('settings.notif.finished');
   });
 
   it('toggling a type writes bleak.toastPrefs (H6) — the spawn gate sees it instantly; the feed/dot surfaces are untouched', async () => {
     await renderPage();
-    const sw = screen.getByRole('switch', { name: ru['settings.notif.dialog'] }) as HTMLInputElement;
+    const sw = screen.getByRole('switch', { name: ru['settings.notif.contact'] }) as HTMLInputElement;
     await sw.click();
     expect(JSON.parse(localStorage.getItem('bleak.toastPrefs') ?? '{}')).toEqual({
       all: true,
-      types: { handshake: true, contact: true, dialog: false, finished: true }
+      types: { handshake: true, contact: false }
     });
     expect(sw.getAttribute('aria-checked')).toBe('false');
     // re-enable restores the stored state
     await sw.click();
-    expect(JSON.parse(localStorage.getItem('bleak.toastPrefs') ?? '{}')?.types?.dialog).toBe(true);
+    expect(JSON.parse(localStorage.getItem('bleak.toastPrefs') ?? '{}')?.types?.contact).toBe(true);
   });
 
   it('the disable-all switch writes all:false — suppressing every pop-up regardless of the type toggles (H7)', async () => {
@@ -702,9 +710,7 @@ describe('Block 3 — notification settings (§4.40.H, TZ16-05)', () => {
     // the type toggles stay as they were (independent rows)
     expect(stored.types).toEqual({
       handshake: true,
-      contact: true,
-      dialog: true,
-      finished: true
+      contact: true
     });
     expect(all.getAttribute('aria-checked')).toBe('false');
   });

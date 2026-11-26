@@ -634,8 +634,10 @@ export const en = {
   'notif.handshake.accept': 'Handshake!',
   'notif.handshake.decline': 'Decline',
   'notif.contact.title': 'Contact from {name}',
-  'notif.dialog.new': 'New dialog',
-  'notif.dialog.finished': 'Dialog finished',
+
+  /* --- §4.42.A (2026-11-26): notif.dialog.new / notif.dialog.finished are
+   * --- REMOVED with their last consumers (the dialog feed items + the
+   * --- dialog/finished toasts died with §4.42.A). --- */
 
   /* --- invite: the QR page + the reworked intro screen (DESIGN
    * --- §4.40.B/C/D, TZ16-02). EN verbatim from §4.40.B/§4.40.D; "Copied"
@@ -660,9 +662,10 @@ export const en = {
   'toast.close': 'Close notification',
   'settings.notif.all': 'All pop-up notifications',
   'settings.notif.handshake': 'Handshakes',
-  'settings.notif.contact': 'Contacts',
-  'settings.notif.dialog': 'New dialogs',
-  'settings.notif.finished': 'Finished dialogs'
+  'settings.notif.contact': 'Contacts'
+  /* --- §4.42.A (2026-11-26): settings.notif.dialog / settings.notif.finished
+   * --- are REMOVED with their last consumers (Block 3 = exactly 3 rows:
+   * --- disable-all + handshake + contact). --- */
 } as const;
 
 export type MessageKey = keyof typeof en;

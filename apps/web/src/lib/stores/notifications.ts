@@ -1,10 +1,18 @@
 /**
- * Notifications bookkeeping (DESIGN §4.40.G): the notifications feed is
- * CLIENT-DERIVED state — no backend endpoint exists. The same pattern as
- * lib/stores/chatsSeen.ts: a per-persona seen timestamp
+ * Notifications bookkeeping (DESIGN §4.40.G as amended by §4.42.A): the
+ * notifications feed is CLIENT-DERIVED state — no backend endpoint exists.
+ * The same pattern as lib/stores/chatsSeen.ts: a per-persona seen timestamp
  * map under `bleak.notificationsSeen` (key `room|user`, the personaSeenKey
  * pattern; one persona's visit must not clear another persona's dot) plus
  * the `notificationsUnseen` writable the header dots subscribe to.
+ *
+ * §4.42.A (owner ruling 2026-11-26): the feed keeps ONLY TWO item kinds —
+ * incoming, not-yet-mutual handshakes and shared contacts. The
+ * new-dialog-started and dialog-finished types are REMOVED everywhere:
+ * evaluateChatEvents + the per-persona `bleak.chatDone` map (getChatDone /
+ * CHAT_DONE_KEY) are deleted with all their consumers, the FeedItem union
+ * drops the dialog member and the unseen dot's legs are handshakes OR
+ * contacts only.
  *
  * Event detection rides the EXISTING poll ticks (§2.2) — no new poller, no
  * new endpoint. Pages that already poll feed the newest snapshots into the
@@ -13,12 +21,7 @@
  *     INCOMING, not-yet-mutual entries only — outgoing handshakes create no
  *     items (§4.40.G);
  *   - contacts    ← the `listContactsSharedWith` tick (the layout's one
- *     mount-time read);
- *   - chats       ← the `listChatsOfUser` tick: a chat newer than the last
- *     visit is a new-dialog event; a done flip (false → true vs the stored
- *     value) is a finished-dialog event stamped at DETECTION time. The
- *     previous value lives in the per-persona `bleak.chatDone` map
- *     (chat address → last-seen done), written by the evaluate helper.
+ *     mount-time read).
  *
  * Unread semantics (§4.40.G-3): unread = any derived event newer than the
  * stored seen timestamp; visiting /notifications calls markNotificationsSeen
@@ -27,7 +30,6 @@
 import { writable } from 'svelte/store';
 
 const STORAGE_KEY = 'bleak.notificationsSeen';
-const CHAT_DONE_KEY = 'bleak.chatDone';
 
 /** Reactive flag rendered by the notifications unread dots (the §4.41.B
  * footer Notifications tab, TZ17-01; formerly the /chats + /room header
@@ -74,11 +76,7 @@ export function getNotificationsSeen(room: string, user: string): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
-/**
- * Called when /notifications is visited: the dot clears immediately (G7).
- * The chatDone map is deliberately NOT cleared — the finished-dialog
- * detection needs the previous done value across visits.
- */
+/** Called when /notifications is visited: the dot clears immediately (G7). */
 export function markNotificationsSeen(room: string, user: string, at: number = Date.now()): void {
   try {
     const map = readSeenMap();
@@ -101,16 +99,9 @@ export interface HandshakeLike {
 export interface ContactLike {
   created_at: string;
 }
-export interface ChatLike {
-  address: string;
-  created_at: string;
-  /** Missing → not finished (consumers treat missing as false). */
-  done?: boolean;
-  participants: readonly { user: string }[];
-}
 
 // ---------------------------------------------------------------------------
-// Per-source unseen legs. Three existing ticks feed ONE dot, so each
+// Per-source unseen legs. Two existing ticks feed ONE dot, so each
 // evaluation stores its own leg and the writable publishes the OR — a tick
 // without events never stomps a leg another tick just raised. The legs are
 // stamped with the persona key: another persona's evaluation (G8) resets
@@ -119,13 +110,12 @@ export interface ChatLike {
 interface LegFlags {
   handshakes: boolean;
   contacts: boolean;
-  chats: boolean;
 }
-let legs: LegFlags = { handshakes: false, contacts: false, chats: false };
+let legs: LegFlags = { handshakes: false, contacts: false };
 let legsPersona: string | null = null;
 
 function resetLegs(): void {
-  legs = { handshakes: false, contacts: false, chats: false };
+  legs = { handshakes: false, contacts: false };
 }
 
 function beginLeg(room: string, user: string): void {
@@ -137,7 +127,7 @@ function beginLeg(room: string, user: string): void {
 }
 
 function publish(): boolean {
-  const unseen = legs.handshakes || legs.contacts || legs.chats;
+  const unseen = legs.handshakes || legs.contacts;
   notificationsUnseen.set(unseen);
   return unseen;
 }
@@ -181,74 +171,9 @@ export function hasNewerContactEvent(
   });
 }
 
-function readChatDoneMap(): Record<string, Record<string, boolean>> {
-  try {
-    const raw = localStorage.getItem(CHAT_DONE_KEY);
-    if (raw !== null) {
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return parsed as Record<string, Record<string, boolean>>;
-      }
-    }
-  } catch {
-    /* corrupt storage — treated as "no done values recorded yet" */
-  }
-  return {};
-}
-
-/** The last-seen `done` of one chat for one persona (null = never evaluated). */
-export function getChatDone(room: string, user: string, chatAddress: string): boolean | null {
-  const per = readChatDoneMap()[personaSeenKey(room, user)];
-  const value = per?.[chatAddress];
-  return typeof value === 'boolean' ? value : null;
-}
-
-/**
- * The `listChatsOfUser` tick's evaluation: a chat newer than the last visit
- * is a new-dialog event; a done flip vs `bleak.chatDone` is a finished event
- * stamped at detection time (§4.40.G-3). Writes the chatDone map
- * (chat address → last-seen done) for every chat in the snapshot. One chat
- * yields at most one event per tick — new-and-already-finished chats flag
- * once (the feed item itself morphs, G6).
- */
-export function evaluateChatEvents(
-  room: string,
-  user: string,
-  chats: readonly ChatLike[],
-  now: number = Date.now()
-): boolean {
-  beginLeg(room, user);
-  const seen = getNotificationsSeen(room, user);
-  const map = readChatDoneMap();
-  const persona = personaSeenKey(room, user);
-  const per = map[persona] ?? {};
-  let unseen = false;
-  for (const chat of chats) {
-    const prev = typeof per[chat.address] === 'boolean' ? (per[chat.address] as boolean) : null;
-    const done = chat.done === true;
-    if (prev === false && done) {
-      // done flip → finished-dialog event, stamped at DETECTION time: it is
-      // newer than any stored seen marker made before this tick.
-      unseen = now > seen ? true : unseen;
-    } else {
-      const at = Date.parse(chat.created_at);
-      if (Number.isFinite(at) && at > seen) unseen = true; // new-dialog event
-    }
-    per[chat.address] = done; // write-through — the evaluate helper owns the map
-  }
-  map[persona] = per;
-  try {
-    localStorage.setItem(CHAT_DONE_KEY, JSON.stringify(map));
-  } catch {
-    /* ignore */
-  }
-  legs.chats = unseen;
-  return publish();
-}
-
 /**
  * The `listHandshakesOfUser` tick's evaluation (incoming, not-yet-mutual
- * only). Returns the new dot state (the OR of all three legs).
+ * only). Returns the new dot state (the OR of both legs).
  */
 export function evaluateHandshakeEvents(
   room: string,
@@ -275,22 +200,16 @@ export function evaluateContactEvents(
 }
 
 // ---------------------------------------------------------------------------
-// Feed projection (§4.40.G-4): the page projects the CURRENT snapshots into
-// items — handshakes: incoming, not-yet-mutual (one per sender, the newest);
-// contacts: all rows; chats: ONE morphing item each — merged by created_at
-// descending, capped at the newest 50 (venue-scale ruling).
+// Feed projection (§4.40.G-4 as amended by §4.42.A): the page projects the
+// CURRENT snapshots into items — handshakes: incoming, not-yet-mutual (one
+// per sender, the newest); contacts: all rows — merged by created_at
+// descending, capped at the newest 50 (venue-scale ruling). Dialog items do
+// not exist (§4.42.A): a mutual pair's handshake item simply yields no item.
 // ---------------------------------------------------------------------------
 
 export type FeedItem =
   | { kind: 'handshake'; sender: string; createdAt: string }
-  | { kind: 'contact'; from: string; content: string; createdAt: string }
-  | {
-      kind: 'dialog';
-      chatAddress: string;
-      counterpart: string | null;
-      done: boolean;
-      createdAt: string;
-    };
+  | { kind: 'contact'; from: string; content: string; createdAt: string };
 
 /** The feed cap (§4.40.G-4 ruling). */
 export const FEED_CAP = 50;
@@ -300,20 +219,10 @@ function atOf(iso: string): number {
   return Number.isFinite(at) ? at : 0;
 }
 
-/** The participant of a chat who is not me (chats are 1:1 in v1). */
-export function feedCounterpart(
-  chat: ChatLike,
-  me: string
-): string | null {
-  const others = chat.participants.filter((p) => p.user !== me);
-  return others[0]?.user ?? null;
-}
-
 export interface FeedInput {
   me: string;
   handshakes: readonly HandshakeLike[];
   contacts: readonly (ContactLike & { content?: string; from?: string })[];
-  chats: readonly ChatLike[];
   cap?: number;
 }
 
@@ -322,7 +231,7 @@ export interface FeedInput {
  * items. Copy/glyphs are the page's concern — this returns structure only.
  */
 export function deriveFeedItems(input: FeedInput): FeedItem[] {
-  const { me, handshakes, contacts, chats } = input;
+  const { me, handshakes, contacts } = input;
   const cap = input.cap ?? FEED_CAP;
   const items: FeedItem[] = [];
 
@@ -347,17 +256,6 @@ export function deriveFeedItems(input: FeedInput): FeedItem[] {
       from: contact.from ?? '',
       content: contact.content ?? '',
       createdAt: contact.created_at
-    });
-  }
-
-  // Chats — ONE morphing item per chat (new → finished, never two).
-  for (const chat of chats) {
-    items.push({
-      kind: 'dialog',
-      chatAddress: chat.address,
-      counterpart: feedCounterpart(chat, me),
-      done: chat.done === true,
-      createdAt: chat.created_at
     });
   }
 

@@ -456,9 +456,11 @@
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 0);
-      spawnToast('dialog', importHintText, '');
+      // §4.42.A: the toast type surface carries handshake + contact only —
+      // the status pop-ups ride the contact lane.
+      spawnToast('contact', importHintText, '');
     } catch {
-      spawnToast('dialog', shareErrorText, '');
+      spawnToast('contact', shareErrorText, '');
     }
   }
 

@@ -1,15 +1,18 @@
-/** lib/stores/toastPrefs.ts tests (DESIGN §4.40.H, TZ16-05): the device-level
- * pop-up prefs (bleak.toastPrefs — the locale precedent, NOT per-persona;
- * default all-on; corrupt storage → defaults), the SYNCHRONOUS spawn-time
- * gate (a disabled type never spawns — H6; disable-all suppresses every type
- * — H7), the newest-on-top stack capped at 3 with the oldest collapse (H2),
- * the per-pop-up/all dismissal surfaces (H3/H4), NO auto-dismiss (§4.40.Z-2)
- * and the read-only detection bridge (§4.40.G item pairs → pop-ups). Nothing
- * here touches the network — the bridge is fed snapshots, the notifications
- * store's detection/seen semantics stay untouched (§11.4.5). */
+/** lib/stores/toastPrefs.ts tests (DESIGN §4.40.H, TZ16-05, amended
+ * §4.42.A): the device-level pop-up prefs (bleak.toastPrefs — the locale
+ * precedent, NOT per-persona; default all-on; corrupt storage → defaults;
+ * legacy stored dialog/finished entries read harmlessly), the SYNCHRONOUS
+ * spawn-time gate (a disabled type never spawns — H6; disable-all
+ * suppresses every type — H7), the newest-on-top stack capped at 3 with the
+ * oldest collapse (H2), the per-pop-up/all dismissal surfaces (H3/H4), NO
+ * auto-dismiss (§4.40.Z-2) and the read-only detection bridge (§4.40.G item
+ * pairs → pop-ups; §4.42.A — handshake + contact only, dialog/finished
+ * never spawn). Nothing here touches the network — the bridge is fed
+ * snapshots, the notifications store's detection/seen semantics stay
+ * untouched (§11.4.5). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
-import type { Chat, Contact, Handshake } from '@bleak/api-client';
+import type { Contact, Handshake } from '@bleak/api-client';
 import {
   DEFAULT_TOAST_PREFS,
   dismissAllToasts,
@@ -28,7 +31,7 @@ import {
   TOAST_VISIBLE_CAP,
   toasts
 } from '../src/lib/stores/toastPrefs';
-import { evaluateChatEvents, markNotificationsSeen } from '../src/lib/stores/notifications';
+import { markNotificationsSeen } from '../src/lib/stores/notifications';
 
 const ROOM = '0xroom';
 const ME = '0xme';
@@ -54,23 +57,6 @@ function contact(from: string, ageMinutes: number, content = 'telegram: @x'): Co
   return { content, created_at: minutesAgo(ageMinutes), from, to: ME };
 }
 
-function chat(address: string, counterpart: string, done: boolean, ageMinutes: number): Chat {
-  return {
-    address,
-    room: ROOM,
-    phase: 'networking',
-    phase_started_at: '',
-    scenario: 'ai-future',
-    language: 'ru',
-    done,
-    created_at: minutesAgo(ageMinutes),
-    participants: [
-      { chat: address, user: ME },
-      { chat: address, user: counterpart }
-    ]
-  };
-}
-
 beforeEach(() => {
   localStorage.clear();
   vi.useFakeTimers();
@@ -82,26 +68,30 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('toastPrefs — device-level storage (§4.40.H-8, H8)', () => {
+describe('toastPrefs — device-level storage (§4.40.H-8, H8; §4.42.A two-type surface)', () => {
+  it('§4.42.A: TOAST_TYPES carries handshake + contact ONLY', () => {
+    expect(TOAST_TYPES).toEqual(['handshake', 'contact']);
+  });
+
   it('defaults to the all-on shape with empty storage', () => {
     expect(readToastPrefs()).toEqual({
       all: true,
-      types: { handshake: true, contact: true, dialog: true, finished: true }
+      types: { handshake: true, contact: true }
     });
     for (const type of TOAST_TYPES) expect(toastAllowed(type)).toBe(true);
   });
 
-  it('persists the DESIGN JSON shape and survives a reload (a fresh synchronous read)', () => {
-    setToastType('dialog', false);
+  it('persists the two-type JSON shape and survives a reload (a fresh synchronous read)', () => {
+    setToastType('contact', false);
     setToastAll(true);
     expect(JSON.parse(localStorage.getItem(TOAST_PREFS_KEY) ?? '{}')).toEqual({
       all: true,
-      types: { handshake: true, contact: true, dialog: false, finished: true }
+      types: { handshake: true, contact: false }
     });
     // "Reload" = a fresh read from bleak.toastPrefs (spawn-time reads do this).
     expect(readToastPrefs()).toEqual({
       all: true,
-      types: { handshake: true, contact: true, dialog: false, finished: true }
+      types: { handshake: true, contact: false }
     });
   });
 
@@ -114,8 +104,6 @@ describe('toastPrefs — device-level storage (§4.40.H-8, H8)', () => {
     expect(Object.keys(stored).sort()).toEqual(['all', 'types']);
     expect(Object.keys(stored.types as Record<string, unknown>).sort()).toEqual([
       'contact',
-      'dialog',
-      'finished',
       'handshake'
     ]);
   });
@@ -130,18 +118,37 @@ describe('toastPrefs — device-level storage (§4.40.H-8, H8)', () => {
   );
 
   it('partially-valid prefs keep their booleans; missing entries fall back to on', () => {
-    localStorage.setItem(TOAST_PREFS_KEY, '{"all":false,"types":{"dialog":false}}');
+    localStorage.setItem(TOAST_PREFS_KEY, '{"all":false,"types":{"contact":false}}');
     expect(readToastPrefs()).toEqual({
       all: false,
-      types: { handshake: true, contact: true, dialog: false, finished: true }
+      types: { handshake: true, contact: false }
+    });
+  });
+
+  it('legacy stored dialog/finished entries read harmlessly and migrate on the next write (§4.42.A)', () => {
+    // the pre-§4.42.A four-type payload: the retired entries are ignored,
+    // the surviving booleans keep their stored values
+    localStorage.setItem(
+      TOAST_PREFS_KEY,
+      '{"all":true,"types":{"handshake":false,"contact":true,"dialog":false,"finished":true}}'
+    );
+    expect(readToastPrefs()).toEqual({
+      all: true,
+      types: { handshake: false, contact: true }
+    });
+    // the next write persists the two-type shape (migration)
+    setToastType('handshake', true);
+    expect(JSON.parse(localStorage.getItem(TOAST_PREFS_KEY) ?? '{}')).toEqual({
+      all: true,
+      types: { handshake: true, contact: true }
     });
   });
 });
 
 describe('spawn-time prefs reads (H6/H7)', () => {
   it('a disabled type never spawns a pop-up while the other types still do (H6)', () => {
-    setToastType('dialog', false);
-    expect(spawnToast('dialog', 'Диалог завершён', 'Алиса')).toBe(false);
+    setToastType('contact', false);
+    expect(spawnToast('contact', 'Контакт от 0xa', 'telegram: @x')).toBe(false);
     expect(get(toasts)).toEqual([]);
     expect(spawnToast('handshake', 'Алиса', 'Добавил вас')).toBe(true);
     expect(get(toasts)).toHaveLength(1);
@@ -212,7 +219,7 @@ describe('the spawn stack (H2/H3/H4, §4.40.Z-2)', () => {
   });
 
   it('dismissAll marks every pop-up with the slide-up-out (H4)', () => {
-    spawnToast('dialog', 'Новый диалог', 'Алиса');
+    spawnToast('handshake', 'Алиса', 'Добавил вас');
     spawnToast('contact', 'Контакт от 0xa', 'telegram: @x');
     dismissAllToasts();
     expect(get(toasts).every((t) => t.leaving)).toBe(true);
@@ -228,7 +235,7 @@ describe('the spawn stack (H2/H3/H4, §4.40.Z-2)', () => {
   });
 });
 
-describe('evaluateToastEvents — the read-only detection bridge (§4.40.H-1)', () => {
+describe('evaluateToastEvents — the read-only detection bridge (§4.40.H-1; §4.42.A)', () => {
   it('a newer incoming handshake spawns the §4.40.G pair (title = sender, description = hs.added_you)', () => {
     markNotificationsSeen(ROOM, ME, NOW - 10 * 60_000);
     evaluateToastEvents({
@@ -284,40 +291,22 @@ describe('evaluateToastEvents — the read-only detection bridge (§4.40.H-1)', 
     });
   });
 
-  it('a fresh dialog spawns notif.dialog.new; the done flip spawns notif.dialog.finished', () => {
+  it('§4.42.A: dialog/finished pop-ups NEVER spawn — the bridge emits handshake + contact types only', () => {
     markNotificationsSeen(ROOM, ME, NOW - 10 * 60_000);
-    // The chatDone map is seeded the same way the /notifications feed seeds
-    // it — the notifications store's evaluate helper writes prev=false.
-    evaluateChatEvents(ROOM, ME, [chat('0xc1', '0xalice', false, 5)]);
-    resetToasts(); // the bridge test isolates its own pop-ups
+    // the fullest input the bridge accepts: both surviving snapshots
     evaluateToastEvents({
       room: ROOM,
       user: ME,
-      chats: [chat('0xc1', '0xalice', false, 5)],
-      nameOf: (address) => (address === '0xalice' ? 'Алиса' : address)
-    });
-    expect(get(toasts)[0]).toMatchObject({
-      type: 'dialog',
-      glyph: 'dialog-lines',
-      title: 'Новый диалог',
-      description: 'Алиса'
-    });
-    // The done flip (false → true vs the stored map) is detection-stamped —
-    // it fires even though created_at predates the seen marker (§4.40.G-3).
-    evaluateToastEvents({
-      room: ROOM,
-      user: ME,
-      chats: [chat('0xc1', '0xalice', true, 5)],
+      handshakes: [handshake('0xalice', ME, 5), handshake(ME, '0xbob', 4)],
+      contacts: [contact('0xbob', 4)],
       nameOf: (address) => (address === '0xalice' ? 'Алиса' : address)
     });
     const stack = get(toasts);
-    expect(stack).toHaveLength(2);
-    expect(stack[0]).toMatchObject({
-      type: 'finished',
-      glyph: 'status-finished',
-      title: 'Диалог завершён',
-      description: 'Алиса'
-    });
+    expect(stack.length).toBeGreaterThan(0);
+    for (const toast of stack) {
+      expect(TOAST_TYPES).toContain(toast.type); // handshake | contact only
+    }
+    expect(stack.map((t) => t.type).sort()).toEqual(['contact', 'handshake']);
   });
 
   it('the prefs gate applies to bridged events — gated types record nothing here, others still spawn (H6)', () => {

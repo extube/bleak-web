@@ -7,8 +7,9 @@
    * stop() on teardown. getRoom runs once per mount for the header name.
    * Node placement is deterministic (lib/room/radar.ts + relationships);
    * each chat-list tick is written through to the chatsSeen store (§1.2
-   * badge contract) and the handshake/chat ticks to the notifications store
-   * (§4.40.G — detection rides the EXISTING ticks, no new poller). The scan
+   * badge contract) and the handshake tick to the notifications store
+   * (§4.40.G as amended by §4.42.A — handshakes only; detection rides the
+   * EXISTING ticks, no new poller). The scan
    * icon-button mounts the QrScanner (context *b*); closing forces a
    * refresh so a scanner-success counterpart lands on the inner ring (AC
    * 14). §4.41.C-5 (TZ17-01): the header NOTIFICATIONS BELL is REMOVED —
@@ -25,7 +26,7 @@
   import { requireIdentityOrRedirect } from '#lib/nav/guard';
   import { Poller } from '#lib/polling/poller';
   import { evaluateChatsUnseen } from '#lib/stores/chatsSeen';
-  import { evaluateChatEvents, evaluateHandshakeEvents } from '#lib/stores/notifications';
+  import { evaluateHandshakeEvents } from '#lib/stores/notifications';
   import { evaluateToastEvents } from '#lib/stores/toastPrefs';
   import { deriveRelationships, type Relationship } from '#lib/room/relationships';
   import {
@@ -108,21 +109,18 @@
     // Badge-dot write-through (§1.2): each chats poll feeds chatsSeen.
     evaluateChatsUnseen(chats);
     // §4.40.H (TZ16-05): the toast spawner consumes the SAME snapshots
-    // read-only — it runs BEFORE the notifications evaluate helpers so the
-    // pre-tick chatDone map (getChatDone) still holds the previous done
-    // value and a finished-dialog flip is detectable (§4.40.G-3). No new
-    // poller, no new fetch (§2.2).
+    // read-only — §4.42.A: handshake + contact events only (no chat leg, no
+    // chatDone pre-tick ordering requirement anymore). No new poller, no
+    // new fetch (§2.2).
     evaluateToastEvents({
       room: id.roomAddress,
       user: id.userAddress,
       handshakes,
-      chats,
       nameOf: (address) => users.find((u) => u.address === address)?.name ?? address
     });
-    // §4.40.G: the same ticks feed the notifications store's evaluate
-    // helpers (incoming handshakes + new/finished dialogs — no new poller).
+    // §4.40.G: the same tick feeds the notifications store's handshake
+    // evaluate helper (incoming handshakes only — §4.42.A: no chat leg).
     evaluateHandshakeEvents(id.roomAddress, id.userAddress, handshakes);
-    evaluateChatEvents(id.roomAddress, id.userAddress, chats);
     if (!hasLoaded) {
       hasLoaded = true;
       // §4.9.2: the phase epoch for the per-ring orbit layers — every

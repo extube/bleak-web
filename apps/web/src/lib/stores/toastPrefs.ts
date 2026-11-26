@@ -1,12 +1,20 @@
 /**
- * Toast (pop-up) preferences + spawn-event surface (DESIGN §4.40.H, TZ16-05).
+ * Toast (pop-up) preferences + spawn-event surface (DESIGN §4.40.H, TZ16-05;
+ * amended §4.42.A — the dialog/finished toast types are REMOVED).
  *
  * The spawn gate reads `bleak.toastPrefs` — a DEVICE-LEVEL store (the
  * `bleak.locale` precedent: one copy per device, NOT per-persona; ruling):
- *   {"all":true,"types":{"handshake":true,"contact":true,"dialog":true,"finished":true}}
+ *   {"all":true,"types":{"handshake":true,"contact":true}}
  * Default = everything on; corrupt storage → the all-on defaults (§4.40.H).
  * Toast spawning reads the prefs SYNCHRONOUSLY at spawn time, so a toggle
  * made in /profile/settings suppresses the very next event.
+ *
+ * §4.42.A (owner ruling 2026-11-26): ToastType = 'handshake' | 'contact' —
+ * ONLY those two types ever spawn. Legacy stored payloads carrying the
+ * retired `dialog`/`finished` type booleans are read harmlessly (the
+ * entries are ignored; the surviving booleans keep their stored values) and
+ * migrate to the two-type shape on the next write. A corrupt/missing entry
+ * falls back to on.
  *
  * A disabled type never spawns a pop-up, but its items are STILL recorded
  * and rendered in /notifications and still drive the unread dot — the dot
@@ -19,17 +27,12 @@
  *
  * The detection bridge is `evaluateToastEvents` — the pages feed it the
  * SAME poll-tick snapshots the notifications store's evaluate helpers get
- * (no new poller, no new fetch, §2.2). It must run BEFORE those helpers on
- * a tick: the finished-dialog detection compares the snapshot against the
- * PRE-tick `bleak.chatDone` map (getChatDone), which evaluateChatEvents
- * rewrites (§4.40.G-3).
+ * (no new poller, no new fetch, §2.2).
  */
 import { get, writable } from 'svelte/store';
 import {
   deriveFeedItems,
-  getChatDone,
   getNotificationsSeen,
-  type ChatLike,
   type ContactLike,
   type FeedItem,
   type HandshakeLike
@@ -40,10 +43,10 @@ import type { IconName } from '#lib/components/icons/registry';
 /** localStorage key (§4.40.H — device-level, the locale precedent). */
 export const TOAST_PREFS_KEY = 'bleak.toastPrefs';
 
-/** The §4.40.G notification types that map to pop-up rows (§4.40.H). */
-export type ToastType = 'handshake' | 'contact' | 'dialog' | 'finished';
+/** The §4.42.A notification types that map to pop-up rows (§4.40.H). */
+export type ToastType = 'handshake' | 'contact';
 
-export const TOAST_TYPES: readonly ToastType[] = ['handshake', 'contact', 'dialog', 'finished'];
+export const TOAST_TYPES: readonly ToastType[] = ['handshake', 'contact'];
 
 export interface ToastPrefs {
   /** The disable-all gate (H7): off suppresses EVERY pop-up. */
@@ -54,13 +57,16 @@ export interface ToastPrefs {
 /** Default = everything on (§4.40.H). */
 export const DEFAULT_TOAST_PREFS: ToastPrefs = {
   all: true,
-  types: { handshake: true, contact: true, dialog: true, finished: true }
+  types: { handshake: true, contact: true }
 };
 
 /**
  * Synchronous prefs read (§4.40.H): corrupt storage → the all-on defaults.
  * A partially-valid object keeps its booleans; missing entries fall back to
- * on (the default state).
+ * on (the default state). Legacy stored `dialog`/`finished` entries (the
+ * pre-§4.42.A shape) are ignored harmlessly — the surviving handshake/
+ * contact booleans keep their stored values, and the next write persists
+ * the two-type shape (migration).
  */
 export function readToastPrefs(): ToastPrefs {
   try {
@@ -77,9 +83,7 @@ export function readToastPrefs(): ToastPrefs {
           all: typeof obj.all === 'boolean' ? obj.all : true,
           types: {
             handshake: typeof types.handshake === 'boolean' ? types.handshake : true,
-            contact: typeof types.contact === 'boolean' ? types.contact : true,
-            dialog: typeof types.dialog === 'boolean' ? types.dialog : true,
-            finished: typeof types.finished === 'boolean' ? types.finished : true
+            contact: typeof types.contact === 'boolean' ? types.contact : true
           }
         };
       }
@@ -148,9 +152,7 @@ export const TOAST_EXIT_MS = 150;
 /** The §4.40.G glyph pairs, shared with the /notifications feed rows. */
 export const TOAST_GLYPHS: Record<ToastType, IconName> = {
   handshake: 'contact-share',
-  contact: 'contact-card',
-  dialog: 'dialog-lines',
-  finished: 'status-finished'
+  contact: 'contact-card'
 };
 
 export const toasts = writable<ToastItem[]>([]);
@@ -234,8 +236,9 @@ function scheduleExit(): void {
 // The detection bridge (§4.40.H-1): spawns pop-ups for NEW notifications —
 // the §4.40.G item pairs detected by the notifications evaluate helpers'
 // ticks while the user is anywhere in the app. Consumes TZ16-03's store
-// READ-ONLY (getNotificationsSeen / getChatDone / deriveFeedItems — the
-// detection/seen semantics are never altered here, §11.4.5).
+// READ-ONLY (getNotificationsSeen / deriveFeedItems — the detection/seen
+// semantics are never altered here, §11.4.5). §4.42.A: handshake + contact
+// items only — no dialog/finished pop-ups exist anymore.
 // ---------------------------------------------------------------------------
 
 export interface ToastEvaluateInput {
@@ -243,7 +246,6 @@ export interface ToastEvaluateInput {
   user: string;
   handshakes?: readonly HandshakeLike[];
   contacts?: readonly (ContactLike & { content?: string; from?: string })[];
-  chats?: readonly ChatLike[];
   /** Address → display name (the caller's users snapshot); defaults to the address. */
   nameOf?: (address: string) => string;
 }
@@ -269,7 +271,6 @@ function spawnFor(
   item: FeedItem,
   room: string,
   user: string,
-  seen: number,
   nameOf: (a: string) => string
 ): void {
   if (item.kind === 'handshake') {
@@ -279,41 +280,22 @@ function spawnFor(
     spawnToast('handshake', nameOf(item.sender), t('hs.added_you'));
     return;
   }
-  if (item.kind === 'contact') {
-    const key = keyOf(room, user, `ct:${item.from}:${item.createdAt}`);
-    if (spawned.has(key)) return;
-    spawned.add(key);
-    spawnToast(
-      'contact',
-      t('notif.contact.title', { name: nameOf(item.from) }),
-      truncate(item.content)
-    );
-    return;
-  }
-  // The dialog item morphs (ONE per chat, G6): a done flip vs the PRE-tick
-  // chatDone value is a finished event stamped at DETECTION time — it fires
-  // even when created_at predates the seen marker (§4.40.G-3). A
-  // new-and-already-finished chat yields ONE morphed pop-up.
-  const prev = getChatDone(room, user, item.chatAddress);
-  const flip = prev === false && item.done;
-  const fresh = atOf(item.createdAt) > seen;
-  if (!flip && !fresh) return;
-  const key = keyOf(room, user, `dl:${item.chatAddress}:${item.done ? 'finished' : 'new'}`);
+  const key = keyOf(room, user, `ct:${item.from}:${item.createdAt}`);
   if (spawned.has(key)) return;
   spawned.add(key);
   spawnToast(
-    item.done ? 'finished' : 'dialog',
-    t(item.done ? 'notif.dialog.finished' : 'notif.dialog.new'),
-    nameOf(item.counterpart ?? '')
+    'contact',
+    t('notif.contact.title', { name: nameOf(item.from) }),
+    truncate(item.content)
   );
 }
 
 /**
- * Feeds a poll tick's snapshots into the spawner. Call it BEFORE the
- * notifications store's evaluate helpers on the same tick (the finished-
- * dialog flip compares against the pre-tick chatDone map). The prefs gate
- * inside spawnToast decides per type (H6/H7) — gated items still record in
- * the feed and drive the dot via the evaluate helpers (§4.40.H ruling).
+ * Feeds a poll tick's snapshots into the spawner. The prefs gate inside
+ * spawnToast decides per type (H6/H7) — gated items still record in the
+ * feed and drive the dot via the evaluate helpers (§4.40.H ruling).
+ * §4.42.A: only events newer than the seen marker spawn (handshake +
+ * contact items — no dialog/finished branch exists anymore).
  */
 export function evaluateToastEvents(input: ToastEvaluateInput): void {
   const { room, user } = input;
@@ -322,17 +304,13 @@ export function evaluateToastEvents(input: ToastEvaluateInput): void {
   const items = deriveFeedItems({
     me: user,
     handshakes: input.handshakes ?? [],
-    contacts: input.contacts ?? [],
-    chats: input.chats ?? []
+    contacts: input.contacts ?? []
   });
   for (const item of items) {
-    // deriveFeedItems sorts newest-first. Handshake/contact items are events
-    // only when newer than the seen marker; the dialog branch ALSO detects
-    // done flips (detection-stamped), so it never sweeps out early.
-    if (item.kind === 'dialog') {
-      spawnFor(item, room, user, seen, nameOf);
-    } else if (atOf(item.createdAt) > seen) {
-      spawnFor(item, room, user, seen, nameOf);
+    // deriveFeedItems sorts newest-first. Both item kinds are events only
+    // when newer than the seen marker.
+    if (atOf(item.createdAt) > seen) {
+      spawnFor(item, room, user, nameOf);
     }
   }
 }

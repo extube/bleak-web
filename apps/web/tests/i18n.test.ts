@@ -24,6 +24,14 @@ describe('i18n dictionaries (RU primary, EN second)', () => {
     }
   });
 
+  it('§4.42.A (2026-11-26): the notification dead keys are GONE from BOTH dictionaries — the dialog feed items/toasts + the settings rows died with them', () => {
+    for (const dict of [en, ru]) {
+      expect(Object.keys(dict).filter((k) => k.startsWith('notif.dialog'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('settings.notif.dialog'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('settings.notif.finished'))).toEqual([]);
+    }
+  });
+
   it('every entry is a non-empty string in both languages', () => {
     for (const dict of [en, ru]) {
       for (const value of Object.values(dict)) {
@@ -779,15 +787,13 @@ describe('§4.40.B/C/D invite keys — TZ16-02 block (QR page + intro rework)', 
   });
 });
 
-describe('§4.40.H toast + settings.notif keys — TZ16-05 block (toast stack + Block 3)', () => {
+describe('§4.40.H toast + settings.notif keys — TZ16-05 block (toast stack + Block 3; §4.42.A three rows)', () => {
   it('the TZ16-05 keys exist in BOTH dictionaries (RU/EN parity)', () => {
     for (const key of [
       'toast.close',
       'settings.notif.all',
       'settings.notif.handshake',
-      'settings.notif.contact',
-      'settings.notif.dialog',
-      'settings.notif.finished'
+      'settings.notif.contact'
     ] as const) {
       expect(en[key]?.trim().length).toBeGreaterThan(0);
       expect(ru[key]?.trim().length).toBeGreaterThan(0);
@@ -803,10 +809,6 @@ describe('§4.40.H toast + settings.notif keys — TZ16-05 block (toast stack + 
     expect(en['settings.notif.handshake']).toBe('Handshakes');
     expect(ru['settings.notif.contact']).toBe('Контакты');
     expect(en['settings.notif.contact']).toBe('Contacts');
-    expect(ru['settings.notif.dialog']).toBe('Новые диалоги');
-    expect(en['settings.notif.dialog']).toBe('New dialogs');
-    expect(ru['settings.notif.finished']).toBe('Завершённые диалоги');
-    expect(en['settings.notif.finished']).toBe('Finished dialogs');
   });
 });
 

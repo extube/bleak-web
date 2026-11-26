@@ -160,7 +160,7 @@ describe('ToastStack — the scrim + Escape (H4)', () => {
 
   it('Escape dismisses all (keyboard parity); other keys do not', async () => {
     render(ToastStack, { props: {} });
-    spawnToast('dialog', 'Новый диалог', 'Алиса');
+    spawnToast('handshake', 'Алиса', 'Добавил вас');
     await tick();
     fireEvent.keyDown(window, { key: 'Enter' });
     await tick();

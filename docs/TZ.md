@@ -4019,3 +4019,21 @@ above. Amends the §1.1/§1.2/§3.4 tab-bar and header surfaces, the §4.39.C/E/
 sheet-and-bubble surfaces and §4.40.F/G per DESIGN §4.41's supersession
 ledger; no git operations were performed by this pass — the process lands
 this text with the round's first squash-landing.*
+
+---
+
+# Part VII — notifications + UI fixes micro-batch (TZ note, 2026-11-26)
+
+> **For the record (design/TZ passes relayed only — no owner gate, per the
+> owner's autonomous-continuation ruling):** the process (38385556) adopts
+> the three pre-opened task cards of the owner ruling recorded in Concept
+> (2026-11-26) — **165 `cc8eedfb` notif-feed-v2**, **166 `c4a45269`
+> import-color-settings-title**, **167 `97fe2674` share-slide-column-width**.
+> The task cards carry the verbatim criteria/tests/constraints (authored by
+> the originating process `ba055de5`); DESIGN §4.42 pins the owner-visible
+> values. **Feet branches refreshed onto the current `dev` tip by the
+> process before worker work** (they sat one/two landings behind — no
+> unique commits). Run order: **165 → 166 → 167** sequentially in the
+> shared working tree; merge autonomous per §55.9/§56.7; the ONE pre-merge
+> CI round per feat branch gates each landing. No further TZ sections are
+> issued for this micro-batch — the cards are the operative spec.

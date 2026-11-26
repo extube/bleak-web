@@ -24,15 +24,21 @@
    * marks ALL seen (markNotificationsSeen — the footer tab's dot clears
    * immediately, G7); no per-item read flags exist.
    *
-   * Items (§4.40.G): incoming not-yet-mutual handshakes → action rows
-   * (accent Handshake! → POST /api/handshake { from_address: me,
-   * to_address: sender, status: 1 } — the persona Bearer is auto-injected —
-   * morphing the item to the «Общаемся» link state on success; outline
-   * Decline collapses the action row LOCALLY ONLY — nothing is sent; a 403
-   * income-rule rejection renders the §2.9 state inline, aria-live polite,
-   * the action row stays); contacts → all rows; chats → ONE morphing item
-   * each (new dialog → dialog finished when done flips — never two).
-   * Merged by created_at descending, capped at the newest 50.
+   * Items (§4.40.G as amended by §4.42.A): the feed keeps ONLY incoming
+   * not-yet-mutual handshakes → action rows (accent Handshake! → POST
+   * /api/handshake { from_address: me, to_address: sender, status: 1 } —
+   * the persona Bearer is auto-injected — morphing the item to the
+   * «Общаемся» link state on success; outline Decline collapses the action
+   * row LOCALLY ONLY — nothing is sent; a 403 income-rule rejection renders
+   * the §2.9 state inline, aria-live polite, the action row stays) and
+   * contacts → all rows. NO dialog rows exist (§4.42.A — the
+   * new-dialog/finished types are removed from the feed); the
+   * listChatsOfUser tick stays for the LINK routing only (contact/chatting
+   * targets). ITEM STYLE = the former /people page item (§4.42.A —
+   * NotificationItem): surface radius-md card, 56px PixelAvatar keyed by
+   * the address, 16px/600 name, 14px muted secondary line, right-aligned
+   * relative-time meta. Merged by created_at descending, capped at the
+   * newest 50.
    */
   import { get } from 'svelte/store';
   import { ApiError, NetworkError, type Chat, type Contact, type Handshake, type User } from '@bleak/api-client';
@@ -42,7 +48,6 @@
   import { Poller } from '#lib/polling/poller';
   import {
     deriveFeedItems,
-    evaluateChatEvents,
     evaluateContactEvents,
     evaluateHandshakeEvents,
     feedHealthy,
@@ -96,11 +101,10 @@
     contacts = nextContacts;
     chats = nextChats;
     // Detection rides the EXISTING ticks (§4.40.G-2, G8): each snapshot
-    // feeds its evaluate helper (handshakes / contacts / chats — the chat
-    // leg writes the per-persona bleak.chatDone map).
+    // feeds its evaluate helper (handshakes / contacts — §4.42.A: no chat
+    // leg exists anymore; the chats snapshot serves the LINK routing only).
     evaluateHandshakeEvents(id.roomAddress, id.userAddress, handshakes);
     evaluateContactEvents(id.roomAddress, id.userAddress, contacts);
-    evaluateChatEvents(id.roomAddress, id.userAddress, chats);
     loading = false;
     pollError = null;
     // §4.41.I-4: a successful tick IS a healthy feed — the store-published
@@ -222,7 +226,8 @@
         [sender]: { state: 'chatting', kind: 'income', text: null }
       };
       // The mutual pair creates the chat server-side — one refresh lands it
-      // in the snapshot (the handshake item then yields to the dialog item).
+      // in the snapshot (the then-mutual handshake yields no feed item
+      // anymore, §4.42.A — the chat link lives on the dialog itself).
       void poller.refresh();
     } catch (cause) {
       // A 403 is the §2.9 income-rule state: inline, action row stays, no
@@ -254,18 +259,19 @@
     key: string;
     /** Handshake rows only: the sender the actions act on. */
     sender: string | null;
-    glyph: 'contact-share' | 'contact-card' | 'dialog-lines' | 'status-finished';
+    /** §4.42.A: the 56px PixelAvatar seed (the item person's address). */
+    avatar: string;
     title: string;
     description: string;
     time: string;
+    /** The outline open-chat pill target (contacts + the chatting morph). */
     link: NotificationLink | null;
+    linkLabel: string;
     mode: 'plain' | 'actions' | 'chatting' | 'declined' | 'income';
     acceptLabel: string;
     declineLabel: string;
-    chattingLabel: string;
     incomeLimit: string;
     incomeText: string | null;
-    chattingLink: NotificationLink | null;
     sending: boolean;
   }
 
@@ -273,54 +279,34 @@
     const id = me;
     if (!id) return [];
     const loc = $locale;
-    return deriveFeedItems({ me: id.userAddress, handshakes, contacts, chats }).map((item): Row => {
+    return deriveFeedItems({ me: id.userAddress, handshakes, contacts }).map((item): Row => {
       const base = {
         time: ago(item),
         acceptLabel: translate(loc, 'notif.handshake.accept'),
         declineLabel: translate(loc, 'notif.handshake.decline'),
-        chattingLabel: translate(loc, 'hs.chatting'),
         incomeLimit: '',
         incomeText: null as string | null,
         link: null as NotificationLink | null,
-        chattingLink: null as NotificationLink | null,
+        linkLabel: '',
         mode: 'plain' as Row['mode'],
         sending: false
       };
+      // Contact row — the chat link rides the outline open-chat pill
+      // (the /people open-chat pattern; G5 routing unchanged).
       if (item.kind === 'contact') {
         const chat = item.from ? chatWith(item.from) : null;
         return {
           ...base,
           key: `ct:${item.from}:${item.createdAt}`,
           sender: null,
-          glyph: 'contact-card',
+          avatar: item.from,
           title: translate(loc, 'notif.contact.title', { name: nameOf(item.from) }),
           description: truncate(item.content),
-          link: chat ? { kind: 'dialog', address: chat.address } : { kind: 'chats' }
+          link: chat ? { kind: 'dialog', address: chat.address } : { kind: 'chats' },
+          linkLabel: translate(loc, 'people.action.open_chat')
         };
       }
-      if (item.kind === 'dialog') {
-        const link: NotificationLink = { kind: 'dialog', address: item.chatAddress };
-        return item.done
-          ? {
-              ...base,
-              key: `dl:${item.chatAddress}`,
-              sender: null,
-              glyph: 'status-finished',
-              title: translate(loc, 'notif.dialog.finished'),
-              description: nameOf(item.counterpart),
-              link
-            }
-          : {
-              ...base,
-              key: `dl:${item.chatAddress}`,
-              sender: null,
-              glyph: 'dialog-lines',
-              title: translate(loc, 'notif.dialog.new'),
-              description: nameOf(item.counterpart),
-              link
-            };
-      }
-      // Incoming handshake — the actionable row (G2–G4).
+      // Incoming handshake — the actionable row (G2–G4, semantics unchanged).
       const state = acceptState[item.sender];
       const chat = chatWith(item.sender);
       const mode: Row['mode'] =
@@ -335,7 +321,7 @@
         ...base,
         key: `hs:${item.sender}:${item.createdAt}`,
         sender: item.sender,
-        glyph: 'contact-share',
+        avatar: item.sender,
         title: nameOf(item.sender),
         description: translate(loc, 'hs.added_you'),
         mode,
@@ -348,7 +334,9 @@
               : translate(loc, 'common.error.network')
           : '',
         incomeText: state?.text ?? null,
-        chattingLink: chat ? { kind: 'dialog', address: chat.address } : { kind: 'chats' }
+        // the «Общаемся» morph state rides the outline pill (hs.chatting)
+        link: mode === 'chatting' ? (chat ? { kind: 'dialog', address: chat.address } : { kind: 'chats' }) : null,
+        linkLabel: mode === 'chatting' ? translate(loc, 'hs.chatting') : ''
       };
     });
   });
@@ -404,16 +392,15 @@
     <ul class="feed" class:dimmed={pollError !== null}>
       {#each rows as row (row.key)}
         <NotificationItem
-          glyph={row.glyph}
+          avatar={row.avatar}
           title={row.title}
           description={row.description}
           time={row.time}
           link={row.link}
+          linkLabel={row.linkLabel}
           mode={row.mode}
           acceptLabel={row.acceptLabel}
           declineLabel={row.declineLabel}
-          chattingLabel={row.chattingLabel}
-          chattingLink={row.chattingLink}
           incomeLimit={row.incomeLimit}
           incomeText={row.incomeText}
           sending={row.sending}

@@ -1,45 +1,52 @@
 <script lang="ts">
   /**
-   * NotificationItem (DESIGN §4.40.G): one row of the /notifications feed —
-   * a `pixel-corners` surface card, the §3.3 card footprint: a leading 16px
-   * type glyph (existing glyphs only — contact-share / contact-card /
-   * dialog-lines / status-finished), the 16px/600 title, the 14px muted
-   * description and the relative time on the right.
+   * NotificationItem (DESIGN §4.40.G as amended by §4.42.A): one row of the
+   * /notifications feed — ITEM STYLE = the FORMER /people PAGE ITEM
+   * (recovered from git history: PersonCard.svelte, removed in 6a2713a;
+   * TZ-06 people list / TZ4-06 bright list cards lineage): a surface card
+   * with `radius-md` (the pixel-corner treatment is DROPPED), a leading
+   * 56px PixelAvatar keyed
+   * by the address, the 16px/600 name, the 14px muted secondary line and
+   * the right-aligned relative-time meta.
    *
    * Modes:
-   *   plain     — contact/dialog rows; href → the whole card is a link;
+   *   plain     — contact rows: the outline open-chat pill (the /people
+   *               open-chat pattern) in the meta column links to the
+   *               sharer's dialog when one exists, else /chats;
    *   actions   — an incoming handshake: accent «Хендшейк!» + outline
    *               «Скрыть» (Decline collapses the action row locally only —
    *               nothing is sent, no copy implies a server rejection, the
-   *               §3.3 ruling-2 semantics);
+   *               §3.3 ruling-2 semantics; the recovered expanded-actions
+   *               pill pattern);
    *   income    — the §2.9 income-rule (403) state inline, aria-live polite,
    *               the action row STAYS (a retry is allowed after the user
    *               receives handshakes);
    *   chatting  — the item morphed to the «Общаемся» link state (hs.chatting
-   *               reused) once the pair is mutual;
+   *               reused) once the pair is mutual — the outline pill;
    *   declined  — the action row collapsed (local only).
    */
   import { resolve } from '$app/paths';
-  import PixelIcon from '#lib/components/icons/PixelIcon.svelte';
-  import type { IconName } from '#lib/components/icons/registry';
+  import PixelAvatar from '#lib/components/PixelAvatar.svelte';
 
   /** A typed in-app link: the dialog (/chats/[address]) or the list (/chats). */
   export type NotificationLink = { kind: 'dialog'; address: string } | { kind: 'chats' };
 
   interface Props {
-    glyph: IconName;
+    /** The PixelAvatar seed — the item's person address (§4.42.A). */
+    avatar: string;
     title: string;
     description: string;
     /** Preformatted relative time (the page renders it). */
     time: string;
-    /** Present → the whole card navigates (dialog/contact rows). */
+    /**
+     * The outline open-chat pill in the meta column (the /people pattern):
+     * contact rows (Open chat) and the chatting morph state («Общаемся»).
+     */
     link?: NotificationLink | null;
-    /** The «Общаемся» pill target (chatting mode — the card itself stays a non-link). */
-    chattingLink?: NotificationLink | null;
+    linkLabel?: string;
     mode?: 'plain' | 'actions' | 'chatting' | 'declined' | 'income';
     acceptLabel?: string;
     declineLabel?: string;
-    chattingLabel?: string;
     /** The §2.9 income-rule copy (hs.income_limit reused). */
     incomeLimit?: string;
     /** Server text appended muted when present (§2.9). */
@@ -50,16 +57,15 @@
   }
 
   let {
-    glyph,
+    avatar,
     title,
     description,
     time,
     link = null,
-    chattingLink = null,
+    linkLabel = '',
     mode = 'plain',
     acceptLabel = '',
     declineLabel = '',
-    chattingLabel = '',
     incomeLimit = '',
     incomeText = null,
     sending = false,
@@ -68,33 +74,37 @@
   }: Props = $props();
 </script>
 
-<li class="item pixel-corners">
-  {#if link}
-    <a
-      class="card"
-      href={link.kind === 'dialog'
-        ? resolve('/chats/[address]', { address: link.address })
-        : resolve('/chats')}
-    >
-      <span class="glyph" aria-hidden="true"><PixelIcon name={glyph} size={16} /></span>
-      <span class="texts">
-        <span class="title">{title}</span>
-        <span class="description">{description}</span>
-      </span>
-      <span class="time">{time}</span>
-    </a>
-  {:else}
-    <div class="card">
-      <span class="glyph" aria-hidden="true"><PixelIcon name={glyph} size={16} /></span>
-      <span class="texts">
-        <span class="title">{title}</span>
-        <span class="description">{description}</span>
-      </span>
-      <span class="time">{time}</span>
+<li class="item">
+  <div class="row">
+    <!-- §4.42.A: the 56px PixelAvatar keyed by the address; the item
+         person's name is its accessible name. -->
+    <PixelAvatar address={avatar} size={56} label={title} />
+    <div class="main">
+      <p class="name">{title}</p>
+      <p class="description">{description}</p>
     </div>
-  {/if}
+    <div class="meta">
+      {#if link}
+        <!-- The /people open-chat outline pill: contact rows and the
+             chatting morph state navigate the same way. -->
+        <a
+          class="open-chat"
+          href={link.kind === 'dialog'
+            ? resolve('/chats/[address]', { address: link.address })
+            : resolve('/chats')}
+        >
+          {linkLabel}
+        </a>
+      {/if}
+      {#if time}
+        <!-- time is decoration: title fallback, hidden from AT (§3.3 a11y) -->
+        <span class="time" title={time} aria-hidden="true">{time}</span>
+      {/if}
+    </div>
+  </div>
 
   {#if mode === 'actions' || mode === 'income'}
+    <!-- The recovered expanded-actions pattern: two flex pill buttons. -->
     <div class="actions">
       <button
         type="button"
@@ -117,86 +127,100 @@
         {#if incomeText}<span class="income-detail">{incomeText}</span>{/if}
       </p>
     {/if}
-  {:else if mode === 'chatting' && chattingLink}
-    <a
-      class="chatting"
-      href={chattingLink.kind === 'dialog'
-        ? resolve('/chats/[address]', { address: chattingLink.address })
-        : resolve('/chats')}
-    >{chattingLabel}</a>
   {/if}
   <!-- mode 'declined': the action row collapsed locally — nothing rendered,
        nothing sent, no rejection copy (§4.40.G ruling). -->
 </li>
 
 <style>
+  /* §4.42.A: the recovered /people item card — surface, radius-md, the
+   * pixel-corner treatment dropped. */
   .item {
-    background: var(--color-surface);
-    padding: var(--space-4);
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--space-3);
+    background: var(--color-surface);
+    border-radius: var(--radius-md);
+    padding: var(--space-4);
+    min-width: 0;
   }
-  .card {
+  .row {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: var(--space-3);
     min-width: 0;
   }
-  a.card {
-    color: inherit;
-    text-decoration: none;
-  }
-  .glyph {
-    display: inline-flex;
-    flex-shrink: 0;
-    margin-top: 2px;
-    color: var(--color-text-muted);
-  }
-  .texts {
+  .main {
     flex: 1;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
   }
-  .title {
+  .name {
+    margin: 0;
     font-size: 16px;
     font-weight: 600;
     color: var(--color-text);
-    overflow-wrap: anywhere;
   }
   .description {
+    margin: 2px 0 0;
     font-size: 14px;
     color: var(--color-text-muted);
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-1);
+    flex-shrink: 0;
   }
   .time {
-    flex-shrink: 0;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--color-text-muted);
   }
-  .actions {
-    display: flex;
-    gap: var(--space-2);
-    padding-left: calc(16px + var(--space-3));
-  }
-  .accept,
-  .decline {
+  /* The recovered /people open-chat outline pill (PersonCard .open-chat). */
+  .open-chat {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     min-height: var(--touch-target);
-    padding: 0 var(--space-4);
+    padding: 0 var(--space-3);
+    background: transparent;
+    border: 1px solid var(--color-accent);
+    color: var(--color-accent);
+    border-radius: var(--radius-pill);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: opacity 120ms ease-out;
+  }
+  .open-chat:hover,
+  .open-chat:focus-visible {
+    opacity: 0.85;
+  }
+  /* The recovered expanded-actions pattern (PersonCard .expanded-actions):
+   * two flex pill buttons — accent Handshake! + outline Decline. */
+  .actions {
+    display: flex;
+    gap: var(--space-3);
+  }
+  .actions button {
+    flex: 1;
+    min-height: var(--touch-target);
     border-radius: var(--radius-pill);
     font-size: 14px;
     font-weight: 600;
     transition: opacity 120ms ease-out;
   }
   .accept {
-    border: none;
     background: var(--color-accent);
+    border: none;
     color: var(--color-accent-ink);
+  }
+  .accept:disabled {
+    opacity: 0.6;
   }
   .decline {
     background: transparent;
@@ -207,26 +231,11 @@
     margin: 0;
     font-size: 14px;
     color: var(--color-text);
-    padding-left: calc(16px + var(--space-3));
   }
   .income-detail {
     display: block;
     font-size: 12px;
     color: var(--color-text-muted);
     overflow-wrap: anywhere;
-  }
-  .chatting {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--touch-target);
-    padding: 0 var(--space-4);
-    border-radius: var(--radius-pill);
-    background: var(--color-accent);
-    color: var(--color-accent-ink);
-    text-decoration: none;
-    font-size: 14px;
-    font-weight: 600;
-    margin-left: calc(16px + var(--space-3));
-    transition: opacity 120ms ease-out;
   }
 </style>

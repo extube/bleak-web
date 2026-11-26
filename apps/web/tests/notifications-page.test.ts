@@ -1,11 +1,15 @@
-/** /notifications page tests (DESIGN §4.40.G, TZ16-03): the client-derived
- * feed — four item types merged newest-first with glyphs/titles/descriptions
- * and relative times (G1), the handshake action rows (G2 accept → POST +
+/** /notifications page tests (DESIGN §4.40.G as amended by §4.42.A): the
+ * client-derived feed — handshake + contact items merged newest-first with
+ * the REWORKED item anatomy (the former /people item: surface radius-md
+ * card, 56px PixelAvatar keyed by the address, 16px/600 name, 14px muted
+ * secondary line, right-aligned relative time; contact rows keep the
+ * open-chat pill link) and the handshake action rows (G2 accept → POST +
  * chatting morph; G3 403 inline §2.9 state, action row stays, no other
- * request; G4 decline collapses locally only), the contact link routing
- * (G5), the one-item-per-chat morph (G6), the seen-marker write on visit
- * (G7), the cap at 50, the loading/empty/error states, the identity guard
- * and the poller teardown (G9). Plus the notif.* RU/EN i18n parity. */
+ * request; G4 decline collapses locally only). §4.42.A: NO dialog rows ever
+ * render. The seen-marker write on visit (G7), the cap at 50, the
+ * loading/empty/error states, the identity guard and the poller teardown
+ * (G9) — the §4.41 header/title-row/feedHealthy/skeleton/empty matrix from
+ * TZ17 stays. Plus the notif.* RU/EN i18n parity (the 4 dead keys absent). */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
@@ -153,38 +157,70 @@ async function renderPage(): Promise<void> {
   await tick();
 }
 
-describe('/notifications — feed items (G1)', () => {
-  it('renders all four types newest-first with glyph, title, description and relative time', async () => {
+/** The feed row containing a given text fragment. */
+function rowOf(text: string): HTMLElement | null {
+  for (const row of document.querySelectorAll('.feed > li')) {
+    if (row.textContent?.includes(text)) return row as HTMLElement;
+  }
+  return null;
+}
+
+describe('/notifications — feed items (G1; §4.42.A reworked item anatomy)', () => {
+  it('renders handshake + contact items newest-first with avatar, name, description and relative time', async () => {
     fixture.users = [person('0xa', 'Алиса'), person('0xb', 'Борис')];
     fixture.handshakes = [handshake('0xa', 30)];
     fixture.contacts = [contact('0xb', 'telegram: @bob', 20)];
+    await renderPage();
+    const rows = [...document.querySelectorAll('.feed > li')];
+    expect(rows).toHaveLength(2);
+    // newest first: contact (20 мин) → incoming handshake (30 мин)
+    const contactRow = rowOf('telegram: @bob');
+    const hsRow = rowOf(ru['hs.added_you']);
+    expect(
+      contactRow && hsRow &&
+        (rows.indexOf(contactRow) < rows.indexOf(hsRow))
+    ).toBe(true);
+    // contact anatomy: avatar keyed by the sharer, «Контакт от {name}», content, time
+    const avatar = contactRow?.querySelector('.row .frame') as HTMLElement | null;
+    expect(avatar?.style.width).toBe('56px');
+    expect(avatar?.style.height).toBe('56px');
+    expect(avatar?.querySelector('svg')?.getAttribute('aria-label')).toBe(
+      ru['notif.contact.title'].replace('{name}', 'Борис')
+    );
+    expect(contactRow?.querySelector('.name')?.textContent).toBe(
+      ru['notif.contact.title'].replace('{name}', 'Борис')
+    );
+    expect(contactRow?.querySelector('.description')?.textContent).toBe('telegram: @bob');
+    expect(contactRow?.querySelector('.time')?.textContent).toBe('20 мин');
+    // handshake anatomy: sender name + hs.added_you + relative time
+    expect(hsRow?.querySelector('.name')?.textContent).toBe('Алиса');
+    expect(hsRow?.querySelector('.description')?.textContent).toBe(ru['hs.added_you']);
+    expect(hsRow?.querySelector('.time')?.textContent).toBe('30 мин');
+    // §4.42.A: NO pixel-corners on the item cards (the recovered /people style)
+    for (const row of rows) expect(row.classList.contains('pixel-corners')).toBe(false);
+    // the item style recovered: surface card with radius-md (source-level)
+    const source = await import('node:fs').then((fs) =>
+      fs.readFileSync(
+        (process.cwd().endsWith('/apps/web') ? process.cwd() : process.cwd() + '/apps/web') +
+          '/src/lib/components/notifications/NotificationItem.svelte',
+        'utf8'
+      )
+    );
+    expect(source).toContain('border-radius: var(--radius-md)');
+    expect(source).not.toContain('pixel-corners');
+    expect(source).toContain('size={56}');
+  });
+
+  it('§4.42.A: chats in the snapshot render NO dialog rows — the feed keeps handshake + contact items only', async () => {
+    fixture.users = [person('0xa', 'Алиса'), person('0xb', 'Борис')];
+    fixture.contacts = [contact('0xa', 'tg: @alice', 20)];
     fixture.chats = [chat('0xc1', '0xb', false, 10), chat('0xc2', '0xa', true, 5)];
     await renderPage();
     const rows = [...document.querySelectorAll('.feed > li')];
-    expect(rows).toHaveLength(4);
-    // newest first: finished dialog (5 мин) → new dialog (10 мин) →
-    // contact (20 мин) → incoming handshake (30 мин)
-    expect(rows[0]?.querySelector('.title')?.textContent).toBe(ru['notif.dialog.finished']);
-    expect(rows[0]?.querySelector('.description')?.textContent).toBe('Алиса');
-    expect(rows[0]?.querySelector('.time')?.textContent).toBe('5 мин');
-    expect(rows[1]?.querySelector('.title')?.textContent).toBe(ru['notif.dialog.new']);
-    expect(rows[2]?.querySelector('.title')?.textContent).toBe(
-      ru['notif.contact.title'].replace('{name}', 'Борис')
-    );
-    expect(rows[2]?.querySelector('.description')?.textContent).toBe('telegram: @bob');
-    expect(rows[3]?.querySelector('.title')?.textContent).toBe('Алиса');
-    expect(rows[3]?.querySelector('.description')?.textContent).toBe(ru['hs.added_you']);
-    // the type glyphs: finished → status-finished, new → dialog-lines,
-    // contact → contact-card, handshake → contact-share
-    const glyphs = rows.map((row) => row.querySelectorAll('.glyph svg, .glyph span').length);
-    expect(glyphs.every((n) => n > 0)).toBe(true);
-    // one item per chat — never two for 0xc1/0xc2 (G6)
-    const dialogRows = rows.filter(
-      (row) =>
-        row.querySelector('.title')?.textContent === ru['notif.dialog.new'] ||
-        row.querySelector('.title')?.textContent === ru['notif.dialog.finished']
-    );
-    expect(dialogRows).toHaveLength(2);
+    expect(rows).toHaveLength(1); // the contact only — no dialog items
+    expect(rows[0]?.textContent).toContain('tg: @alice');
+    expect(document.body.textContent).not.toContain('Новый диалог');
+    expect(document.body.textContent).not.toContain('Диалог завершён');
   });
 
   it('caps the feed at the newest 50 items (G1)', async () => {
@@ -259,10 +295,13 @@ describe('/notifications — handshake action rows (G2/G3/G4)', () => {
         status: 1
       })
     );
-    // the item morphs to the «Общаемся» link state (hs.chatting reused)
+    // the item morphs to the «Общаемся» link state (hs.chatting reused —
+    // the outline pill in the meta column)
     await waitFor(() => expect(screen.getByText(ru['hs.chatting'])).toBeTruthy());
     const chattingLink = screen.getByText(ru['hs.chatting']).closest('a');
     expect(chattingLink?.getAttribute('href')).toBe('/chats');
+    // the morph collapses the action row
+    expect(screen.queryByRole('button', { name: ru['notif.handshake.accept'] })).toBeNull();
   });
 
   it('a 403 income-rule rejection renders the §2.9 state inline (aria-live polite), the action row STAYS and no other request is sent (G3)', async () => {
@@ -295,7 +334,7 @@ describe('/notifications — handshake action rows (G2/G3/G4)', () => {
     // the action row collapsed
     expect(screen.queryByRole('button', { name: ru['notif.handshake.accept'] })).toBeNull();
     expect(screen.queryByRole('button', { name: ru['notif.handshake.decline'] })).toBeNull();
-    // the item itself stays (title + description + time)
+    // the item itself stays (avatar + name + description + time)
     expect(screen.getByText('Алиса')).toBeTruthy();
     expect(screen.getByText(ru['hs.added_you'])).toBeTruthy();
     // nothing was sent — and no copy implies a server-side rejection
@@ -304,31 +343,27 @@ describe('/notifications — handshake action rows (G2/G3/G4)', () => {
   });
 });
 
-describe('/notifications — links (G5) + morph (G6)', () => {
-  it('a contact item links to the sharer\u2019s dialog when one exists, else to /chats (G5)', async () => {
+describe('/notifications — contact links (G5; §4.42.A the open-chat pill)', () => {
+  it('a contact item keeps the chat link: the outline open-chat pill routes to the sharer\u2019s dialog when one exists, else to /chats (G5)', async () => {
     fixture.users = [person('0xa', 'Алиса'), person('0xb', 'Борис')];
     fixture.contacts = [contact('0xa', 'tg: @alice', 2), contact('0xb', 'tg: @bob', 3)];
     fixture.chats = [chat('0xc-alice', '0xa', false, 10)];
     await renderPage();
-    const aliceRow = screen.getByText('tg: @alice').closest('a');
-    const bobRow = screen.getByText('tg: @bob').closest('a');
-    expect(aliceRow?.getAttribute('href')).toBe('/chats/0xc-alice');
-    expect(bobRow?.getAttribute('href')).toBe('/chats');
+    const alicePill = rowOf('tg: @alice')?.querySelector('a.open-chat') as HTMLAnchorElement;
+    const bobPill = rowOf('tg: @bob')?.querySelector('a.open-chat') as HTMLAnchorElement;
+    expect(alicePill?.getAttribute('href')).toBe('/chats/0xc-alice');
+    expect(bobPill?.getAttribute('href')).toBe('/chats');
+    // the pill copy is the /people open-chat label
+    expect(alicePill?.textContent).toBe(ru['people.action.open_chat']);
   });
 
-  it('a dialog item links to its dialog; a done flip morphs the SAME single item in place (G6)', async () => {
+  it('the whole card is NOT a link (the recovered /people anatomy — the pill is the only nav)', async () => {
     fixture.users = [person('0xa', 'Алиса')];
-    fixture.chats = [chat('0xc1', '0xa', false, 10)];
+    fixture.contacts = [contact('0xa', 'tg: @alice', 2)];
     await renderPage();
-    expect(screen.getByText(ru['notif.dialog.new'])).toBeTruthy();
-    expect(screen.queryByText(ru['notif.dialog.finished'])).toBeNull();
-    // the chat finishes server-side — the next poll morphs the item
-    fixture.chats = [chat('0xc1', '0xa', true, 10)];
-    await waitFor(() => expect(screen.getByText(ru['notif.dialog.finished'])).toBeTruthy(), {
-      timeout: 6000
-    });
-    expect(screen.queryByText(ru['notif.dialog.new'])).toBeNull();
-    expect(document.querySelectorAll('.feed > li')).toHaveLength(1); // never two
+    const row = rowOf('tg: @alice');
+    expect(row?.querySelector('a.card')).toBeNull();
+    expect(row?.querySelectorAll('a')).toHaveLength(1);
   });
 });
 
@@ -489,7 +524,7 @@ describe('/notifications — seen marker on visit (G7) + guard + teardown (G9)',
   });
 });
 
-describe('notif.* i18n — RU/EN parity (§4.40.G)', () => {
+describe('notif.* i18n — RU/EN parity (§4.40.G; §4.42.A dead keys absent)', () => {
   it('all notif.* keys exist in BOTH dictionaries with the §4.40.G RU copy verbatim', () => {
     const keys = [
       'notif.title',
@@ -499,9 +534,7 @@ describe('notif.* i18n — RU/EN parity (§4.40.G)', () => {
       'notif.empty.hint',
       'notif.handshake.accept',
       'notif.handshake.decline',
-      'notif.contact.title',
-      'notif.dialog.new',
-      'notif.dialog.finished'
+      'notif.contact.title'
     ] as const;
     for (const key of keys) {
       expect(en[key]?.trim().length).toBeGreaterThan(0);
@@ -521,9 +554,14 @@ describe('notif.* i18n — RU/EN parity (§4.40.G)', () => {
     expect(en['notif.handshake.decline']).toBe('Decline');
     expect(ru['notif.contact.title']).toBe('Контакт от {name}');
     expect(en['notif.contact.title']).toBe('Contact from {name}');
-    expect(ru['notif.dialog.new']).toBe('Новый диалог');
-    expect(en['notif.dialog.new']).toBe('New dialog');
-    expect(ru['notif.dialog.finished']).toBe('Диалог завершён');
-    expect(en['notif.dialog.finished']).toBe('Dialog finished');
+  });
+
+  it('§4.42.A: the 4 dead keys are absent from BOTH dictionaries', () => {
+    for (const dict of [en, ru]) {
+      expect('notif.dialog.new' in dict).toBe(false);
+      expect('notif.dialog.finished' in dict).toBe(false);
+      expect('settings.notif.dialog' in dict).toBe(false);
+      expect('settings.notif.finished' in dict).toBe(false);
+    }
   });
 });

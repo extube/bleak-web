@@ -13980,6 +13980,56 @@ components.
 
 ---
 
+### 4.42 tz17b notifications + UI fixes micro-batch feature design (2026-11-26, owner ruling recorded in Concept, autonomous continuation): notifications feed v2 + import #9B0CFF + settings entry title + share-slide column width
+
+> **Round record (design/TZ passes relayed for the record only — no
+> owner gate, per the owner's autonomous-continuation ruling; process
+> hash 38385556 adopts the three pre-opened task cards 165–167).**
+> The binding task-card criteria were authored by the originating
+> process (ba055de5) against this owner ruling; this section pins the
+> owner-visible values for the record.
+
+- **4.42.A Notifications feed v2 (tasks 165).** The feed keeps ONLY
+  **incoming handshakes** and **new-contact** items; the
+  new-dialog-started and dialog-finished types die from the feed, the
+  toast pop-up system and the `/profile/settings` per-type toggles
+  (Block 3 = disable-all + handshake + contact rows). **Item style =
+  the former `/people` page item** (recovered from git history —
+  removed in `6a2713a`; lineage TZ-06 people list / TZ4-06 bright list
+  cards): surface card, `radius-md` (no pixel-corners), 56px
+  PixelAvatar keyed by address, 16px/600 name, 14px muted secondary
+  line, right-aligned relative-time meta; handshake items keep the
+  Handshake!/Decline actions (§4.40.G2–G4 semantics unchanged), contact
+  items keep the chat link. The footer/tab dot legs become handshakes +
+  contacts only; §4.41.B/C header anatomy stays byte-identical.
+- **4.42.B Import button color (task 166).** On `/invite/<code>` the
+  inert Import-from-.md button's fill is exactly **#9B0CFF**
+  (`--color-import` value change; `--color-import-ink` stays #FFFFFF;
+  the one-purple rule and the D3 token assertion hold, updated in the
+  same commit).
+- **4.42.C Settings entry title (task 166).** On `/profile/settings`
+  the Block 1 entry row's second line becomes **"Edit profile"**
+  (existing `profile.edit.title` key; sentence-case per TZ4-14; RU
+  «Редактировать профиль») instead of the user's address; the address
+  is no longer rendered on that page; the h1 stays "Settings".
+- **4.42.D Share-slide column width (task 167).** The contact-share
+  slide's sheet-variant track spans **exactly the message column** in
+  the dialog footer (aligned with the left/thirs and right/mine bubble
+  edges — the transcript content box inside `.scroll` with its
+  `--space-4` insets and 640px cap) and **the sheet's content column**
+  in the SummarySheet (aligned with the description/checklist text
+  edges); the 90% slot factor and the 288px sheet cap stop applying to
+  the sheet variant; the base variant's §4.15.A sizing is UNTOUCHED;
+  the gesture machine (85% release, spring-back, confetti) is
+  unchanged; thumb/hint layout holds at 320/390/720px+.
+- **4.42.E Acceptance criteria** — carried verbatim in the three task
+  cards (165/166/167); the i18n dead keys of 4.42.A
+  (`notif.dialog.new`, `notif.dialog.finished`, `settings.notif.dialog`,
+  `settings.notif.finished`) die with their last consumers in one
+  commit, parity suite green; the PixelIcon registry stays append-only.
+
+---
+
 ## 5. Design-decision rationale (short)
 
 ## 5. Design-decision rationale (short)

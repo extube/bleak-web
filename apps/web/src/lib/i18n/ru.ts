@@ -635,8 +635,6 @@ export const ru: Record<MessageKey, string> = {
   'notif.handshake.accept': 'Хендшейк!',
   'notif.handshake.decline': 'Скрыть',
   'notif.contact.title': 'Контакт от {name}',
-  'notif.dialog.new': 'Новый диалог',
-  'notif.dialog.finished': 'Диалог завершён',
 
   /* --- приглашение: QR-страница + переработанный интро-экран
    * --- (DESIGN §4.40.B/C/D, TZ16-02). RU дословно из §4.40.B/§4.40.D;
@@ -662,7 +660,5 @@ export const ru: Record<MessageKey, string> = {
   'toast.close': 'Закрыть уведомление',
   'settings.notif.all': 'Все всплывающие уведомления',
   'settings.notif.handshake': 'Рукопожатия',
-  'settings.notif.contact': 'Контакты',
-  'settings.notif.dialog': 'Новые диалоги',
-  'settings.notif.finished': 'Завершённые диалоги'
+  'settings.notif.contact': 'Контакты'
 };
