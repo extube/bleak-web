@@ -41,11 +41,11 @@
    * the FONT role. The border stays --color-danger (#c53030). */
   --color-danger-text: #e05252;
 
-  /* Purple import pair (DESIGN §4.40.D, TZ16-02): the owner-directed
-   * palette exception — the ONE purple anywhere in the app. Fill + ink for
-   * the intro page's inert Import-from-.md button only (no other component
-   * may consume these tokens). */
-  --color-import: #7C5CFF;
+  /* Purple import pair (DESIGN §4.40.D, TZ16-02; amended §4.42.B): the
+   * owner-directed palette exception — the ONE purple anywhere in the app.
+   * Fill + ink for the intro page's inert Import-from-.md button only (no
+   * other component may consume these tokens). */
+  --color-import: #9B0CFF;
   --color-import-ink: #FFFFFF;
 
   /* --- v2.3 Deepa chat palette (Concept §9.1.5, DESIGN §4.10.5) ----------- */

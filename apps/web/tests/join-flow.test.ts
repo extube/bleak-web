@@ -577,7 +577,7 @@ describe('JoinFlow — the intro rework: header QR button, welcome content, auto
     // The ONE owner-directed palette exception: the tokens exist and the
     // button consumes them (no raw hex, no other purple anywhere).
     const tokens = src('src/lib/styles/tokens.css');
-    expect(tokens).toMatch(/--color-import:\s*#7C5CFF/i);
+    expect(tokens).toMatch(/--color-import:\s*#9B0CFF/i);
     expect(tokens).toMatch(/--color-import-ink:\s*#FFFFFF/i);
     const pageCss = src('src/lib/components/join/RoomPreview.svelte');
     const styleBlock = pageCss.match(/<style[^>]*>([\s\S]*)<\/style>/)?.[1] ?? '';
@@ -585,7 +585,7 @@ describe('JoinFlow — the intro rework: header QR button, welcome content, auto
     expect(rule).toMatch(/background:\s*var\(--color-import\)/);
     expect(rule).toMatch(/color:\s*var\(--color-import-ink\)/);
     expect(rule).toMatch(/opacity:\s*0\.55/);
-    expect(pageCss).not.toMatch(/#7C5CFF/i); // no raw hex in the component
+    expect(pageCss).not.toMatch(/#9B0CFF/i); // no raw hex in the component
     // The style block carries NO other purple use: the only --color-import
     // CONSUMPTIONS are this button's fill/ink pair.
     expect(styleBlock.match(/var\(--color-import/g)?.length).toBe(2);

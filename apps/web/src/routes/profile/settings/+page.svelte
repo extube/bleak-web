@@ -16,7 +16,8 @@
    *
    * Rows (the real rows only, §4.29.B.3 + §4.35.C):
    *   Block 1 — the profile entry row → /profile/edit (real link; the
-   *             accessible name is `profile.edit.title`).
+   *             accessible name is `profile.edit.title`, reused as the
+   *             row's muted second line — §4.42.C; no address anywhere).
    *   Block 2 — the auto-handshake toggle row (FIRST — a real
    *             `<input type="checkbox" role="switch">`; optimistic PUT
    *             { active } with revert-on-error), the Language row (the
@@ -102,8 +103,10 @@
       : { kind: 'api', text: serverText(err) };
   }
 
-  /** The entry row (avatar + name + address) prefills from the persona
-   * record — one mount-time fetch (no poller on this sub-page; §2.2). */
+  /** The entry row (avatar + name + the muted «Edit profile» title line,
+   * §4.42.C) prefills from the persona record — one mount-time fetch (no
+   * poller on this sub-page; §2.2). The address keys only the avatar — it
+   * is never rendered as text on this page. */
   async function loadUser(): Promise<void> {
     const id = get(identity);
     if (!id) return;
@@ -272,9 +275,11 @@
     {/if}
 
     {#if user}
-      <!-- §4.29.B.3.1: Block 1 — the ONE profile entry row → /profile/edit
-           (a real link; the accessible name is profile.edit.title). It
-           REPLACES the three persona-edit rows (G.3). -->
+      <!-- §4.29.B.3.1 as amended by §4.42.C: Block 1 — the ONE profile
+           entry row → /profile/edit (a real link; the accessible name is
+           profile.edit.title, reused as the row's muted second line — the
+           address is NEVER rendered on this page). It REPLACES the three
+           persona-edit rows (G.3). -->
       <a
         class="block entry"
         href={resolve('/profile/edit')}
@@ -283,7 +288,7 @@
         <PixelAvatar address={user.address} size={40} own label="" />
         <span class="entry-texts">
           <span class="entry-name">{user.name}</span>
-          <span class="entry-address">{user.address}</span>
+          <span class="entry-title">{translate($locale, 'profile.edit.title')}</span>
         </span>
         <PixelIcon name="arrow-right" size={16} />
       </a>
@@ -587,8 +592,9 @@
       transition: none;
     }
   }
-  /* §4.29.B.3.1: the entry row — mini square avatar + name + muted
-   * address (single-line ellipsis) + chevron; a real link. */
+  /* §4.29.B.3.1 as amended (§4.42.C): the entry row — mini square avatar +
+   * name + the muted «Edit profile» title line (single-line ellipsis) +
+   * chevron; a real link. */
   .entry {
     flex-direction: row;
     align-items: center;
@@ -605,7 +611,7 @@
     font-weight: 600;
     color: var(--color-text);
   }
-  .entry-address {
+  .entry-title {
     font-size: 13px;
     color: var(--color-text-muted);
     overflow: hidden;

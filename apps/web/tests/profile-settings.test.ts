@@ -173,18 +173,27 @@ describe('settings route renders (§4.29.B.1; AC 12; RU + EN)', () => {
 });
 
 describe('profile entry row (§4.29.B.3.1; AC 13, 17)', () => {
-  it('renders the ONE entry row → /profile/edit: 40px own avatar + name + muted address + chevron; the accessible name is profile.edit.title', async () => {
+  it('renders the ONE entry row → /profile/edit: 40px own avatar + name + the muted profile.edit.title second line + chevron; the accessible name is profile.edit.title; the address is NEVER rendered (§4.42.C)', async () => {
     await renderPage();
     const entry = screen.getByRole('link', { name: ru['profile.edit.title'] }) as HTMLAnchorElement;
     expect(entry.getAttribute('href')).toBe('/profile/edit');
     // 40px own avatar (square, accent backdrop), the name and the muted
-    // single-line address inside the row.
+    // single-line «Edit profile» title inside the row (§4.42.C — the
+    // address line is replaced by the title, the same profile.edit.title
+    // key the accessible name uses).
     const avatar = entry.querySelector('span.frame');
     expect(avatar).toBeTruthy();
     expect(entry.textContent).toContain('Трамвайщик');
-    expect(entry.textContent).toContain(ME);
+    expect(entry.textContent).toContain(ru['profile.edit.title']);
     // A chevron trails the row.
     expect(entry.querySelectorAll('svg').length).toBeGreaterThan(0);
+  });
+
+  it('the address is no longer rendered anywhere on the page (§4.42.C: the muted address line died with the title line)', async () => {
+    await renderPage();
+    // The avatar is keyed by the address (deterministic traits), but the
+    // address itself appears as text NOWHERE on /profile/settings.
+    expect(document.body.textContent).not.toContain(ME);
   });
 
   it('the three old persona-edit rows are GONE; no interests row (§23.2 5.6; AC 17; §4.35.D supersession)', async () => {
