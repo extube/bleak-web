@@ -241,13 +241,15 @@ export const en = {
   'chat.summary.tier.great': 'Great match',
   'chat.summary.tier.good': 'Good chat',
   'chat.summary.tier.low': 'Different vibes',
-  // §4.39.I (Concept §55.3/55.4, TZ15-02): the sheet top bar — Share /
-  // Import / Close; Share shares the SUMMARY RESULT (not the contact),
-  // Import downloads the dialog + summary as one .md file; the export's
-  // structural labels follow the current UI locale (owner ruling 4).
-  'chat.summary.share.aria': 'Share summary',
+  // §4.39.I (Concept §55.3/55.4, TZ15-02) / §4.41.G (TZ17-02): the sheet
+  // top bar — Import / Close (the Share button is REMOVED §4.41.D — the
+  // share.aria/share.copied keys are deleted from BOTH dictionaries in
+  // the same commit as their last consumer); share.error STAYS —
+  // re-pointed to the Import path (the §4.39.D-6 export-failure toast,
+  // value unchanged); Import downloads the dialog + summary as one .md
+  // file; the export's structural labels follow the current UI locale
+  // (owner ruling 4).
   'chat.summary.import.aria': 'Download dialog and summary as a file',
-  'chat.summary.share.copied': 'Summary copied to clipboard',
   'chat.summary.share.error': "Couldn't share",
   'chat.summary.import.hint': 'File saved to downloads',
   'chat.summary.import.no_summary': '(summary unavailable)',

@@ -632,14 +632,13 @@ describe('§4.39.I dialog-revamp keys — TZ15-01 block (Concept §55.1, footer 
 
 describe('§4.39.I dialog-revamp keys — TZ15-02 block (Concept §55.3/55.4, sheet top bar + .md export)', () => {
   it('the TZ15-02 keys exist in BOTH dictionaries (RU/EN parity)', () => {
-    // this task's §4.39.I block: the top-bar action labels, the share
-    // toasts, the import hint + the export's summary placeholder. The
-    // `chat.contact.exported` marker is consumed here too (§4.39.D-4) and
-    // is reused as-is by TZ15-03 (check-then-add, §10.4.2).
+    // this task's §4.39.I block: the top-bar action labels + the export
+    // keys. The `chat.contact.exported` marker is consumed here too
+    // (§4.39.D-4) and is reused as-is by TZ15-03 (check-then-add,
+    // §10.4.2). The dead share pair is enumerated in the §4.41.G TZ17-02
+    // block below (§4.41.D removed the Share button).
     for (const key of [
-      'chat.summary.share.aria',
       'chat.summary.import.aria',
-      'chat.summary.share.copied',
       'chat.summary.share.error',
       'chat.summary.import.hint',
       'chat.summary.import.no_summary',
@@ -648,13 +647,11 @@ describe('§4.39.I dialog-revamp keys — TZ15-02 block (Concept §55.3/55.4, sh
       expect(en[key]?.trim().length).toBeGreaterThan(0);
       expect(ru[key]?.trim().length).toBeGreaterThan(0);
     }
-    // verbatim spot-checks (DESIGN §4.39.I table)
-    expect(ru['chat.summary.share.aria']).toBe('Поделиться итогами');
-    expect(en['chat.summary.share.aria']).toBe('Share summary');
+    // verbatim spot-checks (DESIGN §4.39.I table — the kept keys, values
+    // unchanged; chat.summary.share.error is RE-POINTED to the Import
+    // path per §4.41.G, value unchanged)
     expect(ru['chat.summary.import.aria']).toBe('Скачать диалог и итоги файлом');
     expect(en['chat.summary.import.aria']).toBe('Download dialog and summary as a file');
-    expect(ru['chat.summary.share.copied']).toBe('Итоги скопированы');
-    expect(en['chat.summary.share.copied']).toBe('Summary copied to clipboard');
     expect(ru['chat.summary.share.error']).toBe('Не удалось поделиться');
     expect(en['chat.summary.share.error']).toBe("Couldn't share");
     expect(ru['chat.summary.import.hint']).toBe('Файл сохранён в загрузки');
@@ -663,6 +660,20 @@ describe('§4.39.I dialog-revamp keys — TZ15-02 block (Concept §55.3/55.4, sh
     expect(en['chat.summary.import.no_summary']).toBe('(summary unavailable)');
     expect(ru['chat.contact.exported']).toBe('контактом поделились');
     expect(en['chat.contact.exported']).toBe('contact shared');
+  });
+});
+
+describe('§4.41.G summary-share i18n delta — TZ17-02 block (2 dead keys + the re-pointed error)', () => {
+  it('the TWO dead Share keys are ABSENT from BOTH dictionaries (removed in the same commit as their last consumer — §4.41.D/§4.41.G)', () => {
+    for (const key of ['chat.summary.share.aria', 'chat.summary.share.copied'] as const) {
+      expect(en).not.toHaveProperty(key);
+      expect(ru).not.toHaveProperty(key);
+    }
+  });
+
+  it('chat.summary.share.error STAYS in BOTH dictionaries (re-pointed: the §4.39.D-6 export-failure toast, value unchanged)', () => {
+    expect(ru['chat.summary.share.error']).toBe('Не удалось поделиться');
+    expect(en['chat.summary.share.error']).toBe("Couldn't share");
   });
 });
 
