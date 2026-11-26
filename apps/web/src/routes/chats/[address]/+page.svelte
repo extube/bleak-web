@@ -1172,15 +1172,20 @@
     width: 100%;
     margin: 0 auto;
   }
-  /* §4.39.A-2: the footer slide's track spans 88–92% of the dialog
-   * content column's width (this slot holds 90%) — the content column is
-   * min(100vw − 2×--space-4, 640px) (the scroll insets on phone, the
-   * 640px cap from 720px up). Height: the sheet variant's literal 64px is
-   * the component's own default — no override here (§4.15.1.1). */
+  /* §4.42.D (Concept §56.7-4, owner ruling 2026-11-26): the footer slide's
+   * slot IS the message column — the sheet-variant track spans it EXACTLY:
+   * its left edge matches the left (their) bubbles' left edge and its right
+   * edge matches the right (mine) bubbles' right edge. The reference is the
+   * transcript content box inside .scroll (the --space-4 insets on phone,
+   * the 640px cap from 720px up, .column centered); the footer mirrors that
+   * box — the same --space-4 padding-inline, and its media max-width holds
+   * the CONTENT box at the 640px column (640px + 2×--space-4) — so the
+   * full-width slot lands edge-to-edge at every viewport. The former 90%
+   * slot factor is REMOVED: the track is no longer centered in a narrower
+   * slot. Height: the sheet variant's literal 64px is the component's own
+   * default — no override here (§4.15.1.1). */
   .share {
-    width: calc(min(100vw - 2 * var(--space-4), 640px) * 0.9);
-    max-width: 100%;
-    margin-inline: auto;
+    width: 100%;
   }
   /* §4.39.A-4: the inline retry hint under the track — 14px muted text,
    * announced politely (role="status"); no ErrorBanner in the footer. */
@@ -1207,7 +1212,11 @@
       padding: 0 max(var(--space-2), calc((100% - 640px) / 2));
     }
     .footer {
-      max-width: 640px;
+      /* §4.42.D: the footer's CONTENT box = the 640px message column —
+       * the media cap carries the column plus the footer's own two
+       * --space-4 padding insets, so the full-width slide slot lands
+       * exactly on the column edges (the column is centered too). */
+      max-width: calc(640px + 2 * var(--space-4));
     }
   }
 </style>

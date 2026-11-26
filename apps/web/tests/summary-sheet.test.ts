@@ -1010,6 +1010,43 @@ describe('§4.15.C-5..C-8 centerpiece (tz7-03): avatars, ring, tiers, checklist,
     );
   });
 
+  it('§4.42.D (Concept §56.7-4, owner ruling 2026-11-26): the embedded slide spans the sheet content column EXACTLY — aligned with the description/checklist text edges; no 288px cap or centering applies to the sheet variant', () => {
+    // the slide mounts in the .share slot — a direct child of the sheet's
+    // flex column, so the slot is the sheet's --space-5 content box: the
+    // SAME box the description and checklist text edges sit on
+    const shareBlock = source(/\.share\s*\{[\s\S]*?\}/);
+    expect(shareBlock).toContain('flex-shrink: 0');
+    // no width cap, no extra inset, no slot centering — the sheet's
+    // --space-5 padding box IS the slide's slot
+    expect(shareBlock).not.toMatch(/max-width|margin-inline|padding/);
+    expect(shareBlock).not.toMatch(/[^-]width:/);
+    // the sheet's padding-inline is --space-5 on BOTH axes — the content
+    // box shared by the description/checklist text edges and the slide
+    const sheetBlock = source(/\.sheet\s*\{[\s\S]*?\}/);
+    expect(sheetBlock).toMatch(/padding:\s*var\(--space-5\)\s+var\(--space-5\)/);
+    // the sheet-variant track inside the component is width: 100% of the
+    // slot; the base variant keeps its §4.15.A min(100%, 288px) untouched
+    const slideSource = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/ShareContactSlide.svelte'),
+      'utf8'
+    );
+    expect(slideSource).toMatch(/\.variant-sheet \.track\s*\{[^}]*width:\s*100%/);
+    expect(slideSource).toMatch(/\.track\s*\{[^}]*width:\s*min\(100%,\s*288px\)/);
+    // the sheet scope adds NO width override on the slide or its track
+    // (border-width is the ring math, not a width)
+    expect(source(/\.share :global\(\.slide\)\s*\{[\s\S]*?\}/)).not.toMatch(
+      /[^-]width:/
+    );
+    expect(
+      source(/\.share :global\(\.slide \.track\)\s*\{[^}]*\}/)
+    ).not.toMatch(/[^-]width:/);
+    // the sheet scope pins NO 288px width cap on the slide, and the old
+    // "caps at 288px wide / the track stays 288px" note is gone entirely
+    expect(SHEET_SOURCE).not.toMatch(/width:[^;]*288px/);
+    expect(SHEET_SOURCE).not.toContain('caps at 288px');
+    expect(SHEET_SOURCE).not.toContain('stays 288px');
+  });
+
   it('§4.15.C-8 sheet trail: the 3-color 12px stripe cycle loops seamlessly at 50.912px over 0.9s; the thumb arrow pulses', () => {
     const stripes = source(/\.share :global\(\.slide \.candy-stripes\)\s*\{[\s\S]*?\}/);
     expect(stripes).toContain('var(--slide-stripe-a) 0 12px');

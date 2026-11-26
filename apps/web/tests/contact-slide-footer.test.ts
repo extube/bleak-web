@@ -20,6 +20,8 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
+import { readFileSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import { ApiError, NetworkError, type Chat, type Contact, type Message, type User } from '@bleak/api-client';
 
 const { mockPage } = vi.hoisted(() => ({
@@ -67,6 +69,12 @@ const CHAT = '0xchat1';
 const CARD = 'telegram: @me';
 const mockedApi = vi.mocked(api, true);
 const mockedApiRaw = vi.mocked(apiRaw, true);
+
+// Source-level CSS assertions (§4.42.D width contract) read the page and
+// tokens files — jsdom resolves no component CSS (the chats-page pattern).
+const WEB_ROOT = process.cwd().endsWith(sep + 'apps' + sep + 'web')
+  ? process.cwd()
+  : join(process.cwd(), 'apps', 'web');
 
 function person(address: string, name: string): User {
   return {
@@ -429,14 +437,101 @@ describe('§4.39.A-6: the footer confetti gates on "gesture made here + shared"'
 });
 
 describe('§4.39.A footer geometry + NO-COMPOSER (§1c-4)', () => {
-  it('the footer renders the sheet-variant track at 90% of the content column; no Summarization button remains', async () => {
+  it('the footer renders the sheet-variant slide on the message column slot; no Summarization button remains', async () => {
     seedCard();
     await renderPage(true); // §55.10: the footer slide lives on the done dialog
-    expect(document.querySelector('footer .share .slide')).toBeTruthy();
+    const slide = document.querySelector('footer .share .slide');
+    expect(slide).toBeTruthy();
+    expect(slide?.classList.contains('variant-sheet')).toBe(true);
     expect(document.querySelector('footer .summary-open')).toBeNull();
     // no composer of any kind anywhere in the dialog
     const root = document.querySelector('.page');
     expect(root?.querySelector('input, textarea, [contenteditable="true"]')).toBeNull();
     expect(root?.querySelector('form')).toBeNull();
   });
+});
+
+describe('§4.42.D footer geometry: the slide slot IS the message column (parametrized, TZ §8.8 rule 6)', () => {
+  // Source-level width contract (jsdom resolves no component CSS — the
+  // chats-page/summary-sheet pattern): the transcript page's geometry
+  // chain is read from its <style> — the .scroll --space-4 insets, the
+  // .column 640px cap from 720px up (.column centered), the footer's
+  // mirrored content box and the .share slot rule — then the RESOLVED
+  // widths are compared at each parametrized viewport width.
+  const PAGE_SOURCE = readFileSync(
+    join(WEB_ROOT, 'src/routes/chats/[address]/+page.svelte'),
+    'utf8'
+  );
+  const TOKENS_SOURCE = readFileSync(
+    join(WEB_ROOT, 'src/lib/styles/tokens.css'),
+    'utf8'
+  );
+
+  function tokenPx(name: string): number {
+    const value = TOKENS_SOURCE.match(new RegExp(`--${name}:\\s*(\\d+)px`))?.[1];
+    expect(value, `token --${name} in tokens.css`).toBeTruthy();
+    return Number(value);
+  }
+
+  function firstBlock(re: RegExp): string {
+    const found = PAGE_SOURCE.match(re);
+    expect(found, `block matching ${re}`).toBeTruthy();
+    return (found as RegExpMatchArray)[0];
+  }
+
+  // the reference: the transcript content box inside .scroll
+  const insetToken = firstBlock(/\.scroll\s*\{[\s\S]*?\}/).match(
+    /padding:\s*var\((--space-\d+)\)\s+var\(\1\)/
+  )?.[1] as string;
+  const inset = tokenPx(insetToken.replace(/^--/, ''));
+  // the media band: the breakpoint + the .column cap (the 640px column)
+  const media = PAGE_SOURCE.match(/@media \(min-width:\s*(\d+)px\)\s*\{[\s\S]*?\n {2}\}/)?.[0] as string;
+  const breakpoint = Number(media.match(/min-width:\s*(\d+)px/)?.[1]);
+  const columnCap = Number(media.match(/\.column\s*\{[^}]*max-width:\s*(\d+)px/)?.[1]);
+  // the footer's mirrored content box (same inline inset; the media
+  // max-width carries the column + the footer's own two insets)
+  const footerBaseMax = Number(
+    firstBlock(/\.footer\s*\{[\s\S]*?\}/).match(/max-width:\s*(\d+)px/)?.[1]
+  );
+  const footerMediaMax = (media.match(
+    /\.footer\s*\{[^}]*max-width:\s*calc\((\d+)px \+ 2 \* var\((--space-\d+)\)\)/
+  ) ?? []) as unknown as [string, string, string];
+  const footerInsetToken = firstBlock(/\.footer\s*\{[\s\S]*?\}/).match(
+    /padding:\s*var\(--space-\d+\)\s+var\((--space-\d+)\)/
+  )?.[1] as string;
+  // the slot rule: full-width, the 90% factor and its slot centering gone
+  const shareBlock = firstBlock(/\.share\s*\{[^}]*\}/);
+
+  /** The message column at viewport W: the .scroll insets (phone), the
+   *  640px cap from the breakpoint up (.column centered). */
+  function messageColumnWidth(vw: number): number {
+    return vw < breakpoint ? vw - 2 * inset : Math.min(vw - 2 * inset, columnCap);
+  }
+
+  /** The footer slot at viewport W: min(W, the band's footer cap) − 2×inset
+   *  (the .share rule is width: 100%, so the slot IS the content box). */
+  function footerSlotWidth(vw: number): number {
+    const max = vw < breakpoint ? footerBaseMax : columnCap + 2 * inset;
+    return Math.min(vw, max) - 2 * inset;
+  }
+
+  it('the slot rule is the full footer content box — the 90% factor and its centering are REMOVED', () => {
+    expect(shareBlock).toContain('width: 100%');
+    expect(shareBlock).not.toMatch(/margin-inline/);
+    expect(shareBlock).not.toMatch(/max-width/);
+    expect(PAGE_SOURCE).not.toContain('* 0.9');
+  });
+
+  it('the footer mirrors the transcript content box: the same inline inset; the media content box = the .column cap + the two insets', () => {
+    expect(footerInsetToken).toBe(insetToken);
+    expect(footerMediaMax[1]).toBe(String(columnCap));
+    expect(footerMediaMax[2]).toBe(insetToken);
+  });
+
+  it.each([320, 390, 640, 719, 720, 820, 1280])(
+    '%spx: the footer slide slot = the message column width (left edge = their bubbles, right edge = mine)',
+    (vw) => {
+      expect(footerSlotWidth(vw)).toBe(messageColumnWidth(vw));
+    }
+  );
 });

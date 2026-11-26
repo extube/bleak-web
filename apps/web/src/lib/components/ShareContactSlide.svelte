@@ -345,11 +345,14 @@
   }
   /* §4.15.1.1 sheet geometry (declared on .track so it wins the cascade
    * over the sheet's --slide-height slot on .slide regardless of order):
-   * - width 100% of the component's slot = the sheet's content column,
-   *   which the sheet's --space-5 content insets hold at the 88–92% share
-   *   of the MODAL's width, horizontally aligned with the checklist and
-   *   summary text edges (the modal width is the reference in the sheet
-   *   context);
+   * - width 100% of the component's slot — §4.42.D (Concept §56.7-4,
+   *   owner ruling 2026-11-26): the slot IS the reference column. In the
+   *   summary sheet that is the sheet's content column (the --space-5
+   *   padding box, aligned with the checklist/summary text edges); in the
+   *   dialog footer it is the transcript's message column (the page's
+   *   .share slot — the --space-4 insets, the 640px cap from 720px up).
+   *   No 288px cap and no centering applies to the sheet variant — the
+   *   base variant keeps its own §4.15.A sizing untouched;
    * - height a literal 64px (the amendment drops the sheet's clamp);
    * - the sheet's 2px border feeds the ring math via the token (keeping
    *   the sheet's own border-width override in sync). */

@@ -1378,11 +1378,13 @@
   }
   .share :global(.slide) {
     /* §4.15.C-8 height: the 64px floor (§15.3) with the width ÷ 3.75
-     * target, capped at 80px — the 3.5:1–4:1 band holds because the slide
-     * caps at 288px wide (from 720px up the sheet is 640px and the track
-     * stays 288px, centered). The inset math mirrors the sheet's own
-     * width chain (the page's --space-4 insets + the sheet's --space-5
-     * padding). The thumb stays height − 8px (the §4.15.A invariant). */
+     * target, capped at 80px. §4.42.D (Concept §56.7-4, owner ruling
+     * 2026-11-26): the embedded sheet-variant track spans the sheet's
+     * content column EXACTLY — the --space-5 padding box, aligned with
+     * the description/checklist text edges (the component's sheet-variant
+     * track fills this slot fully; no 288px cap and no centering applies
+     * to the sheet variant). The thumb stays height − 8px (the §4.15.A
+     * invariant). */
     --slide-height: clamp(64px, calc((100vw - 2 * var(--space-4) - 2 * var(--space-5)) / 3.75), 80px);
     --slide-track-bg: var(--sheet-charcoal);
     --slide-track-border: var(--sheet-yellow);
