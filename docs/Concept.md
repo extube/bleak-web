@@ -291,6 +291,15 @@ superseded text stays in §1c as history; this section wins.
   for the share kit until QR rendering moves server-side; the helper's
   `x-host-token` gate is retired (room creation is gated by bleak-node's
   one-time creation tokens).
+- **Owner decision (2026-11-24): the helper service is DELETED.**
+  QR rendering is fully client-side as of DESIGN rev. 4 (`svgQr.ts` /
+  `InviteQr`); the helper's remaining endpoint had zero runtime
+  consumers in the SPA (the thin client `lib/api/helper.ts` was dead
+  code). This supersedes §6.7's bullet above and §5's "thin server-side
+  helper" bullet: bleak-web is now **SPA + bleak-node only** — the only
+  server-side component is the same-origin reverse proxy for `/api` and
+  the static hosting itself. The share-kit/invite QR is computed in the
+  browser.
 
 ### 6.8 i18n, a11y, errors
 

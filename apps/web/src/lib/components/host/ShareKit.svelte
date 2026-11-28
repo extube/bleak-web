@@ -3,7 +3,7 @@
    * Share kit (DESIGN rev. 4 §3.7.2 region 3): the big 6-digit Handjet
    * code (digits spelled in the aria-label) with a copy chip, the
    * CLIENT-SIDE `InviteQr` SVG (TZ13-01 — the shared uqr renderer wrapping
-   * `{INVITE_URL_BASE}?code={code}`; NO helper PNG call anywhere), the
+   * `{INVITE_URL_BASE}?code={code}`; NO network QR call anywhere), the
    * «Присоединиться как участник» CTA → `/?code={code}` (the §3.1
    * deep-link flow takes over) and the «Все коды приглашения» link row →
    * the invite route (§3.7.3). 256px phone / 320px desktop QR in the

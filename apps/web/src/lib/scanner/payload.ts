@@ -6,8 +6,9 @@
  *                (profile badge; the one-time mutual code `m` is the
  *                single-use handshake capability)
  * The scanner accepts any path prefix but requires the `code` or `u` query
- * parameter. INVITE_URL_BASE is helper-side runtime config (not baked into
- * the SPA build), so the origin itself is not asserted here — the query
+ * parameter. The invite base is NOT baked into the SPA build (profile/qr.ts
+ * resolves it — bake → SPA origin → dev fallback), so the origin itself is
+ * not asserted here — the query
  * parameters are the gate; a foreign QR without them is invalid content and
  * renders the `scan.invalid_qr` error state (never a silent close).
  * `m` is optional on a persona payload: its absence selects the
