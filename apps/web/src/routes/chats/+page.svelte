@@ -1,22 +1,54 @@
 <script lang="ts">
   /**
-   * /chats — Dialog list (DESIGN §3.4 as amended by §4.11.5–7, TZ-07).
+   * /chats — Dialog list (DESIGN §3.4 as amended by §4.11.5–7, TZ-07;
+   * page structure RESTRUCTURED by §4.40.F, TZ16-04; header re-amended by
+   * §4.41.C, TZ17-01).
+   *
+   * §4.40.F top → bottom, §4.41.C header delta: (1) a FIXED 56px header on
+   * --color-surface (the §3.2 family) rendered by the SHARED
+   * RoomHeaderBar.svelte (§4.41.C-4 — byte-identical anatomy with
+   * /notifications): the room `name` left (ONE `getRoom` per mount — public
+   * read, no token, no poller; the address stands in until it resolves and
+   * on failure, so the name survives poll failures), then the
+   * right-aligned cluster: the QR icon-button (→ /profile?tab=qr — the
+   * user's OWN persona QR, §4.29.A live badge-QR surface), the Around
+   * icon-button (→ /room, the §4.41.C-2 spec) and the blinking live-dot —
+   * pulsing accent while the poller is healthy, solid muted in
+   * error/backoff. The notifications bell button is REMOVED (§4.41.C-1 —
+   * notifications live in the footer Notifications tab now, §4.41.B); (2)
+   * the title row: h1 «Диалоги»/"Chats" + the §3.4 subtitle; (3) the
+   * searching badge (§4.40.E — the list region's first element); (4) the
+   * dialogs list UNCHANGED; (5) the common TabBar footer (the §4.41.B
+   * three-tab bar).
    *
    * One Poller (route file only, §2.2): listChatsOfUser + cached
-   * listRoomUsers (name resolution) at 4 s, refresh() on mount and
-   * visibility regain, stop() on teardown. Visiting /chats writes the
-   * chatsSeen store — the TabBar badge dot clears (§1.2, AC 6). Cards show
-   * the counterpart (participants minus me; «+N» when ≠ 2) with the
-   * v2.4 §4.11.5–7 item content: NO theme text; instead the LAST-MESSAGE
-   * preview + its time — per the owner's 2026-11-18 frontend-only decision
-   * each listed chat's transcript is fetched (`api.listChatMessages`,
-   * light: chats are capped ≈26 messages) and the last message lands in
-   * the session-local `lastMessages` cache. Cadence (owner ruling: mount +
-   * every poll cycle for the visible list is acceptable): on mount and on
-   * EVERY poll tick the visible chat addresses are refreshed through
-   * `refreshLastMessages` — the store's in-flight guard keeps the 4 s
-   * cadence from piling up requests, failures keep the previous cached
-   * entry, and an empty transcript (fresh/cleared chat) shows no preview.
+   * listRoomUsers (name resolution AND the §4.40.E badge derivation) + the
+   * recipient-only listContactsSharedWith (the §4.39.G state derivation's
+   * incoming leg — the SAME read the layout's mount read uses; riding the
+   * EXISTING 4 s poller, no new poller kind, §2.2)
+   * at 4 s, refresh() on mount and visibility regain, stop() on teardown.
+   * Visiting /chats writes the chatsSeen store — the TabBar badge dot
+   * clears (§1.2, AC 6). Cards show the counterpart (participants minus
+   * me; «+N» when ≠ 2) with the v2.4 §4.11.5–7 item content: NO theme
+   * text; instead the LAST-MESSAGE preview + its time — per the owner's
+   * 2026-11-18 frontend-only decision each listed chat's transcript is
+   * fetched (`api.listChatMessages`, light: chats are capped ≈26 messages)
+   * and the last message lands in the session-local `lastMessages` cache.
+   * Cadence (owner ruling: mount + every poll cycle for the visible list
+   * is acceptable): on mount and on EVERY poll tick the visible chat
+   * addresses are refreshed through `refreshLastMessages` — the store's
+   * in-flight guard keeps the 4 s cadence from piling up requests,
+   * failures keep the previous cached entry, and an empty transcript
+   * (fresh/cleared chat) shows no preview.
+   *
+   * §4.39.G (TZ15-04): every card's FOUR-STATE right icon derives from
+   * Chat.done + the contacts stores — the incoming leg is the polled
+   * listContactsSharedWith snapshot, the outgoing leg the local
+   * `contactPairMarks` store (TZ15-01, hydrated on mount and consumed
+   * READ-ONLY; sending a contact from either slide flips #3 → #4 locally
+   * without any server round-trip). The derivation is the pure
+   * `chatListState` helper (lib/chats/chatListState.ts; the content
+   * classification reuses TZ15-03's contactParse detectors, §10.4.4).
    *
    * §4.15.7 time sort (owner change, Concept §20): the list is ordered by
    * `stableChats` — a single time-based sort, newest `created_at` first —
@@ -32,18 +64,34 @@
    * `divider` prop, rendered on every item after the first). The
    * unfinished item's muted look is DIMMED CONTENT inside ChatCard (the
    * block background itself is untouched).
+   *
+   * §4.40.E searching badge (Concept §51/§52; the /people badge moved
+   * here): a page-level derived reads the SELF entry from the
+   * ALREADY-POLLED `listRoomUsers` snapshot — the same entry the cards
+   * resolution uses — and renders the badge when the self entry EXISTS
+   * (not deleted_at-flagged) AND `active === true` AND the initial load
+   * has completed (`loading === false`). NO new endpoint call, no new
+   * poller, NO second state, no localStorage mirror of the flag (the flag
+   * lives server-side, §4.35.C): flipping the auto-handshake toggle lands
+   * on the next poll tick, in place. The badge is the first list child
+   * (§4.37.B) — pinned above every dialog, never reordered by the time
+   * sort, never part of the `cards` derived array.
    */
   import { get } from 'svelte/store';
-  import { ApiError, NetworkError, type Chat, type User } from '@bleak/api-client';
+  import { ApiError, NetworkError, type Chat, type Contact, type User } from '@bleak/api-client';
   import { identity, initIdentity } from '#lib/stores/identity';
   import { requireIdentityOrRedirect } from '#lib/nav/guard';
   import { api } from '#lib/api/client';
   import { Poller } from '#lib/polling/poller';
   import { markChatsSeen } from '#lib/stores/chatsSeen';
   import { refreshLastMessages, lastMessages } from '#lib/stores/lastMessage';
+  import { contactPairMarks, hydrateContactPairMarks } from '#lib/stores/contactPairMarks';
   import { describeChat, mergeChats, stableChats } from '#lib/chats/view';
+  import { chatListState } from '#lib/chats/chatListState';
   import { locale, translate } from '#lib/i18n/locale';
   import ChatCard from '#lib/components/chats/ChatCard.svelte';
+  import SearchingBadge from '#lib/components/chats/SearchingBadge.svelte';
+  import RoomHeaderBar from '#lib/components/chats/RoomHeaderBar.svelte';
   import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
   import ErrorBanner from '#lib/components/ErrorBanner.svelte';
   import EmptyState from '#lib/components/EmptyState.svelte';
@@ -55,6 +103,11 @@
   // --- polled live data (last-known snapshots survive failures) ----------
   let chats = $state<readonly Chat[]>([]);
   let users = $state<readonly User[]>([]);
+  // §4.39.G: the recipient-side shared-with-me snapshot — the incoming leg
+  // of the four-state derivation (the SAME read the layout's mount read
+  // uses; rides the existing 4 s poller). The /contacts route died with
+  // §4.41.A but this data source STAYS (§4.41.A-3).
+  let contacts = $state<readonly Contact[]>([]);
   let loading = $state(true);
   let pollError = $state<null | { kind: 'network' | 'api'; message: string | null }>(null);
 
@@ -67,13 +120,15 @@
   async function pollTick(): Promise<void> {
     const id = get(identity);
     if (!id) throw new Error('identity missing');
-    const [nextChats, nextUsers] = await Promise.all([
+    const [nextChats, nextUsers, nextContacts] = await Promise.all([
       api.listChatsOfUser(id.userAddress),
-      api.listRoomUsers(id.roomAddress)
+      api.listRoomUsers(id.roomAddress),
+      api.listContactsSharedWith(id.userAddress)
     ]);
     // Poll diff: identical sequence keeps its reference (no re-render, §2.2).
     chats = mergeChats(chats, nextChats);
     users = nextUsers;
+    contacts = nextContacts;
     loading = false;
     pollError = null;
     // §4.11.6 last-message previews: refresh the visible list's cache every
@@ -97,6 +152,11 @@
     if (!requireIdentityOrRedirect()) return;
     // Visiting /chats clears the badge dot (§1.2, §3.4 AC 6).
     markChatsSeen();
+    // §4.39.G: hydrate the local outgoing pair marks (TZ15-01,
+    // localStorage-persisted) — the state #4 leg of the derivation. The
+    // store is consumed READ-ONLY here; its write paths belong to the
+    // contact-share slides.
+    hydrateContactPairMarks();
     poller.start();
     void poller.refresh();
     return () => poller.stop();
@@ -111,32 +171,89 @@
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   });
 
-  // --- derived view --------------------------------------------------------
+  // --- header room name (§4.40.F: ONE getRoom per mount) -------------------
+  // Public read, no token, NO poller — the /room header pattern. The effect
+  // rides the identity only: a poll failure never touches the name (the
+  // address stands in until getRoom resolves; a getRoom failure keeps it).
   const me = $derived($identity);
+  let roomName = $state<string | null>(null);
+  $effect(() => {
+    const id = me;
+    if (!id) return;
+    let alive = true;
+    api
+      .getRoom(id.roomAddress)
+      .then((room) => {
+        if (alive) roomName = room.name;
+      })
+      .catch(() => {
+        /* the address stands in as the label; poll failures surface via banner */
+      });
+    return () => {
+      alive = false;
+    };
+  });
+
+  // --- derived view --------------------------------------------------------
   const userByAddress = $derived(new Map(users.map((user) => [user.address, user])));
   const lastByAddress = $derived($lastMessages);
+  // §4.39.G: the reactive outgoing pair-mark map (TZ15-01, read-only) and
+  // the polled incoming snapshot feed the four-state derivation.
+  const marksByAddress = $derived($contactPairMarks);
+  const sharedByAddress = $derived(contacts);
   const cards = $derived(
     me
       ? // §4.15.7: a single time sort — newest created_at first (the
         // score-first ordering and its cache are retired).
         stableChats(chats).map((chat) => {
           const data = describeChat(chat, me.userAddress);
+          const mark = marksByAddress[chat.address] ?? null;
+          // The (chat address, counterpart) pair contract: the mark only
+          // counts when it was recorded for THIS chat's counterpart.
+          const outgoingMark =
+            mark !== null && data.counterpart !== null && mark.counterpart === data.counterpart
+              ? mark
+              : null;
           return {
             ...data,
             user: data.counterpart ? (userByAddress.get(data.counterpart) ?? null) : null,
-            lastMessage: lastByAddress.get(chat.address) ?? null
+            lastMessage: lastByAddress.get(chat.address) ?? null,
+            listState: chatListState(chat, data.counterpart, sharedByAddress, outgoingMark)
           };
         })
       : []
   );
+
+  // §4.40.E (§4.37.A carried): the SELF entry of the ALREADY-POLLED roster —
+  // the badge renders when the self entry EXISTS (not deleted_at-flagged)
+  // AND `active === true` AND the initial load has completed. Self entry
+  // absent or `active: false` → no badge. The §4.35.C PUT lands on the
+  // next poll tick (the flag lives server-side — no mirror).
+  const selfUser = $derived(
+    me
+      ? (users.find((user) => !user.deleted_at && user.address === me.userAddress) ?? null)
+      : null
+  );
+  const searching = $derived(selfUser !== null && selfUser.active === true && !loading);
+
+  // §3.2 family live-dot: pulsing accent while the poller is healthy,
+  // solid muted in error/backoff (and during the initial load).
+  const healthy = $derived(!loading && pollError === null);
 </script>
 
 <svelte:head>
   <title>{translate($locale, 'chats.title')}</title>
 </svelte:head>
 
+<!-- §4.40.F region 1 as amended by §4.41.C: the SHARED fixed 56px header —
+     room name left, then the QR icon-button, the Around icon-button and
+     the blinking live-dot; NO notifications bell (the footer Notifications
+     tab supersedes it, §4.41.B). -->
+<RoomHeaderBar roomName={me ? (roomName ?? me.roomAddress) : null} healthy={healthy} />
+
 <main class="chats-page">
-  <header class="header">
+  <!-- §4.40.F region 2: the title row. -->
+  <header class="title-row">
     <h1>{translate($locale, 'chats.title')}</h1>
     <p class="subtitle">{translate($locale, 'chats.subtitle')}</p>
   </header>
@@ -164,14 +281,22 @@
       {/each}
     </ul>
   {:else if me && !loading && chats.length === 0}
+    <!-- §4.40.E-2: the empty-state CTA re-points to /room — the radar is
+         now the only browse-people surface. -->
     <EmptyState
       message={translate($locale, 'chats.empty')}
       icon="dialog-lines"
-      ctaLabel={translate($locale, 'chats.find_people')}
-      href="/people"
+      ctaLabel={translate($locale, 'chats.empty.cta')}
+      href="/room"
     />
   {:else}
     <ul class="cards common-block" class:dimmed={pollError !== null}>
+      {#if searching}
+        <!-- §4.40.E/§4.37.B: the badge is the FIRST list child, above every
+             dialog — pinned first, it never participates in the time sort,
+             the poll diffing or the dialog ordering (pure markup). -->
+        <SearchingBadge />
+      {/if}
       {#each cards as card, index (card.chat.address)}
         <ChatCard
           chat={card.chat}
@@ -179,6 +304,7 @@
           counterpartAddress={card.counterpart}
           extra={card.extra}
           lastMessage={card.lastMessage}
+          listState={card.listState}
           divider={index > 0}
         />
       {/each}
@@ -192,11 +318,16 @@
     width: 100%;
     max-width: 720px;
     margin: 0 auto;
-    padding: var(--space-5) var(--space-4) calc(var(--bottom-tabbar-height) + var(--space-5));
+    /* the fixed 56px top bar overlays the viewport top — the content
+     * column clears it (the TabBar clearance stays, §4.40.F) */
+    padding: calc(56px + var(--space-5)) var(--space-4)
+      calc(var(--bottom-tabbar-height) + var(--space-5));
     display: flex;
     flex-direction: column;
   }
-  .header h1 {
+  /* §4.40.F region 2: the title row. The fixed header chrome itself lives
+   * in the SHARED RoomHeaderBar.svelte (§4.41.C-4). */
+  .title-row h1 {
     font-size: 32px;
   }
   .subtitle {

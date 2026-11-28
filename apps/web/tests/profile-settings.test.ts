@@ -111,6 +111,17 @@ async function renderPage(): Promise<void> {
   await tick();
 }
 
+/**
+ * The Block 2 auto-handshake switch, named by its label[for] association —
+ * Block 3 (DESIGN §4.40.H, TZ16-05) adds five MORE switches (the toast
+ * notification settings), so the role query is NAMED, never bare.
+ */
+function autoHandshakeSwitch(): HTMLInputElement {
+  return screen.getByRole('switch', {
+    name: ru['profile.auto_handshake.row']
+  }) as HTMLInputElement;
+}
+
 describe('settings route renders (§4.29.B.1; AC 12; RU + EN)', () => {
   it('renders the CENTERED h1, locale control, rotate row and leave button (RU + EN)', async () => {
     const { setLocale } = await import('../src/lib/i18n/locale');
@@ -162,18 +173,27 @@ describe('settings route renders (§4.29.B.1; AC 12; RU + EN)', () => {
 });
 
 describe('profile entry row (§4.29.B.3.1; AC 13, 17)', () => {
-  it('renders the ONE entry row → /profile/edit: 40px own avatar + name + muted address + chevron; the accessible name is profile.edit.title', async () => {
+  it('renders the ONE entry row → /profile/edit: 40px own avatar + name + the muted profile.edit.title second line + chevron; the accessible name is profile.edit.title; the address is NEVER rendered (§4.42.C)', async () => {
     await renderPage();
     const entry = screen.getByRole('link', { name: ru['profile.edit.title'] }) as HTMLAnchorElement;
     expect(entry.getAttribute('href')).toBe('/profile/edit');
     // 40px own avatar (square, accent backdrop), the name and the muted
-    // single-line address inside the row.
+    // single-line «Edit profile» title inside the row (§4.42.C — the
+    // address line is replaced by the title, the same profile.edit.title
+    // key the accessible name uses).
     const avatar = entry.querySelector('span.frame');
     expect(avatar).toBeTruthy();
     expect(entry.textContent).toContain('Трамвайщик');
-    expect(entry.textContent).toContain(ME);
+    expect(entry.textContent).toContain(ru['profile.edit.title']);
     // A chevron trails the row.
     expect(entry.querySelectorAll('svg').length).toBeGreaterThan(0);
+  });
+
+  it('the address is no longer rendered anywhere on the page (§4.42.C: the muted address line died with the title line)', async () => {
+    await renderPage();
+    // The avatar is keyed by the address (deterministic traits), but the
+    // address itself appears as text NOWHERE on /profile/settings.
+    expect(document.body.textContent).not.toContain(ME);
   });
 
   it('the three old persona-edit rows are GONE; no interests row (§23.2 5.6; AC 17; §4.35.D supersession)', async () => {
@@ -185,18 +205,20 @@ describe('profile entry row (§4.29.B.3.1; AC 13, 17)', () => {
     expect(ru['profile.settings.persona' as keyof typeof ru]).toBeUndefined();
     expect(screen.queryByRole('button', { name: 'Интересы' })).toBeNull();
     // §4.35.D: the §4.29.B.2 "no toggle rows" clause is SUPERSEDED — the
-    // app now has its FIRST (and only) toggle-backed setting, the
-    // auto-handshake switch. No other toggle markup exists (the FAQ/Terms
-    // clause of B.2 still carries — nothing invented).
+    // auto-handshake switch was the app's FIRST toggle-backed setting; Block
+    // 3 (DESIGN §4.40.H, TZ16-05) adds the pop-up-notification switches in
+    // the same anatomy. The FAQ/Terms clause of B.2 still carries — nothing
+    // else invented.
     const source = readFileSync(
       join(WEB_ROOT, 'src/routes/profile/settings/+page.svelte'),
       'utf8'
     );
-    // Exactly ONE real checkbox in the markup, and it IS the switch.
+    // Real checkboxes with role="switch": the auto-handshake row is FIRST…
     expect(source.match(/^\s*<input\b/m)?.length ?? 0).toBe(1);
     expect(source).toMatch(
       /<input\s+id="auto-handshake-switch"\s+type="checkbox"\s+role="switch"/
     );
+    // …and Block 3's five switches carry their own ids (asserted below).
   });
 
   it('a load error shows ErrorBanner + retry; a retry re-fetches the persona record', async () => {
@@ -307,7 +329,7 @@ describe('leave room (§4.29.B.3.3; AC 16; Concept §11.1.1 local-only exit)', (
     expect(mockedApi.deleteRoomUser).not.toHaveBeenCalled();
   });
 
-  it('confirms, clears identity + the one-time mutual code, and navigates to the join entry /income (tz12-02) — purely local, NO server delete (Concept §11.1.1)', async () => {
+  it('confirms, clears identity + the one-time mutual code, and navigates to the join entry /invite (tz12-02) — purely local, NO server delete (Concept §11.1.1)', async () => {
     localStorage.setItem('bleak.mutualCode', JSON.stringify({ userAddress: ME, code: 'LIVE' }));
     mutualCode.set({ userAddress: ME, code: 'LIVE' });
     await renderPage();
@@ -322,7 +344,7 @@ describe('leave room (§4.29.B.3.3; AC 16; Concept §11.1.1 local-only exit)', (
     await waitFor(() => expect(localStorage.getItem('bleak.mutualCode')).toBeNull());
     expect(get(mutualCode)).toBeNull();
     const { goto } = await import('$app/navigation');
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite'));
   });
 
   it('owner round-trip (§11.1.1 + §10.1.1): the vault entry survives the leave; the return-to-event pick validates the stored token and restores the identity', async () => {
@@ -434,7 +456,7 @@ describe('auto-handshake toggle row (§4.35.C)', () => {
     const { setLocale } = await import('../src/lib/i18n/locale');
     const { en } = await import('../src/lib/i18n/en');
     await renderPage();
-    const sw = screen.getByRole('switch') as HTMLInputElement;
+    const sw = autoHandshakeSwitch() as HTMLInputElement;
     expect(sw.tagName).toBe('INPUT');
     expect(sw.getAttribute('aria-checked')).toBe('true');
     const label = document.querySelector('label[for="auto-handshake-switch"]');
@@ -469,7 +491,7 @@ describe('auto-handshake toggle row (§4.35.C)', () => {
   it('the switch seeds from the §4.29.B.5 mount fetch — true AND false both render (aria-checked mirrors the server state)', async () => {
     mockedApi.getRoomUser.mockResolvedValue(userFixture({ active: false }));
     await renderPage();
-    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('false');
+    expect(autoHandshakeSwitch().getAttribute('aria-checked')).toBe('false');
     // No extra fetch, no poller: the mount fetch is the seed source.
     const calls = mockedApi.getRoomUser.mock.calls.length;
     expect(calls).toBe(1);
@@ -480,7 +502,7 @@ describe('auto-handshake toggle row (§4.35.C)', () => {
     render(Page, { props: {} });
     await tick();
     await tick();
-    const sw = screen.getByRole('switch') as HTMLInputElement;
+    const sw = autoHandshakeSwitch() as HTMLInputElement;
     expect(sw.disabled).toBe(true);
     expect(sw.getAttribute('aria-checked')).toBe('false');
   });
@@ -489,7 +511,7 @@ describe('auto-handshake toggle row (§4.35.C)', () => {
     mockedApi.getRoomUser.mockResolvedValue(userFixture({ active: false }));
     mockedApi.updateRoomUser.mockResolvedValue(userFixture({ active: true }));
     await renderPage();
-    const sw = screen.getByRole('switch') as HTMLInputElement;
+    const sw = autoHandshakeSwitch() as HTMLInputElement;
     await sw.click();
     await waitFor(() => expect(mockedApi.updateRoomUser).toHaveBeenCalledTimes(1));
     expect(mockedApi.updateRoomUser).toHaveBeenCalledWith(ROOM, ME, { active: true });
@@ -510,7 +532,7 @@ describe('auto-handshake toggle row (§4.35.C)', () => {
       new Promise<User>((resolve) => (resolvePut = resolve))
     );
     await renderPage();
-    const sw = screen.getByRole('switch') as HTMLInputElement;
+    const sw = autoHandshakeSwitch() as HTMLInputElement;
     await sw.click();
     await tick();
     expect(sw.disabled).toBe(true);
@@ -524,7 +546,7 @@ describe('auto-handshake toggle row (§4.35.C)', () => {
       .mockRejectedValueOnce(new ApiError(500, '/api/room/0xroom/user/0xme', 'db locked'))
       .mockResolvedValueOnce(userFixture({ active: true }));
     await renderPage();
-    const sw = screen.getByRole('switch') as HTMLInputElement;
+    const sw = autoHandshakeSwitch() as HTMLInputElement;
     expect(sw.getAttribute('aria-checked')).toBe('false');
     await sw.click();
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
@@ -546,10 +568,10 @@ describe('auto-handshake toggle row (§4.35.C)', () => {
       new NetworkError('/api/room/0xroom/user/0xme', new Error('offline'))
     );
     await renderPage();
-    await (screen.getByRole('switch') as HTMLInputElement).click();
+    await (autoHandshakeSwitch() as HTMLInputElement).click();
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
     expect(screen.getByRole('alert').textContent).toBe(ru['common.error.network']);
-    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect(autoHandshakeSwitch().getAttribute('aria-checked')).toBe('true');
   });
 
   it('a 401 goes through the §2.8 global gate — NEVER a local error line', async () => {
@@ -558,13 +580,13 @@ describe('auto-handshake toggle row (§4.35.C)', () => {
       new ApiError(401, '/api/room/0xroom/user/0xme', 'invalid token')
     );
     await renderPage();
-    await (screen.getByRole('switch') as HTMLInputElement).click();
+    await (autoHandshakeSwitch() as HTMLInputElement).click();
     await waitFor(() =>
-      expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true')
+      expect(autoHandshakeSwitch().getAttribute('aria-checked')).toBe('true')
     );
     // The state reverted but no inline alert rendered for the gate case.
     await tick();
-    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect(autoHandshakeSwitch().getAttribute('aria-checked')).toBe('true');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -595,5 +617,127 @@ describe('auto-handshake toggle row (§4.35.C)', () => {
     // Tokens only, no raw hex (sweep discipline).
     const block = source.slice(source.indexOf('.switch {'), source.indexOf('@media (min-width: 720px)'));
     expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Block 3 — the pop-up (toast) notification settings (DESIGN §4.40.H,
+// TZ16-05; amended §4.42.A): below Block 2, the SAME §4.29.B row anatomy
+// (48px rows, leading glyph, trailing Switch). EXACTLY THREE rows — the
+// disable-all row + the handshake row + the contact row (the §4.42.A type
+// surface) — write bleak.toastPrefs (device-level); a disabled type never
+// spawns a pop-up while its items still record + drive the dot (H6);
+// disable-all suppresses every pop-up regardless of the type toggles (H7).
+// ---------------------------------------------------------------------------
+
+const NOTIF_ROWS = [
+  { id: 'toast-all-switch', key: 'settings.notif.all', glyph: 'bell' },
+  { id: 'toast-handshake-switch', key: 'settings.notif.handshake', glyph: 'contact-share' },
+  { id: 'toast-contact-switch', key: 'settings.notif.contact', glyph: 'contact-card' }
+] as const;
+
+describe('Block 3 — notification settings (§4.40.H, TZ16-05; §4.42.A three rows)', () => {
+  it('Block 3 renders below Block 2 with EXACTLY THREE toggle rows — the verbatim §4.40.H copy, named by label[for] (RU + EN)', async () => {
+    const { setLocale } = await import('../src/lib/i18n/locale');
+    const { en } = await import('../src/lib/i18n/en');
+    await renderPage();
+    // below Block 2: the block order in the markup
+    const source = readFileSync(
+      join(WEB_ROOT, 'src/routes/profile/settings/+page.svelte'),
+      'utf8'
+    );
+    const block2 = source.indexOf('auto-handshake-switch');
+    const block3 = source.indexOf('toast-all-switch');
+    expect(block3).toBeGreaterThan(block2);
+    // the block's accessible name reuses the existing notif.title key
+    const section = source.match(/<section class="block" aria-label=\{translate\(\$locale, 'notif\.title'\)\}/);
+    expect(section).toBeTruthy();
+    // three switches with their §4.40.H labels — RU first
+    for (const row of NOTIF_ROWS) {
+      const sw = screen.getByRole('switch', { name: ru[row.key] }) as HTMLInputElement;
+      expect(sw.id).toBe(row.id);
+      expect(sw.getAttribute('aria-checked')).toBe('true'); // default all-on
+    }
+    // §4.42.A: the dialog/finished rows are GONE — no switches remain
+    expect(document.body.textContent).not.toContain('Новые диалоги');
+    expect(document.body.textContent).not.toContain('New dialogs');
+    expect(document.body.textContent).not.toContain('Finished dialogs');
+    // EN parity: the same rows re-render through the locale store
+    setLocale('en');
+    await tick();
+    await tick();
+    for (const row of NOTIF_ROWS) {
+      expect(screen.getByRole('switch', { name: en[row.key] }).id).toBe(row.id);
+    }
+    setLocale('ru');
+    await tick();
+  });
+
+  it('each row carries its §4.40.G leading glyph inside the Block 3 section (source-level)', () => {
+    const source = readFileSync(
+      join(WEB_ROOT, 'src/routes/profile/settings/+page.svelte'),
+      'utf8'
+    );
+    // Block 3 = the LAST list-block section (its aria-label reuses notif.title)
+    const sectionStart = source.indexOf("aria-label={translate($locale, 'notif.title')}");
+    const sectionEnd = source.indexOf('</section>', sectionStart);
+    const block3 = source.slice(sectionStart, sectionEnd);
+    for (const row of NOTIF_ROWS) {
+      expect(block3).toContain(`name="${row.glyph}"`);
+      expect(block3).toContain(`for="${row.id}"`);
+      expect(block3).toContain(row.key);
+    }
+    // the disable-all row is the FIRST row of the block (§4.40.H order)
+    expect(block3.indexOf('toast-all-switch')).toBeLessThan(block3.indexOf('toast-handshake-switch'));
+    // §4.42.A: no dialog/finished rows survive in the section
+    expect(block3).not.toContain('toast-dialog-switch');
+    expect(block3).not.toContain('toast-finished-switch');
+    expect(block3).not.toContain('settings.notif.dialog');
+    expect(block3).not.toContain('settings.notif.finished');
+  });
+
+  it('toggling a type writes bleak.toastPrefs (H6) — the spawn gate sees it instantly; the feed/dot surfaces are untouched', async () => {
+    await renderPage();
+    const sw = screen.getByRole('switch', { name: ru['settings.notif.contact'] }) as HTMLInputElement;
+    await sw.click();
+    expect(JSON.parse(localStorage.getItem('bleak.toastPrefs') ?? '{}')).toEqual({
+      all: true,
+      types: { handshake: true, contact: false }
+    });
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    // re-enable restores the stored state
+    await sw.click();
+    expect(JSON.parse(localStorage.getItem('bleak.toastPrefs') ?? '{}')?.types?.contact).toBe(true);
+  });
+
+  it('the disable-all switch writes all:false — suppressing every pop-up regardless of the type toggles (H7)', async () => {
+    await renderPage();
+    const all = screen.getByRole('switch', { name: ru['settings.notif.all'] }) as HTMLInputElement;
+    await all.click();
+    const stored = JSON.parse(localStorage.getItem('bleak.toastPrefs') ?? '{}');
+    expect(stored.all).toBe(false);
+    // the type toggles stay as they were (independent rows)
+    expect(stored.types).toEqual({
+      handshake: true,
+      contact: true
+    });
+    expect(all.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('the rows reuse the shared .switch anatomy — no new styles, tokens only (source-level)', () => {
+    const source = readFileSync(
+      join(WEB_ROOT, 'src/routes/profile/settings/+page.svelte'),
+      'utf8'
+    );
+    // every Block 3 input is a checkbox with role="switch" in the toggle-row
+    // anatomy (48px rows, leading glyph, trailing Switch — §4.29.B + §4.40.H)
+    for (const row of NOTIF_ROWS) {
+      expect(source).toMatch(
+        new RegExp(`<input\\s+id="${row.id}"\\s+type="checkbox"\\s+role="switch"\\s+class="switch"`)
+      );
+    }
+    // no raw hex anywhere in the page (sweep discipline)
+    const style = source.slice(source.indexOf('<style>'));
+    expect(style).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 });

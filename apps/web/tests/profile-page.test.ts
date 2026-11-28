@@ -24,6 +24,17 @@ import { mutualCode } from '../src/lib/stores/mutualCode';
 import { tokenVault } from '../src/lib/stores/tokenVault';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+
+// §4.40.F (TZ16-04): the page reads the `?tab=` deep link from $app/state —
+// a mutable mock URL lets each test land on /profile with its own query.
+const { mockPage } = vi.hoisted(() => ({
+  mockPage: {
+    params: {} as Record<string, string | undefined>,
+    url: new URL('http://localhost/profile')
+  }
+}));
+vi.mock('$app/state', () => ({ page: mockPage }));
+
 vi.mock('$app/paths', () => ({
   resolve: (route: string) => route.replace('[address]', '0xchat')
 }));
@@ -144,6 +155,52 @@ async function openQrTab(): Promise<void> {
   await tick();
   await tick();
 }
+
+describe('§4.40.F ?tab= deep link (TZ16-04: the /chats header QR button destination, F3)', () => {
+  /** The accessible name of the currently selected pill tab. */
+  const selectedTabName = (): string | null =>
+    [...document.querySelectorAll('[role="tab"]')].find(
+      (tab) => tab.getAttribute('aria-selected') === 'true'
+    )?.textContent?.trim() ?? null;
+
+  it.each([
+    ['?tab=qr opens with the QR tab active (the badge-QR surface, §4.29.A)', 'qr', 'qr'],
+    ['?tab=interests opens the Interests tab', 'interests', 'interests'],
+    ['?tab=about opens About', 'about', 'about'],
+    ['an INVALID tab falls back to About', 'bogus', 'about'],
+    ['an ABSENT tab falls back to About (the §4.29.A default)', null, 'about']
+  ] as Array<[string, string | null, 'about' | 'interests' | 'qr']>)(
+    '%s',
+    async (_name, param, expected) => {
+    mockPage.url = new URL(
+      param === null ? 'http://localhost/profile' : `http://localhost/profile?tab=${param}`
+    );
+    await renderPage();
+    await waitFor(() => expect(mockedApi.getRoomUser).toHaveBeenCalled());
+    await tick();
+    await tick();
+    // the expected pill tab is the selected one
+    expect(selectedTabName()).toBe(ru[`profile.tab.${expected}`]);
+    // the QR panel mirrors the tab state (hidden panels checked by id)
+    const qrPanel = document.querySelector('#profile-panel-qr');
+    expect(qrPanel?.hasAttribute('hidden')).toBe(expected !== 'qr');
+    // the About panel is visible exactly when About is active
+    const aboutPanel = document.querySelector('#profile-panel-about');
+    expect(aboutPanel?.hasAttribute('hidden')).toBe(expected !== 'about');
+  });
+
+  it('the rotation switch keeps working OVER the deep link: ?tab=about + a burned code flips the app to the QR tab (§4.29.A.3)', async () => {
+    mockPage.url = new URL('http://localhost/profile?tab=about');
+    localStorage.setItem('bleak.mutualCode', JSON.stringify({ userAddress: ME, code: 'LIVE' }));
+    mockedApi.getRoomUser.mockResolvedValue(userFixture({ mutual_code_live: false }));
+    await renderPage();
+    // the deep link landed on About at mount; the rotation (live=false with
+    // a stored code) then switched to the QR tab FIRST (visible by design,
+    // §4.29.A.3) — the rotation wins over the ?tab= param
+    await waitFor(() => expect(selectedTabName()).toBe(ru['profile.tab.qr']), { timeout: 6000 });
+    expect(document.querySelector('#profile-panel-qr')?.hasAttribute('hidden')).toBe(false);
+  }, 20_000);
+});
 
 describe('header (§4.29.A.1, AC 1)', () => {
   it('renders «Мой профиль» with the QR affordance button and the gear icon link to /profile/settings (RU + EN)', async () => {

@@ -2,8 +2,8 @@
  * Shared SVG-QR renderer (DESIGN rev. 4 §4.2 `InviteQr` row / §3.7.4; TZ13-01
  * extraction): the §3.6 `uqr` renderer lifted out of QrCodeBadge.svelte so
  * the persona badge AND the host tree's `InviteQr` share ONE renderer —
- * no helper PNG call anywhere on the host tree, the QR is computed
- * client-side with ZERO network requests. `uqr` (~3 kB, zero-dep, MIT,
+ * the QR is computed client-side with ZERO network requests. `uqr` (~3 kB,
+ * zero-dep, MIT,
  * synchronous) stays lazy/code-split as a shared chunk of the profile +
  * host routes (TZ §9.4.4 bundle-rule amendment — the only file in the app
  * allowed to import `uqr` statically is this module).
@@ -51,9 +51,8 @@ export function svgQr(payload: string, options: SvgQrOptions = {}): string {
 
 /**
  * `{base}/?code={code}` — the absolute invite deep link the host-tree QR
- * encodes (§3.7.4; the same payload the helper's `GET /h/rooms/{code}/qr`
- * PNG encodes — kept for external parity only, never called from the host
- * tree). `base` defaults to the shared `{INVITE_URL_BASE}` resolution
+ * encodes (§3.7.4). `base` defaults to the shared `{INVITE_URL_BASE}`
+ * resolution
  * (bake → SPA origin → dev fallback, profile/qr.ts semantics).
  */
 export function inviteQrPayload(code: string, base: string = inviteUrlBase()): string {

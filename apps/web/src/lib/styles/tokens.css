@@ -41,6 +41,13 @@
    * the FONT role. The border stays --color-danger (#c53030). */
   --color-danger-text: #e05252;
 
+  /* Purple import pair (DESIGN §4.40.D, TZ16-02; amended §4.42.B): the
+   * owner-directed palette exception — the ONE purple anywhere in the app.
+   * Fill + ink for the intro page's inert Import-from-.md button only (no
+   * other component may consume these tokens). */
+  --color-import: #9B0CFF;
+  --color-import-ink: #FFFFFF;
+
   /* --- v2.3 Deepa chat palette (Concept §9.1.5, DESIGN §4.10.5) ----------- */
   /* Five bright FULL-OPACITY functional accents for chat color coding,
    * assigned per address (fnv1a(address) % 5 — lib/avatar/traits.ts):
@@ -85,6 +92,18 @@
   --color-art-backdrop-3: color-mix(in srgb, var(--color-deepa-3) 30%, var(--color-surface));
   --color-art-backdrop-4: color-mix(in srgb, var(--color-deepa-4) 30%, var(--color-surface));
   --color-art-backdrop-5: color-mix(in srgb, var(--color-deepa-5) 30%, var(--color-surface));
+
+  /* §4.15.C-1/§4.15.5 → §4.39.A-2 (TZ15-01): the owner-LOCKED sheet-variant
+   * slide palette, now the tokens source for BOTH instances (the summary
+   * sheet's embed and the dialog footer's slide — Concept §55.1: "the
+   * same button ... sheet-variant palette"). The summary sheet's own scope
+   * block keeps pinning the same raw values (--sheet-charcoal/yellow/
+   * white/orange, §4.15.C-8 unchanged); the slide component consumes these
+   * --slide-* tokens so no raw hex lands in the component (§4.1). */
+  --slide-charcoal: #18181b;
+  --slide-yellow: #facc15;
+  --slide-white: #ffffff;
+  --slide-orange: #ff8a00;
 
   /* Derived alpha variants — values stay within the approved palette
    * (color-mix over existing tokens only; DESIGN §4.1). Never inline

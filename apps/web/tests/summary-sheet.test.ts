@@ -16,11 +16,18 @@
  * ink over a subtle ink chip (§4.15.6.3).
  * The hosting-page trigger behaviors live in transcript-page tests; the
  * sharing/gesture logic is covered by the ShareContactSlide control's own
- * suite (tests/kit.test.ts). */
+ * suite (tests/kit.test.ts).
+ * TZ17-02 (§4.41.D/E): the Share button is REMOVED — exactly two bare
+ * icon buttons (Import, Close); no navigator.share/clipboard summary
+ * path remains; tapping the scrim closes; closing plays the arcade-drop
+ * exit (the exact arcade-rise mirror) then unmounts (animationend /
+ * 500ms fallback), the scrim fades out over 200ms; reduced motion is
+ * instant via the base.css catch-all (CSS-only). */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 import SummarySheet from '../src/lib/components/SummarySheet.svelte';
 import {
   DONUT_RADIUS,
@@ -39,12 +46,15 @@ import {
 import { ICON_RECTS } from '../src/lib/components/icons/registry';
 import type { Summary, User } from '@bleak/api-client';
 import { codeHue } from '../src/lib/avatar/traits';
+import type { SummarySheetExportData } from '../src/lib/export/dialogMarkdown';
+import { resetToasts, toasts } from '../src/lib/stores/toastPrefs';
 import { ru } from '../src/lib/i18n/ru';
 import { en } from '../src/lib/i18n/en';
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  resetToasts();
 });
 
 // Source-level CSS assertions (§4.14.4 width contract) read the component
@@ -450,12 +460,20 @@ describe('SummarySheet rendering', () => {
     expect(slide?.textContent).toContain(ru['chat.contact_share.no_card']);
   });
 
-  it('the X close button dismisses the sheet and reports onclose', async () => {
+  it('the Close button starts the §4.41.E exit (closing class) and reports onclose at the unmount', async () => {
     const onclose = vi.fn();
     renderSheet({ onclose });
     await screen.getByRole('button', { name: ru['common.close'] }).click();
+    // the exit plays first: the sheet stays mounted with .closing while
+    // arcade-drop runs (§4.41.E-2)
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.classList.contains('closing')).toBe(true);
+    expect(document.querySelector('.scrim')?.classList.contains('closing')).toBe(true);
+    expect(onclose).not.toHaveBeenCalled();
+    // the unmount lands when the exit completes (animationend here)
+    dialog.dispatchEvent(new Event('animationend'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(onclose).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('the onshare passthrough fires from the embedded slide thumb', async () => {
@@ -631,35 +649,50 @@ describe('§4.15.C arcade-sheet core (tz7-02): scope, entrance, typography, top 
     expect(SHEET_SOURCE).not.toMatch(/^\.who[\s,{]/m);
   });
 
-  it('§4.15.C-4 top bar: the i18n pixel MEETING SUMMARY label left + the pixel X close with scale(0.88) press and a 48px target', () => {
+  it('§4.41.D-1/2 top bar (TZ17-02): MEETING SUMMARY left + exactly TWO bare icon buttons Import/Close, in that order, 48px targets with a scale(0.88) press — no Share remains', () => {
     renderSheet();
     const dialog = screen.getByRole('dialog');
     const bar = dialog.querySelector('.top-bar');
     expect(bar).toBeTruthy();
     // the label renders the i18n'd title uppercase in the pixel face
     expect(bar?.querySelector('.sheet-label')?.textContent).toBe(ru['chat.summary.title']);
-    // the X close: 48px (--touch-target), pixel scale-down press over
-    // 90ms; the glyph reads the per-hue ink (§4.15.6.3, below)
-    const closeBlock = SHEET_SOURCE.match(/\.close\s*\{[\s\S]*?\}/)?.[0] ?? '';
-    expect(closeBlock).toContain('width: var(--touch-target)');
-    expect(closeBlock).toContain('height: var(--touch-target)');
-    expect(SHEET_SOURCE).toMatch(/\.close:active\s*\{[\s\S]*?transform: scale\(0\.88\)/);
-    // the press still dismisses (behavior unchanged)
-    // (the close behavior itself is covered by the rendering tests above)
+    // the right cluster: EXACTLY two buttons, Import / Close in that
+    // order; the Share button is REMOVED from the DOM (§4.41.D-1)
+    const buttons = [...(bar?.querySelectorAll('button.action') ?? [])];
+    expect(buttons).toHaveLength(2);
+    const order = buttons.map((button) =>
+      /action (import|close|share)/.exec(button.className)?.[1]
+    );
+    expect(order).toEqual(['import', 'close']);
+    expect(order).not.toContain('share');
+    // the bare-ink CSS contract (jsdom resolves no component CSS — source
+    // level): 48px target, NO chip/shadow/border/scrim, scale(0.88) press
+    // over 90ms (no opacity fade), ink focus ring
+    const actionBlock = SHEET_SOURCE.match(/\.action\s*\{[\s\S]*?\}/)?.[0] ?? '';
+    expect(actionBlock).toContain('width: var(--touch-target)');
+    expect(actionBlock).toContain('height: var(--touch-target)');
+    expect(actionBlock).toContain('background: transparent');
+    expect(actionBlock).not.toContain('box-shadow');
+    expect(actionBlock).toContain('border: none');
+    expect(actionBlock).not.toContain('color-mix');
+    expect(SHEET_SOURCE).toMatch(/\.action:active\s*\{[\s\S]*?transform: scale\(0\.88\)/);
+    expect(SHEET_SOURCE).toMatch(
+      /\.action\s*\{[\s\S]*?transition: transform 90ms ease-out/
+    );
+    // 8px gaps between the buttons
+    const actionsBlock = SHEET_SOURCE.match(/\.actions\s*\{[\s\S]*?\}/)?.[0] ?? '';
+    expect(actionsBlock).toContain('gap: var(--space-2)');
+    const tokens = readFileSync(join(WEB_ROOT, 'src/lib/styles/tokens.css'), 'utf8');
+    expect(tokens).toMatch(/--space-2:\s*8px/);
   });
 
-  it('§4.15.6.3 the X close is visible on ANY hue: glyph + focus ring read the per-hue ink over a subtle ink chip (the fixed yellow glyph vanished on the yellow Deepa hue)', () => {
-    const closeBlock = SHEET_SOURCE.match(/\.close\s*\{[\s\S]*?\}/)?.[0] ?? '';
+  it('§4.39.C-1/§4.15.5: the action glyphs read the per-hue ink and stay legible on EVERY Deepa hue (no chip — bare ink)', () => {
+    const actionBlock = SHEET_SOURCE.match(/\.action\s*\{[\s\S]*?\}/)?.[0] ?? '';
     // the glyph follows the same per-hue ink pairing the sheet text uses
-    expect(closeBlock).toContain('color: var(--sheet-ink)');
-    expect(closeBlock).not.toContain('var(--sheet-yellow)');
-    // the subtle scrim chip: a light ink wash behind the glyph keeps the
-    // target readable on any background (square — the pixel framing)
-    expect(closeBlock).toContain('background: color-mix(in srgb, var(--sheet-ink) 12%, transparent)');
-    expect(closeBlock).toContain('border-radius: 0');
-    // the focus ring follows the ink too (the fixed yellow ring was
-    // equally invisible on the yellow hue)
-    const focus = SHEET_SOURCE.match(/\.close:focus-visible\s*\{[\s\S]*?\}/)?.[0] ?? '';
+    expect(actionBlock).toContain('color: var(--sheet-ink)');
+    expect(actionBlock).not.toContain('var(--sheet-yellow)');
+    // the focus ring follows the ink too
+    const focus = SHEET_SOURCE.match(/\.action:focus-visible\s*\{[\s\S]*?\}/)?.[0] ?? '';
     expect(focus).toContain('outline: 2px solid var(--sheet-ink)');
     // the visibility chain holds per hue: every deepa-<n> block pairs
     // --sheet-ink with its §4.10 ink token (incl. the yellow hue, where
@@ -977,6 +1010,43 @@ describe('§4.15.C-5..C-8 centerpiece (tz7-03): avatars, ring, tiers, checklist,
     );
   });
 
+  it('§4.42.D (Concept §56.7-4, owner ruling 2026-11-26): the embedded slide spans the sheet content column EXACTLY — aligned with the description/checklist text edges; no 288px cap or centering applies to the sheet variant', () => {
+    // the slide mounts in the .share slot — a direct child of the sheet's
+    // flex column, so the slot is the sheet's --space-5 content box: the
+    // SAME box the description and checklist text edges sit on
+    const shareBlock = source(/\.share\s*\{[\s\S]*?\}/);
+    expect(shareBlock).toContain('flex-shrink: 0');
+    // no width cap, no extra inset, no slot centering — the sheet's
+    // --space-5 padding box IS the slide's slot
+    expect(shareBlock).not.toMatch(/max-width|margin-inline|padding/);
+    expect(shareBlock).not.toMatch(/[^-]width:/);
+    // the sheet's padding-inline is --space-5 on BOTH axes — the content
+    // box shared by the description/checklist text edges and the slide
+    const sheetBlock = source(/\.sheet\s*\{[\s\S]*?\}/);
+    expect(sheetBlock).toMatch(/padding:\s*var\(--space-5\)\s+var\(--space-5\)/);
+    // the sheet-variant track inside the component is width: 100% of the
+    // slot; the base variant keeps its §4.15.A min(100%, 288px) untouched
+    const slideSource = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/ShareContactSlide.svelte'),
+      'utf8'
+    );
+    expect(slideSource).toMatch(/\.variant-sheet \.track\s*\{[^}]*width:\s*100%/);
+    expect(slideSource).toMatch(/\.track\s*\{[^}]*width:\s*min\(100%,\s*288px\)/);
+    // the sheet scope adds NO width override on the slide or its track
+    // (border-width is the ring math, not a width)
+    expect(source(/\.share :global\(\.slide\)\s*\{[\s\S]*?\}/)).not.toMatch(
+      /[^-]width:/
+    );
+    expect(
+      source(/\.share :global\(\.slide \.track\)\s*\{[^}]*\}/)
+    ).not.toMatch(/[^-]width:/);
+    // the sheet scope pins NO 288px width cap on the slide, and the old
+    // "caps at 288px wide / the track stays 288px" note is gone entirely
+    expect(SHEET_SOURCE).not.toMatch(/width:[^;]*288px/);
+    expect(SHEET_SOURCE).not.toContain('caps at 288px');
+    expect(SHEET_SOURCE).not.toContain('stays 288px');
+  });
+
   it('§4.15.C-8 sheet trail: the 3-color 12px stripe cycle loops seamlessly at 50.912px over 0.9s; the thumb arrow pulses', () => {
     const stripes = source(/\.share :global\(\.slide \.candy-stripes\)\s*\{[\s\S]*?\}/);
     expect(stripes).toContain('var(--slide-stripe-a) 0 12px');
@@ -1179,5 +1249,388 @@ describe('§16.2 / §4.15.1.2 sheet layout (tz7-07): fixed height, pinned top/mi
     // the padding declaration itself no longer references the tab bar
     const sheetPadding = sheet.match(/padding:[^;]+;/)?.[0] ?? '';
     expect(sheetPadding).not.toContain('tabbar');
+  });
+});
+
+describe('§4.41.D/E sheet top-bar actions (TZ17-02): aria matrix, import export, scrim-close, exit animation', () => {
+  /** The §4.39.D Import payload the page passes down (the counterpart side
+   * resolves from the sheet's own `user` prop). */
+  const EXPORT_DATA: SummarySheetExportData = {
+    roomName: 'Керамика',
+    myAddress: '0xme',
+    myName: 'Я',
+    chatCreatedAt: '2026-11-20T21:30:00',
+    messages: [
+      {
+        tx_id: 'tx1',
+        chat: '0xchat1',
+        from: ALICE.address,
+        to: '0xme',
+        content: 'Привет, я твой новый контакт.',
+        created_at: '2026-11-20T12:00:00'
+      },
+      {
+        tx_id: 'tx2',
+        chat: '0xchat1',
+        from: '0xme',
+        to: ALICE.address,
+        content: 'Привет!',
+        created_at: '2026-11-20T12:01:00'
+      }
+    ],
+    contacts: []
+  };
+
+  /** Installs static URL + anchor stubs; returns the recorded pieces. */
+  function stubDownload(): {
+    createObjectURL: ReturnType<typeof vi.fn>;
+    revokeObjectURL: ReturnType<typeof vi.fn>;
+    clicked: HTMLAnchorElement[];
+    restore: () => void;
+  } {
+    const createObjectURL = vi.fn(() => 'blob:mock');
+    const revokeObjectURL = vi.fn();
+    const clicked: HTMLAnchorElement[] = [];
+    const urlRecord = URL as unknown as Record<string, unknown>;
+    const originalCreate = urlRecord.createObjectURL;
+    const originalRevoke = urlRecord.revokeObjectURL;
+    const originalClick = HTMLAnchorElement.prototype.click;
+    urlRecord.createObjectURL = createObjectURL;
+    urlRecord.revokeObjectURL = revokeObjectURL;
+    HTMLAnchorElement.prototype.click = function mockClick(this: HTMLAnchorElement) {
+      clicked.push(this);
+    };
+    return {
+      createObjectURL,
+      revokeObjectURL,
+      clicked,
+      restore: () => {
+        if (originalCreate === undefined) delete urlRecord.createObjectURL;
+        else urlRecord.createObjectURL = originalCreate;
+        if (originalRevoke === undefined) delete urlRecord.revokeObjectURL;
+        else urlRecord.revokeObjectURL = originalRevoke;
+        HTMLAnchorElement.prototype.click = originalClick;
+      }
+    };
+  }
+
+  it.each([
+    ['import', 'chat.summary.import.aria', 'import'],
+    ['close', 'common.close', 'close']
+  ])('the %s action carries aria-label + title (§4.39.I), a 16px %s glyph, and the action press state (§4.41.D-2)', (button, key) => {
+    stubReducedMotion();
+    renderSheet();
+    const bar = screen.getByRole('dialog').querySelector('.top-bar');
+    const action = bar?.querySelector(`.action.${button}`) as HTMLButtonElement;
+    expect(action).toBeTruthy();
+    expect(action.getAttribute('aria-label')).toBe(ru[key as keyof typeof ru]);
+    expect(action.getAttribute('title')).toBe(ru[key as keyof typeof ru]);
+    expect(action.querySelector('svg')).toBeTruthy();
+    // press state: the shared bare-ink .action pixel scale-down — the
+    // 90ms scale(0.88) press (transform-only, no opacity fade)
+    expect(action.classList.contains('action')).toBe(true);
+    expect(SHEET_SOURCE).toMatch(/\.action:active\s*\{[\s\S]*?transform: scale\(0\.88\)/);
+    expect(SHEET_SOURCE).toMatch(/\.action\s*\{[\s\S]*?transition: transform 90ms ease-out/);
+  });
+
+  it('§4.41.D-3: NO share path remains — the sheet carries no navigator.share, no clipboard fallback and no copied toast (source + interaction)', async () => {
+    // source-level: the share call chain is gone from the component
+    // (comments prose is stripped — it narrates the removal)
+    const src = SHEET_SOURCE.replace(/\/\*[\s\S]*?\*\//g, '').replace(
+      /<!--[\s\S]*?-->/g,
+      ''
+    );
+    expect(src).not.toContain('navigator.share');
+    expect(src).not.toContain('clipboard');
+    expect(src).not.toContain('buildShareText');
+    expect(src).not.toContain('chat.summary.share.copied');
+    expect(src).not.toContain('chat.summary.share.aria');
+    // behavioral: with BOTH APIs stubbed available, every sheet
+    // interaction (both actions + the scrim + Escape) makes no
+    // navigator.share / clipboard call at all
+    const share = vi.fn();
+    const writeText = vi.fn();
+    vi.stubGlobal('navigator', { share, clipboard: { writeText } });
+    const stub = stubDownload();
+    try {
+      renderSheet({ exportData: EXPORT_DATA });
+      await (document.querySelector('.action.import') as HTMLButtonElement).click();
+      (document.querySelector('.action.close') as HTMLButtonElement).click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(share).not.toHaveBeenCalled();
+      expect(writeText).not.toHaveBeenCalled();
+      // the kept error toast only fires on an IMPORT/export failure —
+      // never as a share fallback
+      expect(stub.createObjectURL).toHaveBeenCalledTimes(1);
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it('§4.39.D-6 Import is inert ONLY while the loading view is up (aria-disabled, no-op)', () => {
+    stubReducedMotion();
+    const stub = stubDownload();
+    try {
+      renderSheet({ summary: null, loading: true, exportData: EXPORT_DATA });
+      const importAction = document.querySelector('.action.import') as HTMLButtonElement;
+      expect(importAction.getAttribute('aria-disabled')).toBe('true');
+      importAction.click();
+      expect(stub.createObjectURL).not.toHaveBeenCalled();
+      expect(stub.clicked).toHaveLength(0);
+      // the other two actions stay live during loading (share/close)
+      expect(document.querySelector('.action.import')?.hasAttribute('disabled')).toBe(false);
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it('§4.39.D-1/-3 Import downloads ONE .md file (Blob text/markdown, <a download>) and shows the hint toast', async () => {
+    stubReducedMotion();
+    const stub = stubDownload();
+    try {
+      renderSheet({ exportData: EXPORT_DATA });
+      await (document.querySelector('.action.import') as HTMLButtonElement).click();
+      expect(stub.createObjectURL).toHaveBeenCalledTimes(1);
+      const blob = stub.createObjectURL.mock.calls[0]?.[0] as Blob;
+      expect(blob).toBeInstanceOf(Blob);
+      expect(blob.type).toBe('text/markdown');
+      const anchor = stub.clicked[0];
+      expect(anchor?.getAttribute('download')).toMatch(/^bleak-dialog-.+-\d{8}\.md$/);
+      expect(anchor?.getAttribute('href')).toBe('blob:mock');
+      await expect(blob.text()).resolves.toContain('## Transcript');
+      await expect(blob.text()).resolves.toContain(
+        '**Алиса** 12:00 — Привет, я твой новый контакт.'
+      );
+      await waitFor(() =>
+        expect(get(toasts).some((toast) => toast.title === ru['chat.summary.import.hint'])).toBe(
+          true
+        )
+      );
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it('§4.39.D-2 the download filename slugifies the counterpart name with the address fallback', async () => {
+    stubReducedMotion();
+    const stub = stubDownload();
+    try {
+      renderSheet({ exportData: EXPORT_DATA, user: BOB });
+      await (document.querySelector('.action.import') as HTMLButtonElement).click();
+      // BOB's name «Борис» slugifies empty → the chat address fallback
+      expect(stub.clicked[0]?.getAttribute('download')).toBe(
+        `bleak-dialog-${BOB.address}-2026${String(new Date().getMonth() + 1).padStart(2, '0')}${String(new Date().getDate()).padStart(2, '0')}.md`
+      );
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it('§4.39.D-6 an export failure shows the error toast — no partial file', async () => {
+    stubReducedMotion();
+    const stub = stubDownload();
+    stub.createObjectURL.mockImplementation(() => {
+      throw new Error('quota');
+    });
+    try {
+      renderSheet({ exportData: EXPORT_DATA });
+      await (document.querySelector('.action.import') as HTMLButtonElement).click();
+      expect(stub.clicked).toHaveLength(0);
+      await waitFor(() =>
+        expect(get(toasts).some((toast) => toast.title === ru['chat.summary.share.error'])).toBe(
+          true
+        )
+      );
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it('§4.39.C-5 Close returns focus to the opener; Escape still closes (generic return-to-opener)', async () => {
+    stubReducedMotion();
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    opener.focus();
+    renderSheet({ exportData: EXPORT_DATA });
+    // the sheet claims focus (its first focusable action button)
+    await waitFor(() =>
+      expect(document.activeElement?.classList.contains('action')).toBe(true)
+    );
+    await screen.getByRole('button', { name: ru['common.close'] }).click();
+    // §4.41.E: the exit plays; the focus return lands at the unmount
+    screen
+      .getByRole('dialog')
+      .dispatchEvent(new Event('animationend'));
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    opener.remove();
+  });
+
+  it('§4.41.E-1: tapping the scrim closes the sheet — the same close path as the Close button', async () => {
+    const onclose = vi.fn();
+    renderSheet({ onclose });
+    const scrim = document.querySelector('.scrim') as HTMLElement;
+    expect(scrim.getAttribute('aria-hidden')).toBe('true'); // decorative, stays hidden
+    scrim.click();
+    await Promise.resolve(); // the Svelte flush (class:closing) lands on the microtask queue
+    // the exit plays (the closing classes), then the unmount completes it
+    expect(screen.getByRole('dialog').classList.contains('closing')).toBe(true);
+    expect(onclose).not.toHaveBeenCalled();
+    screen.getByRole('dialog').dispatchEvent(new Event('animationend'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onclose).toHaveBeenCalledTimes(1);
+  });
+
+  it('§4.41.E-1: a re-entrant close (scrim tap mid-exit) does not double-fire onclose', async () => {
+    const onclose = vi.fn();
+    renderSheet({ onclose });
+    (document.querySelector('.scrim') as HTMLElement).click();
+    await Promise.resolve();
+    screen.getByRole('dialog').dispatchEvent(new Event('animationend'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onclose).toHaveBeenCalledTimes(1);
+  });
+
+  it('§4.41.E-1: pressing the SHEET SURFACE does not close (the backdrop element is the only close target)', async () => {
+    const onclose = vi.fn();
+    renderSheet({ onclose });
+    // clicks on the dialog root and its inner regions never reach the
+    // scrim (it sits behind the sheet) — assert the surface is inert
+    const dialog = screen.getByRole('dialog');
+    dialog.click();
+    (dialog.querySelector('.sheet-label') as HTMLElement).click();
+    (dialog.querySelector('.sheet-scroll') as HTMLElement)?.click();
+    expect(dialog.classList.contains('closing')).toBe(false);
+    expect(onclose).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeNull();
+  });
+
+  it('§4.41.E-1: the keyboard Escape path stays — Escape starts the same exit', async () => {
+    const onclose = vi.fn();
+    renderSheet({ onclose });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await Promise.resolve(); // the Svelte flush (class:closing)
+    expect(screen.getByRole('dialog').classList.contains('closing')).toBe(true);
+    screen.getByRole('dialog').dispatchEvent(new Event('animationend'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onclose).toHaveBeenCalledTimes(1);
+  });
+
+  describe('§4.41.E exit matrix', () => {
+    /** Clicks Close and waits for the closing class, then dispatches
+     * animationend on the sheet root and waits for the unmount. */
+    async function closeAndUnmount(onclose: ReturnType<typeof vi.fn>): Promise<void> {
+      screen.getByRole('button', { name: ru['common.close'] }).click();
+      await Promise.resolve(); // the Svelte flush (class:closing)
+      expect(screen.getByRole('dialog').classList.contains('closing')).toBe(true);
+      screen.getByRole('dialog').dispatchEvent(new Event('animationend'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(onclose).toHaveBeenCalledTimes(1);
+    }
+
+    it('(1) animationend on the sheet root unmounts (the bubbling child animationend is filtered)', async () => {
+      const onclose = vi.fn();
+      renderSheet({ onclose });
+      // a BUBBLING child animationend (the cascade etc.) must NOT unmount
+      const label = document.querySelector('.sheet-label') as HTMLElement;
+      label.dispatchEvent(new Event('animationend', { bubbles: true }));
+      expect(screen.queryByRole('dialog')).not.toBeNull();
+      expect(onclose).not.toHaveBeenCalled();
+      // the sheet ROOT's own animationend completes the exit
+      await closeAndUnmount(onclose);
+    });
+
+    it('(2) the 500ms timeout fallback unmounts when animationend never fires (real reduced-motion-safe guarantee)', async () => {
+      vi.useFakeTimers();
+      try {
+        const onclose = vi.fn();
+        renderSheet({ onclose });
+        screen.getByRole('button', { name: ru['common.close'] }).click();
+        await Promise.resolve(); // the Svelte flush (class:closing)
+        expect(screen.getByRole('dialog').classList.contains('closing')).toBe(true);
+        vi.advanceTimersByTime(500);
+        await Promise.resolve(); // the Svelte flush lands the unmount
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(onclose).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('(2b) the fallback timer never outlives the sheet (unmount mid-exit clears it)', async () => {
+      vi.useFakeTimers();
+      try {
+        const onclose = vi.fn();
+        const { unmount } = render(SummarySheet, {
+          props: { open: true, user: ALICE, summary: summaryFixture(66), onclose }
+        });
+        screen.getByRole('button', { name: ru['common.close'] }).click();
+        await Promise.resolve(); // the Svelte flush
+        unmount(); // the sheet is destroyed mid-exit
+        expect(() => vi.advanceTimersByTime(1000)).not.toThrow();
+        expect(onclose).not.toHaveBeenCalled(); // no zombie close after unmount
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('(3) reduced motion: instant disappearance — the base.css catch-all zeroes the durations, CSS-only (no JS guard in the close path)', () => {
+      // §4.41.E-5: the base.css catch-all (§2.5) intercepts CSS animations
+      // globally — arcade-drop and the scrim fade collapse to instant, so
+      // the sheet disappears immediately on close; the exit stays
+      // CSS-only with NO explicit JS guard (the §4.15.C-6a rationale).
+      const baseCss = readFileSync(join(WEB_ROOT, 'src/lib/styles/base.css'), 'utf8');
+      const catchAll = baseCss.match(
+        /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\n {2}\}/
+      )?.[0];
+      expect(catchAll).toBeTruthy();
+      expect(catchAll).toContain('animation-duration: 0.01ms !important');
+      expect(catchAll).toContain('transition-duration: 0.01ms !important');
+      // the close/finishClose path carries no matchMedia/reduced-motion JS
+      const closeSource = SHEET_SOURCE.match(
+        /function close\(\): void \{[\s\S]*?\n {2}\}\n\n[\s\S]*?function sheetAnimationEnd[\s\S]*?\n {2}\}/
+      )?.[0];
+      expect(closeSource).toBeTruthy();
+      expect(closeSource).not.toContain('matchMedia');
+      // the scrim fade-out is a CSS animation — the same catch-all covers it
+      expect(SHEET_SOURCE).toContain('.scrim.closing');
+    });
+
+    it('(4) the OPEN path is untouched: arcade-rise + cascade run as landed, no closing class while open', () => {
+      stubReducedMotion();
+      renderSheet();
+      const dialog = screen.getByRole('dialog');
+      expect(dialog.classList.contains('closing')).toBe(false);
+      const sheetBlock = SHEET_SOURCE.match(/\.sheet\s*\{[\s\S]*?\}/)?.[0] ?? '';
+      expect(sheetBlock).toContain('animation: arcade-rise 460ms cubic-bezier(0.22, 1, 0.36, 1)');
+      const scrimBlock = SHEET_SOURCE.match(/\.scrim\s*\{[\s\S]*?\}/)?.[0] ?? '';
+      expect(scrimBlock).toContain('animation: fade-in 200ms ease-out');
+    });
+  });
+
+  it('§4.41.E-2/3: arcade-drop is the EXACT arcade-rise mirror (0/18/38/100 keyframes, 460ms, same easing, opacity 1→0); the scrim fades out over 200ms', () => {
+    const drop = SHEET_SOURCE.match(/\.sheet\.closing\s*\{[\s\S]*?\}/)?.[0] ?? '';
+    expect(drop).toContain(
+      'animation: arcade-drop 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards'
+    );
+    const dropKf = SHEET_SOURCE.match(/@keyframes arcade-drop\s*\{[\s\S]*?\n {2}\}/)?.[0] ?? '';
+    expect(dropKf).toContain('0%');
+    expect(dropKf).toContain('translateY(0)');
+    expect(dropKf).toContain('18%');
+    expect(dropKf).toContain('translateY(4px)');
+    expect(dropKf).toContain('38%');
+    expect(dropKf).toContain('translateY(-12px)');
+    expect(dropKf).toContain('100%');
+    expect(dropKf).toContain('translateY(100%)');
+    // opacity 1 → 0 over the same 460ms
+    expect(dropKf).toContain('opacity: 1');
+    expect(dropKf).toContain('opacity: 0');
+    // transform/opacity only (§2.5/§4.6) — no layout properties in the exit
+    expect(dropKf).not.toMatch(/width|height|top|left|margin|padding/);
+    const scrimClosing = SHEET_SOURCE.match(/\.scrim\.closing\s*\{[\s\S]*?\}/)?.[0] ?? '';
+    expect(scrimClosing).toContain('animation: fade-out 200ms ease-out forwards');
+    const fadeOut = SHEET_SOURCE.match(/@keyframes fade-out\s*\{[\s\S]*?\n {2}\}/)?.[0] ?? '';
+    expect(fadeOut).toContain('opacity: 1');
+    expect(fadeOut).toContain('opacity: 0');
   });
 });

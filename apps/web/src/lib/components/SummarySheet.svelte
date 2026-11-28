@@ -3,7 +3,35 @@
    * SummarySheet (CONCEPT §15.3, DESIGN §4.15.C — v3.2 arcade sheet):
    * the finished-chat bottom sheet — the once-only hard-match result
    * presented as a modal over the transcript. Mirrors the HandshakeSheet
-   * dialog pattern (scrim, Escape + focus + tab-trap, X close top-right).
+   * dialog pattern (scrim, Escape + focus + tab-trap, top-bar close).
+   *
+   * §4.41.D TOP BAR (TZ17-02, Concept §56.4 — amends TZ15-02's §4.39.C/D):
+   * the Share button is REMOVED — NO summary-to-social sharing exists
+   * anywhere (the navigator.share call, the clipboard fallback and the
+   * copied toast died with the button). The bar's right cluster is TWO
+   * bare icon buttons (Import / Close, in that order — no chip/shadow/
+   * border, glyphs in --sheet-ink via the per-hue ink pairing, 48px
+   * targets, 8px gap, the 90ms scale(0.88) pixel press, :focus-visible
+   * ring in --sheet-ink). Import downloads the dialog + summary as ONE
+   * .md file (the pure lib/export/dialogMarkdown builder — Blob + object
+   * URL + <a download>, no endpoint), inert ONLY while the loading view
+   * is up; the KEPT chat.summary.share.error toast covers the export
+   * failure (§4.39.D-6, re-pointed to the Import path, value unchanged).
+   * Close restores focus to the opener (§4.39.C-5, generic).
+   *
+   * §4.41.E SCRIM-CLOSE + EXIT (TZ17-02, Concept §56.4): tapping the scrim
+   * closes the sheet — the same close path as the Close button; the click
+   * target is the BACKDROP element only (the scrim sits behind the sheet,
+   * so presses/drag gestures on the sheet surface never close it); the
+   * scrim stays aria-hidden and not focusable; the keyboard Escape path
+   * stays. Closing plays the ARCADE-DROP exit — the exact mirror of the
+   * arcade-rise entrance (0% translateY(0) → 18% translateY(4px) → 38%
+   * translateY(-12px) → 100% translateY(100%), same 460ms, same
+   * cubic-bezier(0.22, 1, 0.36, 1), plus opacity 1 → 0; transform/opacity
+   * only) — then the sheet unmounts (animationend on the sheet root, with
+   * a 500ms timeout fallback); the scrim fades out over its landed 200ms
+   * in parallel. Reduced motion collapses both to instant via the
+   * base.css catch-all (§2.5) — CSS-only, no JS guard (§4.15.C-6a).
    *
    * Arcade core (§4.15.C-1..C-4, tz7-02): the `.arcade-sheet` scope block
    * carries the sheet palette plus the pixel stack ('Press Start 2P' with
@@ -15,10 +43,8 @@
    * under the avatar frames are REMOVED in both tiers — avatars alone
    * (supersedes the §4.15.3.1 "names stronger + centered" treatment); the
    * GREAT tier's "Great match" title carries the sheet's COMMON text ink
-   * (the tier label under the score ring — no special yellow); the X
-   * close reads the per-hue ink over a subtle ink chip so it stays
-   * visible on ANY Deepa hue (the fixed yellow glyph vanished on the
-   * yellow hue).
+   * (the tier label under the score ring — no special color; the X close's
+   * per-hue ink chip of §4.15.6.3 is superseded by §4.39.C's bare ink).
    *
    * §4.15.5 OWNER AMENDMENT (2026-11-20, Concept §15.3 + §15.4): the
    * owner-locked electric-purple background (#8A12FF) is SUPERSEDED — the
@@ -32,8 +58,8 @@
    * borders, sparks) and the sheet-variant slide's charcoal/yellow palette
    * stay as-is. The entrance is the retro spring-bounce `arcade-rise` and the
    * sections cascade in (~50ms stagger). Top bar: the pixel MEETING
-   * SUMMARY label (chat.summary.title) + the pixel X close (scale(0.88)
-   * press, 48px target). Top corners 24px; dark scrim stays.
+   * SUMMARY label (chat.summary.title) + the three bare icon buttons.
+   * Top corners 24px; dark scrim stays.
    *
    * CENTERPIECE (§4.15.C-5..C-8, tz7-03):
    * - DUAL PIXEL AVATARS: both pair members' PixelAvatar art in 56×56
@@ -109,6 +135,12 @@
     tallyValue,
     type SummaryTier
   } from '#lib/chats/summary';
+  import {
+    buildDialogMarkdown,
+    dialogFilename,
+    type SummarySheetExportData
+  } from '#lib/export/dialogMarkdown';
+  import { spawnToast } from '#lib/stores/toastPrefs';
   import ShareContactSlide from './ShareContactSlide.svelte';
   import PixelAvatar from './PixelAvatar.svelte';
   import PixelIcon from './icons/PixelIcon.svelte';
@@ -128,6 +160,12 @@
     /** Inline failure state with a retry affordance (no crash). */
     error?: 'network' | 'api' | null;
     errorMessage?: string | null;
+    /** §4.39.D Import payload (TZ15-02): the transcript snapshot the page
+     * owns — room name, my identity, chat date, messages, contact shares.
+     * Import stays a no-op without it (the production host always passes
+     * it). Contact bubbles join the export through the same array once
+     * TZ15-03's incoming poll lands. */
+    exportData?: SummarySheetExportData | null;
     /** ShareContactSlide pass-through (tz5-04 contract). The SHEET variant
      * copy is the sheet's own (§4.15.E keys); the host label stays accepted
      * for API stability and is unused by the sheet embed. */
@@ -150,6 +188,7 @@
     loading = false,
     error = null,
     errorMessage = null,
+    exportData = null,
     slideLabel: _slideLabel = '',
     slideSharedLabel = '',
     slideDisabledHint = '',
@@ -162,6 +201,8 @@
   }: Props = $props();
 
   let sheetEl: HTMLElement | null = $state(null);
+  /** §4.39.C-5: the element focused before the sheet opened (the opener). */
+  let openerEl: HTMLElement | null = null;
 
   /** §4.15.C-5: the arcade tally's live integer (0 → ceil(score)). */
   let tally = $state(0);
@@ -190,6 +231,17 @@
   const closeLabel = $derived(translate($locale, 'common.close'));
   const networkErrorText = $derived(translate($locale, 'common.error.network'));
   const apiErrorTitle = $derived(translate($locale, 'common.error.api'));
+  // §4.41.D-2 (TZ17-02): the top-bar action labels + the kept export
+  // toast. The Share/copied pair is DEAD (§4.41.G — the two keys were
+  // deleted); chat.summary.share.error STAYS re-pointed to the Import
+  // path (§4.39.D-6, value unchanged).
+  const importAria = $derived(translate($locale, 'chat.summary.import.aria'));
+  const shareErrorText = $derived(translate($locale, 'chat.summary.share.error'));
+  const importHintText = $derived(translate($locale, 'chat.summary.import.hint'));
+  const noSummaryText = $derived(translate($locale, 'chat.summary.import.no_summary'));
+  // §4.39.D-4: the trailing transcript marker (pre-localized — owner
+  // ruling 4: structural labels follow the current UI locale).
+  const contactSharedLabel = $derived(translate($locale, 'chat.contact.exported'));
 
   /** §4.15.C-6: the tier evaluates the RAW score (80/50 cut). */
   const tier = $derived<SummaryTier>(summary === null ? 'low' : summaryTier(summary.score));
@@ -263,6 +315,10 @@
 
   $effect(() => {
     if (open && user) {
+      // §4.39.C-5 return-to-opener: the focused element BEFORE the sheet
+      // claims focus is the opener (the summary badge, once TZ15-01 lands
+      // — implemented generically, no hard reference). Restored on close.
+      openerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       void tick().then(() => sheetEl?.querySelector<HTMLElement>('button, a[href]')?.focus());
     }
   });
@@ -303,15 +359,109 @@
     if (!open) completedHere = false;
   });
 
-  function close(): void {
+  /**
+   * §4.41.E exit state machine (TZ17-02): the closing flag swaps the
+   * entrance for the .closing classes (arcade-drop on the sheet root +
+   * the 200ms fade-out on the scrim); the unmount (open=false + onclose
+   * + the §4.39.C-5 focus return to the opener) waits for animationend
+   * on the sheet root, with a 500ms timeout fallback. Re-entrant: a
+   * close path already mid-exit is ignored.
+   */
+  let closing = $state(false);
+  let closeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function finishClose(): void {
+    if (closeTimer !== null) {
+      clearTimeout(closeTimer);
+      closeTimer = null;
+    }
+    if (!closing) return;
+    closing = false;
     open = false;
     onclose?.();
+    // §4.39.C-5: focus returns to the opener (the badge / the control that
+    // opened the sheet); Escape keeps working through the same handler.
+    const opener = openerEl;
+    openerEl = null;
+    opener?.focus();
   }
+
+  function close(): void {
+    if (closing) return;
+    closing = true;
+    // §4.41.E-4: the exit unmounts when it completes — animationend on the
+    // sheet root, with a 500ms timeout fallback (the animation is 460ms).
+    closeTimer = setTimeout(finishClose, 500);
+  }
+
+  /** §4.41.E-4: animationend on the SHEET ROOT ends the exit — bubbling
+   * child animationend (the cascade, sparks, loops) is filtered out. */
+  function sheetAnimationEnd(event: AnimationEvent): void {
+    if (closing && event.target === sheetEl) finishClose();
+  }
+
+  /** Unmount mid-exit: never let the fallback timer outlive the sheet. */
+  $effect(() => {
+    if (!closing) return;
+    return () => {
+      if (closeTimer !== null) {
+        clearTimeout(closeTimer);
+        closeTimer = null;
+      }
+    };
+  });
 
   /** The slide's oncomplete: mark the gesture, then the existing handler. */
   function share(): void {
     completedHere = true;
     onshare?.();
+  }
+
+  /**
+   * §4.39.D Import — the `.md` export, frontend-only: one string via
+   * buildDialogMarkdown, wrapped in a Blob and downloaded through a
+   * temporary object URL + `<a download>` click (URL revoked on the next
+   * tick). No endpoint, no partial file (any failure → the kept
+   * chat.summary.share.error toast, re-pointed §4.41.D-3). Inert ONLY
+   * while the loading view is up (§4.39.D-6 — owner
+   * ruling 2); otherwise it always exports — without a held Summary the
+   * file carries the unavailable placeholder and the full transcript.
+   */
+  function importDialog(): void {
+    if (loading || exportData === null || user === null) return;
+    const speakers = {
+      myAddress: exportData.myAddress,
+      myName: exportData.myName,
+      counterpartAddress: user.address,
+      counterpartName: user.name.trim() !== '' ? user.name : user.address
+    };
+    try {
+      const text = buildDialogMarkdown({
+        roomName: exportData.roomName,
+        chatCreatedAt: exportData.chatCreatedAt,
+        speakers,
+        summary,
+        tierLabel: tierText,
+        noSummaryLabel: noSummaryText,
+        contactSharedLabel,
+        messages: exportData.messages,
+        contacts: exportData.contacts
+      });
+      const filename = dialogFilename(speakers.counterpartName, user.address, new Date());
+      const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      // §4.42.A: the toast type surface carries handshake + contact only —
+      // the status pop-ups ride the contact lane.
+      spawnToast('contact', importHintText, '');
+    } catch {
+      spawnToast('contact', shareErrorText, '');
+    }
   }
 
   function sheetKeydown(event: KeyboardEvent): void {
@@ -340,15 +490,22 @@
 <svelte:window onkeydown={(event) => (open ? sheetKeydown(event) : undefined)} />
 
 {#if open && user}
-  <div class="scrim" aria-hidden="true"></div>
+  <!-- §4.41.E-1: the scrim is the backdrop-close target (the click lands
+       on the backdrop element ONLY — the sheet sits above it, so the
+       sheet surface never closes); it stays aria-hidden and not
+       focusable, Escape is the keyboard path. The .closing class swaps
+       the 200ms fade-in for its fade-out mirror. -->
+  <div class="scrim" class:closing={closing} aria-hidden="true" onclick={close}></div>
   <div
     class="sheet arcade-sheet {hueClass}"
     class:celebrate
+    class:closing={closing}
     role="dialog"
     aria-modal="true"
     aria-label={title}
     tabindex="-1"
     bind:this={sheetEl}
+    onanimationend={sheetAnimationEnd}
   >
     <!-- §4.13.5 → §4.15.C-6b celebration: CSS-only sparks (transform/opacity
          keyframes; reduced-motion is disabled by the base.css catch-all). -->
@@ -382,13 +539,29 @@
       </div>
     {/if}
 
-    <!-- §4.15.C-4 top bar: the pixel MEETING SUMMARY label left, the pixel
-         X close right (scale-down press, 48px target). -->
+    <!-- §4.41.D-1/2 top bar (TZ17-02): the pixel MEETING SUMMARY label
+         left; the right cluster is TWO bare icon buttons — Import /
+         Close, in that order — no chip, no shadow, no border, glyphs in
+         --sheet-ink (the §4.15.6.3 per-hue ink pairing; the Share button
+         is REMOVED — no navigator.share/clipboard summary path remains,
+         §4.41.D-3). -->
     <header class="top-bar cascade" style:--cascade-i="0">
       <p class="sheet-label">{title}</p>
-      <button type="button" class="close" aria-label={closeLabel} onclick={close}>
-        <PixelIcon name="close" size={16} />
-      </button>
+      <div class="actions">
+        <button
+          type="button"
+          class="action import"
+          aria-label={importAria}
+          title={importAria}
+          aria-disabled={loading || undefined}
+          onclick={importDialog}
+        >
+          <PixelIcon name="import" size={16} />
+        </button>
+        <button type="button" class="action close" aria-label={closeLabel} title={closeLabel} onclick={close}>
+          <PixelIcon name="close" size={16} />
+        </button>
+      </div>
     </header>
 
     {#if loading}
@@ -543,6 +716,14 @@
     z-index: 30;
     animation: fade-in 200ms ease-out;
   }
+  /* §4.41.E-3 (TZ17-02): on close the scrim fades out with its landed
+   * 200ms fade (the fade-in's mirror), in parallel with the sheet drop.
+   * §4.41.E-5: reduced motion collapses both to instant via the base.css
+   * catch-all (§2.5) — CSS-only, no JS guard (the §4.15.C-6a rationale
+   * carries). */
+  .scrim.closing {
+    animation: fade-out 200ms ease-out forwards;
+  }
   /* WIDTH (§4.14.4): the sheet's horizontal extent MATCHES the dialog
    * content box — the transcript column in routes/chats/[address] sits
    * inside the page's `--space-4` scroll insets (phone) and is capped at
@@ -633,7 +814,8 @@
   }
   /* §4.15.C-2 ENTRANCE — the 200ms linear slide-up is superseded by the
    * retro-arcade SPRING BOUNCE rise (transform-only; the scrim keeps its
-   * 200ms fade). */
+   * 200ms fade). §4.41.E-2 (TZ17-02): the OPEN path is untouched — the
+   * .closing class below swaps the animation for the arcade-drop mirror. */
   @keyframes arcade-rise {
     0% {
       transform: translateY(100%);
@@ -646,6 +828,34 @@
     }
     100% {
       transform: translateY(0);
+    }
+  }
+  /* §4.41.E-2 (TZ17-02): the EXIT is the EXACT MIRROR of the rise —
+   * arcade-drop: 0% translateY(0) → 18% translateY(4px) → 38%
+   * translateY(-12px) → 100% translateY(100%), same 460ms, same
+   * cubic-bezier(0.22, 1, 0.36, 1) (the reversed timeline keeps the retro
+   * spring feel), plus opacity 1 → 0 over the same 460ms (the
+   * slide-down/fade). Transform/opacity only (§2.5/§4.6); the sheet's
+   * inner sections do NOT re-cascade — the root animates as one.
+   * forwards holds the final state until the unmount (animationend on
+   * the sheet root / 500ms fallback). */
+  .sheet.closing {
+    animation: arcade-drop 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @keyframes arcade-drop {
+    0% {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    18% {
+      transform: translateY(4px);
+    }
+    38% {
+      transform: translateY(-12px);
+    }
+    100% {
+      transform: translateY(100%);
+      opacity: 0;
     }
   }
   /* §4.15.C-2 CASCADE — the sheet's sections stagger in ~50ms apart
@@ -668,7 +878,7 @@
   }
   /* --- §4.15.C-4 top bar -------------------------------------------------- */
   /* §16.2 (§4.15.1.2) pinned top: flex-shrink: 0 — the MEETING SUMMARY bar
-   * + X close never scroll and never shrink away. */
+   * + its actions never scroll and never shrink away. */
   .top-bar {
     display: flex;
     align-items: center;
@@ -687,29 +897,41 @@
     text-transform: uppercase;
     color: var(--sheet-ink);
   }
-  /* The pixel X close (§4.15.6.3): 48px hit target, glyph visible on ANY
-   * hue — it reads the per-hue ink (--sheet-ink, the same pairing as the
-   * sheet text; the former fixed yellow glyph vanished on the yellow
-   * Deepa hue) over a subtle ink scrim chip, square per the sheet's pixel
-   * framing; press state = pixel scale-DOWN over 90ms (no opacity fade),
-   * ink focus ring. */
-  .close {
+  /* §4.41.D-2 (TZ17-02): the top-bar action cluster — TWO bare icon
+   * buttons (Import / Close), 8px gap, right-aligned to the bar's content
+   * padding, vertically centered where the old X sat. */
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     flex-shrink: 0;
+  }
+  /* Bare ink buttons (§4.41.D-2, carried from §4.39.C-1): NO background
+   * chip, no shadow, no border, no scrim — the glyph renders in
+   * --sheet-ink and the §4.15.5 per-hue ink pairing keeps both readable
+   * on EVERY Deepa hue (the §4.15.6.3 visibility rule transfers from the
+   * old X; the subtle ink chip it carried is superseded — bare ink per
+   * the owner's "same color as the font color"). 48px hit target with a
+   * 16px glyph; press state = the old close's pixel scale-down,
+   * transform scale(0.88) over 90ms (no opacity fade); :focus-visible
+   * ring in --sheet-ink. */
+  .action {
     width: var(--touch-target);
     height: var(--touch-target);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: color-mix(in srgb, var(--sheet-ink) 12%, transparent);
+    padding: 0;
+    background: transparent;
     border: none;
     border-radius: 0;
     color: var(--sheet-ink);
     transition: transform 90ms ease-out;
   }
-  .close:active {
+  .action:active {
     transform: scale(0.88);
   }
-  .close:focus-visible {
+  .action:focus-visible {
     outline: 2px solid var(--sheet-ink);
     outline-offset: 2px;
   }
@@ -1156,11 +1378,13 @@
   }
   .share :global(.slide) {
     /* §4.15.C-8 height: the 64px floor (§15.3) with the width ÷ 3.75
-     * target, capped at 80px — the 3.5:1–4:1 band holds because the slide
-     * caps at 288px wide (from 720px up the sheet is 640px and the track
-     * stays 288px, centered). The inset math mirrors the sheet's own
-     * width chain (the page's --space-4 insets + the sheet's --space-5
-     * padding). The thumb stays height − 8px (the §4.15.A invariant). */
+     * target, capped at 80px. §4.42.D (Concept §56.7-4, owner ruling
+     * 2026-11-26): the embedded sheet-variant track spans the sheet's
+     * content column EXACTLY — the --space-5 padding box, aligned with
+     * the description/checklist text edges (the component's sheet-variant
+     * track fills this slot fully; no 288px cap and no centering applies
+     * to the sheet variant). The thumb stays height − 8px (the §4.15.A
+     * invariant). */
     --slide-height: clamp(64px, calc((100vw - 2 * var(--space-4) - 2 * var(--space-5)) / 3.75), 80px);
     --slide-track-bg: var(--sheet-charcoal);
     --slide-track-border: var(--sheet-yellow);
@@ -1413,6 +1637,15 @@
     }
     to {
       opacity: 1;
+    }
+  }
+  /* §4.41.E-3: the scrim's exit fade — the 200ms fade-in's mirror. */
+  @keyframes fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
     }
   }
   /* §4.15.C-9 reduced motion: the base.css catch-all zeroes animation

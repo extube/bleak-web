@@ -169,8 +169,8 @@ async function personaGate<T>(run: () => Promise<T>): Promise<T> {
       clearIdentity(); // also clears the one-time mutual code (§10.4)
       setFlag(AUTH_NOTICE_KEY);
       // tz12-02 re-homing: the notice card + the 6-digit entry live on
-      // /income now (the §2.8 gate lands on the join entry).
-      await goto(resolve('/income')); // navigation queued; the error is rethrown below
+      // /invite now (the §2.8 gate lands on the join entry).
+      await goto(resolve('/invite')); // navigation queued; the error is rethrown below
     }
     throw cause;
   }
@@ -468,8 +468,8 @@ export const hostApi = {
 
   /**
    * Host create flow composite (the mechanical v2 replacement of the retired
-   * helper `POST /h/rooms`): creates the room, then mints the room's first
-   * invite code with the just-generated room token (CONCEPT §7.2). Returns
+   * helper room-creation endpoint): creates the room, then mints the room's
+   * FIRST invite code with the just-generated room token (CONCEPT §7.2). Returns
    * `{ room, code }`; the invite link is computed client-side from the code.
    */
   async createRoomWithInvite(

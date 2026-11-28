@@ -18,9 +18,17 @@ describe('i18n dictionaries (RU primary, EN second)', () => {
     expect(ruKeys).toEqual(enKeys);
   });
 
-  it('Concept §47 (2026-11-23): the resume-card keys are GONE from BOTH dictionaries — the 6-digit form is the only form on /income', () => {
+  it('Concept §47 (2026-11-23): the resume-card keys are GONE from BOTH dictionaries — the 6-digit form is the only form on /invite', () => {
     for (const dict of [en, ru]) {
       expect(Object.keys(dict).filter((k) => k.startsWith('join.resume'))).toEqual([]);
+    }
+  });
+
+  it('§4.42.A (2026-11-26): the notification dead keys are GONE from BOTH dictionaries — the dialog feed items/toasts + the settings rows died with them', () => {
+    for (const dict of [en, ru]) {
+      expect(Object.keys(dict).filter((k) => k.startsWith('notif.dialog'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('settings.notif.dialog'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('settings.notif.finished'))).toEqual([]);
     }
   });
 
@@ -134,9 +142,9 @@ describe('locale store', () => {
  */
 const DESIGN_4_7_KEYS: string[] = [
   // navigation ('nav.host' retired — Concept §10.1.8: Host left the tab bar;
-  // 'nav.contacts' + the dot-aria clauses added by §4.14.2, asserted in the
-  // dedicated describe below)
-  'nav.room', 'nav.people', 'nav.chats', 'nav.profile',
+  // the §4.41.A dead Contacts-tab keys are removed with their tab —
+  // asserted ABSENT in the §4.41.G describe below)
+  'nav.room', 'nav.people', 'nav.notifications', 'nav.chats', 'nav.profile',
   // join
   'join.title', 'join.enter', 'join.error.unknown', 'join.scan.open',
   // camera scanner
@@ -203,7 +211,8 @@ describe('DESIGN §4.7 copy table coverage', () => {
       expect((ru as Record<string, string>)[key]?.trim().length).toBeGreaterThan(0);
       expect((en as Record<string, string>)[key]?.trim().length).toBeGreaterThan(0);
     }
-    expect(DESIGN_4_7_KEYS).toHaveLength(94);
+    // §4.41.G (TZ17-01): nav.notifications joins the §4.7 nav block (95 rows)
+    expect(DESIGN_4_7_KEYS).toHaveLength(95);
   });
 
   it('the retired v1 key host.token.label is gone (renamed to host.gate.label)', () => {
@@ -444,26 +453,35 @@ describe('§4.35.E auto-handshake keys (Concept §49, DESIGN §4.35.E)', () => {
   });
 });
 
-describe('§4.38.D searching-badge keys (Concept §52, DESIGN §4.38.D)', () => {
-  it('exactly the two §4.38.D keys exist in BOTH dictionaries (RU/EN parity)', () => {
-    // The only `people.searching*` keys in either dictionary: the
-    // repurposed title + the new remark key (net +1 per dictionary — no
-    // retired keys, no reuse-of-convenience).
+describe('§4.40.E searching-badge keys moved to chats.* (Concept §52 wording verbatim, TZ16-04)', () => {
+  it('exactly the two chats.searching* keys exist in BOTH dictionaries (RU/EN parity)', () => {
+    // §4.40.E-6: the namespace rename people.searching* → chats.searching* is
+    // this task's ONE sanctioned cross-namespace move — the values are
+    // verbatim, and NO people.searching key remains in either dictionary.
     for (const dict of [en, ru]) {
-      expect(Object.keys(dict).filter((k) => k.startsWith('people.searching'))).toEqual([
-        'people.searching',
-        'people.searching_settings'
+      expect(Object.keys(dict).filter((k) => k.startsWith('chats.searching'))).toEqual([
+        'chats.searching',
+        'chats.searching_settings'
       ]);
-      expect(dict['people.searching']?.trim().length).toBeGreaterThan(0);
-      expect(dict['people.searching_settings']?.trim().length).toBeGreaterThan(0);
+      expect(Object.keys(dict).filter((k) => k.startsWith('people.searching'))).toEqual([]);
+      expect(dict['chats.searching']?.trim().length).toBeGreaterThan(0);
+      expect(dict['chats.searching_settings']?.trim().length).toBeGreaterThan(0);
     }
   });
 
-  it('the keys carry the verbatim concept-adopted copy (owner, 2026-11-24)', () => {
-    expect(en['people.searching']).toBe('Automatic contact search mode');
-    expect(ru['people.searching']).toBe('Режим автоматического поиска контактов');
-    expect(en['people.searching_settings']).toBe('Change it in settings');
-    expect(ru['people.searching_settings']).toBe('Изменить можно в настройках');
+  it('the keys carry the verbatim concept-adopted copy (owner, 2026-11-24 — unchanged by the move)', () => {
+    expect(en['chats.searching']).toBe('Automatic contact search mode');
+    expect(ru['chats.searching']).toBe('Режим автоматического поиска контактов');
+    expect(en['chats.searching_settings']).toBe('Change it in settings');
+    expect(ru['chats.searching_settings']).toBe('Изменить можно в настройках');
+  });
+
+  it('§4.40.E-2: the chats empty-state CTA key exists in BOTH dictionaries («Кто вокруг» / "Who\'s around" — the /room radar)', () => {
+    for (const dict of [en, ru]) {
+      expect(dict['chats.empty.cta']?.trim().length).toBeGreaterThan(0);
+    }
+    expect(ru['chats.empty.cta']).toBe('Кто вокруг');
+    expect(en['chats.empty.cta']).toBe("Who's around");
   });
 });
 
@@ -492,30 +510,44 @@ describe('§4.13.3 contact-share keys (Concept §13.1.3, DESIGN §4.13.3)', () =
   });
 });
 
-describe('§4.14.2 contacts footer page keys (Concept §14.1.2)', () => {
-  it('the tab label, dot aria, page title/subtitle and empty state exist in BOTH dictionaries', () => {
+describe('§4.41.G nav/contacts i18n delta — TZ17-01 block (5 dead keys + nav.notifications)', () => {
+  it('the FIVE dead Contacts keys are ABSENT from BOTH dictionaries (removed in the same commit as their last consumer — §4.41.A-5/§4.41.G)', () => {
     for (const key of [
       'nav.contacts',
       'nav.contacts.dot_aria',
-      'nav.chats.dot_aria',
       'contacts.title',
       'contacts.subtitle',
       'contacts.empty'
     ] as const) {
-      expect(en[key]?.trim().length).toBeGreaterThan(0);
-      expect(ru[key]?.trim().length).toBeGreaterThan(0);
+      expect(en).not.toHaveProperty(key);
+      expect(ru).not.toHaveProperty(key);
     }
-    // verbatim spot-checks
-    expect(ru['nav.contacts']).toBe('Контакты');
-    expect(en['nav.contacts']).toBe('Contacts');
-    expect(ru['nav.contacts.dot_aria']).toBe('есть новые контакты');
-    expect(en['nav.contacts.dot_aria']).toBe('new contacts');
+  });
+
+  it('the new nav.notifications key exists in BOTH dictionaries with the §4.41.G copy («Уведомления» / "Notifications")', () => {
+    expect(ru['nav.notifications']).toBe('Уведомления');
+    expect(en['nav.notifications']).toBe('Notifications');
+  });
+
+  it('the re-pointed keys keep their values: nav.room (the Around header button), notif.dot_aria (the footer tab clause), notif.title (the title row)', () => {
+    expect(ru['nav.room']).toBe('Рядом');
+    expect(en['nav.room']).toBe('Around');
+    expect(ru['notif.dot_aria']).toBe('есть новые уведомления');
+    expect(en['notif.dot_aria']).toBe('new notifications');
+    expect(ru['notif.title']).toBe('Уведомления');
+    expect(en['notif.title']).toBe('Notifications');
+  });
+
+  it('the inert keys stay INERT (kept, unused): notif.open and nav.people (§4.41.C-5 / the §4.40.E precedent)', () => {
+    expect(ru['notif.open']).toBe('Открыть уведомления');
+    expect(en['notif.open']).toBe('Open notifications');
+    expect(ru['nav.people']).toBe('Люди');
+    expect(en['nav.people']).toBe('People');
+  });
+
+  it('the Chats dot clause stays (the Chats tab dot is untouched, §4.41.B-3)', () => {
     expect(ru['nav.chats.dot_aria']).toBe('есть новые диалоги');
     expect(en['nav.chats.dot_aria']).toBe('new chats');
-    expect(ru['contacts.title']).toBe('Контакты');
-    expect(en['contacts.title']).toBe('Contacts');
-    expect(ru['contacts.empty']).toBe('Пока никто не поделился с вами контактом.');
-    expect(en['contacts.empty']).toBe('Nobody has shared a contact with you yet.');
   });
 
   it('the superseded §4.13.3 settings-list keys are retired from BOTH dictionaries', () => {
@@ -581,6 +613,202 @@ describe('§4.15.E arcade-sheet keys (Concept §15.3, DESIGN §4.15.C/E)', () =>
     expect(en['chat.contact_share.shared_done']).toBe('Contact shared!');
     expect(ru['chat.contact_share.shared']).toBe('Контакт уже передан');
     expect(en['chat.contact_share.shared']).toBe('Contact already shared');
+  });
+});
+
+describe('§4.39.I dialog-revamp keys — TZ15-01 block (Concept §55.1, footer slide)', () => {
+  it('the TZ15-01 keys exist in BOTH dictionaries (RU/EN parity)', () => {
+    // this task's §4.39.I block: the footer retry hint (new) + the
+    // no-card hint (check-then-add: the equivalent key already shipped —
+    // reused, never redefined)
+    for (const key of [
+      'chat.contact_share.footer.error',
+      'chat.contact_share.no_card'
+    ] as const) {
+      expect(en[key]?.trim().length).toBeGreaterThan(0);
+      expect(ru[key]?.trim().length).toBeGreaterThan(0);
+    }
+    // verbatim spot-checks (DESIGN §4.39.I table)
+    expect(ru['chat.contact_share.footer.error']).toBe('Не удалось отправить — смахните ещё раз');
+    expect(en['chat.contact_share.footer.error']).toBe("Couldn't send — swipe again");
+    expect(ru['chat.contact_share.no_card']).toBe(
+      'Добавьте контактную карточку в настройках профиля'
+    );
+    expect(en['chat.contact_share.no_card']).toBe('Add your contact card in profile settings');
+  });
+});
+
+describe('§4.39.I dialog-revamp keys — TZ15-02 block (Concept §55.3/55.4, sheet top bar + .md export)', () => {
+  it('the TZ15-02 keys exist in BOTH dictionaries (RU/EN parity)', () => {
+    // this task's §4.39.I block: the top-bar action labels + the export
+    // keys. The `chat.contact.exported` marker is consumed here too
+    // (§4.39.D-4) and is reused as-is by TZ15-03 (check-then-add,
+    // §10.4.2). The dead share pair is enumerated in the §4.41.G TZ17-02
+    // block below (§4.41.D removed the Share button).
+    for (const key of [
+      'chat.summary.import.aria',
+      'chat.summary.share.error',
+      'chat.summary.import.hint',
+      'chat.summary.import.no_summary',
+      'chat.contact.exported'
+    ] as const) {
+      expect(en[key]?.trim().length).toBeGreaterThan(0);
+      expect(ru[key]?.trim().length).toBeGreaterThan(0);
+    }
+    // verbatim spot-checks (DESIGN §4.39.I table — the kept keys, values
+    // unchanged; chat.summary.share.error is RE-POINTED to the Import
+    // path per §4.41.G, value unchanged)
+    expect(ru['chat.summary.import.aria']).toBe('Скачать диалог и итоги файлом');
+    expect(en['chat.summary.import.aria']).toBe('Download dialog and summary as a file');
+    expect(ru['chat.summary.share.error']).toBe('Не удалось поделиться');
+    expect(en['chat.summary.share.error']).toBe("Couldn't share");
+    expect(ru['chat.summary.import.hint']).toBe('Файл сохранён в загрузки');
+    expect(en['chat.summary.import.hint']).toBe('File saved to downloads');
+    expect(ru['chat.summary.import.no_summary']).toBe('(итоги недоступны)');
+    expect(en['chat.summary.import.no_summary']).toBe('(summary unavailable)');
+    expect(ru['chat.contact.exported']).toBe('контактом поделились');
+    expect(en['chat.contact.exported']).toBe('contact shared');
+  });
+});
+
+describe('§4.41.G summary-share i18n delta — TZ17-02 block (2 dead keys + the re-pointed error)', () => {
+  it('the TWO dead Share keys are ABSENT from BOTH dictionaries (removed in the same commit as their last consumer — §4.41.D/§4.41.G)', () => {
+    for (const key of ['chat.summary.share.aria', 'chat.summary.share.copied'] as const) {
+      expect(en).not.toHaveProperty(key);
+      expect(ru).not.toHaveProperty(key);
+    }
+  });
+
+  it('chat.summary.share.error STAYS in BOTH dictionaries (re-pointed: the §4.39.D-6 export-failure toast, value unchanged)', () => {
+    expect(ru['chat.summary.share.error']).toBe('Не удалось поделиться');
+    expect(en['chat.summary.share.error']).toBe("Couldn't share");
+  });
+});
+
+describe('§4.39.I dialog-revamp keys — TZ15-03 block (Concept §55.5, contact bubble)', () => {
+  it('the TZ15-03 keys exist in BOTH dictionaries (RU/EN parity)', () => {
+    // this task's §4.39.I block: the contact bubble's chip label + the
+    // accessible row name; the `chat.contact.exported` marker shipped
+    // with TZ15-02 and is REUSED as-is (check-then-add, §10.4.2).
+    for (const key of [
+      'chat.contact.bubble.label',
+      'chat.contact.bubble.aria',
+      'chat.contact.exported'
+    ] as const) {
+      expect(en[key]?.trim().length).toBeGreaterThan(0);
+      expect(ru[key]?.trim().length).toBeGreaterThan(0);
+    }
+    // verbatim spot-checks (DESIGN §4.39.I table)
+    expect(ru['chat.contact.bubble.label']).toBe('Контакт');
+    expect(en['chat.contact.bubble.label']).toBe('Contact');
+    expect(ru['chat.contact.bubble.aria']).toBe('{name} поделился контактом: {text}');
+    expect(en['chat.contact.bubble.aria']).toBe('{name} shared a contact: {text}');
+  });
+});
+
+describe('§4.39.I dialog-revamp keys — TZ15-04 block (Concept §55.7, chat-list 4-state labels)', () => {
+  it('the TZ15-04 keys exist in BOTH dictionaries (RU/EN parity)', () => {
+    // this task's §4.39.I block: the four list-state labels the card's
+    // accessible name carries (the icons are aria-hidden) — priority
+    // handshake > contact > finished > in-progress (§4.39.G).
+    for (const key of [
+      'chat.list.state.loading',
+      'chat.list.state.finished',
+      'chat.list.state.contact',
+      'chat.list.state.mutual'
+    ] as const) {
+      expect(en[key]?.trim().length).toBeGreaterThan(0);
+      expect(ru[key]?.trim().length).toBeGreaterThan(0);
+    }
+    // verbatim spot-checks (DESIGN §4.39.I table)
+    expect(ru['chat.list.state.loading']).toBe('Диалог идёт');
+    expect(en['chat.list.state.loading']).toBe('Dialog in progress');
+    expect(ru['chat.list.state.finished']).toBe('Диалог завершён');
+    expect(en['chat.list.state.finished']).toBe('Dialog finished');
+    expect(ru['chat.list.state.contact']).toBe('Контакт получен');
+    expect(en['chat.list.state.contact']).toBe('Contact received');
+    expect(ru['chat.list.state.mutual']).toBe('Контактами обменялись');
+    expect(en['chat.list.state.mutual']).toBe('Contacts exchanged');
+  });
+});
+
+describe('§4.40.B/C/D invite keys — TZ16-02 block (QR page + intro rework)', () => {
+  it('the TZ16-02 keys exist in BOTH dictionaries (RU/EN parity)', () => {
+    for (const key of [
+      'invite.qr.title',
+      'invite.qr.open',
+      'invite.qr.aria',
+      'invite.qr.copy_code',
+      'invite.qr.copy_link',
+      'invite.qr.copy_failed',
+      'invite.welcome.title',
+      'invite.welcome.about',
+      'invite.import.md',
+      'invite.import.soon'
+    ] as const) {
+      expect(en[key]?.trim().length).toBeGreaterThan(0);
+      expect(ru[key]?.trim().length).toBeGreaterThan(0);
+    }
+    // Check-then-add (§4.40.B item 4): «Скопировано»/"Copied" is NOT
+    // re-added — the existing common.copied key serves the QR page.
+    expect(en).not.toHaveProperty('invite.qr.copied');
+    expect(ru).not.toHaveProperty('invite.qr.copied');
+    expect(ru['common.copied']).toBe('Скопировано');
+    expect(en['common.copied']).toBe('Copied');
+  });
+
+  it('the keys carry the verbatim §4.40.B/§4.40.D copy', () => {
+    expect(ru['invite.qr.title']).toBe('QR-приглашение');
+    expect(en['invite.qr.title']).toBe('Invite QR');
+    expect(ru['invite.qr.open']).toBe('QR-код приглашения');
+    expect(en['invite.qr.open']).toBe('Invite QR');
+    expect(translate('ru', 'invite.qr.aria', { code: '123456' })).toBe('QR-код приглашения 123456');
+    expect(translate('en', 'invite.qr.aria', { code: '123456' })).toBe('Invite QR code 123456');
+    expect(translate('ru', 'invite.qr.copy_code', { code: '123456' })).toBe(
+      'Скопировать код 123456'
+    );
+    expect(translate('en', 'invite.qr.copy_code', { code: '123456' })).toBe('Copy code 123456');
+    expect(ru['invite.qr.copy_link']).toBe('Скопировать ссылку приглашения');
+    expect(en['invite.qr.copy_link']).toBe('Copy the invite link');
+    expect(ru['invite.qr.copy_failed']).toBe('Не удалось скопировать');
+    expect(en['invite.qr.copy_failed']).toBe('Copy failed');
+    expect(ru['invite.welcome.title']).toBe('Вас пригласили');
+    expect(en['invite.welcome.title']).toBe("You're invited");
+    expect(ru['invite.welcome.about']).toBe(
+      'Bleak — мессенджер для живых событий: ваши агенты общаются с агентами других участников, пока вы знакомитесь лично.'
+    );
+    expect(en['invite.welcome.about']).toBe(
+      "Bleak is a messenger for live events: your agents talk to other attendees' agents while you meet in person."
+    );
+    expect(ru['invite.import.md']).toBe('Импорт из .md');
+    expect(en['invite.import.md']).toBe('Import from .md');
+    expect(ru['invite.import.soon']).toBe('Функция в разработке');
+    expect(en['invite.import.soon']).toBe('Coming soon');
+  });
+});
+
+describe('§4.40.H toast + settings.notif keys — TZ16-05 block (toast stack + Block 3; §4.42.A three rows)', () => {
+  it('the TZ16-05 keys exist in BOTH dictionaries (RU/EN parity)', () => {
+    for (const key of [
+      'toast.close',
+      'settings.notif.all',
+      'settings.notif.handshake',
+      'settings.notif.contact'
+    ] as const) {
+      expect(en[key]?.trim().length).toBeGreaterThan(0);
+      expect(ru[key]?.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('the keys carry the verbatim §4.40.H copy (RU/EN)', () => {
+    expect(ru['toast.close']).toBe('Закрыть уведомление');
+    expect(en['toast.close']).toBe('Close notification');
+    expect(ru['settings.notif.all']).toBe('Все всплывающие уведомления');
+    expect(en['settings.notif.all']).toBe('All pop-up notifications');
+    expect(ru['settings.notif.handshake']).toBe('Рукопожатия');
+    expect(en['settings.notif.handshake']).toBe('Handshakes');
+    expect(ru['settings.notif.contact']).toBe('Контакты');
+    expect(en['settings.notif.contact']).toBe('Contacts');
   });
 });
 

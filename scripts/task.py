@@ -4,19 +4,25 @@
 Every mutation is appended to the task_log table. The lifecycle/authority
 rules are enforced here — the DB is the single source of truth for task state.
 
-QA is CI, run by the process (make lint/test/build on dev after the merge);
-there is no tester step. Lifecycle:
+QA is CI, run by the process exactly ONCE per feature — at the LAST moment
+before the feat/ branch lands into dev (make lint/test/build on the feat
+branch, owner directive 2026-11-25); there is no tester step. Branch model:
+the process creates `feat/<hash>-<slug>` from dev; the worker creates
+`sub/<hash>-<slug>` (work) or `bug/<hash>-<slug>` (CI-failure rounds) from
+the feat branch. Lifecycle:
 
     todo -> in-progress -> ready-for-merge -> merged -> done
-                       \\-> blocked                 \\-> in-progress (CI red)
+                       \\-> blocked       \\-> in-progress (CI red, pre-merge)
 
 Authority: process = created_by, worker = worker_hash. When the worker sets
 ready-for-merge, an MR record (merges table) is opened automatically — the
-worker does one action only. The process merges (ready-for-merge -> merged,
-this IS the merge moment), runs CI and records the outcome with `ci`:
-green auto-closes the task (merged -> done); red leaves the task merged so
-the process can file a bug (with the saved docs/bugs/ci-<slug>-N.log as
-error context) and reopen it (merged -> in-progress).
+worker does one action only. The process then lands the sub/bug work into
+the feat branch, runs the ONE CI run on it and records the outcome with
+`ci`: green -> the process squash-lands feat/ into dev (the merge moment:
+ready-for-merge -> merged) and `ci green` auto-closes the task (merged ->
+done); red -> the process files a bug (with the saved
+docs/bugs/ci-<slug>-N.log as error context) and reopens the task
+(ready-for-merge -> in-progress, bug required first) — nothing is merged.
 """
 
 import re
@@ -89,6 +95,7 @@ TRANSITIONS = {
     ("in-progress", "ready-for-merge"): "worker",
     ("in-progress", "blocked"): "worker",
     ("ready-for-merge", "merged"): "process",
+    ("ready-for-merge", "in-progress"): "process",
     ("merged", "done"): "process",
     ("merged", "in-progress"): "process",
     ("blocked", "in-progress"): "process",
@@ -97,8 +104,11 @@ TRANSITIONS = {
 # Transitions that require a mandatory --reason "<text>" flag.
 REQUIRES_REASON = {("in-progress", "blocked")}
 
-# merged -> in-progress requires a bug filed after the merge moment.
-REQUIRES_BUG = {("merged", "in-progress")}
+# Reopens after a red CI run require a bug filed first:
+# - merged -> in-progress: a bug after the merge moment (legacy path);
+# - ready-for-merge -> in-progress: a bug after the pre-merge CI red
+#   (owner directive 2026-11-25: CI runs on feat/ BEFORE the merge).
+REQUIRES_BUG = {("merged", "in-progress"), ("ready-for-merge", "in-progress")}
 
 VALID_STATUSES = ["todo", "in-progress", "ready-for-merge", "merged", "done", "blocked"]
 HEX8 = re.compile(r"^[0-9a-f]{8}$")
@@ -193,10 +203,10 @@ def cmd_new(args):
     branch = branch.strip()
     if branch == "-":
         die("branch '-' is not a valid branch name")
-    if not branch.startswith("feature/"):
-        die(f"feature branch must start with 'feature/', got '{branch}'")
-    if not branch.startswith(f"feature/{worker_hash}-"):
-        die(f"branch must be 'feature/{worker_hash}-<description>', got '{branch}'")
+    if not branch.startswith("feat/"):
+        die(f"feature branch must start with 'feat/', got '{branch}'")
+    if not branch.startswith(f"feat/{worker_hash}-"):
+        die(f"branch must be 'feat/{worker_hash}-<description>', got '{branch}'")
     depends_on = depends_on or "-"
 
     con = connect()
@@ -340,23 +350,34 @@ def cmd_status(args):
         die(f'transition {cur} -> {new_status} requires --reason "<text>" '
             f"describing the missing permission or input")
     if (cur, new_status) in REQUIRES_BUG:
-        # A bug must have been filed after the merge moment (task_log ids are
-        # strictly increasing, so this is robust against second-granularity
+        # A bug must be filed before the reopen (task_log ids are strictly
+        # increasing, so this is robust against second-granularity
         # timestamps).
-        merge_log = con.execute(
-            "SELECT id FROM task_log WHERE task_id=? AND action='status'"
-            " AND detail LIKE '%-> merged | mr %' ORDER BY id DESC LIMIT 1",
-            (task["id"],),
-        ).fetchone()
-        merge_log_id = merge_log["id"] if merge_log else 0
+        if (cur, new_status) == ("ready-for-merge", "in-progress"):
+            # Pre-merge red CI (owner directive 2026-11-25): the bug must
+            # come after the recorded red run — nothing was merged.
+            anchor = con.execute(
+                "SELECT id FROM task_log WHERE task_id=? AND action='ci'"
+                " AND detail LIKE 'red |%' ORDER BY id DESC LIMIT 1",
+                (task["id"],),
+            ).fetchone()
+            anchor_desc = "the recorded red CI run"
+        else:
+            anchor = con.execute(
+                "SELECT id FROM task_log WHERE task_id=? AND action='status'"
+                " AND detail LIKE '%-> merged | mr %' ORDER BY id DESC LIMIT 1",
+                (task["id"],),
+            ).fetchone()
+            anchor_desc = "the merge moment"
+        anchor_id = anchor["id"] if anchor else 0
         bug = con.execute(
             "SELECT id FROM task_log WHERE task_id=? AND action='bug' AND id > ?"
             " ORDER BY id DESC LIMIT 1",
-            (task["id"], merge_log_id),
+            (task["id"], anchor_id),
         ).fetchone()
         if bug is None:
-            die(f"transition {cur} -> {new_status} requires a bug filed after the "
-                f"merge moment (CI red): save the CI output to "
+            die(f"transition {cur} -> {new_status} requires a bug filed after "
+                f"{anchor_desc} (CI red): save the CI output to "
                 f"docs/bugs/ci-<slug>-N.log and run "
                 f"'task.py bug {task['id']} <hash> <slug> <severity> <file> "
                 f"--as {task['created_by']}' first")
@@ -409,9 +430,12 @@ def cmd_bug(args):
     if task["created_by"] != process:
         die(f"only the process ({task['created_by']}) may register bugs for task "
             f"{task['id']} — QA is CI run by the process, not '{process}'")
-    if task["status"] not in ("merged", "in-progress"):
-        die(f"bugs are filed from CI failures: task {task['id']} is "
-            f"'{task['status']}', expected 'merged' (or 'in-progress' on a reopened task)")
+    # CI red is recorded BEFORE the merge now (owner directive 2026-11-25):
+    # the failing task is still ready-for-merge; in-progress covers a
+    # reopened task being fixed.
+    if task["status"] not in ("ready-for-merge", "in-progress"):
+        die(f"bugs are filed from pre-merge CI failures: task {task['id']} is "
+            f"'{task['status']}', expected 'ready-for-merge' (or 'in-progress' on a reopened task)")
     import os
     if not os.path.isfile(context_file):
         die(f"context file '{context_file}' does not exist — save the CI output "
@@ -438,9 +462,14 @@ def cmd_bug(args):
 
 def cmd_ci(args):
     # ci <id> <green|red> [logfile] --as <processHash>
-    # green: the CI passed on dev — the task is closed automatically
-    #        (merged -> done). red: the MR record is marked failed; file a
-    #        bug and reopen the task (merged -> in-progress).
+    # The ONE CI run per feature happens on the feat/ branch, at the last
+    # moment BEFORE the merge (owner directive 2026-11-25).
+    # red: the MR record is marked failed; file a bug and reopen the task
+    #      (ready-for-merge -> in-progress, bug required first) — nothing
+    #      is merged into dev.
+    # green: the process squash-lands feat/ into dev (the merge moment:
+    #        ready-for-merge -> merged) and records CI — the task closes
+    #        automatically (merged -> done).
     process, positional = parse_as(args, "processHash")
     if len(positional) not in (2, 3):
         die("usage: task.py ci <id> <green|red> [logfile] --as <processHash>")
@@ -458,12 +487,17 @@ def cmd_ci(args):
     if task["created_by"] != process:
         die(f"only the process ({task['created_by']}) may record CI results for "
             f"task {task['id']}, not '{process}'")
-    if task["status"] != "merged":
-        die(f"CI results are recorded on merged tasks: task {task['id']} is "
-            f"'{task['status']}', expected 'merged'")
-    mr = latest_merge(con, task["id"], ("merged",))
+    if result == "green" and task["status"] != "merged":
+        die(f"green CI is recorded on merged tasks (after the feat/ landing): "
+            f"task {task['id']} is '{task['status']}', expected 'merged'")
+    if result == "red" and task["status"] not in ("ready-for-merge", "merged"):
+        die(f"red CI is recorded on ready-for-merge (or merged, legacy) tasks: "
+            f"task {task['id']} is '{task['status']}'")
+    mr_status = ("merged",) if result == "green" else ("open", "merged")
+    mr = latest_merge(con, task["id"], mr_status)
     if mr is None:
-        die(f"no merged MR record for task {task['id']} — cannot record CI")
+        die(f"no {'merged' if result == 'green' else 'open'} MR record for task "
+            f"{task['id']} — cannot record CI")
     if result == "green":
         con.execute("UPDATE merges SET ci_result='green', ci_log=? WHERE id=?",
                     (logfile, mr["id"]))

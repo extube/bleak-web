@@ -7,9 +7,16 @@
    * stop() on teardown. getRoom runs once per mount for the header name.
    * Node placement is deterministic (lib/room/radar.ts + relationships);
    * each chat-list tick is written through to the chatsSeen store (§1.2
-   * badge contract). The scan icon-button mounts the QrScanner (context *b*,
-   * placeholder until TZ-04 — public API only); closing forces a refresh so
-   * a scanner-success counterpart lands on the inner ring (AC 14).
+   * badge contract) and the handshake tick to the notifications store
+   * (§4.40.G as amended by §4.42.A — handshakes only; detection rides the
+   * EXISTING ticks, no new poller). The scan
+   * icon-button mounts the QrScanner (context *b*); closing forces a
+   * refresh so a scanner-success counterpart lands on the inner ring (AC
+   * 14). §4.41.C-5 (TZ17-01): the header NOTIFICATIONS BELL is REMOVED —
+   * the footer Notifications tab (§4.41.B) renders on /room with the same
+   * destination and the same $notificationsUnseen dot; the header returns
+   * to room name · scan button · live-dot · members count (`notif.open`
+   * goes inert — key kept, unused).
    */
   import { ApiError, NetworkError } from '@bleak/api-client';
   import type { Chat, Handshake, User } from '@bleak/api-client';
@@ -19,6 +26,8 @@
   import { requireIdentityOrRedirect } from '#lib/nav/guard';
   import { Poller } from '#lib/polling/poller';
   import { evaluateChatsUnseen } from '#lib/stores/chatsSeen';
+  import { evaluateHandshakeEvents } from '#lib/stores/notifications';
+  import { evaluateToastEvents } from '#lib/stores/toastPrefs';
   import { deriveRelationships, type Relationship } from '#lib/room/relationships';
   import {
     capRadarNodes,
@@ -99,6 +108,19 @@
     myChats = chats;
     // Badge-dot write-through (§1.2): each chats poll feeds chatsSeen.
     evaluateChatsUnseen(chats);
+    // §4.40.H (TZ16-05): the toast spawner consumes the SAME snapshots
+    // read-only — §4.42.A: handshake + contact events only (no chat leg, no
+    // chatDone pre-tick ordering requirement anymore). No new poller, no
+    // new fetch (§2.2).
+    evaluateToastEvents({
+      room: id.roomAddress,
+      user: id.userAddress,
+      handshakes,
+      nameOf: (address) => users.find((u) => u.address === address)?.name ?? address
+    });
+    // §4.40.G: the same tick feeds the notifications store's handshake
+    // evaluate helper (incoming handshakes only — §4.42.A: no chat leg).
+    evaluateHandshakeEvents(id.roomAddress, id.userAddress, handshakes);
     if (!hasLoaded) {
       hasLoaded = true;
       // §4.9.2: the phase epoch for the per-ring orbit layers — every
@@ -343,6 +365,10 @@
     <header class="top-bar">
       <h2 class="room-name">{roomName ?? me.roomAddress}</h2>
       <div class="tools">
+        <!-- §4.41.C-5 (TZ17-01): the header notifications bell is REMOVED —
+             the footer Notifications tab carries the same destination and
+             the same $notificationsUnseen dot (§4.41.B); the header
+             returns to room name · scan · live-dot · members count. -->
         <button
           type="button"
           class="scan"
@@ -514,6 +540,9 @@
     border-radius: var(--radius-pill);
     transition: color 120ms ease-out;
   }
+  /* §4.41.C-5 (TZ17-01): the header bell (and its badge-dot/vh styles)
+   * are REMOVED with the button — the footer Notifications tab carries the
+   * unread dot now (§4.41.B). */
   /* Live dot: pulsing accent while the poller is healthy; solid muted
    * in error/backoff (§3.2 top bar). Opacity/scale only (§4.6). */
   .live-dot {

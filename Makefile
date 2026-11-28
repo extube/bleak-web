@@ -1,12 +1,13 @@
 # bleak-node front-end — developer tasks
 #
-# Stack: npm-workspaces monorepo (apps/web SvelteKit SPA, apps/helper thin
-# service, packages/api-client). See docs/ARCHITECTURE.md.
+# Stack: npm-workspaces monorepo (apps/web SvelteKit SPA,
+# packages/api-client). bleak-node (API) is reverse-proxied same-origin
+# via /api — no helper service. See docs/ARCHITECTURE.md.
 
 .DEFAULT_GOAL := help
 TASK_DB := tasks.db
 
-.PHONY: help setup dev dev-helper dev-web build test lint fmt clean task-list task-show session-list log-tail
+.PHONY: help setup dev dev-web build test lint fmt clean task-list task-show session-list log-tail
 
 help: ## Show this help
 	@echo "bleak-node front-end"
@@ -16,16 +17,13 @@ help: ## Show this help
 setup: ## Install all workspace dependencies
 	npm install
 
-dev: ## Run helper (:8787) + web dev server (:5173, proxies /api and /h)
+dev: ## Run the web dev server (:5173, proxies /api same-origin)
 	npm run dev
 
 dev-web: ## Run only the SPA dev server
 	npm run dev -w @bleak/web
 
-dev-helper: ## Run only the helper service
-	npm run dev -w @bleak/helper
-
-build: ## Production build (typecheck + static SPA bundle + helper dist)
+build: ## Production build (typecheck + static SPA bundle)
 	npm run build
 
 test: ## Run the unit test suite (vitest, all workspaces)
@@ -33,7 +31,6 @@ test: ## Run the unit test suite (vitest, all workspaces)
 
 test-smoke: ## Fast spine tier: crypto/credential/contract suites only (mid-iteration checks)
 	npm run test -w @bleak/api-client
-	npm run test -w @bleak/helper
 	npm run test -w @bleak/web -- tests/crypto-secrets.test.ts tests/api-contexts.test.ts tests/join-machine.test.ts tests/i18n.test.ts
 
 lint: ## Lint everything (eslint flat config)
@@ -43,7 +40,7 @@ fmt: ## Check formatting-adjacent issues via eslint --fix
 	npx eslint . --fix
 
 clean: ## Remove build artifacts
-	rm -rf apps/web/build apps/web/.svelte-kit apps/helper/dist packages/*/dist
+	rm -rf apps/web/build apps/web/.svelte-kit packages/*/dist
 
 # --- coordination wrappers -------------------------------------------------
 

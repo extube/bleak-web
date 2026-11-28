@@ -25,6 +25,14 @@
    */
   import { codeHue } from '#lib/avatar/traits';
   import BleakMascot from '#lib/components/BleakMascot.svelte';
+  import PixelIcon from '#lib/components/icons/PixelIcon.svelte';
+  // §4.39.F (TZ15-03; amended §4.41.F, TZ17-03): transcript-wide
+  // contact parsing — the ONE shared detector source
+  // (lib/transcript/contactParse.ts). Matches are wrapped (underlined
+  // 2px/3px in the bubble text ink — currentColor), the original text
+  // nodes stay verbatim; the guarded parser renders malformed
+  // candidates plain.
+  import { kindGlyph, parseSegments, strongestMatch, type ContactMatch } from '#lib/transcript/contactParse';
 
   interface Props {
     /** The line's plain text (the bubble content). */
@@ -50,6 +58,20 @@
   // `deepa-*` class is emitted for own bubbles at all. The hue string IS
   // the class name (deepa-1…deepa-5).
   const hueClass = $derived(mine || hueSeed === undefined ? '' : codeHue(hueSeed));
+
+  /**
+   * §4.39.F (TZ15-03): the parsed content segments (matches wrapped, the
+   * original text nodes preserved) + the side action's strongest match
+   * (null → no action icon; a bubble without parsed matches renders
+   * exactly as before this amendment).
+   */
+  const parsed = $derived.by(() => {
+    const segments = parseSegments(text);
+    const icon = strongestMatch(
+      segments.flatMap((segment) => (segment.match !== null ? [segment.match] : []))
+    );
+    return { segments, icon };
+  });
 </script>
 
 <li class="row" class:mine class:animated={mascot && !mine} aria-label={label}>
@@ -58,8 +80,50 @@
       <BleakMascot size={28} idle />
     </span>
   {/if}
-  <div class="bubble pixel-corners {hueClass}" class:mine class:theirs={!mine}>
-    <p class="content">{text}</p>
+  <div class="body">
+    {#snippet actionLink(icon: ContactMatch)}
+      <!-- §4.39.F-3 as amended §4.41.F-3: the side action icon — one per
+           bubble with parsed matches, vertically centered (mine → LEFT
+           of the bubble, theirs → RIGHT), a 48px target with the 16px
+           accent glyph of the strongest kind; tapping acts on that
+           strongest match. The accessible name is the verbatim match
+           text (data, not a UI string — §4.39.K-4). The href is an
+           external action (tel:/mailto:/https), never a SvelteKit
+           route — exempted from the resolve rule. -->
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+      <a class="action" href={icon.href}
+        target={icon.external ? '_blank' : undefined}
+        rel={icon.external ? 'noopener noreferrer' : undefined}
+        aria-label={icon.text}
+      >
+        <PixelIcon name={kindGlyph(icon.kind)} size={16} />
+      </a>
+    {/snippet}
+    {#if mine && parsed.icon}
+      {@render actionLink(parsed.icon)}
+    {/if}
+    <div class="bubble pixel-corners {hueClass}" class:mine class:theirs={!mine}>
+      <p class="content">
+        {#each parsed.segments as segment, i (i)}
+          {#if segment.match}
+            <!-- §4.39.F-2/4: the underlined match is itself a tap target
+                 firing the same action; web URLs open in a new context
+                 with rel="noopener noreferrer". The href is an external
+                 action, never a SvelteKit route — exempted from resolve. -->
+            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+            <a class="match" href={segment.match.href}
+              target={segment.match.external ? '_blank' : undefined}
+              rel={segment.match.external ? 'noopener noreferrer' : undefined}
+            >{segment.text}</a>
+          {:else}
+            {segment.text}
+          {/if}
+        {/each}
+      </p>
+    </div>
+    {#if !mine && parsed.icon}
+      {@render actionLink(parsed.icon)}
+    {/if}
   </div>
   {#if meta}
     <p class="meta">
@@ -89,6 +153,15 @@
    * bubble edge, the interviewer is present in every question. */
   .avatar {
     margin-left: calc(var(--space-2) * -1);
+  }
+  /* §4.39.F-3 as amended §4.41.F-3 (TZ17-03): the body row — the side
+   * action icon + bubble, vertically centered to the bubble (mine →
+   * icon LEFT, theirs → icon RIGHT). */
+  .body {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    max-width: 100%;
   }
   .bubble {
     padding: var(--space-3) var(--space-4);
@@ -136,6 +209,28 @@
     color: inherit; /* the bubble's pairing: --color-text (mine) / ink token (theirs) */
     white-space: pre-wrap; /* plain text; a 255-symbol message never overflows (AC 10) */
     overflow-wrap: anywhere;
+  }
+  /* §4.39.F-2 as amended §4.41.F-2 (TZ17-03, exact): the underlined
+   * match — 2px thickness, 3px offset, the underline ink = the bubble
+   * text ink (currentColor; no accent underline remains, transcript
+   * wide per the §4.41.I-3 ruling). */
+  .match {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+    text-decoration-color: currentColor;
+  }
+  /* §4.39.F-3: the side action icon — a 48px hit target with a 16px
+   * accent glyph (an interactive control, §2.4). */
+  .action {
+    flex-shrink: 0;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-accent);
   }
   /* The shared bubbles' entrance: the creation chat's small rise —
    * carried by the mascot-gated class so the main room's transcript

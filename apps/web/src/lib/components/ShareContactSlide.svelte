@@ -345,11 +345,14 @@
   }
   /* §4.15.1.1 sheet geometry (declared on .track so it wins the cascade
    * over the sheet's --slide-height slot on .slide regardless of order):
-   * - width 100% of the component's slot = the sheet's content column,
-   *   which the sheet's --space-5 content insets hold at the 88–92% share
-   *   of the MODAL's width, horizontally aligned with the checklist and
-   *   summary text edges (the modal width is the reference in the sheet
-   *   context);
+   * - width 100% of the component's slot — §4.42.D (Concept §56.7-4,
+   *   owner ruling 2026-11-26): the slot IS the reference column. In the
+   *   summary sheet that is the sheet's content column (the --space-5
+   *   padding box, aligned with the checklist/summary text edges); in the
+   *   dialog footer it is the transcript's message column (the page's
+   *   .share slot — the --space-4 insets, the 640px cap from 720px up).
+   *   No 288px cap and no centering applies to the sheet variant — the
+   *   base variant keeps its own §4.15.A sizing untouched;
    * - height a literal 64px (the amendment drops the sheet's clamp);
    * - the sheet's 2px border feeds the ring math via the token (keeping
    *   the sheet's own border-width override in sync). */
@@ -357,6 +360,68 @@
     width: 100%;
     --slide-height: 64px;
     --slide-border-w: 2px;
+  }
+  /* §4.39.A-2 (TZ15-01, Concept §55.1): the SHEET variant carries the
+   * LOCKED palette intrinsically — the charcoal track, the yellow
+   * thumb/border, the 3-color stripe cycle with the orange accent, the
+   * white pixel-face hint — self-contained contrast on any backdrop
+   * (§4.15.C-1 + §4.15.5). BOTH instances render it: the summary sheet's
+   * embed AND the dialog footer's slide. The locked raw values live in
+   * tokens.css (--slide-*, the same values the sheet's scope block pins);
+   * SummarySheet's :global scope block keeps landing the identical values
+   * for the sheet embed (unchanged, §4.15.C-8). */
+  .variant-sheet {
+    --slide-track-bg: var(--slide-charcoal);
+    --slide-track-border: var(--slide-yellow);
+    --slide-thumb: var(--slide-yellow);
+    --slide-thumb-ink: var(--slide-charcoal);
+    --slide-stripe-a: var(--slide-yellow);
+    --slide-stripe-b: var(--slide-white);
+    --slide-stripe-c: var(--slide-orange);
+    --slide-hint-ink: var(--slide-white);
+    /* §4.15.C-3: the sheet-variant hint is the pixel face at 10px
+     * (Press Start 2P with the Handjet fallback — the sheet's stack). */
+    --slide-hint-font: 10px 'Press Start 2P', 'Handjet Variable', 'Handjet', monospace;
+  }
+  .variant-sheet .hint {
+    text-transform: uppercase;
+  }
+  /* §4.39.A-2: the sheet variant's 3-color trail — yellow/white/orange,
+   * 12px segments, period 36px → the seamless loop shift 36 ÷ sin45° ≈
+   * 50.912px, marquee 0.9s linear infinite. Transform-only (§4.6). */
+  .variant-sheet .candy-stripes {
+    width: calc(100% + 56px);
+    background: repeating-linear-gradient(
+      45deg,
+      var(--slide-stripe-a) 0 12px,
+      var(--slide-stripe-b) 12px 24px,
+      var(--slide-stripe-c) 24px 36px
+    );
+    animation: sheet-marquee 0.9s linear infinite;
+  }
+  @keyframes sheet-marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50.912px);
+    }
+  }
+  /* §4.39.A-2: the yellow thumb's subtly pulsing pixel arrow (opacity
+   * 1↔0.6 over 1s) — the sheet embed's shipped idle beat, now intrinsic.
+   * The glyph svg renders inside the child PixelIcon component — the
+   * :global() pierce mirrors the sheet's own override (§4.15.C-8). */
+  .variant-sheet .thumb :global(svg) {
+    animation: arrow-pulse 1s ease-in-out infinite;
+  }
+  @keyframes arrow-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.6;
+    }
   }
   .hint {
     position: relative; /* anchors the sheen ::after to the hint box only */

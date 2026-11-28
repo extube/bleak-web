@@ -1,6 +1,6 @@
 /** Keyboard viewport fix tests (Concept §44.4 owner addition, 2026-11-23;
  * DESIGN §4.31.1 + the §4.31.2 iOS correction, 2026-11-23 bug round): the
- * mobile keyboard viewport fix for /income/[income_code]/create (esp.
+ * mobile keyboard viewport fix for /invite/[code]/create (esp.
  * Safari/iOS) — the page is NOT pushed upward off-screen when the
  * on-screen keyboard opens; the creation wrapper binds to DYNAMIC
  * viewport units (the `100vh` fallback + `100dvh` pair) and consumes the
@@ -27,8 +27,8 @@ import { type Room } from '@bleak/api-client';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/paths', () => ({
-  resolve: (route: string, params?: { income_code?: string }) =>
-    params?.income_code ? route.replace('[income_code]', params.income_code) : route
+  resolve: (route: string, params?: { code?: string }) =>
+    params?.code ? route.replace('[code]', params.code) : route
 }));
 
 vi.mock('#lib/api/invite-resolve', () => {
@@ -73,7 +73,7 @@ const room: Room = {
 
 /** The create-route seed (§4.34.D): the flow opens directly IN the
  * persona step; the param IS the 6-digit invite code, resolved on mount. */
-const SEEDED = { incomeCodeParam: '123456' };
+const SEEDED = { codeParam: '123456' };
 
 const WEB_ROOT = process.cwd().endsWith(sep + 'apps' + sep + 'web')
   ? process.cwd()
@@ -348,9 +348,9 @@ describe('Keyboard viewport — the creation-scoped visualViewport listener (beh
     }
   });
 
-  it('the dynamic behavior is creation-scoped: the NON-persona join steps (the /income entry surfaces) register no listener, set no variable and lock nothing', async () => {
+  it('the dynamic behavior is creation-scoped: the NON-persona join steps (the /invite entry surfaces) register no listener, set no variable and lock nothing', async () => {
     const mock = installViewport(800);
-    render(JoinFlow, { props: {} }); // the code step (unseeded /income mount)
+    render(JoinFlow, { props: {} }); // the code step (unseeded /invite mount)
     await screen.findByText(ru['join.enter']);
     expect(mock.resizeListeners).toHaveLength(0);
     expect(mock.scrollListeners).toHaveLength(0);
@@ -404,7 +404,7 @@ describe('Keyboard viewport — geometry at the keyboard-shrunk height (§4.31.1
   function injectCascadeFixtureCss(): void {
     for (const file of [
       'src/routes/+layout.svelte',
-      'src/routes/income/+page.svelte',
+      'src/routes/invite/+page.svelte',
       'src/lib/components/join/JoinFlow.svelte',
       'src/lib/components/join/CreationWizard.svelte'
     ]) {
@@ -426,7 +426,7 @@ describe('Keyboard viewport — geometry at the keyboard-shrunk height (§4.31.1
 
   it('at the keyboard-shrunk height BOTH the messages area and the input remain inside the container: the wrapper AND the shell shrink to the --app-height px, the messenger is the flex:1 scroll-port and the input the flex:none region — both in flow inside the shrunk bound', async () => {
     injectCascadeFixtureCss();
-    // The real rendered ancestor chain on /income/[income_code]/create
+    // The real rendered ancestor chain on /invite/[code]/create
     // (routes/+layout.svelte → the create route page → JoinFlow).
     const shell = document.createElement('div');
     shell.className = 'app-shell';

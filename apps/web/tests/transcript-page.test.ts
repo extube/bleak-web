@@ -4,21 +4,22 @@
  * render + header (public bio replaces theme chips), 2 s live poll, network
  * banner + recovery, poller teardown, warming row, 404 state, the §4.13.5
  * summary sheet (hardMatch on finished open, §4.15.C arcade contracts), the
- * §4.15.B placement cutover (footer slide gone; the summarization button in
- * the footer slot — disabled with the in-progress phrase while active,
- * enabled opening the sheet when done, re-open over a held Summary without
- * a new hard-match; the sheet's embedded slide share contracts), the
- * permanent NO-COMPOSER check (owner ruling 4; the kickoff button left the
- * dialog view — Concept §8.1.9), the v2.2 polish (hh:mm times, date label,
- * no kickoff, public info header), and the viewer fallback (room-token
- * retry, host-401 gate replication, no-token 401). */
+ * §4.39.A/B placement keyed on Chat.done (TZ15-01 + Concept §55.10: the
+ * footer's second ShareContactSlide in the former Summarization slot ONLY
+ * when done — a non-interactive in-progress status while !done; the
+ * summary badge as page chrome ONLY when done — the not-done disabled pill
+ * removed; press opens the sheet with no new hard-match, the tz5-06
+ * auto-open unchanged; the sheet's embedded slide share contracts), the
+ * permanent NO-COMPOSER check (owner ruling 4; the
+ * kickoff button left the dialog view — Concept §8.1.9), the v2.2 polish
+ * (hh:mm times, date label, no kickoff, public info header), and the viewer
+ * fallback (room-token retry, host-401 gate replication, no-token 401). */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
-import { ApiError, NetworkError, type Chat, type HardMatchResult, type Message, type Summary, type User } from '@bleak/api-client';
-
+import { ApiError, NetworkError, type Chat, type Contact, type HardMatchResult, type Message, type Summary, type User } from '@bleak/api-client';
 const { mockPage } = vi.hoisted(() => ({
   mockPage: {
     params: {} as Record<string, string | undefined>,
@@ -44,7 +45,11 @@ vi.mock('#lib/api/client', () => ({
     listChatMessages: vi.fn(),
     listRoomUsers: vi.fn(),
     shareContact: vi.fn(),
-    hardMatch: vi.fn()
+    hardMatch: vi.fn(),
+    getRoom: vi.fn(),
+    // §4.39.E-5 (TZ15-03): the incoming contact bubble source — the
+    // EXISTING recipient-only read (GET /api/contact/{me}); no new endpoint.
+    listContactsSharedWith: vi.fn()
   },
   apiRaw: apiRawMock,
   HOST_NOTICE_KEY: 'bleak.hostNotice'
@@ -54,6 +59,7 @@ import { goto } from '$app/navigation';
 import { api, apiRaw } from '#lib/api/client';
 import { saveHostRoom, clearHostRoom } from '#lib/stores/hostSession';
 import { identity } from '#lib/stores/identity';
+import { contactPairMarks } from '../src/lib/stores/contactPairMarks';
 import { summaries } from '../src/lib/stores/summaryCache';
 import { codeHue } from '../src/lib/avatar/traits';
 import { ringScoreOffset } from '../src/lib/chats/summary';
@@ -72,11 +78,24 @@ const WEB_ROOT = process.cwd().endsWith(sep + 'apps' + sep + 'web')
   ? process.cwd()
   : join(process.cwd(), 'apps', 'web');
 const SHEET_SOURCE = readFileSync(join(WEB_ROOT, 'src/lib/components/SummarySheet.svelte'), 'utf8');
+const PAGE_SOURCE = readFileSync(
+  join(WEB_ROOT, 'src/routes/chats/[address]/+page.svelte'),
+  'utf8'
+);
+// §4.39.E/F (TZ15-03): source-level CSS contracts of the touched bubbles
+// (happy-dom resolves no component CSS).
+const MESSAGE_BUBBLE_SOURCE = readFileSync(
+  join(WEB_ROOT, 'src/lib/components/chats/MessageBubble.svelte'),
+  'utf8'
+);
 
 const fixture = {
   chat: null as Chat | null,
   users: [] as User[],
-  messages: [] as Message[]
+  messages: [] as Message[],
+  /** §4.39.E-5 (TZ15-03): the contacts shared WITH me (the recipient-only
+   * listContactsSharedWith snapshot; newest first per the client contract). */
+  contacts: [] as Contact[]
 };
 
 function secondsAgo(seconds: number): string {
@@ -126,6 +145,16 @@ function message(txId: string, from: string, content: string, seconds: number): 
   };
 }
 
+/** A contact-share record (§4.39.E): a Contact fixture at a given age. */
+function contact(from: string, to: string, content: string, seconds: number): Contact {
+  return {
+    from,
+    to,
+    content,
+    created_at: secondsAgo(seconds)
+  };
+}
+
 /** A hard-match Summary fixture (§4.13.5): 5 checkpoints, given score. */
 function summaryFixture(score: number): Summary {
   return {
@@ -152,6 +181,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   summaries.set(new Map()); // the §4.15.3.3 session cache resets per test
+  contactPairMarks.set({}); // the §4.39.A pair-mark store resets per test
   localStorage.setItem(
     'bleak.identity',
     JSON.stringify({ roomAddress: ROOM, userAddress: ME, token: 'p-tok' })
@@ -160,12 +190,29 @@ beforeEach(() => {
   fixture.chat = baseChat();
   fixture.users = [person(ME, 'Я'), person('0xa', 'Алиса')];
   fixture.messages = [];
+  fixture.contacts = [];
   mockedApi.getChat.mockImplementation(async () => structuredClone(fixture.chat ?? baseChat()));
   mockedApi.listRoomUsers.mockImplementation(async () => structuredClone(fixture.users));
   mockedApi.listChatMessages.mockImplementation(async () => structuredClone(fixture.messages));
+  // §4.39.E-5 (TZ15-03): the incoming contacts snapshot — empty by default.
+  mockedApi.listContactsSharedWith.mockImplementation(async () =>
+    structuredClone(fixture.contacts)
+  );
   mockedApiRaw.getChat.mockImplementation(async () => structuredClone(fixture.chat ?? baseChat()));
   mockedApiRaw.listChatMessages.mockImplementation(async () => structuredClone(fixture.messages));
   mockedApi.hardMatch.mockResolvedValue({ summary: summaryFixture(66), created: true });
+  // §4.39.D (TZ15-02): the export header's room name — the existing room
+  // endpoint read behind the transcript page's mount sync.
+  mockedApi.getRoom.mockResolvedValue({
+    address: ROOM,
+    name: 'Керамика',
+    description: '',
+    language: 'ru',
+    max_user: 20,
+    created_at: secondsAgo(6000),
+    updated_at: secondsAgo(6000),
+    deleted_at: null
+  });
 });
 
 afterEach(() => {
@@ -174,6 +221,7 @@ afterEach(() => {
   identity.set(null);
   localStorage.clear();
   sessionStorage.clear();
+  contactPairMarks.set({});
 });
 
 async function renderPage(): Promise<void> {
@@ -424,26 +472,27 @@ describe('summary sheet (CONCEPT §13.1.5, DESIGN §4.13.5 — hard-match on fin
 
     await (document.querySelector('[role="dialog"] .close') as HTMLButtonElement).click();
     await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
-    // the transcript + the footer summarization button are untouched
-    // underneath; the slide lives only inside the sheet (§4.15.B)
+    // the transcript is untouched underneath; §4.39.A: the footer holds the
+    // second slide instance and the Summarization control is the badge
     expect(screen.getByText('Прощальный ответ агентов.')).toBeTruthy();
-    expect(document.querySelector('footer .slide')).toBeNull();
-    expect(document.querySelector('.summary-open')).toBeTruthy();
+    expect(document.querySelector('footer .share .slide')).toBeTruthy();
+    expect(document.querySelector('.summary-badge')).toBeTruthy();
+    expect(document.querySelector('footer .summary-open')).toBeNull();
     expect(mockedApi.hardMatch).toHaveBeenCalledTimes(1);
   });
 
-  it('§4.15.B.2: the footer button re-opens the sheet over a held Summary WITHOUT re-issuing the hard-match (once-per-pair holds)', async () => {
+  it('§4.39.B: the summary badge re-opens the sheet over a held Summary WITHOUT re-issuing the hard-match (once-per-pair holds)', async () => {
     withMessages(message('tx1', '0xa', 'Прощальный ответ агентов.', 60));
     fixture.chat = { ...baseChat(), done: true };
     await renderPage();
     await screen.findByText(ru['chat.summary.checklist'], undefined, { timeout: 4000 });
     expect(mockedApi.hardMatch).toHaveBeenCalledTimes(1);
 
-    // close the auto-opened sheet, then press the footer button
+    // close the auto-opened sheet, then press the badge
     await (document.querySelector('[role="dialog"] .close') as HTMLButtonElement).click();
     await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
 
-    await (document.querySelector('.summary-open') as HTMLButtonElement).click();
+    await (document.querySelector('.summary-badge') as HTMLButtonElement).click();
     await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeTruthy());
     await screen.findByText(ru['chat.summary.checklist'], undefined, { timeout: 4000 });
     // the stored Summary is re-shown — no second hard-match call
@@ -573,7 +622,7 @@ describe('§4.15.3.3 lazy background summary fetch + animated loading (Concept �
     expect(mockedApi.hardMatch).toHaveBeenCalledTimes(1); // the session cache answered
   });
 
-  it('the manual summarization button never forces a second request — it opens the sheet over the pending state (no double-post)', async () => {
+  it('the manual summary badge never forces a second request — it opens the sheet over the pending state (no double-post)', async () => {
     withMessages(message('tx1', '0xa', 'Прощальный ответ агентов.', 60));
     fixture.chat = { ...baseChat(), done: true };
     const release = deferHardMatch();
@@ -583,9 +632,9 @@ describe('§4.15.3.3 lazy background summary fetch + animated loading (Concept �
     await (document.querySelector('[role="dialog"] .close') as HTMLButtonElement).click();
     await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
 
-    // the footer button opens the sheet over the still-pending background
+    // the badge opens the sheet over the still-pending background
     // fetch — the loading state shows, and NO second request is posted
-    await (document.querySelector('.summary-open') as HTMLButtonElement).click();
+    await (document.querySelector('.summary-badge') as HTMLButtonElement).click();
     await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeTruthy());
     expect(screen.getByText(ru['chat.summary.loading'])).toBeTruthy();
     expect(mockedApi.hardMatch).toHaveBeenCalledTimes(1);
@@ -624,7 +673,7 @@ describe('v2.3 chat colors (Concept §9.1.5, DESIGN §4.10.5 — Deepa palette)'
   });
 });
 
-describe('states: 404 + §4.15.B placement cutover (footer button; the slide lives only in the sheet)', () => {
+describe('states: 404 + §4.39.A/B placement (footer slide; the badge is page chrome)', () => {
   it('404 chat renders the not-found state with a working link back to /chats (AC 8)', async () => {
     mockedApi.getChat.mockRejectedValue(new ApiError(404, `/api/chat/${CHAT}`, 'chat not found'));
     render(Page, { props: {} });
@@ -633,11 +682,16 @@ describe('states: 404 + §4.15.B placement cutover (footer button; the slide liv
     expect(goto).toHaveBeenCalledWith('/chats');
   });
 
-  it('§4.15.B.1: NO ShareContactSlide renders in the transcript footer — in any state', async () => {
+  it('§4.39.A/§4.39.B placement, keyed on Chat.done (§55.10): !done → the non-interactive footer status + no badge; done → the slide + the badge', async () => {
     withMessages(message('tx1', '0xa', 'Привет.', 60));
-    await renderPage(); // active dialog
-    expect(document.querySelector('footer .slide')).toBeNull();
-    expect(document.querySelector('footer .thumb')).toBeNull();
+    await renderPage(); // active dialog (baseChat() carries no done field)
+    expect(document.querySelector('footer .share .slide')).toBeNull();
+    const status = document.querySelector('footer .footer-status');
+    expect(status).toBeTruthy();
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.textContent).toContain(ru['chat.summary.open.disabled']);
+    expect(document.querySelector('.summary-badge')).toBeNull();
+    expect(document.querySelector('footer .summary-open')).toBeNull();
 
     cleanup();
     withMessages(message('tx1', '0xa', 'Прощальный ответ агентов.', 60));
@@ -645,37 +699,99 @@ describe('states: 404 + §4.15.B placement cutover (footer button; the slide liv
     render(Page, { props: {} });
     await screen.findByText('Прощальный ответ агентов.', undefined, { timeout: 4000 });
     await tick();
-    expect(document.querySelector('footer .slide')).toBeNull();
+    expect(document.querySelector('footer .share .slide')).toBeTruthy();
+    expect(document.querySelector('footer .footer-status')).toBeNull();
+    expect(document.querySelector('.summary-badge')).toBeTruthy();
+    expect(document.querySelector('footer .summary-open')).toBeNull();
   });
 
-  it('§4.15.B.2: an ACTIVE dialog → the summarization button is disabled with the "dialog in progress" phrase', async () => {
+  it('§55.10: while !done NOTHING shares — the footer status is a plain status <p>, no swipe target, no badge markup at all', async () => {
     withMessages(message('tx1', '0xa', 'Привет.', 60));
     await renderPage(); // baseChat() carries no done field
-    const button = document.querySelector('.summary-open') as HTMLButtonElement;
-    expect(button).toBeTruthy();
-    expect(button.disabled).toBe(true);
-    expect(button.textContent).toContain(ru['chat.summary.open.disabled']);
-    expect(mockedApi.hardMatch).not.toHaveBeenCalled();
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    // the in-progress phrase is carried by NO interactive control: the
+    // badge is gone (§55.10 removes the disabled pill) and the status is
+    // a plain <p role="status"> — no button/a renders the phrase
+    const phrase = ru['chat.summary.open.disabled'];
+    const phraseButtons = Array.from(document.querySelectorAll('button, a')).filter(
+      (el) => el.textContent?.includes(phrase)
+    );
+    expect(phraseButtons).toHaveLength(0);
+    // no swipe affordance / share gesture target while !done
+    expect(document.querySelector('footer .share .slide')).toBeNull();
+    expect(document.querySelector('footer .thumb')).toBeNull();
+    // and no share call fires (there is nothing to fire it)
+    expect(mockedApi.shareContact).not.toHaveBeenCalled();
   });
 
-  it('§4.15.B.2: a FINISHED dialog → the button is enabled with the open label; pressing it opens the sheet', async () => {
+  it('§4.39.B: a FINISHED dialog → the badge shows the Meeting-summary label in the accent treatment; pressing it opens the sheet', async () => {
     withMessages(message('tx1', '0xa', 'Прощальный ответ агентов.', 60));
     fixture.chat = { ...baseChat(), done: true };
     await renderPage();
-    const button = document.querySelector('.summary-open') as HTMLButtonElement;
-    expect(button).toBeTruthy();
-    expect(button.disabled).toBe(false);
-    expect(button.textContent).toContain(ru['chat.summary.open']);
+    const badge = document.querySelector('.summary-badge') as HTMLButtonElement;
+    expect(badge).toBeTruthy();
+    expect(badge.disabled).toBe(false);
+    expect(badge.getAttribute('aria-disabled')).toBeNull();
+    expect(badge.textContent).toContain(ru['chat.summary.open']);
+    // the page-chrome anatomy: the dialog-lines glyph + the label
+    expect(badge.querySelector('svg')).toBeTruthy();
 
     // the tz5-06 auto-open already opened the sheet once — close it and
-    // press the button: the sheet re-opens on demand
+    // press the badge: the sheet re-opens on demand
     await (document.querySelector('[role="dialog"] .close') as HTMLButtonElement).click();
     await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
-    await button.click();
+    await badge.click();
     await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeTruthy());
     // the re-open carried no new hard-match (once-per-pair holds)
     expect(mockedApi.hardMatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('§4.39.B placement: the badge is page chrome pinned at the sheet top-edge offset over the transcript (36px pill, not sheet content)', async () => {
+    // DOM: the badge renders OUTSIDE the dialog (the page owns it)
+    withMessages(message('tx1', '0xa', 'Прощальный ответ агентов.', 60));
+    fixture.chat = { ...baseChat(), done: true };
+    await renderPage();
+    const badge = document.querySelector('.page > .summary-badge, .summary-badge');
+    expect(badge).toBeTruthy();
+    expect(document.querySelector('[role="dialog"]')?.querySelector('.summary-badge')).toBeNull();
+    // CSS (jsdom resolves no component CSS): the fixed pin + the exact top
+    // edge + the 36px pill anatomy + the press/focus discipline
+    const badgeBlock = PAGE_SOURCE.match(/\.summary-badge\s*\{[\s\S]*?\}/)?.[0] ?? '';
+    expect(badgeBlock).toContain('position: fixed');
+    expect(badgeBlock).toContain('top: max(10dvh, calc(56px + var(--space-2)))');
+    expect(badgeBlock).toContain('height: 36px');
+    expect(badgeBlock).toContain('border-radius: var(--radius-pill)');
+    expect(badgeBlock).toContain('padding: 0 16px');
+    expect(badgeBlock).toContain('gap: var(--space-2)');
+    expect(badgeBlock).toContain('font-size: 14px');
+    expect(badgeBlock).toContain(
+      'background: color-mix(in srgb, var(--color-accent) 18%, transparent)'
+    );
+    expect(badgeBlock).toContain(
+      'border: 1px solid color-mix(in srgb, var(--color-accent) 55%, transparent)'
+    );
+    const pageCss = PAGE_SOURCE;
+    expect(pageCss).toContain('transform: translateX(-50%) scale(0.97)');
+    expect(pageCss).toMatch(/transition: transform 90ms ease-out/);
+    // the transcript's initial top padding grows by badge height + 12px
+    const columnBlock = PAGE_SOURCE.match(/\.column\s*\{[\s\S]*?\}/)?.[0] ?? '';
+    expect(columnBlock).toContain('padding-top: 48px');
+  });
+
+  it('§55.10: the disabled/not-done badge state is GONE from the source — the badge renders only under {#if done}', () => {
+    // the disabled ink/surface block was removed with the state (§55.10)
+    expect(PAGE_SOURCE).not.toContain('.summary-badge:disabled');
+    // the badge button carries no disabled wiring and no phrase ternary:
+    // it renders ONLY when `done`, always the enabled opener
+    const badgeButton = PAGE_SOURCE.match(/<button[^>]*class="summary-badge"[^>]*>/)?.[0] ?? '';
+    expect(badgeButton).not.toContain('disabled');
+    expect(badgeButton).not.toContain('aria-disabled');
+    // the badge renders inside a `{#if done}` block whose body carries no
+    // disabled/in-progress phrase (the ternary label is gone)
+    const badgeBlock = PAGE_SOURCE.match(
+      /\{#if done\}\s*\n\s*<button[\s\S]*?class="summary-badge"[\s\S]*?\{\/if\}/
+    );
+    expect(badgeBlock).toBeTruthy();
+    expect(badgeBlock?.[0]).not.toContain('chat.summary.open.disabled');
   });
 
   it('§4.15.B: a finished dialog + no local card → the SHEET slide stays disabled with the no-card hint', async () => {
@@ -713,8 +829,8 @@ describe('states: 404 + §4.15.B placement cutover (footer button; the slide liv
     await waitFor(() =>
       expect(mockedApi.shareContact).toHaveBeenCalledWith('0xa', 'telegram: @me', ME)
     );
-    // The 201 lands the shared state + the local pair mark; a gesture made
-    // in the sheet swaps the hint to the completion copy (§4.15.C-8).
+    // The 201 lands the shared state + the chat-keyed pair mark; a gesture
+    // made in the sheet swaps the hint to the completion copy (§4.15.C-8).
     await waitFor(() =>
       expect(document.querySelector('[role="dialog"] .slide')?.textContent).toContain(
         ru['chat.contact_share.shared_done']
@@ -727,9 +843,12 @@ describe('states: 404 + §4.15.B placement cutover (footer button; the slide liv
       ?.querySelector('.confetti');
     expect(confetti).toBeTruthy();
     expect(confetti?.querySelectorAll('.flake')).toHaveLength(12);
+    // §4.39.A-2: the chat-keyed pair mark (stores/contactPairMarks.ts)
     expect(
-      JSON.parse(localStorage.getItem('bleak.contactShared') ?? '{}')
-    ).toMatchObject({ '0xroom|0xme': { '0xa': expect.any(String) } });
+      JSON.parse(localStorage.getItem('bleak.contactPairMarks') ?? '{}')
+    ).toMatchObject({
+      '0xchat1': { counterpart: '0xa', content: 'telegram: @me', createdAt: expect.any(String) }
+    });
   });
 
   it('§4.15.B: a repeated share answers 409 — the shared state, NEVER an error (once per pair)', async () => {
@@ -760,8 +879,10 @@ describe('states: 404 + §4.15.B placement cutover (footer button; the slide liv
     expect(screen.queryByRole('alert')).toBeNull(); // 409 is not an error
     expect(document.querySelector('[role="dialog"] .slide')?.querySelector('.confetti')).toBeTruthy();
     expect(
-      JSON.parse(localStorage.getItem('bleak.contactShared') ?? '{}')
-    ).toMatchObject({ '0xroom|0xme': { '0xa': expect.any(String) } });
+      JSON.parse(localStorage.getItem('bleak.contactPairMarks') ?? '{}')
+    ).toMatchObject({
+      '0xchat1': { counterpart: '0xa', createdAt: expect.any(String) }
+    });
   });
 
   it('§4.15.B: a locally marked pair renders the SHEET slide shared WITHOUT any share call (no confetti replay)', async () => {
@@ -772,8 +893,14 @@ describe('states: 404 + §4.15.B placement cutover (footer button; the slide liv
       JSON.stringify({ '0xroom|0xme': 'telegram: @me' })
     );
     localStorage.setItem(
-      'bleak.contactShared',
-      JSON.stringify({ '0xroom|0xme': { '0xa': '2026-11-19T10:00:00.000Z' } })
+      'bleak.contactPairMarks',
+      JSON.stringify({
+        '0xchat1': {
+          counterpart: '0xa',
+          content: 'telegram: @me',
+          createdAt: '2026-11-19T10:00:00.000Z'
+        }
+      })
     );
     await renderPage();
     await screen.findByText(ru['chat.summary.checklist'], undefined, { timeout: 4000 });
@@ -812,7 +939,7 @@ describe('states: 404 + §4.15.B placement cutover (footer button; the slide liv
     // No alert anywhere (the footer alert left with the slide — §4.15.B.1);
     // the pair was NOT marked shared.
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(localStorage.getItem('bleak.contactShared')).toBeNull();
+    expect(localStorage.getItem('bleak.contactPairMarks')).toBeNull();
     // The control stays armed — the sheet's slide is the failure surface.
     const slide = document.querySelector('[role="dialog"] .slide');
     expect(
@@ -826,14 +953,14 @@ describe('states: 404 + §4.15.B placement cutover (footer button; the slide liv
 });
 
 describe('NO-COMPOSER (owner ruling 4, permanent — §3.5 AC 13)', () => {
-  it('the transcript UI contains no input/textarea/send control; outside the §4.15.C sheet the only buttons are the back control and the summarization button', async () => {
+  it('the transcript UI contains no input/textarea/send control; outside the §4.15.C sheet the buttons are the back control, the summary badge and the footer slide thumb', async () => {
     withMessages(message('tx1', '0xa', 'Прощальный ответ агентов.', 60));
     fixture.chat = { ...baseChat(), done: true };
     await renderPage();
 
     const root = document.querySelector('.page');
     expect(root).toBeTruthy();
-    // no composer of any kind, in any state (the footer button is NOT one)
+    // no composer of any kind, in any state (badge + slide are NOT ones)
     expect(root?.querySelector('input, textarea, [contenteditable="true"]')).toBeNull();
     expect(root?.querySelector('form')).toBeNull();
     // The summary sheet is a dialog overlay, not a composer — its own
@@ -848,15 +975,18 @@ describe('NO-COMPOSER (owner ruling 4, permanent — §3.5 AC 13)', () => {
         button.textContent?.trim() || button.getAttribute('aria-label') || ''
     );
     expect(labels).toContain(ru['common.back']);
-    // the footer slot holds the summarization button (§4.15.B.2)
+    // the summary badge is the page-chrome control (§4.39.B); the footer
+    // slide thumb's accessible name carries the disabled hint (§4.39.A —
+    // no card in this fixture)
     expect(labels).toContain(ru['chat.summary.open']);
-    // every button outside the sheet is the back control or the footer button
-    expect(buttons).toHaveLength(2);
+    expect(labels).toContain(ru['chat.contact_share.no_card']);
+    // every button outside the sheet: back + badge + footer thumb
+    expect(buttons).toHaveLength(3);
     // POST /api/message is not wired: the api mock exposes no sendMessage usage
     expect(mockedApi).not.toHaveProperty('sendMessage');
   });
 
-  it('the ACTIVE dialog has only the back control and the disabled summarization button', async () => {
+  it('the ACTIVE dialog has the back control and the non-interactive footer status — no badge, no slide thumb (§55.10)', async () => {
     withMessages(message('tx1', '0xa', 'Привет.', 60));
     await renderPage(); // baseChat() carries no done field
 
@@ -869,11 +999,173 @@ describe('NO-COMPOSER (owner ruling 4, permanent — §3.5 AC 13)', () => {
         button.textContent?.trim() || button.getAttribute('aria-label') || ''
     );
     expect(labels).toContain(ru['common.back']);
-    expect(labels).toContain(ru['chat.summary.open.disabled']);
+    // §55.10: while !done the badge is GONE (no disabled pill) and the
+    // footer slide thumb is GONE (the non-interactive status replaces it)
+    expect(labels).not.toContain(ru['chat.summary.open.disabled']);
+    expect(labels).not.toContain(ru['chat.contact_share.no_card']);
+    // the only control outside the sheet is the back button
+    expect(buttons).toHaveLength(1);
+    // the footer status carries the phrase as plain status text
     expect(
-      (document.querySelector('.summary-open') as HTMLButtonElement).disabled
-    ).toBe(true);
+      document.querySelector('footer .footer-status')?.textContent
+    ).toContain(ru['chat.summary.open.disabled']);
     expect(mockedApi).not.toHaveProperty('sendMessage');
+  });
+});
+
+describe('§4.39.E/F contact bubbles + contact parsing (TZ15-03, Concept §55.5/55.6)', () => {
+  it('§4.39.E: completing the FOOTER slide renders the outgoing contact bubble immediately on the right — the motif, the kind glyph, the «Контакт» chip', async () => {
+    localStorage.setItem('bleak.contactCard', JSON.stringify({ '0xroom|0xme': 'telegram: @me' }));
+    mockedApi.shareContact.mockResolvedValue({
+      content: 'telegram: @me',
+      created_at: new Date().toISOString(),
+      from: ME,
+      to: '0xa'
+    });
+    withMessages(message('tx1', '0xa', 'Привет, я твой новый контакт.', 120));
+    // §55.10: the footer slide exists only on the finished dialog — the
+    // done flag arms it (the auto-opened sheet sits on top, harmless)
+    fixture.chat = { ...baseChat(), done: true };
+    await renderPage();
+    expect(document.querySelector('.bubble.contact')).toBeNull();
+
+    await (
+      document.querySelector('footer .share .slide .thumb') as HTMLButtonElement
+    ).click();
+    await waitFor(() => expect(document.querySelector('.bubble.contact')).toBeTruthy());
+    const row = document.querySelector('.bubble.contact')?.closest('li') as HTMLElement;
+    // aligned as mine (right)
+    expect(row.classList.contains('mine')).toBe(true);
+    expect(row.textContent).toContain(ru['chat.contact.bubble.label']);
+    expect(row.textContent).toContain('telegram: @me');
+    expect(row.querySelector('svg')).toBeTruthy();
+    // no new endpoint: the only call is the existing share POST
+    expect(mockedApi.shareContact).toHaveBeenCalledTimes(1);
+  });
+
+  it('§4.39.E: a listContactsSharedWith record from the counterpart renders a theirs-side bubble within one poll tick', async () => {
+    withMessages(message('tx1', '0xa', 'Привет!', 120));
+    await renderPage();
+    expect(document.querySelector('.bubble.contact')).toBeNull();
+
+    fixture.contacts = [contact('0xa', ME, 'мой телеграм: tg: @alisa', 30)];
+    await waitFor(
+      () => expect(document.querySelectorAll('.bubble.contact')).toHaveLength(1),
+      { timeout: 4000 }
+    );
+    const row = document.querySelector('.bubble.contact')?.closest('li') as HTMLElement;
+    // aligned as theirs (left), sharer caption, accessible name
+    expect(row.classList.contains('mine')).toBe(false);
+    expect(row.textContent).toContain(ru['chat.contact.bubble.label']);
+    expect(row.getAttribute('aria-label')).toContain('Алиса');
+  });
+
+  it('§4.39.E: contact bubbles merge with the messages by timestamp (an incoming record between two messages)', async () => {
+    withMessages(message('tx1', '0xa', 'первое', 120), message('tx2', '0xa', 'второе', 30));
+    fixture.contacts = [contact('0xa', ME, 'строка контакта', 60)];
+    await renderPage();
+    // the incoming read rides the poll tick — within one tick the bubble
+    // lands in its timestamp position among the messages
+    await waitFor(() => expect(document.querySelectorAll('ol.transcript > li')).toHaveLength(3), {
+      timeout: 4000
+    });
+    const rows = document.querySelectorAll('ol.transcript > li');
+    expect(rows[0]?.textContent).toContain('первое');
+    expect(rows[1]?.querySelector('.bubble.contact')).toBeTruthy();
+    expect(rows[2]?.textContent).toContain('второе');
+  });
+
+  it('§4.39.E: a reload keeps the outgoing bubble (the persisted pair mark) with no share call', async () => {
+    localStorage.setItem(
+      'bleak.contactPairMarks',
+      JSON.stringify({
+        '0xchat1': {
+          counterpart: '0xa',
+          content: 'telegram: @me',
+          createdAt: '2026-11-19T10:00:00.000Z'
+        }
+      })
+    );
+    withMessages(message('tx1', '0xa', 'Привет.', 120));
+    await renderPage();
+    const row = document.querySelector('.bubble.contact')?.closest('li') as HTMLElement;
+    expect(row).toBeTruthy();
+    expect(row.classList.contains('mine')).toBe(true);
+    expect(row.textContent).toContain('telegram: @me');
+    expect(mockedApi.shareContact).not.toHaveBeenCalled();
+  });
+
+  it('§4.39.F as amended §4.41.F: phones/emails/@nicks are underlined in ordinary messages (currentColor ink) with the side icon swapped (mine LEFT, theirs RIGHT)', async () => {
+    withMessages(
+      message('tx1', '0xa', 'звони +7 (999) 123-45-67', 120),
+      message('tx2', ME, 'лови tg: @ivan', 60)
+    );
+    await renderPage();
+    const rows = document.querySelectorAll('ol.transcript > li');
+    const theirsRow = rows[0] as HTMLElement;
+    expect(theirsRow.classList.contains('mine')).toBe(false);
+    const theirsMatch = theirsRow.querySelector('a.match') as HTMLAnchorElement;
+    expect(theirsMatch.getAttribute('href')).toBe('tel:+79991234567');
+    const theirsBubble = theirsRow.querySelector('.bubble') as HTMLElement;
+    const theirsIcon = theirsRow.querySelector('a.action') as HTMLElement;
+    // §4.41.F-3: theirs → the icon RIGHT of the bubble (it follows the bubble)
+    expect(
+      theirsIcon.compareDocumentPosition(theirsBubble) & Node.DOCUMENT_POSITION_PRECEDING
+    ).toBeTruthy();
+    const mineRow = rows[1] as HTMLElement;
+    expect(mineRow.classList.contains('mine')).toBe(true);
+    const mineBubble = mineRow.querySelector('.bubble') as HTMLElement;
+    const mineIcon = mineRow.querySelector('a.action') as HTMLElement;
+    // §4.41.F-3: mine → the icon LEFT of the bubble (it precedes the bubble)
+    expect(
+      mineIcon.compareDocumentPosition(mineBubble) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    const mineMatch = mineRow.querySelector('a.match') as HTMLAnchorElement;
+    expect(mineMatch.getAttribute('href')).toBe('https://t.me/ivan');
+    // web matches open in a new context with rel="noopener noreferrer"
+    expect(mineMatch.getAttribute('target')).toBe('_blank');
+    expect(mineMatch.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(theirsMatch.getAttribute('target')).toBeNull();
+    expect(theirsMatch.getAttribute('rel')).toBeNull();
+    // the exact underline contract (source-level CSS, §4.41.F-2: the ink
+    // is the bubble text ink — currentColor, no accent)
+    const underline = MESSAGE_BUBBLE_SOURCE.match(/\.match\s*\{[\s\S]*?\}/)?.[0] ?? '';
+    expect(underline).toContain('text-decoration: underline');
+    expect(underline).toContain('text-decoration-thickness: 2px');
+    expect(underline).toContain('text-underline-offset: 3px');
+    expect(underline).toContain('text-decoration-color: currentColor');
+    expect(underline).not.toContain('--color-accent');
+  });
+
+  it('§4.39.F: malformed candidates render plain with no console error and no broken bubble', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    withMessages(message('tx1', '0xa', 'странная строка @ и ###', 60));
+    await renderPage();
+    expect(document.querySelectorAll('a.match')).toHaveLength(0);
+    expect(document.querySelectorAll('a.action')).toHaveLength(0);
+    expect(screen.getByText('странная строка @ и ###')).toBeTruthy();
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it('§4.39.J: with contact bubbles + parsed matches rendered the transcript still contains no composer/input (§1c-4)', async () => {
+    localStorage.setItem(
+      'bleak.contactPairMarks',
+      JSON.stringify({
+        '0xchat1': {
+          counterpart: '0xa',
+          content: 'мой +7 (999) 123-45-67',
+          createdAt: '2026-11-19T10:00:00.000Z'
+        }
+      })
+    );
+    withMessages(message('tx1', '0xa', 'звони +7 (999) 123-45-67', 60));
+    await renderPage();
+    expect(document.querySelectorAll('.bubble.contact')).toHaveLength(1);
+    expect(document.querySelectorAll('a.match').length).toBeGreaterThan(0);
+    const root = document.querySelector('.page');
+    expect(root?.querySelector('input, textarea, [contenteditable="true"]')).toBeNull();
+    expect(root?.querySelector('form')).toBeNull();
   });
 });
 

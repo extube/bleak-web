@@ -76,9 +76,9 @@
    *   validation; the stub swaps to a button + handler when a real
    *   endpoint lands).
    * - Reminders REMOVED (§4.23.C) — stays removed.
-   * - Behavior (§4.20.L + §4.22.A): the /income entry points are
+   * - Behavior (§4.20.L + §4.22.A): the /invite entry points are
    *   EXACTLY TWO — the Start CTA and the agent-card TALK; nothing on /
-   *   fetches; the join deep links still forward to /income.
+   *   fetches; the join deep links still forward to /invite.
    * - RU/EN parity: 55 landing keys (§4.27.G — 58 − 4 orphaned sim chat
    *   keys + 1 ring aria key); the header switch re-renders the page
    *   without a reload.
@@ -121,16 +121,16 @@
     const params = page.url.searchParams;
     if (params.get('code') !== null || params.get('u') !== null) {
       // eslint-disable-next-line svelte/no-navigation-without-resolve
-      void goto(`${resolve('/income')}${page.url.search}`, { replaceState: true });
+      void goto(`${resolve('/invite')}${page.url.search}`, { replaceState: true });
     }
   });
 
   function start(): void {
-    void goto(resolve('/income'));
+    void goto(resolve('/invite'));
   }
 
   function talk(): void {
-    void goto(resolve('/income'));
+    void goto(resolve('/invite'));
   }
 
   /* The §4.21.E step blocks (content contract §4.26.C verbatim): number/

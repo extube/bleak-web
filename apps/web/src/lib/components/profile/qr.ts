@@ -6,15 +6,12 @@
  * The raw code is visible only inside this QR image — never as copyable
  * text (§10.11).
  *
- * INVITE_URL_BASE is helper-side runtime env (apps/helper/src/env.ts) and is
- * NOT baked into the SPA build — the web app has no runtime source for it.
- * Resolution order:
+ * The invite base is NOT baked into the SPA build — the web app has no
+ * runtime source for it. Resolution order:
  *   1. build-time `VITE_INVITE_URL_BASE` (optional bake for split
  *      deployments, mirroring VITE_BLEAK_NODE_URL in lib/config.ts);
  *   2. the SPA's own origin (`window.location.origin`) — in dev this is
- *      `http://localhost:5173/`, exactly the helper's INVITE_URL_BASE
- *      default and the target the dev proxy serves, so the payload points
- *      at the join page like the helper-generated links;
+ *      `http://localhost:5173/`, so the payload points at the join page;
  *   3. non-browser fallback (tests/SSR): the same dev default.
  */
 export function inviteUrlBase(): string {

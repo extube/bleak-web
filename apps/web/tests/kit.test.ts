@@ -331,6 +331,99 @@ describe('ShareContactSlide v2 (DESIGN §4.15.A — glass pill, marquee candy tr
     }
   });
 
+  it('§4.39.C (TZ15-02) the share + import glyphs are registered with in-grid 16×16 rect data, spanning x1..x14 / y1..y14', () => {
+    // §4.38.1 construction format: rect data inside the 16×16 grid, every
+    // wall a 2-cell-thick stroke, the pair centered on (7.5, 7.5)
+    for (const glyph of ['share', 'import'] as const) {
+      const rects = ICON_RECTS[glyph];
+      expect(rects.length).toBeGreaterThan(0);
+      for (const [x, y, w, h] of rects) {
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(x + w).toBeLessThanOrEqual(16);
+        expect(y + h).toBeLessThanOrEqual(16);
+        // 2-cell-weight strokes: every rect is at least 2 cells thick
+        expect(Math.min(w, h)).toBeGreaterThanOrEqual(2);
+      }
+      // the set's span: x1..x14 / y1..y14 INCLUSIVE (the (7.5, 7.5)
+      // centering) — the max exclusive coordinate is 15
+      const xs: number[] = [];
+      const ys: number[] = [];
+      for (const [x, y, w, h] of rects) {
+        xs.push(x, x + w);
+        ys.push(y, y + h);
+      }
+      expect(Math.min(...xs)).toBe(1);
+      expect(Math.max(...xs)).toBe(15);
+      expect(Math.min(...ys)).toBe(1);
+      expect(Math.max(...ys)).toBe(15);
+    }
+    // mirrored pair semantics: same tray walls, arrow heads at opposite y
+    expect(ICON_RECTS.share[1]).toEqual([4, 3, 3, 2]);
+    expect(ICON_RECTS.import[1]).toEqual([4, 6, 3, 2]);
+  });
+
+  it('§4.39.F (TZ15-03) the email + at glyphs are registered with in-grid 16×16 rect data (2-cell strokes)', () => {
+    for (const glyph of ['email', 'at'] as const) {
+      const rects = ICON_RECTS[glyph];
+      expect(rects.length).toBeGreaterThan(0);
+      for (const [x, y, w, h] of rects) {
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(x + w).toBeLessThanOrEqual(16);
+        expect(y + h).toBeLessThanOrEqual(16);
+        // 2-cell-weight strokes: every rect is at least 2 cells thick
+        expect(Math.min(w, h)).toBeGreaterThanOrEqual(2);
+      }
+      const xs: number[] = [];
+      const ys: number[] = [];
+      for (const [x, y, w, h] of rects) {
+        xs.push(x, x + w);
+        ys.push(y, y + h);
+      }
+      // the (7.5, 7.5) centering: the max exclusive coordinate is 15 on
+      // both axes for `at` (y1..y14), and on x for `email` (x1..x14)
+      expect(Math.max(...xs)).toBe(15);
+      if (glyph === 'at') {
+        expect(Math.min(...ys)).toBe(1);
+        expect(Math.max(...ys)).toBe(15);
+      } else {
+        expect(Math.min(...xs)).toBe(1);
+      }
+    }
+    // the verbatim §4.39.F-5 geometry: the envelope's top wall and the
+    // ring's top wall lead their rect tables
+    expect(ICON_RECTS.email[0]).toEqual([1, 3, 14, 2]);
+    expect(ICON_RECTS.at[0]).toEqual([5, 1, 6, 2]);
+  });
+
+  it('§4.39.G (TZ15-04) the handshake glyph is registered with in-grid 16×16 rect data (2-cell strokes)', () => {
+    const rects = ICON_RECTS.handshake;
+    expect(rects.length).toBeGreaterThan(0);
+    for (const [x, y, w, h] of rects) {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(x + w).toBeLessThanOrEqual(16);
+      expect(y + h).toBeLessThanOrEqual(16);
+      // 2-cell-weight strokes: every rect is at least 2 cells thick
+      expect(Math.min(w, h)).toBeGreaterThanOrEqual(2);
+    }
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (const [x, y, w, h] of rects) {
+      xs.push(x, x + w);
+      ys.push(y, y + h);
+    }
+    // the (7.5, 7.5) centering on x: the set spans x1..x14 — the max
+    // exclusive coordinate is 15, the min is 1
+    expect(Math.min(...xs)).toBe(1);
+    expect(Math.max(...xs)).toBe(15);
+    // the verbatim §4.39.G-3 geometry: the left arm's upper run leads the
+    // rect table, the right grip step closes it
+    expect(ICON_RECTS.handshake[0]).toEqual([1, 4, 4, 2]);
+    expect(ICON_RECTS.handshake[8]).toEqual([8, 8, 2, 2]);
+  });
+
   it('§4.14.1 confetti: an already-shared mount never replays (keyed to gesture → shared)', () => {
     render(ShareContactSlide, { props: { ...base, shared: true } });
     expect(document.querySelector('.slide .confetti')).toBeNull();

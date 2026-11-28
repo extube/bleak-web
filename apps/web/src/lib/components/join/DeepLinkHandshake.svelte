@@ -61,7 +61,9 @@
   const cancelLabel = $derived(translate($locale, 'scan.confirm.cancel'));
   const retryLabel = $derived(translate($locale, 'common.retry'));
   const dialogLabel = $derived(translate($locale, 'hs.open_dialog'));
-  const findPeople = $derived(translate($locale, 'chats.find_people'));
+  // §4.40.E (TZ16-04): the browse-people surface is the radar — the sent
+  // panel's CTA re-points to /room with the «Кто вокруг»/"Who's around" copy.
+  const findPeople = $derived(translate($locale, 'chats.empty.cta'));
 
   const announcement = $derived.by(() => {
     if (!panel) return '';
@@ -258,7 +260,7 @@
       {:else if panel?.kind === 'sent'}
         <PixelAvatar address={userAddress} size={56} />
         <p>{translate($locale, 'hs.sent')}</p>
-        <a class="cta" href={resolve('/people')} onclick={close}>{findPeople}</a>
+        <a class="cta" href={resolve('/room')} onclick={close}>{findPeople}</a>
       {:else if panel?.kind === 'stale'}
         <!-- 410: the one-time code is dead — NO Retry for the same code. -->
         <PixelAvatar address={userAddress} size={56} />

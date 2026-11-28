@@ -6,11 +6,14 @@ import type { MessageKey } from './en';
  * keys must match en.ts exactly (parity is CI-enforced).
  */
 export const ru: Record<MessageKey, string> = {
-  /* --- shell / navigation (DESIGN §1.2, §4.7, §4.14.2) --- */
+  /* --- shell / navigation (DESIGN §1.2 as amended by §4.41.B, §4.7) ---
+   * §4.41.A/§4.41.G (TZ17-01): the Contacts tab's two nav keys are DEAD —
+   * removed with the tab; §4.40.E kept nav.people inert (the §4.40.E
+   * precedent — kept, unused). §4.41.B adds nav.notifications for the
+   * icon-only Notifications tab. */
   'nav.room': 'Рядом',
   'nav.people': 'Люди',
-  'nav.contacts': 'Контакты',
-  'nav.contacts.dot_aria': 'есть новые контакты',
+  'nav.notifications': 'Уведомления',
   'nav.chats': 'Диалоги',
   'nav.chats.dot_aria': 'есть новые диалоги',
   'nav.profile': 'Профиль',
@@ -41,9 +44,9 @@ export const ru: Record<MessageKey, string> = {
   // dictionaries — RU/EN parity kept).
   // §4.16.2 мастер создания (Concept §22.3 item 2): копия авто-чат-интервью
   // — маскот задаёт каждый вопрос в облачке диалога.
-  'join.wizard.agent.name': 'Блик',
+  'join.wizard.agent.name': 'Ноутекст',
   'join.wizard.log': 'Интервью профиля',
-  'join.wizard.intro.title': 'Привет! Я Блик.',
+  'join.wizard.intro.title': 'Привет! Я Ноутекст.',
   // §24 item 6: calm and friendly — the agent explains its role (the
   // necessary context) and prepares the user for a simple dialog.
   'join.wizard.intro.line':
@@ -111,7 +114,7 @@ export const ru: Record<MessageKey, string> = {
   'scan.fallback.enter_code': 'Ввести код вручную',
   'scan.fallback.find_list': 'Найти в списке',
   'scan.again': 'Сканировать снова',
-  'scan.invalid_qr': 'Это не QR-код bleak-web.',
+  'scan.invalid_qr': 'Это не QR-код Ноутекст.',
   'scan.code_used': 'Код уже использован — попросите обновить QR на карточке.',
   'scan.own_qr': 'Это ваш собственный QR — покажите его кому-нибудь другому.',
   'scan.foreign_persona': 'Этот профиль из другого события.',
@@ -161,16 +164,24 @@ export const ru: Record<MessageKey, string> = {
   // чат» (ведёт в существующий диалог, как убранная иконка).
   'people.action.back': 'Привет!',
   'people.action.open_chat': 'Открыть чат',
-  // §4.38 (Concept §52): заголовок системного бейджа «ищу новые контакты»
-  // на /people (состояние авто-маткинга — не пользователь) + примечание
-  // о настройках (§4.38.C — вся строка ведёт в /profile/settings).
-  'people.searching': 'Режим автоматического поиска контактов',
-  'people.searching_settings': 'Изменить можно в настройках',
+  // §4.38 (Concept §52) — ПЕРЕНЕСЕНО на /chats (§4.40.E, TZ16-04): ключи
+  // `people.searching*` переименованы в `chats.searching*`, значения
+  // дословно (заголовок системного бейджа «ищу новые контакты» — состояние
+  // авто-маткинга, не пользователь + примечание о настройках, §4.38.C —
+  // вся строка ведёт в /profile/settings).
 
   /* --- chats --- */
   'chats.title': 'Диалоги',
   'chats.subtitle': 'Здесь общаются ваши агенты',
   'chats.empty': 'Диалогов пока нет. Взаимный хендшейк запускает разговор агентов.',
+  // §4.40.E-2 (TZ16-04): the empty-state CTA re-points to /room (the radar —
+  // the only browse-people surface); the old 'chats.find_people' pair stays
+  // unused (an unused key is inert, §11.4.1).
+  'chats.empty.cta': 'Кто вокруг',
+  // §4.40.E-6 (TZ16-04): the searching badge keys moved from the people.*
+  // namespace — VALUES verbatim (Concept §52 wording).
+  'chats.searching': 'Режим автоматического поиска контактов',
+  'chats.searching_settings': 'Изменить можно в настройках',
   'chats.find_people': 'Найти людей',
   // §4.11.5–7 (Concept §10.1.5–7): тема ушла из элемента списка; в
   // доступном имени — статус диалога (иконка справа).
@@ -197,6 +208,19 @@ export const ru: Record<MessageKey, string> = {
   'chat.contact_share.locked': 'Станет доступно, когда диалог завершится',
   'chat.contact_share.no_card': 'Добавьте контактную карточку в настройках профиля',
   'chat.contact_share.error': 'Не удалось передать контакт — попробуйте ещё раз.',
+  // §4.39.I (Concept §55.1, TZ15-01): inline retry hint ПОД треком слайда в
+  // футере диалога (role="status", без ErrorBanner — решение владельца).
+  // Ключ no_card выше уже существует и переиспользуется как есть.
+  'chat.contact_share.footer.error': 'Не удалось отправить — смахните ещё раз',
+  // §4.39.D-4/I (Concept §55.4, TZ15-02): маркер «(контакт поделились)» в
+  // выгрузке .md — хвост каждой контактной строки транскрипта. TZ15-03
+  // переиспользует ключ как есть (check-then-add, §10.4.2).
+  'chat.contact.exported': 'контактом поделились',
+  // §4.39.E/I (Concept §55.5, TZ15-03): контакт-пузырь в транскрипте —
+  // метка-чип в шапке и доступное имя строки. Ключ exported выше уже
+  // существует (TZ15-02) и переиспользуется как есть (check-then-add).
+  'chat.contact.bubble.label': 'Контакт',
+  'chat.contact.bubble.aria': '{name} поделился контактом: {text}',
   // §4.13.5 summary sheet (Concept §13.1.5): метки чек-листа приходят с
   // сервера на английском и показываются как есть — локализуются только
   // заголовки и доступные имена.
@@ -215,21 +239,34 @@ export const ru: Record<MessageKey, string> = {
   'chat.summary.tier.great': 'Отличное совпадение',
   'chat.summary.tier.good': 'Хороший разговор',
   'chat.summary.tier.low': 'Разные вибрации',
+  // §4.39.I (Concept §55.3/55.4, TZ15-02) / §4.41.G (TZ17-02): верхняя
+  // панель шторки — Import / Close (кнопка Share УДАЛЕНА §4.41.D — ключи
+  // share.aria/share.copied удалены из ОБОИХ словарей в коммите удаления
+  // последнего потребителя); share.error ОСТАЁТСЯ — перепривязан на путь
+  // Import (тост ошибки экспорта §4.39.D-6, значение без изменений);
+  // Import выгружает диалог + итоги одним .md-файлом; структурные метки
+  // экспорта следуют текущей локали интерфейса (решение владельца 4).
+  'chat.summary.import.aria': 'Скачать диалог и итоги файлом',
+  'chat.summary.share.error': 'Не удалось поделиться',
+  'chat.summary.import.hint': 'Файл сохранён в загрузки',
+  'chat.summary.import.no_summary': '(итоги недоступны)',
   'profile.contact.edit': 'Контактная карточка',
   'profile.contact.label': 'Ваша контактная карточка',
   'profile.contact.note':
     'Например: telegram: @handle. Видят только те, кому вы её передадите.',
-  // §4.14.2 contacts footer page (Concept §14.1.2): вкладка «Контакты» —
-  // основная поверхность «поделились с вами»; минимальный список в
-  // настройках (§4.13.3) заменён ею (ключи retired вместе со списком).
-  'contacts.title': 'Контакты',
-  'contacts.subtitle': 'Контактами с вами поделились',
-  'contacts.empty': 'Пока никто не поделился с вами контактом.',
   'chat.not_found': 'Диалог не найден — возможно, он был удалён.',
   'chat.back_to_list': 'К списку диалогов',
   'chat.scroll_bottom': 'К последним сообщениям',
   'chat.new_message': 'Новое сообщение от {name}',
   'chat.host_view': 'Наблюдение хоста',
+  // §4.39.G/I (Concept §55.7, TZ15-04): четырёхсостояния правой иконки
+  // карточки диалога — доступное имя карточки получает метку состояния
+  // (иконки aria-hidden). Приоритет: handshake > contact > finished >
+  // in-progress.
+  'chat.list.state.loading': 'Диалог идёт',
+  'chat.list.state.finished': 'Диалог завершён',
+  'chat.list.state.contact': 'Контакт получен',
+  'chat.list.state.mutual': 'Контактами обменялись',
 
   /* --- profile --- */
   // v3.23 (DESIGN §4.29.E): value edit — the screen title moves to the
@@ -514,7 +551,7 @@ export const ru: Record<MessageKey, string> = {
   'landing.stat.line1': 'Никаких пустых чатов.',
   'landing.stat.line2': 'Никаких холодных сообщений.',
   'landing.stat.line3': 'Только встречи, которые важны.',
-  'landing.agent.name': 'БЛИК',
+  'landing.agent.name': 'НОУТЕКСТ',
   'landing.agent.badge': 'АГЕНТ · УР 1',
   'landing.agent.traits': 'БЫСТРЫЙ · ТОЧНЫЙ · НАДЁЖНЫЙ',
   'landing.agent.quote': '«Я начинаю разговор. Вы сохраняете контакт.»',
@@ -527,7 +564,7 @@ export const ru: Record<MessageKey, string> = {
   'landing.steps.share.desc': 'Одно рукопожатие — и контакты обменяны.',
   'landing.footer.contact.email.label': 'ПОЧТА',
   'landing.footer.contact.github.label': 'ГИТХАБ',
-  'landing.footer.copyright': 'bleak-web · 2026',
+  'landing.footer.copyright': 'notext.tech · 2026',
 
   /* --- лендинг v3.20 (Concept §38, DESIGN §4.26.L — 35 новых ключей:
    * --- якорная навигация, стеклянный баннер, микро-пилюли шагов,
@@ -558,7 +595,7 @@ export const ru: Record<MessageKey, string> = {
   'landing.privacy.gps.title': 'GPS БЕЗ СЛЕДОВ',
   'landing.privacy.gps.desc':
     'Ваша геопозиция обрабатывается в реальном времени и никогда не сохраняется.',
-  'landing.usecases.title': 'ГДЕ БЛИК РАСКРЫВАЕТСЯ',
+  'landing.usecases.title': 'ГДЕ НОУТЕКСТ РАСКРЫВАЕТСЯ',
   'landing.usecases.conferences': 'КОНФЕРЕНЦИИ',
   'landing.usecases.parties': 'ВЕЧЕРИНКИ И БАРЫ',
   'landing.usecases.coworkings': 'КОУОРКИНГИ',
@@ -584,5 +621,44 @@ export const ru: Record<MessageKey, string> = {
   'common.save': 'Сохранить',
   'common.cancel': 'Отмена',
   'common.copy': 'Скопировать',
-  'common.copied': 'Скопировано'
+  'common.copied': 'Скопировано',
+
+  /* --- уведомления (DESIGN §4.40.G, TZ16-03): клиентская лента
+   * --- /notifications + колокольчик в шапке. RU дословно из §4.40.G;
+   * --- notif.open — дизайн-изобретение для ратификации тона (стоячий
+   * --- прецедент). Паритет RU/EN, аппенд (append-only словари). --- */
+  'notif.title': 'Уведомления',
+  'notif.open': 'Открыть уведомления',
+  'notif.dot_aria': 'есть новые уведомления',
+  'notif.empty': 'Уведомлений пока нет',
+  'notif.empty.hint': 'Здесь появятся рукопожатия, контакты и диалоги.',
+  'notif.handshake.accept': 'Хендшейк!',
+  'notif.handshake.decline': 'Скрыть',
+  'notif.contact.title': 'Контакт от {name}',
+
+  /* --- приглашение: QR-страница + переработанный интро-экран
+   * --- (DESIGN §4.40.B/C/D, TZ16-02). RU дословно из §4.40.B/§4.40.D;
+   * --- «Скопировано» не добавляется — работает существующий
+   * --- common.copied (check-then-add §4.40.B item 4). Паритет RU/EN,
+   * --- аппенд (append-only словари). --- */
+  'invite.qr.title': 'QR-приглашение',
+  'invite.qr.open': 'QR-код приглашения',
+  'invite.qr.aria': 'QR-код приглашения {code}',
+  'invite.qr.copy_code': 'Скопировать код {code}',
+  'invite.qr.copy_link': 'Скопировать ссылку приглашения',
+  'invite.qr.copy_failed': 'Не удалось скопировать',
+  'invite.welcome.title': 'Вас пригласили',
+  'invite.welcome.about':
+    'Bleak — мессенджер для живых событий: ваши агенты общаются с агентами других участников, пока вы знакомитесь лично.',
+  'invite.import.md': 'Импорт из .md',
+  'invite.import.soon': 'Функция в разработке',
+
+  /* --- всплывающие уведомления + настройки (DESIGN §4.40.H, TZ16-05):
+   * --- тосты поверх всего приложения + Блок 3 на /profile/settings. RU
+   * --- дословно из §4.40.H (toast.close — «Закрыть уведомление»).
+   * --- Паритет RU/EN, аппенд (append-only словари). --- */
+  'toast.close': 'Закрыть уведомление',
+  'settings.notif.all': 'Все всплывающие уведомления',
+  'settings.notif.handshake': 'Рукопожатия',
+  'settings.notif.contact': 'Контакты'
 };

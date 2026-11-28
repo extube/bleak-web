@@ -7,9 +7,11 @@
 # Does all of the following in one step:
 #   1. generates the worker instance hash + session record
 #      (session.sh new worker process - -),
-#   2. creates the branch feature/<hash>-<slug> from dev (no checkout),
+#   2. creates the branch feat/<hash>-<slug> from dev (no checkout),
 #   3. auto-creates the task card (status todo) linked to hash + branch,
 #      with the worker's session record updated to point at both.
+# The worker creates its work branch sub/<hash>-<slug> (or bug/<hash>-<slug>
+# on CI-failure rounds) FROM the feat branch and commits there.
 # The process fills the acceptance criteria right after:
 #   python3 scripts/task.py criteria <id> "<criteria text>" --as <processHash>
 # Run from the repository root.
@@ -66,7 +68,7 @@ git rev-parse --verify --quiet refs/heads/dev >/dev/null \
 # 1. Worker instance hash + session record (task/branch set below).
 hash=$(scripts/session.sh new worker process - -)
 
-branch="feature/${hash}-${slug}"
+branch="feat/${hash}-${slug}"
 if git show-ref --verify --quiet "refs/heads/${branch}"; then
   echo "error: branch '${branch}' already exists" >&2
   exit 1

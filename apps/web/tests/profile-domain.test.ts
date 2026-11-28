@@ -49,9 +49,8 @@ describe('personaQrPayload (DESIGN rev. 3 §3.6/§3.8 binding format — u + one
     );
   });
 
-  it('falls back to the SPA origin in the browser (dev = the helper default base)', () => {
-    // happy-dom window origin — the same-origin deployment target the
-    // dev proxy serves (INVITE_URL_BASE http://localhost:5173/ in dev).
+  it('falls back to the SPA origin in the browser (the same-origin deployment target)', () => {
+    // happy-dom window origin — the same-origin deployment target.
     expect(personaQrPayload('0xuser1', 'c')).toBe(`${window.location.origin}/?u=0xuser1&m=c`);
     expect(inviteUrlBase()).toBe(window.location.origin);
   });

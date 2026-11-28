@@ -50,14 +50,22 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
     expect(pollingRoutes).toEqual([
       'src/routes/chats/+page.svelte',
       'src/routes/chats/[address]/+page.svelte',
-      'src/routes/contacts/+page.svelte',
       // rev. 4 §2.2 row (TZ13-03): the admin panel polls members 5 s, and
       // the statistics fan-out runs on every third tick of that Poller.
       'src/routes/host/[room_address]/+page.svelte',
       // rev. 4 §3.7.3 (TZ13-04): the invite route polls the room-token
       // listInvites every 15 s; each tick re-merges the rule-C ledger.
       'src/routes/host/[room_address]/invite/+page.svelte',
-      'src/routes/people/+page.svelte',
+      // §4.40.G (TZ16-03): the notifications feed page — one 4 s Poller
+      // over the already-polled snapshots (listRoomUsers +
+      // listHandshakesOfUser + listContactsSharedWith + listChatsOfUser);
+      // the event DETECTION rides those existing ticks (no new poller kind).
+      'src/routes/notifications/+page.svelte',
+      // §4.40.E (TZ16-04): the /people route is REMOVED — the radar is the
+      // browse surface; the searching badge lives on /chats now.
+      // §4.41.A (TZ17-01): the /contacts route is REMOVED too — its
+      // listContactsSharedWith read lives on in the /chats poller and the
+      // layout's mount read (§4.41.A-3).
       'src/routes/profile/+page.svelte',
       'src/routes/room/+page.svelte'
       // rev. 4 (TZ13-02): `/host` is the ENTRY route — no poller. The 5 s
@@ -66,27 +74,23 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
     ]);
   });
 
-  it('the landing `/`, the join entry `/income`, the room intro `/income/[income_code]` and the create route use NO poller (§2.2 cadence table — mount-time fetches only; tz12-02 re-homing; §4.34.A route map)', () => {
+  it('the landing `/`, the join entry `/invite`, the room intro `/invite/[code]` and the create route use NO poller (§2.2 cadence table — mount-time fetches only; tz12-02 re-homing; §4.34.A route map)', () => {
     for (const file of [
       'src/routes/+page.svelte',
-      'src/routes/income/+page.svelte',
-      'src/routes/income/[income_code]/+page.svelte',
-      'src/routes/income/[income_code]/create/+page.svelte'
+      'src/routes/invite/+page.svelte',
+      'src/routes/invite/[code]/+page.svelte',
+      'src/routes/invite/[code]/create/+page.svelte'
     ]) {
       const source = readFileSync(join(WEB_ROOT, file), 'utf8');
       expect(source, `${file} must not poll`).not.toMatch(/new\s+Poller\b/);
     }
   });
 
-  it('poll cadences match the §2.2 table (4s room/people/chats/contacts/profile, 2s transcript, 5s host)', () => {
+  it('poll cadences match the §2.2 table (4s room/chats/profile, 2s transcript, 5s host)', () => {
     const expected: Record<string, string> = {
       'src/routes/room/+page.svelte': '4000',
-      'src/routes/people/+page.svelte': '4000',
       'src/routes/chats/+page.svelte': '4000',
       'src/routes/chats/[address]/+page.svelte': '2000',
-      // §4.14.2 row: /contacts polls the recipient-only listContactsSharedWith
-      // (+ the roster for name resolution) at 4 s.
-      'src/routes/contacts/+page.svelte': '4000',
       // rev. 4 (TZ13-02 + TZ13-03): the 5 s host cadence lives on the
       // admin panel route — members 5 s, the statistics fan-out on every
       // third tick of the same Poller (⇒ 15 s; host-stats/host-panel

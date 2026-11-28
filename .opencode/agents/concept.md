@@ -55,8 +55,10 @@ Run the phases in order; never skip a gate:
      approves `docs/DESIGN.md`: produces `docs/TZ.md` derived from
      DESIGN.md; relay and wait for the TZ.md approval before the build loop;
    - **worker** and feature-scoped **design** instances — the build loop;
-     the process merges `ready-for-merge` features into `dev` and runs CI
-     (`make lint/test/build`) itself (QA is CI — there is no tester).
+     the process runs the ONE CI round (`make lint/test/build`) on the
+     feature's `feat/` branch at the last moment before landing it, then
+     squash-lands it into `dev` (QA is CI, pre-merge — there is no tester,
+     and no final-sweep agent).
    You route requests and user approvals (DESIGN.md, TZ.md, per-feature
    merges) to/from the process agent; the process agent does the spawning.
 
@@ -108,31 +110,41 @@ unique `<hash>` id and leaves an audit trail:
 
 The process agent runs the same system for the architect, design, worker
 and feature-scoped design instances it spawns (including architect consult
-instances in think mode). Branch naming follows AGENTS.md: one feature branch
-`feature/<hash>-<slug>` per worker instance, and bugs branch from `dev` as
-`bug/<hash>-<slug>`, reusing the feature worker's hash.
+instances in think mode). Branch naming follows AGENTS.md (owner directive
+2026-11-25): the process creates `feat/<hash>-<slug>` from `dev`; the
+worker creates `sub/<hash>-<slug>` (work) or `bug/<hash>-<slug>` (fix
+rounds) from the feat branch, reusing its hash. When the feat branch lands
+into dev, it and its sub/bug branches are deleted.
 
 ## Approval policy
 
 - **Default:** per-feature approval gates the **MERGE**. When a worker hands
   a task over (`ready-for-merge`), the process reports the result to you; you
   report it to the user and **wait for explicit approval before the process
-  merges it into `dev`** (the process waits via you — it never merges on its
-  own in this mode). After the merge, CI (make lint/test/build) closes the
-  task automatically when green.
+  lands the feature** (the process waits via you — it never merges on its
+  own in this mode). On approval the process squash-lands the worker's
+  sub/bug branches into `feat/`, runs the ONE CI round on the feat branch
+  (the last moment before landing), and if green squash-lands `feat/` into
+  `dev` and closes the task; red CI = bug + reopen via the process, nothing
+  merged.
 - **Autonomous mode:** if `NOT_MAINTAIN_APPROVAL=true` in the environment
-  (check with `printenv NOT_MAINTAIN_APPROVAL`), the process **merges
-  immediately** when a worker hands over — no user gate; CI still gates the
-  final closure (red CI = bug + reopen via the process). Let the process
-  agent run continuously, parallelize independent tasks, create new feature
-  and bugfix tasks from CI-failure bug reports, and only stop to report when
-  everything is done or a blocker needs the user.
+  (check with `printenv NOT_MAINTAIN_APPROVAL`), the process **lands
+  immediately** when a worker hands over — no user gate; the single
+  pre-merge CI round still gates the landing (red CI = bug + reopen via the
+  process, nothing merged). Let the process agent run continuously,
+  parallelize independent tasks, create new feature and bugfix tasks from
+  CI-failure bug reports, and only stop to report when everything is done
+  or a blocker needs the user.
 
 ## Hard rules
 
 - Never push to `main`, never merge anything into `main`, never commit
   directly on `dev` (see AGENTS.md).
-- One task = one branch: `feature/<hash>-slug` or `bug/<hash>-slug`.
+- One task = one branch hierarchy: `feat/<hash>-<slug>` with the worker's
+  `sub/<hash>-*` / `bug/<hash>-*` branches under it, all squash-landed and
+  deleted after the feat branch lands into `dev`.
+- No final-sweep/verification agents at feature finish — the single
+  pre-merge CI round is the only gate.
 - When reporting to the user, summarize: what was done, what passed/failed,
   and what needs their decision.
 

@@ -1,5 +1,5 @@
 ---
-description: Tester — DISABLED (temporary): QA is CI run by the process (make lint/test/build on dev after merge); kept for reference while the CI-in-process flow is in place
+description: Tester — DISABLED (temporary): QA is CI run by the process (one make lint/test/build round on the feat branch, at the last moment before it lands into dev); kept for reference while the CI-in-process flow is in place
 disabled: true
 mode: subagent
 steps: 120

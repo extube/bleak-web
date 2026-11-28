@@ -16,7 +16,8 @@
    *
    * Rows (the real rows only, §4.29.B.3 + §4.35.C):
    *   Block 1 — the profile entry row → /profile/edit (real link; the
-   *             accessible name is `profile.edit.title`).
+   *             accessible name is `profile.edit.title`, reused as the
+   *             row's muted second line — §4.42.C; no address anywhere).
    *   Block 2 — the auto-handshake toggle row (FIRST — a real
    *             `<input type="checkbox" role="switch">`; optimistic PUT
    *             { active } with revert-on-error), the Language row (the
@@ -29,6 +30,14 @@
    *             (§7.1.6/§4.9.3 roles verbatim: border --color-danger, font
    *             --color-danger-text, TRANSPARENT background) + its
    *             ConfirmDialog.
+   *   Block 3 (DESIGN §4.40.H, TZ16-05; amended §4.42.A) — the pop-up
+   *             (toast) notification settings: EXACTLY THREE rows — the
+   *             disable-all row + the handshake row + the contact row (the
+   *             §4.42.A type surface), the SAME toggle-row anatomy, writing
+   *             bleak.toastPrefs (device-level, the locale precedent). A
+   *             disabled type never spawns a pop-up while its items still
+   *             record + drive the dot (H6); disable-all suppresses every
+   *             pop-up (H7).
    *
    * Token rotation (§8.1.3 — UNTOUCHED): confirm dialog (other-device
    * lockout copy) → generate the new secret → `rotateUserToken` (Bearer =
@@ -39,7 +48,7 @@
    * Leave room is PURELY LOCAL (Concept §11.1.1, DESIGN §4.12.1): no server
    * delete — `clearIdentity` clears the identity + the one-time mutual
    * code; `bleak.tokenVault` keeps the entry, so return-to-event (§10.1.1)
-   * always works. → `/income` (tz12-02 re-homing).
+   * always works. → `/invite` (tz12-02 re-homing; renamed by §4.40.A).
    *
    * Sub-page chrome (§4.29.B.1, carried): NO tab bar (the
    * /chats/[address] scoped-style pattern), back control top-left (history
@@ -56,6 +65,12 @@
   import { api } from '#lib/api/client';
   import { generateTokenSecret } from '#lib/crypto/secrets';
   import { backTarget } from '#lib/chats/view';
+  import {
+    setToastAll,
+    setToastType,
+    toastPrefs,
+    type ToastType
+  } from '#lib/stores/toastPrefs';
   import { locale, translate } from '#lib/i18n/locale';
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
   import PixelIcon from '#lib/components/icons/PixelIcon.svelte';
@@ -88,8 +103,10 @@
       : { kind: 'api', text: serverText(err) };
   }
 
-  /** The entry row (avatar + name + address) prefills from the persona
-   * record — one mount-time fetch (no poller on this sub-page; §2.2). */
+  /** The entry row (avatar + name + the muted «Edit profile» title line,
+   * §4.42.C) prefills from the persona record — one mount-time fetch (no
+   * poller on this sub-page; §2.2). The address keys only the avatar — it
+   * is never rendered as text on this page. */
   async function loadUser(): Promise<void> {
     const id = get(identity);
     if (!id) return;
@@ -141,6 +158,21 @@
     } finally {
       pendingActive = false;
     }
+  }
+
+  // --- toast prefs — Block 3 (§4.40.H, TZ16-05) ------------------------------
+  // The switches write through to bleak.toastPrefs (DEVICE-level, the locale
+  // precedent — not per-persona): spawn-time reads see them instantly. A
+  // disabled type never spawns a pop-up while its items still record in
+  // /notifications and still drive the dot (the dot reflects the feed, not
+  // the prefs); the disable-all switch suppresses EVERY pop-up regardless of
+  // the type toggles (H6/H7).
+  function toggleToastAll(event: Event): void {
+    setToastAll((event.currentTarget as HTMLInputElement).checked);
+  }
+
+  function toggleToastType(type: ToastType, event: Event): void {
+    setToastType(type, (event.currentTarget as HTMLInputElement).checked);
   }
 
   // --- token rotation (§8.1.3 — untouched) ------------------------------------
@@ -195,7 +227,7 @@
     leaveOpen = false;
     // tz12-02 re-homing: the return-to-event entry (the vault) lives on
     // the join entry page now.
-    void goto(resolve('/income'));
+    void goto(resolve('/invite'));
   }
 
   // --- back control (§1.3): history back, fallback /profile --------------------
@@ -243,9 +275,11 @@
     {/if}
 
     {#if user}
-      <!-- §4.29.B.3.1: Block 1 — the ONE profile entry row → /profile/edit
-           (a real link; the accessible name is profile.edit.title). It
-           REPLACES the three persona-edit rows (G.3). -->
+      <!-- §4.29.B.3.1 as amended by §4.42.C: Block 1 — the ONE profile
+           entry row → /profile/edit (a real link; the accessible name is
+           profile.edit.title, reused as the row's muted second line — the
+           address is NEVER rendered on this page). It REPLACES the three
+           persona-edit rows (G.3). -->
       <a
         class="block entry"
         href={resolve('/profile/edit')}
@@ -254,7 +288,7 @@
         <PixelAvatar address={user.address} size={40} own label="" />
         <span class="entry-texts">
           <span class="entry-name">{user.name}</span>
-          <span class="entry-address">{user.address}</span>
+          <span class="entry-title">{translate($locale, 'profile.edit.title')}</span>
         </span>
         <PixelIcon name="arrow-right" size={16} />
       </a>
@@ -316,6 +350,63 @@
       {#if rotateError}
         <p class="field-error" role="alert" aria-live="polite">{rotateError}</p>
       {/if}
+    </section>
+
+    <!-- §4.40.H (TZ16-05) as amended by §4.42.A: Block 3 «Уведомления» —
+         the pop-up (toast) notification settings, below Block 2, the SAME
+         §4.29.B row anatomy (48px rows, leading glyph, trailing Switch).
+         EXACTLY THREE rows: the disable-all row + the handshake row + the
+         contact row (the §4.42.A type surface). The disable-all row gates
+         every pop-up regardless of the type toggles (H7); a disabled type
+         never spawns a pop-up while its items still record + drive the dot
+         (H6). The block's accessible name reuses the existing notif.title
+         key (check-then-add). -->
+    <section class="block" aria-label={translate($locale, 'notif.title')}>
+      <div class="row toggle-row">
+        <PixelIcon name="bell" size={16} />
+        <label class="row-label" for="toast-all-switch">
+          {translate($locale, 'settings.notif.all')}
+        </label>
+        <input
+          id="toast-all-switch"
+          type="checkbox"
+          role="switch"
+          class="switch"
+          checked={$toastPrefs.all}
+          aria-checked={$toastPrefs.all}
+          onchange={toggleToastAll}
+        />
+      </div>
+      <div class="row toggle-row">
+        <PixelIcon name="contact-share" size={16} />
+        <label class="row-label" for="toast-handshake-switch">
+          {translate($locale, 'settings.notif.handshake')}
+        </label>
+        <input
+          id="toast-handshake-switch"
+          type="checkbox"
+          role="switch"
+          class="switch"
+          checked={$toastPrefs.types.handshake}
+          aria-checked={$toastPrefs.types.handshake}
+          onchange={(event) => toggleToastType('handshake', event)}
+        />
+      </div>
+      <div class="row toggle-row">
+        <PixelIcon name="contact-card" size={16} />
+        <label class="row-label" for="toast-contact-switch">
+          {translate($locale, 'settings.notif.contact')}
+        </label>
+        <input
+          id="toast-contact-switch"
+          type="checkbox"
+          role="switch"
+          class="switch"
+          checked={$toastPrefs.types.contact}
+          aria-checked={$toastPrefs.types.contact}
+          onchange={(event) => toggleToastType('contact', event)}
+        />
+      </div>
     </section>
 
     <!-- §4.29.B.3.3: the STANDALONE full-width bottom outline-red button
@@ -501,8 +592,9 @@
       transition: none;
     }
   }
-  /* §4.29.B.3.1: the entry row — mini square avatar + name + muted
-   * address (single-line ellipsis) + chevron; a real link. */
+  /* §4.29.B.3.1 as amended (§4.42.C): the entry row — mini square avatar +
+   * name + the muted «Edit profile» title line (single-line ellipsis) +
+   * chevron; a real link. */
   .entry {
     flex-direction: row;
     align-items: center;
@@ -519,7 +611,7 @@
     font-weight: 600;
     color: var(--color-text);
   }
-  .entry-address {
+  .entry-title {
     font-size: 13px;
     color: var(--color-text-muted);
     overflow: hidden;

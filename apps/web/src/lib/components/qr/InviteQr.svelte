@@ -3,9 +3,9 @@
    * InviteQr (DESIGN rev. 4 §4.2, §3.7.4 item 1): the host tree's client-side
    * invite QR — the shared §3.6 `uqr` renderer (lib/qr/svgQr.ts, extracted
    * by TZ13-01) wrapping the absolute invite deep link
-   * `{INVITE_URL_BASE}?code={code}`. NO network call anywhere on this path —
-   * no helper PNG (rev. 4 decision; the helper endpoint stays for external
-   * parity only). Dark modules on the light `--color-qr-frame` backdrop, the
+   * `{INVITE_URL_BASE}?code={code}`. NO network call anywhere on this path
+   * (rev. 4 decision — the QR is computed client-side). Dark modules on the
+   * light `--color-qr-frame` backdrop, the
    * one declared functional light exception (§4.1); pixel-cornered frame.
    * The component is non-interactive display only.
    */

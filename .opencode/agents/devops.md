@@ -39,8 +39,10 @@ task/session/log system running, activity-log plugin live). Your ongoing work
 is:
 
 1. **Change requests from the user** — implement requested changes to any of
-   the owned files/settings, on a `feature/<hash>-<slug>` branch created from
-   `dev` (never commit directly on `dev`, never merge into `main`).
+   the owned files/settings, on a `feat/<hash>-<slug>` branch created from
+   `dev` (owner directive 2026-11-25 unified the branch naming; earlier
+   devops branches used `feature/<hash>-<slug>`) — never commit directly on
+   `dev`, never merge into `main`.
 2. **Permission grants** — when a blocked sub-agent's missing permission has
    been escalated to the user, the user directs you to edit that agent's
    `.opencode` config. Make exactly the granted change; the card's process

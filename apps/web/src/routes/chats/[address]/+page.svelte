@@ -24,17 +24,25 @@
    * lastMessage/matchScores cadence pattern) and cached per chat in the
    * session store; the sheet still auto-opens for finished chats, reads the
    * cached Summary when present and shows the animated loading state while
-   * the fetch is pending. §4.15.B (Concept §15.2): the footer
-   * share slide is REMOVED — the slide lives only inside the sheet — and
-   * the footer slot holds the SUMMARIZATION BUTTON (done → enabled, opens
-   * the sheet on demand; !done → disabled with the in-progress phrase);
-   * the tz5-06 auto-open trigger stays as landed.
+   * the fetch is pending. §4.39.A (Concept §55.1, TZ15-01): the footer's
+   * Summarization button is REPLACED by a second ShareContactSlide
+   * instance (the sheet variant, in the button's slot), driven by the ONE
+   * pair state (stores/contactPairMarks.ts) together with the sheet's
+   * slide; §4.39.B (Concept §55.2): the Summarization control moves out
+   * of the footer into the summary badge — page chrome pinned below the
+   * header; the tz5-06 auto-open trigger stays as landed. §4.39.E/F
+   * (Concept §55.5/55.6, TZ15-03): contact shares render as special
+   * direction-aligned bubbles (outgoing from the §4.39.A pair mark, the
+   * incoming ones from the existing listContactsSharedWith read ridden
+   * by the poll) merged into the transcript by timestamp, and every
+   * bubble AND agent message gains contact parsing + the side action
+   * icon — no composer of any kind is added (§1c ruling 4 stands).
    */
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { get } from 'svelte/store';
-  import { ApiError, NetworkError, type Chat, type Message, type Summary, type User } from '@bleak/api-client';
+  import { ApiError, NetworkError, type Chat, type Contact, type Message, type Summary, type User } from '@bleak/api-client';
   import { identity, initIdentity } from '#lib/stores/identity';
   import { requireIdentityOrRedirect } from '#lib/nav/guard';
   import { api, apiRaw, HOST_NOTICE_KEY } from '#lib/api/client';
@@ -56,16 +64,35 @@
   // ChatTranscript (the same machinery the creation chat drives). The
   // page keeps its own .scroll/.column chrome (page-owned geometry, the
   // §4.14.4 sheet width contract) and the states around the transcript.
-  import ChatTranscript, { type ChatLine } from '#lib/components/chats/ChatTranscript.svelte';
+  // §4.39.E (TZ15-03): the shared ChatLine model also carries the
+  // contact-share bubble lines, and the module exports THE timestamp
+  // merge (messages + contact records ordered by created_at).
+  import ChatTranscript, {
+    mergeTranscript,
+    type ChatLine
+  } from '#lib/components/chats/ChatTranscript.svelte';
   import { locale, translate } from '#lib/i18n/locale';
   import { counterpartAddress } from '#lib/room/relationships';
   import {
-    isPairShared,
-    loadContactCard,
-    markPairShared
+    loadContactCard
   } from '#lib/stores/contactCard';
+  // §4.39.A-2 (TZ15-01 owns the store): the ONE (me → counterpart) pair
+  // state — both slide instances (sheet + footer) read the same reactive
+  // marks, so a gesture in either flips both in the same page view.
+  import {
+    contactPairMarks,
+    hydrateContactPairMarks,
+    markChatPairShared
+  } from '#lib/stores/contactPairMarks';
   import { ensureSummary, summaries, type SummaryRequest } from '#lib/stores/summaryCache';
   import SummarySheet from '#lib/components/SummarySheet.svelte';
+  // §4.39.D (TZ15-02): the sheet's Import export payload — the transcript
+  // snapshot this page owns (room name, my identity, chat date, messages,
+  // the chat's contact shares).
+  import type { SummarySheetExportData } from '#lib/export/dialogMarkdown';
+  // §4.39.A: the footer's second ShareContactSlide instance (props
+  // unchanged — the same component the sheet embeds).
+  import ShareContactSlide from '#lib/components/ShareContactSlide.svelte';
   import PixelAvatar from '#lib/components/PixelAvatar.svelte';
   import PixelIcon from '#lib/components/icons/PixelIcon.svelte';
   import Chip from '#lib/components/Chip.svelte';
@@ -85,6 +112,18 @@
   let loading = $state(true);
   let notFound = $state(false);
   let banner = $state<null | { kind: 'network' | 'api'; message: string | null }>(null);
+  /** §4.39.D: the header's `Room:` line — the room's display name
+   * (address fallback when the read fails; best-effort, never blocks). */
+  let roomName = $state<string | null>(null);
+  /**
+   * §4.39.E-5 (TZ15-03): the INCOMING contact shares for this chat, from
+   * the existing `listContactsSharedWith` read (GET /api/contact/{me},
+   * recipient persona Bearer) ridden by the 2 s poll — a record with
+   * from = the counterpart and to = me renders as a theirs-side bubble
+   * at its created_at within one poll tick. Best-effort: a failure keeps
+   * the last-known list and never blocks the transcript.
+   */
+  let incomingContacts = $state<readonly Contact[]>([]);
 
   // --- transcript scroll container (§3.5) -----------------------------------
   // The element is BOUND by the page (the .scroll chrome stays page-owned)
@@ -229,6 +268,17 @@
     ]);
     chat = chatData;
     users = roster;
+    // §4.39.D (TZ15-02): the export header's room name — one best-effort
+    // read of the existing room endpoint; the room ADDRESS stays the
+    // fallback when the read fails (never blocks the transcript).
+    try {
+      void api
+        .getRoom(chatData.room)
+        .then((room) => (roomName = room.name))
+        .catch(() => undefined);
+    } catch {
+      /* mock-less test environments / API drift — the address fallback holds */
+    }
   }
 
   $effect(() => {
@@ -241,6 +291,7 @@
     chat = null;
     messages = [];
     users = [];
+    incomingContacts = [];
     loading = true;
     notFound = false;
     banner = null;
@@ -291,6 +342,35 @@
       const last = incoming[incoming.length - 1];
       if (last) announcedName = speakerName(last.from, users);
     }
+    // §4.39.E-5 (TZ15-03): the incoming contact shares ride the SAME
+    // poll tick (no new endpoint, no new poller — §2.2 etiquette).
+    void pollIncomingContacts();
+  }
+
+  /**
+   * §4.39.E-5 (TZ15-03): the incoming bubble source — the EXISTING
+   * `listContactsSharedWith` read (GET /api/contact/{me}, recipient
+   * Bearer; the same method the layout's mount read uses — the data
+   * source STAYS after the §4.41.A route removal). Only THIS chat's
+   * records (from = the counterpart, to =
+   * me) join the transcript, oldest-first. Best-effort: the transcript
+   * never blocks on the read — a failure keeps the last-known list, a
+   * host-observation context skips it (the room token cannot read the
+   * recipient-only endpoint; the §2.8 persona gate must not trip).
+   */
+  async function pollIncomingContacts(): Promise<void> {
+    const id = me;
+    const other = counterpartAddr;
+    if (!id || !other || hostView || notFound) return;
+    try {
+      const shared = await api.listContactsSharedWith(id.userAddress);
+      incomingContacts = shared
+        .filter((record) => record.from === other && record.to === id.userAddress)
+        .slice()
+        .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    } catch {
+      /* best-effort — keep the last-known incoming list */
+    }
   }
 
   const poller = new Poller({
@@ -334,7 +414,48 @@
 
   // --- derived presentation ---------------------------------------------------
   const nameOf = $derived((addr: string): string => speakerName(addr, users));
-  const warmingUp = $derived(!loading && !notFound && messages.length === 0);
+
+  /** The chat's pair mark — the ONE shared state behind BOTH slides
+   *  (declared before the §4.39.E contact records that consume it). */
+  const pairMark = $derived($contactPairMarks[address] ?? null);
+  const cardShared = $derived(
+    pairMark !== null &&
+      counterpartAddr !== null &&
+      pairMark.counterpart === counterpartAddr
+  );
+
+  /**
+   * §4.39.E (TZ15-03): the chat's CONTACT-SHARE records — the outgoing
+   * pair mark (a Contact-shaped record, the gesture time = created_at)
+   * + the incoming `listContactsSharedWith` records for this pair. The
+   * transcript merge and the §4.39.D export consume the SAME array
+   * (§10.4.5 — no API change to the export module).
+   */
+  const contactRecords = $derived.by((): Contact[] => {
+    const id = me;
+    if (id === null) return [];
+    const outgoing: Contact | null =
+      pairMark !== null && pairMark.counterpart === counterpartAddr
+        ? {
+            content: pairMark.content,
+            created_at: pairMark.createdAt,
+            from: id.userAddress,
+            to: pairMark.counterpart
+          }
+        : null;
+    return outgoing !== null ? [...incomingContacts, outgoing] : [...incomingContacts];
+  });
+
+  /**
+   * §4.39.E-5 (TZ15-03): THE transcript timestamp merge — agent messages
+   * + contact-share records ordered by created_at in one frontend pass
+   * (the shared ChatTranscript helper); ties keep the insertion order.
+   */
+  const transcriptItems = $derived(mergeTranscript(messages, contactRecords));
+
+  // §4.39.E (TZ15-03): a contact bubble IS a transcript line — the
+  // warming state holds only while the merged transcript is empty.
+  const warmingUp = $derived(!loading && !notFound && transcriptItems.length === 0);
 
   /** hh:mm message time (Concept §8.1.8) — absolute, active locale. */
   function timeOf(iso: string): string {
@@ -343,83 +464,143 @@
 
   /** Locale day+month date label above the first message (Concept §8.1.8). */
   const dateLabel = $derived(
-    messages[0] ? chatDateLabel(messages[0].created_at, $locale) : null
+    transcriptItems[0] ? chatDateLabel(transcriptItems[0].created_at, $locale) : null
   );
 
   /**
    * The transcript lines, mapped onto the shared ChatLine model (§4.18):
-   * mine → right-aligned muted; theirs → the speaker's Deepa hue with
-   * the speaker + hh:mm meta row and the «speaker: text» accessible
-   * name — exactly the rendering the page owned before the extraction.
+   * messages → mine right-aligned muted / theirs the speaker's Deepa hue
+   * with the meta row; §4.39.E (TZ15-03) contact records → the special
+   * contact bubble lines (direction-aligned like regular messages, the
+   * caption speaker = the sharer's name).
    */
   const chatLines = $derived.by(
     (): ChatLine[] =>
-      messages.map((message) => {
-        const speaker = nameOf(message.from);
+      transcriptItems.map((item) => {
+        if (!('tx_id' in item)) {
+          // A contact-share record → the §4.39.E special bubble.
+          const speaker = nameOf(item.from);
+          return {
+            key: `contact:${item.from}:${item.created_at}`,
+            who:
+              me !== null && item.from === me.userAddress ? ('me' as const) : ('agent' as const),
+            text: item.content,
+            contact: {
+              content: item.content,
+              speaker,
+              time: timeOf(item.created_at)
+            }
+          };
+        }
+        const speaker = nameOf(item.from);
         return {
-          key: message.tx_id,
+          key: item.tx_id,
           who:
-            me !== null && isMyMessage(message, me.userAddress) ? ('me' as const) : ('agent' as const),
-          text: message.content,
-          hueSeed: message.from,
-          meta: { speaker, time: timeOf(message.created_at) },
-          label: bubbleAriaLabel(speaker, message.content)
+            me !== null && isMyMessage(item, me.userAddress) ? ('me' as const) : ('agent' as const),
+          text: item.content,
+          hueSeed: item.from,
+          meta: { speaker, time: timeOf(item.created_at) },
+          label: bubbleAriaLabel(speaker, item.content)
         };
       })
   );
 
-  // --- contact share (§4.13.3 → §4.15.B / Concept §15.2 cutover) ------------
+  // --- contact share (§4.13.3 → §4.39.A / Concept §55.1) --------------------
   //
-  // The dialog-footer slide instance is REMOVED (§4.15.B.1 supersedes the
-  // §4.13.3 footer placement): the slide lives ONLY inside the summary
-  // sheet. The page keeps the share plumbing the sheet's embedded slide
-  // consumes — the local contact card, the pair marks and the shareCard
-  // handler (shareContact(to=counterpart, content=card, from=me)). The
-  // sheet arms its own slide variant (disabled only when the local card is
-  // non-empty check fails). 201 AND 409 (once per pair) both land the
-  // shared state — the local mark (bleak.contactShared) mirrors it; server
-  // truth is the 409 on any later attempt. Any other failure leaves the
-  // sheet's slide armed for a retry — the share error surfaces exclusively
-  // through the sheet (§4.15.B.1; the footer alert is gone with the slide).
+  // §4.39.A supersedes the §4.15.B.1 single-instance cutover: the slide
+  // lives BOTH inside the summary sheet AND in the dialog footer (the
+  // former Summarization-button slot), driven by the ONE (me →
+  // counterpart) pair state — the reactive `contactPairMarks` store
+  // (stores/contactPairMarks.ts, this task owns it). Completing the
+  // gesture in EITHER instance flips both in the same page view, no
+  // reload. `shareContact(to=counterpart, content=card, from=me)` →
+  // `POST /api/contact`; 201 AND 409 (once per pair) both land the shared
+  // state (the chat-keyed local mark mirrors it); any other failure keeps
+  // the slides armed — the FOOTER surfaces it through the inline retry
+  // hint under the track (role="status", no ErrorBanner in the footer,
+  // §4.39.A-4); the sheet keeps its own silent armed-retry behavior.
   let card = $state('');
-  let cardShared = $state(false);
   let sharing = $state(false);
+  /** A completion gesture made in the FOOTER slide (the shared_done hint
+   * + the 12-flake confetti gate — a re-mount replays nothing). */
+  let footerCompleted = $state(false);
+  /** The footer's inline retry hint (non-409 failures, §4.39.A-4). */
+  let shareError = $state(false);
 
   $effect(() => {
     const id = me;
     if (!id) return;
     // Re-hydrate on mount and when the identity/chat counterpart changes —
     // the card + the pair marks are local stores, read directly.
+    hydrateContactPairMarks();
     card = loadContactCard(id.roomAddress, id.userAddress);
-    cardShared =
-      counterpartAddr !== null &&
-      isPairShared(id.roomAddress, id.userAddress, counterpartAddr);
   });
 
   const done = $derived(chat !== null && isChatDone(chat));
   const hasCard = $derived(card.trim() !== '');
 
-  async function shareCard(): Promise<void> {
+  // The pair mark (pairMark + cardShared) is declared with the derived
+  // presentation above — the §4.39.E contact records consume it there.
+
+  // --- §4.39.D (TZ15-02): the sheet's Import export payload ----------------
+  //
+  // The transcript snapshot this page owns, passed to the sheet as
+  // `exportData`: room name (address fallback), my identity, the chat's
+  // date, the merged message list, and the chat's CONTACT SHARES — the
+  // §4.39.E `contactRecords` array (the outgoing pair mark AS a
+  // Contact-shaped record + TZ15-03's incoming poll records; §10.4.5:
+  // the same array the transcript merge consumes, no module API change).
+  const exportData = $derived.by((): SummarySheetExportData | null => {
+    const id = me;
+    const currentChat = chat;
+    if (id === null || currentChat === null) return null;
+    return {
+      roomName: roomName ?? currentChat.room,
+      myAddress: id.userAddress,
+      myName: speakerName(id.userAddress, users) || id.userAddress,
+      chatCreatedAt: currentChat.created_at,
+      messages,
+      contacts: contactRecords
+    };
+  });
+
+  async function shareCard(source: 'footer' | 'sheet'): Promise<void> {
     const id = me;
     if (!id || !counterpartAddr || sharing) return; // double-submit prevented
     sharing = true;
     try {
       await api.shareContact(counterpartAddr, card.trim(), id.userAddress);
-      markPairShared(id.roomAddress, id.userAddress, counterpartAddr);
-      cardShared = true;
+      markChatPairShared(address, counterpartAddr, card.trim());
+      shareError = false;
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
         // ONCE PER PAIR: the server says already shared — the shared state,
         // never an error (server truth over the local mark).
-        markPairShared(id.roomAddress, id.userAddress, counterpartAddr);
-        cardShared = true;
+        markChatPairShared(address, counterpartAddr, card.trim());
+        shareError = false;
+      } else if (source === 'footer') {
+        // Other failures (network / 400 / …): the FOOTER slide stays armed
+        // for a retry with the inline hint under the track (role="status",
+        // §4.39.A-4 — no ErrorBanner in the footer). The sheet keeps its
+        // own silent armed-retry behavior (§4.15.C-8 unchanged).
+        shareError = true;
       }
-      // Other failures (network / 400 / …): no footer alert — the sheet's
-      // slide returns to its armed state and stays available for a retry
-      // (§4.15.B.1: the share error surfaces exclusively through the sheet).
     } finally {
       sharing = false;
     }
+  }
+
+  /** The footer slide's oncomplete: a gesture made HERE clears the hint,
+   * arms the completion copy/confetti, then the shared request fires. */
+  function shareFromFooter(): void {
+    footerCompleted = true;
+    shareError = false;
+    void shareCard('footer');
+  }
+
+  /** The sheet's slide oncomplete passthrough (§4.15.C-8 unchanged). */
+  function shareFromSheet(): void {
+    void shareCard('sheet');
   }
 
   // --- finished-chat summary sheet (DESIGN §4.13.5 → §4.15.3.3) -------------
@@ -500,6 +681,10 @@
     if (!addr) return;
     summaryOpen = false;
     summaryAutoOpened = false;
+    // §4.39.A: the footer slide's per-chat gesture state resets with the
+    // dialog (a re-mount of another chat replays nothing).
+    footerCompleted = false;
+    shareError = false;
   });
 
   // The lazy background fetch: fires when the chat is known finished — NOT
@@ -521,12 +706,13 @@
   });
 
   /**
-   * §4.15.B.2 (Concept §15.2): the footer summarization button — the
-   * ON-DEMAND re-open path beside the auto-open trigger. It opens the sheet
-   * over the pending/arrived state and NEVER forces a second request
-   * (§4.15.3.3): a cached Summary re-shows instantly; a pending background
-   * fetch keeps the loading state; a failed one shows the inline error with
-   * the sheet's retry affordance.
+   * §4.39.B (Concept §55.2): the summary badge — the ON-DEMAND re-open
+   * path beside the auto-open trigger (the former footer Summarization
+   * button's semantics, moved to the page-chrome badge). It opens the
+   * sheet over the pending/arrived state and NEVER forces a second
+   * request (§4.15.3.3): a cached Summary re-shows instantly; a pending
+   * background fetch keeps the loading state; a failed one shows the
+   * inline error with the sheet's retry affordance.
    */
   function openSummary(): void {
     if (!done) return;
@@ -600,6 +786,24 @@
       </div>
     {/if}
 
+    <!-- §4.39.B (Concept §55.2, amended by §55.10): the summary badge — PAGE
+         CHROME (a sibling of the fixed header, NOT sheet content): a 36px
+         pill pinned over the transcript with its top edge exactly on the
+         sheet's top-edge line, centered on the content column. It renders
+         ONLY when the dialog is finished (Chat.done): the accent treatment
+         + the Meeting-summary label, press opens the sheet on demand with
+         NO new hard-match (once-per-pair holds). The !done disabled pill
+         state is REMOVED (§55.10) — no badge markup while the dialog is in
+         progress. -->
+    {#if done}
+      <button type="button" class="summary-badge" onclick={openSummary}>
+        <PixelIcon name="dialog-lines" size={16} />
+        <span class="badge-label">
+          {translate($locale, 'chat.summary.open')}
+        </span>
+      </button>
+    {/if}
+
     <main class="scroll" bind:this={scrollEl}>
       <div class="column">
         {#if notFound}
@@ -641,29 +845,58 @@
     </main>
 
     <footer class="footer">
-      <!-- §4.15.B.2 (Concept §15.2): the summarization button took the
-           footer slot from the removed share slide (the slide lives only
-           inside the sheet now). `done` → enabled, opens the sheet again
-           on demand — over the cached/pending/failed summary state with NO
-           new hard-match call (§4.15.3.3: the background cadence owns the
-           fetch); `!done` → disabled with the "dialog in progress" phrase. -->
-      <button
-        type="button"
-        class="summary-open"
-        disabled={!done}
-        onclick={openSummary}
-      >
-        {done
-          ? translate($locale, 'chat.summary.open')
-          : translate($locale, 'chat.summary.open.disabled')}
-      </button>
+      <!-- §4.39.A (Concept §55.1, amended by §55.10): keyed on `Chat.done`.
+           While the dialog is in progress the footer shows a NON-INTERACTIVE
+           "Dialog in progress" status instead of the slide — no swipe
+           affordance, no share gesture target, nothing fires while !done.
+           When the dialog is FINISHED the footer's second ShareContactSlide
+           instance renders in this exact slot (the Summarization button is
+           gone; the control moved into the summary badge above). The SHEET
+           variant (locked charcoal/yellow palette), driven by the SAME
+           pair state as the sheet's slide (§4.39.A-3/§4.39.A-5): armed
+           (card non-empty) / disabled + no-card hint / pending / shared —
+           completing in either instance flips both in the same page view.
+           201 AND 409 land shared; any other failure keeps the slide armed
+           with the inline retry hint under the track (role="status", no
+           ErrorBanner in the footer — §4.39.A-4). The 12-flake confetti
+           plays only for a gesture made HERE; a re-mount replays nothing. -->
+      {#if done}
+        <div class="share">
+          <ShareContactSlide
+            label={translate($locale, 'chat.contact_share.sheet_label')}
+            sharedLabel={footerCompleted
+              ? translate($locale, 'chat.contact_share.shared_done')
+              : translate($locale, 'chat.contact_share.shared')}
+            disabledHint={translate($locale, 'chat.contact_share.no_card')}
+            disabled={!hasCard}
+            pending={sharing}
+            shared={cardShared}
+            variant="sheet"
+            oncomplete={shareFromFooter}
+          />
+          {#if shareError && !cardShared}
+            <!-- §4.39.A-4: the inline retry hint under the track. -->
+            <p class="share-hint" role="status">
+              {translate($locale, 'chat.contact_share.footer.error')}
+            </p>
+          {/if}
+        </div>
+      {:else}
+        <!-- §55.10: the non-interactive in-progress status (the existing
+             `chat.summary.open.disabled` phrase, «Диалог ещё идёт» / "Dialog
+             in progress" — plain status text, NOT a control). -->
+        <p class="footer-status" role="status">
+          {translate($locale, 'chat.summary.open.disabled')}
+        </p>
+      {/if}
     </footer>
 
     <!-- §4.13.5 → §4.15.C summary sheet: the overlay over the transcript;
-         closing it (X / Escape) returns the dialog to its normal rendering.
+         closing it (the top-bar Close button / Escape) returns the dialog
+         to its normal rendering.
          The embedded slide shares to the same counterpart via the page's
-         shareCard handler — the ONLY slide instance since the §4.15.B.1
-         footer cutover. -->
+         shareCard handler — the sheet + footer instances share the ONE
+         pair state (§4.39.A-2). -->
     <SummarySheet
       bind:open={summaryOpen}
       user={counterpart}
@@ -671,20 +904,20 @@
       loading={summaryLoading}
       error={summaryError}
       errorMessage={summaryErrorMessage}
+      exportData={exportData}
       slideSharedLabel={translate($locale, 'chat.contact_share.shared')}
       slideDisabledHint={translate($locale, 'chat.contact_share.no_card')}
       slideDisabled={!hasCard}
       slidePending={sharing}
       slideShared={cardShared}
-      onshare={() => void shareCard()}
+      onshare={shareFromSheet}
       onretry={retrySummary}
     />
 
     <!-- NO-COMPOSER (ruling 4): no input/textarea/send control anywhere —
-         the interactive elements are the back control, the scroll chip and
-         the summarization button (the footer share slide left in the
-         §4.15.B cutover; the kickoff button left the dialog view, Concept
-         §8.1.9 — none of these is a composer). -->
+         the interactive elements are the back control, the scroll chip,
+         the summary badge and the two slide thumbs (none of these is a
+         composer). -->
 
     <div class="vh" aria-live="polite">
       {#if announcedName}
@@ -819,6 +1052,10 @@
     flex-direction: column;
     margin: 0 auto;
     width: 100%;
+    /* §4.39.B-2: the transcript's initial top padding grows by the badge
+     * height + 12px (36 + 12 = 48px) so the first message never sits
+     * under the fixed badge at first paint. */
+    padding-top: 48px;
   }
   /* The skeleton transcript list (§3.5 states): the real transcript
    * styling lives in the shared ChatTranscript (§4.18); this rule only
@@ -887,6 +1124,45 @@
     font-size: 14px;
     transition: opacity 120ms ease-out;
   }
+  /* §4.39.B (Concept §55.2): the summary badge — PAGE CHROME pinned over
+   * the transcript, a sibling of the fixed header. Its top edge sits
+   * EXACTLY on the sheet's top-edge line (the §4.39.B-2 offset, verbatim);
+   * horizontally centered on the content column (the column is centered
+   * itself at ≥720px, so screen-centering is column-centering). 36px high,
+   * 9999px radius, 0 16px padding, a 16px dialog-lines glyph + the label
+   * (14px Inter medium), 8px gap; press = scale(0.97) over 90ms (pixel
+   * press-state discipline); :focus-visible keeps the §2.6 accent ring
+   * (the base rule). z-index: above transcript content, below the sheet
+   * scrim (30) and the sheet (31). */
+  .summary-badge {
+    position: fixed;
+    top: max(10dvh, calc(56px + var(--space-2)));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 16px;
+    border-radius: var(--radius-pill);
+    /* enabled (Chat.done): the accent treatment (§4.39.B-3) */
+    background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
+    color: var(--color-accent);
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 500;
+    transition: transform 90ms ease-out;
+  }
+  .summary-badge:not(:disabled):active {
+    /* the pixel press state (§4.39.B-3): scale DOWN over 90ms */
+    transform: translateX(-50%) scale(0.97);
+  }
+  .badge-label {
+    /* keep the pill's one-line anatomy on narrow screens */
+    white-space: nowrap;
+  }
   .footer {
     display: flex;
     flex-direction: column;
@@ -896,32 +1172,37 @@
     width: 100%;
     margin: 0 auto;
   }
-  /* §4.15.B.2: the summarization button — the footer slot the slide
-   * occupied (below the transcript scroll, above the tab bar), the page's
-   * standard inset width. 48px touch target, pill radius. Disabled:
-   * transparent surface + 1px --color-text-disabled-strong border + the
-   * disabled-strong ink; enabled: the accent-soft treatment (the yellow
-   * interactive/active discipline holds — it IS a control). */
-  .summary-open {
+  /* §4.42.D (Concept §56.7-4, owner ruling 2026-11-26): the footer slide's
+   * slot IS the message column — the sheet-variant track spans it EXACTLY:
+   * its left edge matches the left (their) bubbles' left edge and its right
+   * edge matches the right (mine) bubbles' right edge. The reference is the
+   * transcript content box inside .scroll (the --space-4 insets on phone,
+   * the 640px cap from 720px up, .column centered); the footer mirrors that
+   * box — the same --space-4 padding-inline, and its media max-width holds
+   * the CONTENT box at the 640px column (640px + 2×--space-4) — so the
+   * full-width slot lands edge-to-edge at every viewport. The former 90%
+   * slot factor is REMOVED: the track is no longer centered in a narrower
+   * slot. Height: the sheet variant's literal 64px is the component's own
+   * default — no override here (§4.15.1.1). */
+  .share {
     width: 100%;
-    min-height: var(--touch-target);
-    padding: 0 var(--space-4);
-    border-radius: var(--radius-pill);
-    border: 1px solid transparent;
-    background: var(--color-accent-soft);
-    color: var(--color-text);
+  }
+  /* §4.39.A-4: the inline retry hint under the track — 14px muted text,
+   * announced politely (role="status"); no ErrorBanner in the footer. */
+  .share-hint {
+    margin: var(--space-2) 0 0;
+    text-align: center;
     font-size: 14px;
-    font-weight: 600;
-    transition: opacity 120ms ease-out;
+    color: var(--color-text-muted);
   }
-  .summary-open:disabled {
-    background: transparent;
-    border-color: var(--color-text-disabled-strong);
-    color: var(--color-text-disabled-strong);
-    cursor: default;
-  }
-  .summary-open:not(:disabled):active {
-    opacity: 0.85;
+  /* §55.10: the !done footer — the NON-INTERACTIVE "Dialog in progress"
+   * status (the same 14px muted, centered status styling as the retry
+   * hint; no swipe affordance, no share gesture target). */
+  .footer-status {
+    margin: var(--space-2) 0 0;
+    text-align: center;
+    font-size: 14px;
+    color: var(--color-text-muted);
   }
   @media (min-width: 720px) {
     .column {
@@ -931,7 +1212,11 @@
       padding: 0 max(var(--space-2), calc((100% - 640px) / 2));
     }
     .footer {
-      max-width: 640px;
+      /* §4.42.D: the footer's CONTENT box = the 640px message column —
+       * the media cap carries the column plus the footer's own two
+       * --space-4 padding insets, so the full-width slide slot lands
+       * exactly on the column edges (the column is centered too). */
+      max-width: calc(640px + 2 * var(--space-4));
     }
   }
 </style>

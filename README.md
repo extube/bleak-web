@@ -8,9 +8,9 @@ Front-end repository for the **bleak-node** project. The API contract with the
 
 This repo is developed by orchestrated AI sub-agents. Coordination rules:
 
-- **`AGENTS.md`** — git policy, hash-based branch naming
-  (`feature/<hash>-<description>`, `bug/<hash>-<description>`), and the
-  task/session/log coordination system.
+- **`AGENTS.md`** — git policy, hash-based branch hierarchy
+  (`feat/<hash>-<description>` with worker `sub/`+`bug/` branches under it),
+  and the task/session/log coordination system.
 - **`scripts/task.py`** — the only interface to the SQLite task database
   (`tasks.db`, WAL, not committed): plan, assign, transition, report bugs.
 - **`scripts/session.sh`** — one session record per sub-agent instance in

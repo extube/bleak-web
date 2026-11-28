@@ -372,7 +372,7 @@
 </script>
 
 <svelte:head>
-  <title>{room?.name ?? hostTitle} — bleak-web</title>
+  <title>{room?.name ?? hostTitle} — Notext</title>
 </svelte:head>
 
 <main class="host-panel">

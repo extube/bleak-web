@@ -43,7 +43,15 @@
     children: Snippet;
     /** Footer action buttons (1..n — the buttons for the user to pick). */
     footer?: Snippet;
-  }  let { children, footer }: Props = $props();
+    /**
+     * §4.40.C (TZ16-02): optional header icon-buttons rendered in the
+     * RIGHT cluster, immediately LEFT of the LocaleControl — the intro
+     * page's QR control. Absent on every other form (no snippet → no
+     * extra chrome). LocaleControl position preserved (last on the right).
+     */
+    headerActions?: Snippet;
+  }
+  let { children, footer, headerActions }: Props = $props();
 </script>
 
 <div class="form-shell">
@@ -75,8 +83,15 @@
     </svg>
     <!-- §30 header-RIGHT: the language switch (works on these forms).
          Owner amendment (§30 item 1): its height equals the icon's
-         height (40px) — header-scoped sizing of the shared control. -->
-    <div class="locale"><LocaleControl /></div>
+         height (40px) — header-scoped sizing of the shared control.
+         §4.40.C (TZ16-02): the optional headerActions cluster (the intro
+         page's QR icon-button) sits immediately LEFT of the switch — the
+         two stay one right-aligned flex group (the header keeps its two
+         children: the app icon left, this cluster right). -->
+    <div class="header-tools">
+      {@render headerActions?.()}
+      <div class="locale"><LocaleControl /></div>
+    </div>
   </header>
   <div class="shell-middle">
     <div class="content">
@@ -121,6 +136,17 @@
     display: block;
     flex: none;
     background: transparent;
+  }
+  /* §4.40.C (TZ16-02): the right-side header cluster — the optional
+   * header-actions buttons (the intro page's QR icon-button) plus the
+   * language switch, grouped as ONE right-aligned flex item so the
+   * header's space-between layout (icon left / cluster right) is kept.
+   * Vertically centered like the header row itself. */
+  .header-tools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
   }
   /* Owner amendment (§30 item 1): the language switcher's height EQUALS
    * the app icon's height (40px), both vertically centered in the header

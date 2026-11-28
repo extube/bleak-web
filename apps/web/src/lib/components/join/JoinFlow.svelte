@@ -2,8 +2,8 @@
   /**
    * JoinFlow (TZ-03 + TZ2-06 Part B) — the Step 1 → 3a/3b state machine
    * for the join flow (DESIGN §3.1 rev. 3; tz12-02 re-homing, Concept
-   * §31: the entry steps run on `/income`, the persona (wizard) step on
-   * `/income/[income_code]/create` — seeded via `incomeCodeParam`). The
+   * §31: the entry steps run on `/invite`, the persona (wizard) step on
+   * `/invite/[code]/create` — seeded via `codeParam`). The
    * route page passes deep-link values; this
    * component owns the steps, the mount-time API calls (NO Poller,
    * §2.2), the scanner mount point (context *a*, QrScanner public API
@@ -38,41 +38,41 @@
    * intro included) and fades out into /room after the creation 2xx.
    *
    * tz12-02 route re-homing (Concept §31): the creation process lives
-   * under its own route — `/income/[income_code]/create` (the param
-   * `[room]` → `[income_code]`, Concept §44.3 — and, per §4.34.F.1
+   * under its own route — `/invite/[code]/create` (the param
+   * `[room]` → `[code]`, Concept §44.3 — and, per §4.34.F.1
    * (Concept §48, owner bug batch), the param now carries the 6-DIGIT
    * INVITE CODE on both parametrized routes — the room address is only
    * ever a resolved value inside the page). The entry flow (this
-   * component on `/income`) navigates there when "Create profile" is
+   * component on `/invite`) navigates there when "Create profile" is
    * chosen; the route page mounts this same component with
-   * `incomeCodeParam`, seeding the flow directly into the persona (wizard)
+   * `codeParam`, seeding the flow directly into the persona (wizard)
    * step — the room context is RESOLVED from the param on mount (§4.34.D;
    * no query parameters, ever). The forms and the machine (lib/join.ts)
    * are unchanged — only the routing wiring moved.
    *
    * §4.34 (Concept §48, owner bug batch, 2026-11-23) — the entry-flow
-   * route map: /income (6-digit entry) → /income/[income_code] (room
+   * route map: /invite (6-digit entry) → /invite/[code] (room
    * intro, NEW route — this component's `introParam` mode) →
-   * /income/[income_code]/create (wizard, seeded from the path param).
+   * /invite/[code]/create (wizard, seeded from the path param).
    * 1. Auto-advance (§4.34.B, CodeEntry): after the 6th digit the resolve
-   *    fires automatically; a successful resolve on /income NAVIGATES to
+   *    fires automatically; a successful resolve on /invite NAVIGATES to
    *    the intro route (the §3.1 in-card Step-2 swap is superseded,
    *    §4.34.F.4); the submit button stays as the redundant affordance.
-   * 2. Intro mode (§4.34.C): mounted at /income/[income_code] the flow
+   * 2. Intro mode (§4.34.C): mounted at /invite/[code] the flow
    *    starts AT the room (intro) step and resolves the param code on
    *    mount — resolving spinner (no skeleton), the existing code-error
    *    treatments (inline 404 / banner / gone card) with Change code back
-   *    to /income, and BOTH footer actions once the room is resolved.
+   *    to /invite, and BOTH footer actions once the room is resolved.
    * 3. Seeded create mode (§4.34.D): the 6-digit code is not a room
    *    address, so the seeded shortcut (Room from the param) is replaced
-   *    by a resolve on mount; an unresolvable param → /income
+   *    by a resolve on mount; an unresolvable param → /invite
    *    (replaceState, the §4.31.D rule) and a network/API failure may
    *    show the banner with retry instead (no dead-end blank shell).
    */
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { locale, translate } from '#lib/i18n/locale';
-  import { saveIdentity } from '#lib/stores/identity';
+  import { identity, initIdentity, saveIdentity } from '#lib/stores/identity';
   import { saveContactCard } from '#lib/stores/contactCard';
   import { saveInterests } from '#lib/stores/interests';
   // §23.2 5.5: the stored title is the THEMES composition
@@ -106,21 +106,21 @@
 
   interface Props {
     /** ?code=NNNNNN deep link (invite QR / link): prefill + auto-submit —
-     * scoped to the ENTRY surface (/income) per §4.34.D; the create route
+     * scoped to the ENTRY surface (/invite) per §4.34.D; the create route
      * never receives one (no query parameters, ever). */
     deepLinkCode?: string | null;
-    /** /income/[income_code]/create route param (§4.34.D): the 6-DIGIT
+    /** /invite/[code]/create route param (§4.34.D): the 6-DIGIT
      * invite code (§4.34.F.1 supersedes the room-address value) — seed the
      * flow directly into the persona (wizard) step and resolve the code on
      * mount. */
-    incomeCodeParam?: string | null;
-    /** /income/[income_code] route param (§4.34.C, the NEW intro route):
+    codeParam?: string | null;
+    /** /invite/[code] route param (§4.34.C, the NEW intro route):
      * the 6-digit invite code — seed the flow into the room (intro) step
      * and resolve it on mount. */
     introParam?: string | null;
   }
 
-  let { deepLinkCode = null, incomeCodeParam = null, introParam = null }: Props = $props();
+  let { deepLinkCode = null, codeParam = null, introParam = null }: Props = $props();
 
   // Deep-link prefill (?code=NNNNNN): captured once — the auto-submit runs
   // via the CodeEntry auto-advance (§4.34.B: the mount-time completion
@@ -128,22 +128,22 @@
   const initialCode: string =
     deepLinkCode !== null && isValidInviteCode(deepLinkCode) ? deepLinkCode : '';
 
-  // Intro mode (§4.34.C): mounted at /income/[income_code] — the flow
+  // Intro mode (§4.34.C): mounted at /invite/[code] — the flow
   // starts AT the room (intro) step; the param IS the 6-digit invite code,
   // resolved on mount (see resolveIntro below).
   const intro: boolean = typeof introParam === 'string' && introParam !== '';
 
-  // Seeded entry (§4.34.D): mounted at /income/[income_code]/create — the
+  // Seeded entry (§4.34.D): mounted at /invite/[code]/create — the
   // flow starts AT the creation wizard step. The 6-digit code is not a
   // room address, so the room context is resolved on mount (the old
   // seededRoom-from-path-param shortcut is superseded, §4.34.F.2).
-  const seeded: boolean = typeof incomeCodeParam === 'string' && incomeCodeParam !== '';
+  const seeded: boolean = typeof codeParam === 'string' && codeParam !== '';
 
   let flow: JoinState = $state(
     intro
       ? { ...initialJoinState, step: 'room', code: introParam ?? '' }
       : seeded
-        ? { ...initialJoinState, step: 'persona', code: incomeCodeParam ?? '', room: null }
+        ? { ...initialJoinState, step: 'persona', code: codeParam ?? '', room: null }
         : { ...initialJoinState, code: initialCode }
   );
 
@@ -182,8 +182,8 @@
     if (seeded || intro) {
       // The gone card on the create/intro routes: back to the ENTRY page
       // (the code is dead — Step 1 opens empty there; §4.34.C: on the
-      // intro route the Change code action goes back to /income).
-      void goto(resolve('/income'));
+      // intro route the Change code action goes back to /invite).
+      void goto(resolve('/invite'));
       return;
     }
     gone = false;
@@ -209,12 +209,12 @@
       // member count); the entered digits and the CTA spinner state are
       // handled by CodeEntry + the `resolving` guard.
       await resolveRoomByCode(code);
-      // §4.34.A/§4.34.B (Concept §48): on /income a successful resolve
+      // §4.34.A/§4.34.B (Concept §48): on /invite a successful resolve
       // NAVIGATES to the room intro route — the param IS the 6-digit
       // invite code (nothing in the query). The §3.1 in-card Step-2 swap
       // is superseded (§4.34.F.4); the intro route re-resolves on its own
       // mount (§4.34.C).
-      void goto(resolve('/income/[income_code]', { income_code: code }));
+      void goto(resolve('/invite/[code]', { code }));
     } catch (err) {
       handleError(err);
     } finally {
@@ -238,19 +238,33 @@
     flashShake();
   }
 
-  // --- Intro mode (§4.34.C): the room intro route /income/[income_code] ---
+  // --- Intro mode (§4.34.C): the room intro route /invite/[code] ---
 
   // The resolving DISPLAY: on at mount (the param is about to be resolved)
   // and re-set for every attempt; `introInFlight` is the plain (non-
-  // reactive) re-entrance guard.
+  // reactive) re-entrance guard. §4.40.D-4: `redirecting` holds the
+  // resolving treatment through the /room hand-off (the welcome content
+  // never renders on the redirect path).
   let introResolving = $state(intro);
   let introInFlight = false;
   let introStarted = false;
+  let redirecting = $state(false);
 
   /** The intro route resolves the param code with the existing resolve
    * logic (§4.34.C): invite-resolve → room → member count, public reads.
    * A malformed-looking param shows the same code-not-found state with no
-   * API call (there is no digit field here — no shake). */
+   * API call (there is no digit field here — no shake).
+   *
+   * §4.40.D-4 (TZ16-02): in the success branch — AFTER initIdentity() has
+   * run and the code resolved — an ACTIVE identity for the resolved room
+   * redirects straight to /room (replaceState). The store is synchronous
+   * localStorage-backed (the root layout initializes it before route
+   * render; the defensive re-init here is idempotent). A tokenVault-only
+   * presence is NOT an active session (no redirect — the vault import path
+   * stays inside the create wizard) and a different-room identity sees the
+   * welcome normally. The welcome content renders ONLY in the branch where
+   * no redirect fires (the resolving treatment stays up through the
+   * hand-off — no flash). */
   async function resolveIntro(code: string): Promise<void> {
     if (introInFlight) return;
     introInFlight = true;
@@ -264,12 +278,18 @@
     introResolving = true;
     try {
       const { room, members } = await resolveRoomByCode(code);
+      initIdentity();
+      if ($identity !== null && $identity.roomAddress === room.address) {
+        redirecting = true;
+        void goto(resolve('/room'), { replaceState: true });
+        return;
+      }
       flow = { ...flow, room, members };
     } catch (err) {
       handleError(err);
     } finally {
-      introResolving = false;
       introInFlight = false;
+      if (!redirecting) introResolving = false;
     }
   }
 
@@ -291,7 +311,7 @@
    * address — so the persona step's room context comes from a resolve on
    * mount (§4.34.D; the seeded Room-from-param shortcut is superseded).
    * Resolve failures route as today: anything that cannot resolve →
-   * /income (replaceState, the §4.31.D rule); a network/API failure MAY
+   * /invite (replaceState, the §4.31.D rule); a network/API failure MAY
    * show the ErrorBanner with retry instead (no dead-end blank shell). */
   async function seedResolve(): Promise<void> {
     if (seedInFlight) return;
@@ -299,14 +319,14 @@
     banner = null;
     seedResolving = true;
     try {
-      const { room, members } = await resolveRoomByCode(incomeCodeParam ?? '');
+      const { room, members } = await resolveRoomByCode(codeParam ?? '');
       flow = { ...flow, room, members };
     } catch (err) {
       const mapped = codeErrorOf(err);
       if (mapped.kind === 'network' || mapped.kind === 'api') {
         banner = { kind: mapped.kind, text: mapped.text };
       } else {
-        void goto(resolve('/income'), { replaceState: true });
+        void goto(resolve('/invite'), { replaceState: true });
       }
     } finally {
       seedResolving = false;
@@ -326,20 +346,20 @@
     const room = flow.room;
     if (!room) return;
     personaError = null;
-    // §4.34.D (Concept §48) — the CLEAN create redirect: the income code
+    // §4.34.D (Concept §48) — the CLEAN create redirect: the invite code
     // (the 6-digit invite code) travels in the PATH PARAM only — the
     // ?code= builder append is REMOVED; the create route seeds from the
     // param (resolve on mount, §4.34.D).
-    void goto(resolve('/income/[income_code]/create', { income_code: flow.code }));
+    void goto(resolve('/invite/[code]/create', { code: flow.code }));
   }
 
   /** Wizard back: on the create route the room intro is re-reached via
-   * the INTRO route (param-only — §4.34.D; the /income?code=… round-trip
+   * the INTRO route (param-only — §4.34.D; the /invite?code=… round-trip
    * is superseded — the intro route re-resolves the preview on mount,
    * §4.34.C); inline (unseeded) the machine's own back step applies. */
   function wizardBack(): void {
     if (seeded) {
-      void goto(resolve('/income/[income_code]', { income_code: flow.code }));
+      void goto(resolve('/invite/[code]', { code: flow.code }));
       return;
     }
     flow = reduce(flow, { type: 'back' });
@@ -483,7 +503,7 @@
   // --- §44.4.2 (owner amendment, 2026-11-23, DESIGN §4.31.1): the mobile
   // keyboard viewport fix — CREATION-SCOPED ----------------------------------
   // The persona step IS the creation wizard (the seeded create route
-  // /income/[income_code]/create opens the flow directly in it), so the
+  // /invite/[code]/create opens the flow directly in it), so the
   // dynamic viewport behavior below runs ONLY while the creation chat is
   // mounted: a window.visualViewport RESIZE listener tracks the on-screen
   // keyboard — every visualViewport.height change (keyboard opens/closes)
@@ -572,7 +592,11 @@
       />
     {/if}
 
-    {#if flow.step !== 'code'}
+    {#if flow.step !== 'code' && !(flow.step === 'room' && flow.room)}
+      <!-- The page's vh h1 for the shell-only treatments. The intro
+           welcome (§4.40.D) renders its own VISIBLE welcome h1
+           (RoomPreview) — the hidden duplicate is suppressed there so
+           the resolved intro page has exactly one main heading. -->
       <h1 class="vh">{translate($locale, 'join.title')}</h1>
     {/if}
 
@@ -602,11 +626,14 @@
           />
         {:else if flow.step === 'room'}
           {#if flow.room}
+            <!-- §4.40.D: the intro welcome content; `onqr` opens the
+                 §4.40.B QR page (/invite/[code]/qr) — the code travels in
+                 the path param only. -->
             <RoomPreview
               room={flow.room}
-              memberCount={flow.members.length}
               oncreate={chooseCreate}
               onchange={backToStep1}
+              onqr={() => void goto(resolve('/invite/[code]/qr', { code: flow.code }))}
             />
           {:else if introResolving}
             <!-- §4.34.C resolving treatment (the intro route resolves the
@@ -639,7 +666,7 @@
                  as §3.1, relocated to this route — the code-not-found
                  inline treatment (no shake, since there is no digit field
                  here); the Change code action remains available and goes
-                 back to /income. -->
+                 back to /invite. -->
             <FormShell>
               <div class="body">
                 <div class="mascot-row">

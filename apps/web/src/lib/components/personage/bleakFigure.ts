@@ -3,7 +3,7 @@
  * agent-card pixel personage (renamed per §4.22.D, the rect data
  * UNCHANGED) promoted out of `landing/figures.ts` into ONE shared
  * module, so both the landing agent card (LandingFigure) and every
- * `/income*` mascot mount (BleakMascot: CodeEntry 96, RoomPreview 96,
+ * `/invite*` mascot mount (BleakMascot: CodeEntry 96, RoomPreview 96,
  * CreationWizard 96 + 112, MessageBubble mascot rows 28) render the SAME
  * figure — one source of truth, zero art duplication.
  *

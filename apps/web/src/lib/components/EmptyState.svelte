@@ -8,11 +8,15 @@
   import { resolve } from '$app/paths';
   import type { IconName } from './icons/registry';
 
-  /** Literal in-app routes allowed as CTA targets (resolve()-typed). */
-  type EmptyStateRoute = '/people' | '/chats' | '/room' | '/profile' | '/host';
+  /** Literal in-app routes allowed as CTA targets (resolve()-typed).
+   * §4.40.E (TZ16-04): the people route is gone — the route and every
+   * reference to it. */
+  type EmptyStateRoute = '/chats' | '/room' | '/profile' | '/host';
 
   interface Props {
     message: string;
+    /** Optional second muted line (DESIGN §4.40.G — notif.empty.hint). */
+    hint?: string;
     icon?: IconName;
     ctaLabel?: string;
     /** In-app navigation target resolved as a literal route. */
@@ -20,12 +24,15 @@
     oncta?: () => void;
   }
 
-  let { message, icon = 'radar-dot', ctaLabel, href, oncta }: Props = $props();
+  let { message, hint, icon = 'radar-dot', ctaLabel, href, oncta }: Props = $props();
 </script>
 
 <div class="empty-state">
   <PixelIcon name={icon} size={16} />
   <p class="message">{message}</p>
+  {#if hint}
+    <p class="hint">{hint}</p>
+  {/if}
   {#if ctaLabel && href}
     <a class="cta" href={resolve(href)}>{ctaLabel}</a>
   {:else if ctaLabel && oncta}
@@ -48,6 +55,12 @@
     max-width: 32ch;
     font-size: 14px;
     letter-spacing: 0.02em;
+  }
+  .hint {
+    margin: calc(-1 * var(--space-2)) 0 0;
+    max-width: 32ch;
+    font-size: 14px;
+    color: var(--color-text-muted);
   }
   .cta {
     display: inline-flex;

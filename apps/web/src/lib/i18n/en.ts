@@ -5,11 +5,14 @@
  * (parity is CI-enforced, see tests/i18n.test.ts).
  */
 export const en = {
-  /* --- shell / navigation (DESIGN §1.2, §4.7, §4.14.2) --- */
+  /* --- shell / navigation (DESIGN §1.2 as amended by §4.41.B, §4.7) ---
+   * §4.41.A/§4.41.G (TZ17-01): the Contacts tab's two nav keys are DEAD —
+   * removed with the tab; §4.40.E kept nav.people inert (the §4.40.E
+   * precedent — kept, unused). §4.41.B adds nav.notifications for the
+   * icon-only Notifications tab. */
   'nav.room': 'Around',
   'nav.people': 'People',
-  'nav.contacts': 'Contacts',
-  'nav.contacts.dot_aria': 'new contacts',
+  'nav.notifications': 'Notifications',
   'nav.chats': 'Chats',
   'nav.chats.dot_aria': 'new chats',
   'nav.profile': 'Profile',
@@ -41,9 +44,9 @@ export const en = {
   // dictionaries — RU/EN parity kept).
   // §4.16.2 creation wizard (Concept §22.3 item 2): the chat-style
   // auto-chat interview copy — the mascot asks every question in a bubble.
-  'join.wizard.agent.name': 'Bleak',
+  'join.wizard.agent.name': 'Notext',
   'join.wizard.log': 'Profile interview',
-  'join.wizard.intro.title': "Hi! I'm Bleak.",
+  'join.wizard.intro.title': "Hi! I'm Notext.",
   // §24 item 6: calm and friendly — the agent explains its role (the
   // necessary context) and prepares the user for a simple dialog.
   'join.wizard.intro.line':
@@ -111,7 +114,7 @@ export const en = {
   'scan.fallback.enter_code': 'Enter code manually',
   'scan.fallback.find_list': 'Find in the list',
   'scan.again': 'Scan again',
-  'scan.invalid_qr': 'This is not a bleak-web QR code.',
+  'scan.invalid_qr': 'This is not a Notext QR code.',
   'scan.code_used': 'Code already used — ask them to refresh their badge QR.',
   'scan.own_qr': "That's your own QR — show it to someone else.",
   'scan.foreign_persona': 'This profile is from another event.',
@@ -161,17 +164,24 @@ export const en = {
   // "Open chat" button (navigates the way the removed icon did).
   'people.action.back': 'handshake!',
   'people.action.open_chat': 'Open chat',
-  // §4.38 (Concept §52): the /people "searching new contacts" system badge
-  // (the auto-matchmaking worker state — not a user): the badge title
-  // (repurposed from §4.37) + the settings remark (§4.38.C — the full line
+  // §4.38 (Concept §52) — MOVED to /chats (§4.40.E, TZ16-04): the
+  // `people.searching*` keys rename to `chats.searching*`, VALUES verbatim
+  // (the "searching new contacts" system badge title — the auto-matchmaking
+  // worker state, not a user + the settings remark, §4.38.C — the full line
   // links to /profile/settings).
-  'people.searching': 'Automatic contact search mode',
-  'people.searching_settings': 'Change it in settings',
 
   /* --- chats (DESIGN §3.4/§3.5, §4.7) --- */
   'chats.title': 'Chats',
   'chats.subtitle': 'Where your agents talk',
   'chats.empty': "No dialogs yet. A mutual handshake starts the agents' conversation.",
+  // §4.40.E-2 (TZ16-04): the empty-state CTA re-points to /room (the radar —
+  // the only browse-people surface); the old 'chats.find_people' pair stays
+  // unused (an unused key is inert, §11.4.1).
+  'chats.empty.cta': "Who's around",
+  // §4.40.E-6 (TZ16-04): the searching badge keys moved from the people.*
+  // namespace — VALUES verbatim (Concept §52 wording).
+  'chats.searching': 'Automatic contact search mode',
+  'chats.searching_settings': 'Change it in settings',
   'chats.find_people': 'Find people',
   // §4.11.5–7 (Concept §10.1.5–7): the theme words left the list item; the
   // accessible name now carries the dialog's STATUS (the right-side icon).
@@ -198,6 +208,20 @@ export const en = {
   'chat.contact_share.locked': 'Available once the dialog is finished',
   'chat.contact_share.no_card': 'Add your contact card in profile settings',
   'chat.contact_share.error': 'Could not share the contact — try again.',
+  // §4.39.I (Concept §55.1, TZ15-01): the inline retry hint UNDER the
+  // dialog-footer slide's track (role="status", no ErrorBanner — the
+  // owner's ruling). The no_card key above already ships and is reused.
+  'chat.contact_share.footer.error': "Couldn't send — swipe again",
+  // §4.39.D-4/I (Concept §55.4, TZ15-02): the .md export's contact-shared
+  // marker — the tail of each contact line in the transcript. TZ15-03
+  // reuses the key as-is (check-then-add, §10.4.2).
+  'chat.contact.exported': 'contact shared',
+  // §4.39.E/I (Concept §55.5, TZ15-03): the contact bubble in the
+  // transcript — the header chip label + the accessible row name. The
+  // exported key above already ships (TZ15-02) and is reused as-is
+  // (check-then-add).
+  'chat.contact.bubble.label': 'Contact',
+  'chat.contact.bubble.aria': '{name} shared a contact: {text}',
   // §4.13.5 summary sheet (Concept §13.1.5): the finished-chat sheet heading,
   // its checklist heading and the donut's accessible name. The checkpoint
   // LABELS are server-provided English — displayed verbatim, never i18n'd.
@@ -217,21 +241,35 @@ export const en = {
   'chat.summary.tier.great': 'Great match',
   'chat.summary.tier.good': 'Good chat',
   'chat.summary.tier.low': 'Different vibes',
+  // §4.39.I (Concept §55.3/55.4, TZ15-02) / §4.41.G (TZ17-02): the sheet
+  // top bar — Import / Close (the Share button is REMOVED §4.41.D — the
+  // share.aria/share.copied keys are deleted from BOTH dictionaries in
+  // the same commit as their last consumer); share.error STAYS —
+  // re-pointed to the Import path (the §4.39.D-6 export-failure toast,
+  // value unchanged); Import downloads the dialog + summary as one .md
+  // file; the export's structural labels follow the current UI locale
+  // (owner ruling 4).
+  'chat.summary.import.aria': 'Download dialog and summary as a file',
+  'chat.summary.share.error': "Couldn't share",
+  'chat.summary.import.hint': 'File saved to downloads',
+  'chat.summary.import.no_summary': '(summary unavailable)',
   'profile.contact.edit': 'Contact card',
   'profile.contact.label': 'Your contact card',
   'profile.contact.note':
     'For example: telegram: @handle. Only people you share it with see it.',
-  // §4.14.2 contacts footer page (Concept §14.1.2): the /contacts tab is the
-  // PRIMARY "shared with you" surface — the §4.13.3 settings-side list is
-  // superseded (its keys retired with the list).
-  'contacts.title': 'Contacts',
-  'contacts.subtitle': 'Contacts shared with you',
-  'contacts.empty': 'Nobody has shared a contact with you yet.',
   'chat.not_found': 'Dialog not found — it may have been deleted.',
   'chat.back_to_list': 'Back to dialogs',
   'chat.scroll_bottom': 'Jump to latest',
   'chat.new_message': 'New message from {name}',
   'chat.host_view': 'Host view',
+  // §4.39.G/I (Concept §55.7, TZ15-04): the chat card's four-state right
+  // icon — the card's accessible name gains the state label (the icons
+  // are aria-hidden). Priority: handshake > contact > finished >
+  // in-progress.
+  'chat.list.state.loading': 'Dialog in progress',
+  'chat.list.state.finished': 'Dialog finished',
+  'chat.list.state.contact': 'Contact received',
+  'chat.list.state.mutual': 'Contacts exchanged',
 
   /* --- profile (DESIGN §3.6, §4.7) --- */
   // v3.23 (DESIGN §4.29.E): value edit — "My profile" is the /profile screen
@@ -513,7 +551,7 @@ export const en = {
   'landing.stat.line1': 'No empty chats.',
   'landing.stat.line2': 'No cold DMs.',
   'landing.stat.line3': 'Only encounters that matter.',
-  'landing.agent.name': 'BLEAK',
+  'landing.agent.name': 'NOTEXT',
   'landing.agent.badge': 'AGENT · Lv 1',
   'landing.agent.traits': 'SWIFT · SHARP · LOYAL',
   'landing.agent.quote': '"I break the ice. You keep the contact."',
@@ -526,7 +564,7 @@ export const en = {
   'landing.steps.share.desc': 'One handshake — and contacts are exchanged.',
   'landing.footer.contact.email.label': 'EMAIL',
   'landing.footer.contact.github.label': 'GITHUB',
-  'landing.footer.copyright': 'bleak-web · 2026',
+  'landing.footer.copyright': 'notext.tech · 2026',
 
   /* --- landing v3.20 (Concept §38 owner batch, DESIGN §4.26.L — 35 new
    * --- keys: floating glass header anchors, glass banner, step micro-
@@ -556,7 +594,7 @@ export const en = {
     'Zero cold DMs. Contacts unlock only after a mutual handshake.',
   'landing.privacy.gps.title': 'EPHEMERAL GPS',
   'landing.privacy.gps.desc': 'Your location is processed live and never stored.',
-  'landing.usecases.title': 'WHERE BLEAK SHINES',
+  'landing.usecases.title': 'WHERE NOTEXT SHINES',
   'landing.usecases.conferences': 'CONFERENCES',
   'landing.usecases.parties': 'PARTIES & BARS',
   'landing.usecases.coworkings': 'COWORKINGS',
@@ -582,7 +620,52 @@ export const en = {
   'common.save': 'Save',
   'common.cancel': 'Cancel',
   'common.copy': 'Copy',
-  'common.copied': 'Copied'
+  'common.copied': 'Copied',
+
+  /* --- notifications (DESIGN §4.40.G, TZ16-03): the client-derived
+   * --- /notifications feed + the header bell. RU verbatim from §4.40.G;
+   * --- notif.open is a design invention for tone ratification (standing
+   * --- precedent). RU/EN parity, appended (append-only dictionaries). --- */
+  'notif.title': 'Notifications',
+  'notif.open': 'Open notifications',
+  'notif.dot_aria': 'new notifications',
+  'notif.empty': 'No notifications yet',
+  'notif.empty.hint': 'Handshakes, contacts and dialogs will appear here.',
+  'notif.handshake.accept': 'Handshake!',
+  'notif.handshake.decline': 'Decline',
+  'notif.contact.title': 'Contact from {name}',
+
+  /* --- §4.42.A (2026-11-26): notif.dialog.new / notif.dialog.finished are
+   * --- REMOVED with their last consumers (the dialog feed items + the
+   * --- dialog/finished toasts died with §4.42.A). --- */
+
+  /* --- invite: the QR page + the reworked intro screen (DESIGN
+   * --- §4.40.B/C/D, TZ16-02). EN verbatim from §4.40.B/§4.40.D; "Copied"
+   * --- is NOT re-added — the existing common.copied serves (check-then-add,
+   * --- §4.40.B item 4). RU/EN parity, appended (append-only dictionaries). --- */
+  'invite.qr.title': 'Invite QR',
+  'invite.qr.open': 'Invite QR',
+  'invite.qr.aria': 'Invite QR code {code}',
+  'invite.qr.copy_code': 'Copy code {code}',
+  'invite.qr.copy_link': 'Copy the invite link',
+  'invite.qr.copy_failed': 'Copy failed',
+  'invite.welcome.title': "You're invited",
+  'invite.welcome.about':
+    "Bleak is a messenger for live events: your agents talk to other attendees' agents while you meet in person.",
+  'invite.import.md': 'Import from .md',
+  'invite.import.soon': 'Coming soon',
+
+  /* --- toasts + settings (DESIGN §4.40.H, TZ16-05): the pop-up stack over
+   * --- the whole app + Block 3 on /profile/settings. EN verbatim from
+   * --- §4.40.H (toast.close — "Close notification"). RU/EN parity,
+   * --- appended (append-only dictionaries). --- */
+  'toast.close': 'Close notification',
+  'settings.notif.all': 'All pop-up notifications',
+  'settings.notif.handshake': 'Handshakes',
+  'settings.notif.contact': 'Contacts'
+  /* --- §4.42.A (2026-11-26): settings.notif.dialog / settings.notif.finished
+   * --- are REMOVED with their last consumers (Block 3 = exactly 3 rows:
+   * --- disable-all + handshake + contact). --- */
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -23,7 +23,7 @@
  * with the shared glass recipe + the mailto GET EARLY ACCESS stub;
  * (6) §4.26.J the §37 open-state rule STAYS: first viewport = lead +
  * BLEAK only. Still in force: the fixed video layer stack, the
- * keep-list, BLEAK/БЛИК, routes, Start/TALK → /income (6-digit), RU/EN
+ * keep-list, BLEAK/БЛИК, routes, Start/TALK → /invite (6-digit), RU/EN
  * parity (55 keys, §4.27.G), removed blocks stay removed, deep links.
  * §4.28.1 (Concept §41, 2026-11-22): the lead description reads white
  * (--color-text, not muted) + the owner copy batch — accent line
@@ -76,8 +76,8 @@ vi.mock('$app/state', () => ({ page: mockPage }));
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/paths', () => ({
-  resolve: (route: string, params?: { income_code?: string }) =>
-    params?.income_code ? route.replace('[income_code]', params.income_code) : route
+  resolve: (route: string, params?: { code?: string }) =>
+    params?.code ? route.replace('[code]', params.code) : route
 }));
 
 // The create/intro route pages mount the real JoinFlow — its mount-time
@@ -112,9 +112,9 @@ import { NetworkError, type Room } from '@bleak/api-client';
 import { setLocale } from '#lib/i18n/locale';
 import { clearIdentity, saveIdentity } from '#lib/stores/identity';
 import LandingPage from '../src/routes/+page.svelte';
-import IncomePage from '../src/routes/income/+page.svelte';
-import IntroPage from '../src/routes/income/[income_code]/+page.svelte';
-import CreatePage from '../src/routes/income/[income_code]/create/+page.svelte';
+import InvitePage from '../src/routes/invite/+page.svelte';
+import IntroPage from '../src/routes/invite/[code]/+page.svelte';
+import CreatePage from '../src/routes/invite/[code]/create/+page.svelte';
 import { ru } from '../src/lib/i18n/ru';
 import { en } from '../src/lib/i18n/en';
 import { ICON_RECTS } from '../src/lib/components/icons/registry';
@@ -1058,11 +1058,11 @@ describe('/ — the §4.22.D BLEAK rename + the §4.22.G supersessions', () => {
     const agents = container.querySelector('#agents');
     expect(agents?.querySelector('[data-figure="bleak"]')).toBeTruthy();
     expect(agents?.querySelector('.agent-name')?.textContent).toBe(ru['landing.agent.name']);
-    expect(ru['landing.agent.name']).toBe('БЛИК');
-    expect(en['landing.agent.name']).toBe('BLEAK');
-    // RU follows the live dict's established transliteration («Блик»,
+    expect(ru['landing.agent.name']).toBe('НОУТЕКСТ');
+    expect(en['landing.agent.name']).toBe('NOTEXT');
+    // RU follows the live dict's established transliteration («Ноутекст»,
     // join.wizard.agent.name) — untouched there
-    expect(ru['join.wizard.agent.name']).toBe('Блик');
+    expect(ru['join.wizard.agent.name']).toBe('Ноутекст');
     // ONE source of truth: the landing card's figure IS the shared personage
     expect(LANDING_FIGURES.bleak).toBe(BLEAK_FIGURE);
     // the §4.20.G card shape is unchanged (single TALK action)
@@ -1343,7 +1343,7 @@ describe('/ — the §4.20 unchanged zones (headline, cards, steps, footer) as r
     expect(contact?.className).not.toContain('pixel-corners');
     expect(contact?.className).not.toContain('pixel-frame');
     expect(contact?.querySelector('.foot-body.pixel-corners')).toBeNull();
-    expect(contact?.querySelector('.brand-name')?.textContent).toBe('bleak-web');
+    expect(contact?.querySelector('.brand-name')?.textContent).toBe('notext.tech');
     expect(contact?.querySelector('.foot-year')?.textContent).toBe('· 2026');
     const links = [...(contact?.querySelectorAll('a.foot-link') ?? [])];
     expect(links).toHaveLength(2);
@@ -1392,27 +1392,27 @@ describe('/ — the §4.20 unchanged zones (headline, cards, steps, footer) as r
 });
 
 describe('/ — behavior (§4.20.L; §4.22.A made the entry points exact)', () => {
-  it('the Start CTA navigates to /income — the 6-digit entry page', async () => {
+  it('the Start CTA navigates to /invite — the 6-digit entry page', async () => {
     const { container } = render(LandingPage, { props: {} });
     const start = container.querySelector<HTMLButtonElement>('.cta-main');
     expect(start?.textContent?.trim()).toBe(ru['landing.cta']);
     await start?.click();
     await tick();
-    expect(goto).toHaveBeenCalledWith('/income');
+    expect(goto).toHaveBeenCalledWith('/invite');
   });
 
-  it('the agent-card TALK action also opens /income (the chat Start flow)', async () => {
+  it('the agent-card TALK action also opens /invite (the chat Start flow)', async () => {
     render(LandingPage, { props: {} });
     const talk = screen.getByRole('button', { name: ru['landing.agent.cta'] });
     await talk.click();
     await tick();
-    expect(goto).toHaveBeenCalledWith('/income');
+    expect(goto).toHaveBeenCalledWith('/invite');
   });
 
-  it('the /income entry points are EXACTLY the lead Start CTA + the card TALK — the header carries none (§4.22.A)', () => {
+  it('the /invite entry points are EXACTLY the lead Start CTA + the card TALK — the header carries none (§4.22.A)', () => {
     const { container } = render(LandingPage, { props: {} });
-    const incomeTargets = [...container.querySelectorAll('a[href="/income"]')];
-    expect(incomeTargets).toHaveLength(0);
+    const inviteTargets = [...container.querySelectorAll('a[href="/invite"]')];
+    expect(inviteTargets).toHaveLength(0);
     expect(container.querySelectorAll('.cta-main')).toHaveLength(1);
     expect(container.querySelectorAll('.talk')).toHaveLength(1);
     // the header carries no START control (its only buttons are the
@@ -1427,7 +1427,7 @@ describe('/ — behavior (§4.20.L; §4.22.A made the entry points exact)', () =
   it('the bottom tab bar is not rendered on / (the layout isJoin check covers the landing)', () => {
     const layout = source('src/routes/+layout.svelte');
     expect(layout).toMatch(/pathname === '\/'/);
-    expect(layout).toMatch(/pathname\.startsWith\('\/income'\)/);
+    expect(layout).toMatch(/pathname\.startsWith\('\/invite'\)/);
   });
 });
 
@@ -1446,9 +1446,9 @@ describe('/ — RU/EN parity (the 55 §4.20.M + §4.26.L/§4.27.G keys, the work
     }
   });
 
-  it('verbatim §4.22.H copy in both languages (the BLEAK rename)', () => {
-    expect(ru['landing.agent.name']).toBe('БЛИК');
-    expect(en['landing.agent.name']).toBe('BLEAK');
+  it('verbatim §4.22.H copy in both languages (the NOTEXT rename)', () => {
+    expect(ru['landing.agent.name']).toBe('НОУТЕКСТ');
+    expect(en['landing.agent.name']).toBe('NOTEXT');
   });
 
   it('the switch re-renders EVERY landing string (headline, accent word, cards, steps, footer labels) without a reload', async () => {
@@ -1560,11 +1560,11 @@ describe('/ — the §4.28.1 owner amendment (Concept §41): lead text color + c
 });
 
 describe('/ — deep links forward to the entry page (tz12-02, unchanged)', () => {
-  it('a persona QR / invite link landing on / (?u=…) is forwarded to /income with the query preserved', async () => {
+  it('a persona QR / invite link landing on / (?u=…) is forwarded to /invite with the query preserved', async () => {
     mockPage.url = new URL('http://localhost/?u=0xfriend&m=LIVECODE');
     render(LandingPage, { props: {} });
     await waitFor(() =>
-      expect(goto).toHaveBeenCalledWith('/income?u=0xfriend&m=LIVECODE', {
+      expect(goto).toHaveBeenCalledWith('/invite?u=0xfriend&m=LIVECODE', {
         replaceState: true
       })
     );
@@ -1574,7 +1574,7 @@ describe('/ — deep links forward to the entry page (tz12-02, unchanged)', () =
     mockPage.url = new URL('http://localhost/?code=123456');
     render(LandingPage, { props: {} });
     await waitFor(() =>
-      expect(goto).toHaveBeenCalledWith('/income?code=123456', { replaceState: true })
+      expect(goto).toHaveBeenCalledWith('/invite?code=123456', { replaceState: true })
     );
   });
 
@@ -2240,14 +2240,14 @@ describe('/ — §4.28 the v3.22 font ladder + the §40 phone widths (tz12-12)',
   });
 });
 
-describe('/income — the room-income entry page (the re-homed join flow)', () => {
+describe('/invite — the invite entry page (the re-homed join flow)', () => {
   afterEach(() => {
     // The §47 test seeds an identity — drop it so later describes start clean.
     clearIdentity();
   });
 
   it('resolves to the EXISTING join surface: the 6-digit DigitInput card renders (no identity)', async () => {
-    render(IncomePage, { props: {} });
+    render(InvitePage, { props: {} });
     expect(await screen.findByRole('group', { name: ru['join.code.label'] })).toBeTruthy();
     expect(screen.getByRole('button', { name: ru['join.enter'] })).toBeTruthy();
     // Concept §47 (2026-11-23): the resume card is GONE from the entry
@@ -2257,9 +2257,9 @@ describe('/income — the room-income entry page (the re-homed join flow)', () =
     expect(screen.queryByText('Присоединиться к другому событию')).toBeNull();
   });
 
-  it('§47 (2026-11-23): the 6-digit form renders EVEN WITH an existing identity — no stored-session resume variant on /income', async () => {
+  it('§47 (2026-11-23): the 6-digit form renders EVEN WITH an existing identity — no stored-session resume variant on /invite', async () => {
     saveIdentity({ roomAddress: '0xroom47', userAddress: '0xuser47', token: 'tok47' });
-    render(IncomePage, { props: {} });
+    render(InvitePage, { props: {} });
     // The default form ALWAYS shows — the DigitInput card + the Enter CTA,
     // exactly the same surface an anonymous visitor gets.
     expect(await screen.findByRole('group', { name: ru['join.code.label'] })).toBeTruthy();
@@ -2270,64 +2270,69 @@ describe('/income — the room-income entry page (the re-homed join flow)', () =
 });
 
 /* ---- §4.34 (Concept §48, 2026-11-23) ------------------------------------
- * The entry-flow route map: /income (6-digit entry, auto-advance) →
- * /income/[income_code] (the room intro — NEW route) →
- * /income/[income_code]/create (the wizard, seeded from the PATH PARAM
+ * The entry-flow route map: /invite (6-digit entry, auto-advance) →
+ * /invite/[code] (the room intro — NEW route) →
+ * /invite/[code]/create (the wizard, seeded from the PATH PARAM
  * only — no query parameters, ever). Both parametrized routes resolve the
  * param code on mount per the existing resolve logic; the param IS the
  * 6-digit invite code (supersedes §4.31.D's room-address value). */
 
-describe('/income/[income_code] — the room intro route (§4.34.C, Concept §48)', () => {
-  it('resolves the param code on mount and renders the room intro in the §30 FormShell with BOTH actions', async () => {
-    mockPage.params = { income_code: '123456' };
-    mockPage.url = new URL('http://localhost/income/123456');
+describe('/invite/[code] — the room intro route (§4.34.C, Concept §48)', () => {
+  it('resolves the param code on mount and renders the room intro in the §30 FormShell with BOTH actions (the §4.40.D reworked content — no member count)', async () => {
+    mockPage.params = { code: '123456' };
+    mockPage.url = new URL('http://localhost/invite/123456');
     render(IntroPage, { props: {} });
     await screen.findByText(INTRO_ROOM.name);
     // The param IS the 6-digit invite code — resolved with the existing
-    // resolve logic (invite-resolve → room → member count).
+    // resolve logic (invite-resolve → room).
     expect(mockedResolve).toHaveBeenCalledWith('123456');
     expect(mockedApi.getRoom).toHaveBeenCalledWith(INTRO_ROOM.address);
+    // The §4.40.D content: welcome phrase + app description + the room
+    // block (name + description) — the member count is NOT shown.
+    expect(screen.getByText(ru['invite.welcome.title'])).toBeTruthy();
+    expect(screen.getByText(ru['invite.welcome.about'])).toBeTruthy();
     expect(screen.getByText('Митап по пиксель-арту')).toBeTruthy();
-    expect(screen.getByText(/Участников: 1/)).toBeTruthy();
-    // BOTH footer actions (the multi-button footer, §4.22.E).
+    expect(screen.queryByText(/Участников:/)).toBeNull();
+    // The THREE footer actions (§4.40.D: create + the inert import + change).
     expect(screen.getByRole('button', { name: ru['join.create_persona'] })).toBeTruthy();
+    expect(screen.getByRole('button', { name: new RegExp(ru['invite.import.md']) })).toBeTruthy();
     expect(screen.getByRole('button', { name: ru['join.change_code'] })).toBeTruthy();
   });
 
-  it('"Create profile" navigates to /income/<code>/create with an EMPTY query string — no ?code= anywhere (§4.34.D)', async () => {
-    mockPage.params = { income_code: '123456' };
-    mockPage.url = new URL('http://localhost/income/123456');
+  it('"Create profile" navigates to /invite/<code>/create with an EMPTY query string — no ?code= anywhere (§4.34.D)', async () => {
+    mockPage.params = { code: '123456' };
+    mockPage.url = new URL('http://localhost/invite/123456');
     render(IntroPage, { props: {} });
     await screen.findByText(INTRO_ROOM.name);
     await screen.getByRole('button', { name: ru['join.create_persona'] }).click();
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income/123456/create'));
-    // Negative: the URL carries the income code in the PATH only.
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite/123456/create'));
+    // Negative: the URL carries the invite code in the PATH only.
     expect(goto).not.toHaveBeenCalledWith(expect.stringContaining('?code='));
   });
 
-  it('"Change code" goes back to /income (the entry page)', async () => {
-    mockPage.params = { income_code: '123456' };
-    mockPage.url = new URL('http://localhost/income/123456');
+  it('"Change code" goes back to /invite (the entry page)', async () => {
+    mockPage.params = { code: '123456' };
+    mockPage.url = new URL('http://localhost/invite/123456');
     render(IntroPage, { props: {} });
     await screen.findByText(INTRO_ROOM.name);
     await screen.getByRole('button', { name: ru['join.change_code'] }).click();
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite'));
   });
 
-  it('a dead param (404 on the resolve) shows the code-not-found treatment; Change code returns to /income', async () => {
-    mockPage.params = { income_code: '999999' };
-    mockPage.url = new URL('http://localhost/income/999999');
+  it('a dead param (404 on the resolve) shows the code-not-found treatment; Change code returns to /invite', async () => {
+    mockPage.params = { code: '999999' };
+    mockPage.url = new URL('http://localhost/invite/999999');
     mockedResolve.mockRejectedValueOnce(new InviteResolveError('not_found'));
     render(IntroPage, { props: {} });
     await screen.findByText(ru['join.error.unknown']);
     expect(goto).not.toHaveBeenCalled();
     await screen.getByRole('button', { name: ru['join.change_code'] }).click();
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income'));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite'));
   });
 
   it('a network failure shows the banner with a working retry (no skeleton, §4.34.C)', async () => {
-    mockPage.params = { income_code: '123456' };
-    mockPage.url = new URL('http://localhost/income/123456');
+    mockPage.params = { code: '123456' };
+    mockPage.url = new URL('http://localhost/invite/123456');
     mockedResolve.mockRejectedValueOnce(
       new NetworkError('/api/invite/123456', new Error('offline'))
     );
@@ -2340,12 +2345,12 @@ describe('/income/[income_code] — the room intro route (§4.34.C, Concept §48
   });
 });
 
-describe('/income/[income_code]/create — the creation process (§4.34.D, Concept §48: the param IS the 6-digit invite code, NO ?code=, ever)', () => {
+describe('/invite/[code]/create — the creation process (§4.34.D, Concept §48: the param IS the 6-digit invite code, NO ?code=, ever)', () => {
   it('seeds from the path param only: the flow opens IN the wizard step after the mount-time resolve', async () => {
-    mockPage.params = { income_code: '123456' };
+    mockPage.params = { code: '123456' };
     // Negative-shape URL: even WITH a leftover ?code= on the address bar
     // the route never reads it — the param is the only seed.
-    mockPage.url = new URL('http://localhost/income/123456/create');
+    mockPage.url = new URL('http://localhost/invite/123456/create');
     render(CreatePage, { props: {} });
     await screen.findByText(ru['join.wizard.intro.title']);
     // The seeded resolve ran with the param (the 6-digit invite code).
@@ -2358,29 +2363,29 @@ describe('/income/[income_code]/create — the creation process (§4.34.D, Conce
   });
 
   it('an unresolvable param falls back to the entry page (replaceState) — the §4.31.D rule carried by §4.34.D', async () => {
-    mockPage.params = { income_code: '999999' };
-    mockPage.url = new URL('http://localhost/income/999999/create');
+    mockPage.params = { code: '999999' };
+    mockPage.url = new URL('http://localhost/invite/999999/create');
     mockedResolve.mockRejectedValueOnce(new InviteResolveError('not_found'));
     render(CreatePage, { props: {} });
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income', { replaceState: true }));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite', { replaceState: true }));
   });
 
-  it('a missing/invalid income_code param falls back to the entry page (replaceState)', async () => {
+  it('a missing/invalid code param falls back to the entry page (replaceState)', async () => {
     mockPage.params = {};
-    mockPage.url = new URL('http://localhost/income//create');
+    mockPage.url = new URL('http://localhost/invite//create');
     render(CreatePage, { props: {} });
-    await waitFor(() => expect(goto).toHaveBeenCalledWith('/income', { replaceState: true }));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/invite', { replaceState: true }));
   });
 
   it('negative (source): the route NEVER reads ?code= — no query parameter consumption on the create route', () => {
-    const src = source('src/routes/income/[income_code]/create/+page.svelte');
+    const src = source('src/routes/invite/[code]/create/+page.svelte');
     // Comments are prose — the contract is about CODE (the same strip the
     // sweep's hex rule applies).
     const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/[^\n]*$/gm, '');
     expect(code).not.toMatch(/searchParams/);
     expect(code).not.toMatch(/\?code=/);
     // The seed is the param alone (resolved on mount inside JoinFlow).
-    expect(code).toMatch(/incomeCodeParam=\{incomeCodeParam\}/);
+    expect(code).toMatch(/codeParam=\{codeParam\}/);
     expect(code).not.toMatch(/deepLinkCode/);
   });
 });

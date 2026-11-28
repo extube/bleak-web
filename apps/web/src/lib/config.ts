@@ -6,4 +6,3 @@
  * deployment, bake absolute URLs via VITE_* vars at build time.
  */
 export const API_BASE: string = import.meta.env.VITE_BLEAK_NODE_URL || '';
-export const HELPER_BASE: string = import.meta.env.VITE_HELPER_URL || '/h';
