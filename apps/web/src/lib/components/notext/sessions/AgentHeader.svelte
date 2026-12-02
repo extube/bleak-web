@@ -1,0 +1,113 @@
+<script lang="ts">
+  /**
+   * AgentHeader (DESIGN §10, §4.3 state C): the compact 48px header — left:
+   * the agent's icon + name as ONE clickable HTTP link to the canonical
+   * interaction address (pinned: the Agent Card's supportedInterfaces[0].url,
+   * falling back to the OwnedAgent public_url — never recomposed here;
+   * target="_blank" rel="external" + the full URL as the title). Right:
+   * the connection status chip (nt.chat.status.*), linked to
+   * /harness/settings#token in the two problem states.
+   */
+  import GradientLogo from '#lib/components/notext/kit/GradientLogo.svelte';
+  import StatusChip from '#lib/components/notext/kit/StatusChip.svelte';
+  import { resolve } from '$app/paths';
+  import { locale, translate } from '#lib/i18n/locale';
+
+  interface Props {
+    name: string;
+    /** The pinned interaction URL (may be null — renders a plain block). */
+    url: string | null;
+    status: 'connected' | 'invalid' | 'suspended' | 'none';
+  }
+
+  let { name, url, status }: Props = $props();
+
+  const statusLabel = $derived(translate($locale, `nt.chat.status.${status}`));
+  const openLabel = $derived(translate($locale, 'nt.chat.header.open', { name }));
+</script>
+
+<header class="header">
+  {#if url !== null && url !== ''}
+    <a class="agent" href={url} target="_blank" rel="external" title={url} aria-label={openLabel}>
+      <span class="icon"><GradientLogo size={20} /></span>
+      <span class="name">{name}</span>
+    </a>
+  {:else}
+    <span class="agent plain">
+      <span class="icon"><GradientLogo size={20} /></span>
+      <span class="name">{name}</span>
+    </span>
+  {/if}
+  <span class="status">
+    {#if status === 'invalid' || status === 'suspended'}
+      <!-- the #token anchor rides on a resolved route (Settings deep link) -->
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+      <a class="status-link" href={resolve('/harness/settings') + '#token'}>{statusLabel}</a>
+    {:else}
+      <StatusChip status={status === 'connected' ? 'active' : status} label={statusLabel} />
+    {/if}
+  </span>
+</header>
+
+<style>
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nt-space-3);
+    min-height: 48px;
+    padding: 0 var(--nt-space-4);
+    border-bottom: 1px solid var(--border-muted);
+    min-width: 0;
+  }
+  .agent {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--nt-space-2);
+    min-width: 0;
+    text-decoration: none;
+    color: var(--text-primary);
+  }
+  .agent.plain {
+    cursor: default;
+  }
+  a.agent:hover .name {
+    text-decoration: underline;
+  }
+  a.agent:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
+    border-radius: var(--nt-radius-input);
+  }
+  .icon {
+    display: inline-flex;
+    flex: none;
+  }
+  .name {
+    font-family: var(--nt-font-sans);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .status {
+    flex: none;
+  }
+  .status-link {
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--accent-blue);
+    text-decoration: none;
+  }
+  .status-link:hover {
+    text-decoration: underline;
+  }
+  .status-link:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
+    border-radius: var(--nt-radius-input);
+  }
+</style>

@@ -42,7 +42,7 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       .filter((f) => !ROUTE_FILES.includes(f))
       .map(rel);
     expect(offenders, `new Poller outside route files: ${offenders.join(', ')}`).toEqual([]);
-    // The rule is not vacuous: the eight polling pages really do instantiate it.
+    // The rule is not vacuous: the polling routes really do instantiate it.
     const pollingRoutes = ROUTE_FILES
       .filter((f) => /new\s+Poller\b/.test(readFileSync(f, 'utf8')))
       .map(rel)
@@ -54,6 +54,10 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       'src/routes/+page.svelte',
       'src/routes/chats/+page.svelte',
       'src/routes/chats/[address]/+page.svelte',
+      // TZ §8.2 (harness shell + sessions): the layout polls the saved-
+      // sessions list at 15 s while the document is visible (paused
+      // hidden) — the Poller lives in the route file, TZ §I7.
+      'src/routes/harness/+layout.svelte',
       // rev. 4 §2.2 row (TZ13-03): the admin panel polls members 5 s, and
       // the statistics fan-out runs on every third tick of that Poller.
       'src/routes/host/[room_address]/+page.svelte',
@@ -97,6 +101,9 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       'src/routes/room/+page.svelte': '4000',
       'src/routes/chats/+page.svelte': '4000',
       'src/routes/chats/[address]/+page.svelte': '2000',
+      // TZ §8.2 (harness shell + sessions): the layout's session-list
+      // refresh — 15 s while visible, matching the DESIGN §4.3 cadence.
+      'src/routes/harness/+layout.svelte': '15000',
       // rev. 4 (TZ13-02 + TZ13-03): the 5 s host cadence lives on the
       // admin panel route — members 5 s, the statistics fan-out on every
       // third tick of the same Poller (⇒ 15 s; host-stats/host-panel

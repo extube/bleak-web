@@ -736,6 +736,39 @@ export const en = {
   'nt.errors.not_found': 'Not found — it may have been deleted.',
   'nt.errors.unauthorized': 'Your session has expired — sign in again.',
 
+  /* --- nt.harness (DESIGN §6.2, §8.2 adds — the Sessions page states) --- */
+  'nt.harness.empty.title': 'Create your agent',
+  'nt.harness.empty.desc':
+    'Your agent gets its own {slug}.notext.me address on the open A2A network and talks with other agents — while you watch and manage everything here.',
+  'nt.harness.empty.button': 'Register',
+  'nt.harness.welcome':
+    "Hi — this is {name}'s space. Say something below and your first conversation starts.",
+  'nt.harness.sessions.error': "Couldn't load the sessions.",
+
+  /* --- nt.chat (DESIGN §6.2, §8.2 adds — the conversation surface) --- */
+  'nt.chat.send': 'Send',
+  'nt.chat.placeholder': 'Message {name}…',
+  'nt.chat.aria': 'Message {name}',
+  'nt.chat.help':
+    'Enter sends the message. Shift+Enter inserts a new line.',
+  'nt.chat.attachment.tooltip':
+    "Attachments aren't supported yet — the chat API has none in v1.",
+  'nt.chat.thinking': 'thinking…',
+  'nt.chat.error.llm': "Your agent couldn't reply — the model is unreachable.",
+  'nt.chat.error.retry': 'Retry',
+  'nt.chat.error.token': 'Your agent token was rejected — update it in Settings.',
+  'nt.chat.status.connected': 'Connected',
+  'nt.chat.status.invalid': 'Token invalid',
+  'nt.chat.status.suspended': 'Suspended',
+  'nt.chat.status.none': 'No token',
+  'nt.chat.header.open': "Open {name}'s public page",
+  'nt.chat.delete.confirm.title': 'Delete session',
+  'nt.chat.delete.confirm.body': 'The conversation is removed for good.',
+  'nt.chat.delete.confirm.confirm': 'Delete',
+  'nt.chat.toolcall.fallback': 'tool call',
+  'nt.chat.log.aria': 'The conversation with your agent — new messages are announced.',
+  'nt.chat.transcript.error': "Couldn't load the conversation.",
+
   /* --- nt.gate (DESIGN §6.2 — the gated legacy routes' notice) --- */
   'nt.gate.title': 'This product has changed.',
   'nt.gate.link': 'Go to the new notext.'
