@@ -1,0 +1,162 @@
+<script lang="ts">
+  /**
+   * SlugField (DESIGN §4.4 §1, §10): the "Agent name" input — monospace,
+   * lowercase-forced, the API slug rule rendered as human helper text, plus
+   * the LIVE uniqueness check: a 400 ms debounce after a shape-valid value
+   * → the injected availability lookup → inline checking/available/taken
+   * states in an `aria-live="polite"` region. The check is advisory — it
+   * NEVER blocks anything (the server is the authority at submit time).
+   * The transport is injected (a component never fetches — TZ §I3).
+   */
+  import { locale, translate, type MessageKey } from '#lib/i18n/locale';
+  import { SlugCheckMachine, isSlugShapeValid } from '#lib/notext/registration';
+
+  interface Props {
+    /** The slug value (two-way bound; the input forces lowercase). */
+    value?: string;
+    /** The live-uniqueness lookup (GET slug-available → boolean). Omitting
+     * it disables the live check (the field still validates the shape). */
+    checkAvailability?: (slug: string) => Promise<boolean>;
+    disabled?: boolean;
+  }
+
+  let { value = $bindable(''), checkAvailability, disabled = false }: Props = $props();
+
+  const machine = new SlugCheckMachine({
+    check: (slug) => checkAvailability?.(slug) ?? Promise.resolve(false),
+    schedule: (fn, ms) => {
+      const id = setTimeout(fn, ms);
+      return () => clearTimeout(id);
+    }
+  });
+  const checkState = machine.state;
+
+  // Each shape-valid keystroke (re)arms the debounced check; shape-invalid
+  // values fall back to idle. Without an injected check the machine stays
+  // untouched (no states render).
+  $effect(() => {
+    if (typeof checkAvailability === 'function') machine.input(value);
+  });
+  // Unmount: cancel the pending debounce (no stray checks).
+  $effect(() => () => machine.destroy());
+
+  const labelText = $derived(translate($locale, 'nt.register.slug.label'));
+  const helperText = $derived(
+    translate($locale, 'nt.register.slug.helper', { slug: value === '' ? 'your' : value })
+  );
+  const shapeInvalid = $derived(value !== '' && !isSlugShapeValid(value));
+  const shapeError = $derived(translate($locale, 'nt.errors.invalid_slug' as MessageKey));
+  const checkingLabel = $derived(translate($locale, 'nt.register.slug.checking'));
+  const availableText = $derived(
+    translate($locale, 'nt.register.slug.available', { slug: value })
+  );
+  const takenText = $derived(translate($locale, 'nt.register.slug.taken', { slug: value }));
+
+  function handleInput(event: Event): void {
+    // lowercase-forced (DESIGN §4.4) — the slug rule only admits lowercase
+    value = (event.currentTarget as HTMLInputElement).value.toLowerCase();
+  }
+</script>
+
+<div class="field">
+  <label class="label" for="nt-register-slug">{labelText}</label>
+  <input
+    id="nt-register-slug"
+    class="input"
+    type="text"
+    autocomplete="off"
+    spellcheck="false"
+    value={value}
+    oninput={handleInput}
+    {disabled}
+    aria-describedby="nt-register-slug-helper nt-register-slug-check"
+  />
+  <p class="helper" id="nt-register-slug-helper">{helperText}</p>
+  {#if shapeInvalid}
+    <p class="shape-error">{shapeError}</p>
+  {/if}
+  <div class="check" id="nt-register-slug-check" aria-live="polite">
+    {#if $checkState.kind === 'checking'}
+      <span class="spinner" aria-hidden="true"></span>
+      <span class="checking">{checkingLabel}</span>
+    {:else if $checkState.kind === 'available'}
+      <span class="state available">✓ {availableText}</span>
+    {:else if $checkState.kind === 'taken'}
+      <span class="state taken">✗ {takenText}</span>
+    {/if}
+  </div>
+</div>
+
+<style>
+  .field {
+    display: grid;
+    gap: var(--nt-space-2);
+  }
+  .label {
+    font-family: var(--nt-font-sans);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .input {
+    height: var(--nt-control-h);
+    background: var(--bg-overlay);
+    border: 1px solid var(--border-default);
+    border-radius: var(--nt-radius-input);
+    padding: 0 var(--nt-space-3);
+    color: var(--text-primary);
+    font-family: var(--nt-font-mono);
+    font-size: 14px;
+  }
+  .input:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 1px;
+    box-shadow: var(--nt-focus-ring);
+  }
+  .input:disabled {
+    opacity: 0.6;
+  }
+  .helper {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .shape-error {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--danger);
+  }
+  .check {
+    min-height: 18px;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--nt-space-2);
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+  }
+  .checking {
+    color: var(--text-secondary);
+  }
+  .state.available {
+    color: var(--success-text);
+  }
+  .state.taken {
+    color: var(--danger);
+  }
+  .spinner {
+    width: 12px;
+    height: 12px;
+    flex: none;
+    border: 2px solid color-mix(in srgb, var(--text-secondary) 40%, transparent);
+    border-top-color: var(--text-secondary);
+    border-radius: 50%;
+    animation: nt-register-spin 0.8s linear infinite;
+  }
+  @keyframes nt-register-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+</style>

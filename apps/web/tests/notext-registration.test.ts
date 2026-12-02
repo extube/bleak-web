@@ -1,0 +1,650 @@
+/**
+ * /harness/register tests (TZ §8.3, DESIGN §4.4): the slug rule + the
+ * 400 ms debounce live check (checking/available/taken, polite announce,
+ * submit NEVER gated), the .md-only slot validation (click + drop +
+ * rejection copy), the full 409/400 map → exact nt.errors.* copy keys,
+ * the pinned submit sequence (register → auto-save BEFORE anything →
+ * sequential uploads with the issued token), the partial-upload
+ * accounting (agent exists → warning + continue to the reveal), the 401
+ * login redirect, and the component smoke incl. the four EXACT explainer
+ * links. The transport is a controllable fake — no real network.
+ */
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { tick } from 'svelte';
+
+import {
+  FILE_SLOTS,
+  SLUG_RE,
+  SlugCheckMachine,
+  isSlugShapeValid,
+  isMarkdownFileName,
+  mapRegisterError,
+  submitRegistration,
+  type PersonaSlot,
+  type RegistrationDeps,
+  type RegistrationResult
+} from '../src/lib/notext/registration';
+import SlugField from '../src/lib/components/notext/register/SlugField.svelte';
+import UrlModeChoice from '../src/lib/components/notext/register/UrlModeChoice.svelte';
+import FileDropSlot from '../src/lib/components/notext/register/FileDropSlot.svelte';
+import PersonaExplainer from '../src/lib/components/notext/register/PersonaExplainer.svelte';
+import Page from '../src/routes/harness/register/+page.svelte';
+import { session } from '../src/lib/notext/session';
+import { NotextApiError, NotextNetworkError } from '@bleak/api-client/notext';
+import { en } from '../src/lib/i18n/en';
+
+const USER = { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' };
+const ISSUED_TOKEN = 'a2h_fresh_token_123';
+
+/** A minimal registration input for the submitRegistration unit tests. */
+const BASE_INPUT = { slug: 'ada', urlMode: 'path' as const, files: [] };
+
+/* --- the controllable fake transport (page tests) ------------------------ */
+
+const { state, calls, fetchFake, gotoMock } = vi.hoisted(() => {
+  const state = {
+    registerStatus: 201,
+    registerCode: '',
+    slugAvailable: true,
+    uploadStatus: 200,
+    /** The agent-token value observed in localStorage AT PUT TIME (proves
+     * the auto-save happened BEFORE the uploads / any copy). */
+    tokenAtPut: null as string | null
+  };
+  const calls: Array<{
+    method: string;
+    path: string;
+    body: unknown;
+    auth: string | null;
+  }> = [];
+  const respond = (status: number, body: unknown): Response =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  const fetchFake = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const path = String(input).replace(/^https?:\/\/[^/]+/, '');
+    const method = (init?.method ?? 'GET').toUpperCase();
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    calls.push({ method, path, body: init?.body !== undefined ? JSON.parse(String(init.body)) : undefined, auth: headers['Authorization'] ?? null });
+    if (path.startsWith('/api/me/agents/slug-available')) {
+      return respond(200, { available: state.slugAvailable });
+    }
+    if (path === '/api/me/agents' && method === 'POST') {
+      if (state.registerStatus !== 201) {
+        return respond(state.registerStatus, {
+          error: { code: state.registerCode, message: 'nope' }
+        });
+      }
+      return respond(201, { id: 'a1', slug: 'ada', token: 'a2h_fresh_token_123' });
+    }
+    if (/^\/api\/agents\/a1\/files\/[^/]+$/.test(path) && method === 'PUT') {
+      if (state.uploadStatus !== 200) {
+        return respond(state.uploadStatus, { error: { code: 'upload_failed', message: 'x' } });
+      }
+      state.tokenAtPut = localStorage.getItem('notext.agentToken.a1');
+      return respond(200, {
+        id: 'f1',
+        agent_id: 'a1',
+        path: path.split('/').pop(),
+        kind: 'soul',
+        content: (init?.body as string) ?? ''
+      });
+    }
+    return respond(404, { error: { code: 'not_found', message: 'unmocked' } });
+  };
+  const gotoMock = vi.fn();
+  return { state, calls, fetchFake, gotoMock };
+});
+
+vi.mock('$app/paths', () => ({ resolve: (route: string) => route }));
+vi.mock('$app/navigation', () => ({ goto: gotoMock }));
+vi.mock('#lib/notext/api', async () => {
+  const { NotextClient: Client } = await import('@bleak/api-client/notext');
+  return { notext: new Client({ fetch: fetchFake as typeof fetch }) };
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  session.set({ user: USER, agents: [], viaFallbackToken: false });
+  calls.length = 0;
+  state.registerStatus = 201;
+  state.registerCode = '';
+  state.slugAvailable = true;
+  state.uploadStatus = 200;
+  state.tokenAtPut = null;
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+/* ------------------------------------------------------------------ */
+/* (a) slug regex + 400 ms debounce                                    */
+/* ------------------------------------------------------------------ */
+
+describe('slug rule (TZ §8.3 a)', () => {
+  it('accepts exactly the API rule ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$', () => {
+    expect(SLUG_RE.source).toBe('^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$');
+    expect(isSlugShapeValid('ada')).toBe(true);
+    expect(isSlugShapeValid('a')).toBe(true);
+    expect(isSlugShapeValid('aa-bb')).toBe(true);
+    expect(isSlugShapeValid('a'.repeat(63))).toBe(true);
+    expect(isSlugShapeValid('')).toBe(false);
+    expect(isSlugShapeValid('-ada')).toBe(false);
+    expect(isSlugShapeValid('ada-')).toBe(false);
+    expect(isSlugShapeValid('Ada')).toBe(false);
+    expect(isSlugShapeValid('a b')).toBe(false);
+    expect(isSlugShapeValid('a'.repeat(64))).toBe(false);
+  });
+});
+
+describe('live slug check — 400 ms debounce (TZ §8.3 a)', () => {
+  function machineWith(
+    check: (slug: string) => Promise<boolean>
+  ): { machine: SlugCheckMachine; states: string[]; stop: () => void } {
+    const seen: string[] = [];
+    const machine = new SlugCheckMachine({
+      check,
+      schedule: (fn, ms) => {
+        const id = setTimeout(fn, ms);
+        return () => clearTimeout(id);
+      }
+    });
+    const stop = machine.state.subscribe((s) => seen.push(s.kind));
+    return { machine, states: seen, stop };
+  }
+
+  it('valid input → checking immediately, then the debounced verdict (true → available)', async () => {
+    vi.useFakeTimers();
+    const check = vi.fn().mockResolvedValue(true);
+    const { machine, states, stop } = machineWith(check);
+    machine.input('ada');
+    expect(states.at(-1)).toBe('checking');
+    expect(check).not.toHaveBeenCalled(); // the 400 ms debounce has not fired
+    await vi.advanceTimersByTimeAsync(400);
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(check.mock.calls[0]?.[0]).toBe('ada');
+    expect(states.at(-1)).toBe('available');
+    stop();
+    machine.destroy();
+  });
+
+  it('false verdict → taken', async () => {
+    vi.useFakeTimers();
+    const { machine, states, stop } = machineWith(vi.fn().mockResolvedValue(false));
+    machine.input('taken-one');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(states.at(-1)).toBe('taken');
+    stop();
+    machine.destroy();
+  });
+
+  it('shape-invalid input → idle, no check scheduled', () => {
+    vi.useFakeTimers();
+    const check = vi.fn();
+    const { machine, states, stop } = machineWith(check);
+    machine.input('Ada!');
+    expect(states.at(-1)).toBe('idle');
+    machine.input('');
+    expect(states.at(-1)).toBe('idle');
+    expect(check).not.toHaveBeenCalled();
+    stop();
+    machine.destroy();
+  });
+
+  it('a check already in flight when a newer input arrives is dropped (stale responses ignored)', async () => {
+    vi.useFakeTimers();
+    let resolveFirst: (v: boolean) => void = () => undefined;
+    const check = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<boolean>((r) => (resolveFirst = r)))
+      .mockResolvedValue(true);
+    const { machine, states, stop } = machineWith(check);
+    machine.input('first-slug');
+    await vi.advanceTimersByTimeAsync(400); // the FIRST check fires and hangs
+    expect(check).toHaveBeenCalledTimes(1);
+    machine.input('second-slug'); // a newer input — sequence bumps, timer re-arms
+    await vi.advanceTimersByTimeAsync(400); // the SECOND check fires and resolves
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(check.mock.calls[1]?.[0]).toBe('second-slug');
+    expect(states.at(-1)).toBe('available');
+    // the first slug's response arrives late — it must NOT flip the state
+    resolveFirst(false);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(states.at(-1)).toBe('available');
+    stop();
+    machine.destroy();
+  });
+
+  it('a failed lookup degrades to idle — never blocks anything', async () => {
+    vi.useFakeTimers();
+    const { machine, states, stop } = machineWith(vi.fn().mockRejectedValue(new Error('down')));
+    machine.input('ada');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(states.at(-1)).toBe('idle');
+    stop();
+    machine.destroy();
+  });
+
+  it('SlugField renders the polite check region + shape error, helper interpolates the slug', async () => {
+    vi.useFakeTimers();
+    render(SlugField, { props: { checkAvailability: vi.fn().mockResolvedValue(true) } });
+    const input = screen.getByLabelText(en['nt.register.slug.label']) as HTMLInputElement;
+    const region = document.getElementById('nt-register-slug-check');
+    expect(region?.getAttribute('aria-live')).toBe('polite');
+    fireEvent.input(input, { target: { value: 'ADA' } });
+    await tick();
+    expect(input.value).toBe('ada'); // lowercase-forced
+    expect(
+      screen.getByText(en['nt.register.slug.helper'].replace('{slug}', 'ada'))
+    ).toBeTruthy();
+    expect(screen.getByText(en['nt.register.slug.checking'])).toBeTruthy();
+    await vi.advanceTimersByTimeAsync(400);
+    await tick();
+    const regionText = document.getElementById('nt-register-slug-check')?.textContent ?? '';
+    expect(regionText).toContain(en['nt.register.slug.available'].replace('{slug}', 'ada'));
+  });
+
+  it('SlugField without an injected check renders no states', async () => {
+    render(SlugField);
+    const input = screen.getByLabelText(en['nt.register.slug.label']);
+    fireEvent.input(input, { target: { value: 'ada' } });
+    await tick();
+    expect(document.getElementById('nt-register-slug-check')?.textContent).toBe('');
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (b) .md-only slot validation (click + drop, rejection copy)         */
+/* ------------------------------------------------------------------ */
+
+describe('FileDropSlot — .md-only slots (TZ §8.3 b)', () => {
+  const SOUL_SLOT: PersonaSlot = FILE_SLOTS[0] ?? {
+    path: 'SOUL.md',
+    kind: 'soul',
+    labelKey: 'nt.register.files.slot.soul'
+  };
+  const SKILL_SLOT: PersonaSlot = FILE_SLOTS[1] ?? {
+    path: 'SKILL.md',
+    kind: 'skill',
+    labelKey: 'nt.register.files.slot.skill'
+  };
+  const mdFile = () => new File(['# soul content'], 'SOUL.md', { type: 'text/markdown' });
+  const txtFile = () => new File(['not markdown'], 'notes.txt', { type: 'text/plain' });
+  const input = (): HTMLInputElement =>
+    document.querySelector('.slot input[type="file"]') as HTMLInputElement;
+
+  /** A bubbling `drop` with a dataTransfer.files-like list (happy-dom's
+   * DragEvent keeps dataTransfer read-only — the enhanced drag-and-drop
+   * path is dispatched directly, as DESIGN §4.4 prescribes). */
+  function dispatchDrop(target: Element, file: File): Event {
+    const event = new Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'dataTransfer', { value: { files: [file] } });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  it('click opens the file dialog; picking a .md fills the bindable pick (filename + size)', async () => {
+    const clickSpy = vi
+      .spyOn(HTMLInputElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    render(FileDropSlot, { props: { slot: SOUL_SLOT } });
+    const dropzone = screen.getByRole('button', { name: en['nt.register.files.pick'] });
+    fireEvent.click(dropzone);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    Object.defineProperty(input(), 'files', { value: [mdFile()], configurable: true });
+    fireEvent.change(input());
+    await waitFor(() => {
+      expect(document.querySelector('.file-name')?.textContent).toBe('SOUL.md');
+      expect(document.querySelector('.file-size')?.textContent).toBe('14 B');
+    });
+    expect(screen.getByRole('button', { name: en['nt.register.files.replace'] })).toBeTruthy();
+    expect(screen.getByRole('button', { name: en['nt.register.files.remove'] })).toBeTruthy();
+    clickSpy.mockRestore();
+  });
+
+  it('a non-.md pick (click path) is rejected with the exact copy', async () => {
+    render(FileDropSlot, { props: { slot: SOUL_SLOT } });
+    Object.defineProperty(input(), 'files', { value: [txtFile()], configurable: true });
+    fireEvent.change(input());
+    await waitFor(() => {
+      expect(screen.getByText(en['nt.register.files.only_md'])).toBeTruthy();
+    });
+    expect(document.querySelector('.file-name')).toBeNull();
+  });
+
+  it('drag-and-drop picks a .md; a dropped .txt shows the rejection', async () => {
+    render(FileDropSlot, { props: { slot: SKILL_SLOT } });
+    const dropzone = screen.getByRole('button', { name: en['nt.register.files.pick'] });
+    dispatchDrop(dropzone, mdFile());
+    await waitFor(() => {
+      expect(document.querySelector('.file-name')?.textContent).toBe('SOUL.md');
+    });
+    // remove → the dropzone returns
+    fireEvent.click(screen.getByRole('button', { name: en['nt.register.files.remove'] }));
+    await tick();
+    expect(screen.getByRole('button', { name: en['nt.register.files.pick'] })).toBeTruthy();
+    // and a dropped .txt is rejected
+    dispatchDrop(screen.getByRole('button', { name: en['nt.register.files.pick'] }), txtFile());
+    await waitFor(() => {
+      expect(screen.getByText(en['nt.register.files.only_md'])).toBeTruthy();
+    });
+  });
+
+  it('isMarkdownFileName is extension-based (case-insensitive)', () => {
+    expect(isMarkdownFileName('SOUL.md')).toBe(true);
+    expect(isMarkdownFileName('soul.MD')).toBe(true);
+    expect(isMarkdownFileName('soul.markdown')).toBe(false);
+    expect(isMarkdownFileName('soulmd')).toBe(false);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (c) the 409/400 map → exact nt.errors.* copy keys                   */
+/* ------------------------------------------------------------------ */
+
+describe('409/400 map (TZ §8.3 c — DESIGN §4.4 table)', () => {
+  it('maps every pinned code to its exact nt.errors.* key (conflict/reserved get the slug)', () => {
+    const http = (status: number, code: string): RegistrationResult => ({
+      kind: 'http',
+      error: new NotextApiError(status, code, '/api/me/agents', 'x')
+    });
+    expect(mapRegisterError(http(409, 'agent_limit'), 'ada')).toEqual({
+      key: 'nt.errors.agent_limit'
+    });
+    expect(mapRegisterError(http(409, 'conflict'), 'ada')).toEqual({
+      key: 'nt.errors.conflict',
+      params: { slug: 'ada' }
+    });
+    expect(mapRegisterError(http(409, 'reserved_slug'), 'ada')).toEqual({
+      key: 'nt.errors.reserved_slug',
+      params: { slug: 'ada' }
+    });
+    expect(mapRegisterError(http(409, 'slug_cooldown'), 'ada')).toEqual({
+      key: 'nt.errors.slug_cooldown'
+    });
+    expect(mapRegisterError(http(400, 'invalid_slug'), 'ada')).toEqual({
+      key: 'nt.errors.invalid_slug'
+    });
+    // unexpected codes → the server's human message verbatim
+    expect(mapRegisterError(http(500, 'weird'), 'ada')).toEqual({
+      key: 'nt.common.error.unexpected',
+      params: { message: 'x' }
+    });
+    // network → the generic card copy
+    expect(
+      mapRegisterError({
+        kind: 'network',
+        error: new NotextNetworkError('/api/me/agents', new Error('offline'))
+      })
+    ).toEqual({ key: 'nt.common.error.generic' });
+  });
+
+  it('the mapped copy keys are the en dictionary values (table stays verbatim)', () => {
+    expect(en['nt.errors.agent_limit']).toBe(
+      'You already have an agent — the network allows one per person. Manage yours in Agents, or delete it first (24h cool-down on the address).'
+    );
+    expect(en['nt.errors.conflict']).toBe('{slug} was just taken. Pick another name.');
+    expect(en['nt.errors.reserved_slug']).toBe('{slug} is reserved by the hub. Pick another name.');
+    expect(en['nt.errors.slug_cooldown']).toBe(
+      'That address was deleted recently — it frees up 24h after deletion. Try another name meanwhile.'
+    );
+    expect(en['nt.errors.invalid_slug']).toBe(
+      "That name doesn't fit the rules — lowercase letters, digits, hyphens."
+    );
+  });
+
+  it('the page renders the mapped copy above submit (role=alert) for every 409/400 code', async () => {
+    const table: Array<[number, string, string]> = [
+      [409, 'agent_limit', en['nt.errors.agent_limit']],
+      [409, 'conflict', en['nt.errors.conflict'].replace('{slug}', 'ada')],
+      [409, 'reserved_slug', en['nt.errors.reserved_slug'].replace('{slug}', 'ada')],
+      [409, 'slug_cooldown', en['nt.errors.slug_cooldown']],
+      [400, 'invalid_slug', en['nt.errors.invalid_slug']]
+    ];
+    for (const [status, code, copy] of table) {
+      state.registerStatus = status;
+      state.registerCode = code;
+      const { unmount } = render(Page);
+      fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+        target: { value: 'ada' }
+      });
+      await tick();
+      fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
+      await waitFor(() => {
+        expect(screen.getByRole('alert').textContent).toContain(copy);
+      });
+      unmount();
+      cleanup();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (d) partial-upload accounting                                       */
+/* ------------------------------------------------------------------ */
+
+describe('partial-upload accounting (TZ §8.3 d)', () => {
+  it('a failed PUT after creation: warning + the reveal still shows; successes uploaded sequentially', async () => {
+    state.uploadStatus = 500;
+    render(Page);
+    const slugInput = screen.getByLabelText(en['nt.register.slug.label']);
+    fireEvent.input(slugInput, { target: { value: 'ada' } });
+    await tick();
+    // pick one file via the SOUL slot
+    const fileInput = document.querySelector('.slot input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(fileInput, 'files', {
+      value: [new File(['# soul'], 'SOUL.md', { type: 'text/markdown' })],
+      configurable: true
+    });
+    fireEvent.change(fileInput);
+    await waitFor(() => screen.getByText('SOUL.md'));
+    fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
+    await waitFor(() => {
+      // the reveal appears anyway — the agent EXISTS
+      expect(screen.getByText(ISSUED_TOKEN)).toBeTruthy();
+    });
+    expect(screen.getAllByRole('status').some((el) => el.textContent?.includes(
+      en['nt.register.upload_partial'].replace('{n}', '1')
+    ))).toBe(true);
+    // one PUT was attempted (sequential), it failed, the warning counts it
+    const puts = calls.filter((c) => c.method === 'PUT' && c.path.startsWith('/api/agents/a1/files/'));
+    expect(puts).toHaveLength(1);
+  });
+
+  it('the sequence is register → save → uploads, uploads carry the issued token as Bearer', async () => {
+    render(Page);
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+      target: { value: 'ada' }
+    });
+    await tick();
+    fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
+    await waitFor(() => {
+      expect(screen.getByText(ISSUED_TOKEN)).toBeTruthy();
+    });
+    const register = calls.find((c) => c.method === 'POST' && c.path === '/api/me/agents');
+    expect(register).toBeTruthy();
+    expect(register?.body).toEqual({ slug: 'ada', url_mode: 'path' });
+    // the auto-save happened via the owning module (BEFORE anything else)
+    expect(localStorage.getItem('notext.agentToken.a1')).toBe(ISSUED_TOKEN);
+    // NO upload happened (no files picked) — nothing else was called
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  it('submitRegistration: the agent exists → failed files are absorbed, reveal continues', async () => {
+    const uploaded: string[] = [];
+    const deps: RegistrationDeps = {
+      register: vi.fn().mockResolvedValue({ id: 'a1', slug: 'ada', token: 'a2h_t' }),
+      saveToken: vi.fn().mockReturnValue(true),
+      uploadFile: vi.fn().mockImplementation(async (_id, path) => {
+        uploaded.push(path);
+        if (path === 'SKILL.md') throw new Error('upload failed');
+      })
+    };
+    const result = await submitRegistration(deps, {
+      ...BASE_INPUT,
+      files: [
+        { path: 'SOUL.md', kind: 'soul', content: 'a', fileName: 'SOUL.md', size: 1 },
+        { path: 'SKILL.md', kind: 'skill', content: 'b', fileName: 'SKILL.md', size: 1 },
+        { path: 'IDENTITY.md', kind: 'identity', content: 'c', fileName: 'IDENTITY.md', size: 1 }
+      ]
+    });
+    expect(result.kind).toBe('created');
+    if (result.kind === 'created') {
+      expect(result.failedFiles).toEqual(['SKILL.md']);
+      expect(result.tokenSaved).toBe(true);
+    }
+    // sequential: every attempted upload, in slot order
+    expect(uploaded).toEqual(['SOUL.md', 'SKILL.md', 'IDENTITY.md']);
+    expect((deps.register as ReturnType<typeof vi.fn>).mock.calls.length).toBe(1);
+  });
+
+  it('submitRegistration: registration failure short-circuits (no save, no uploads)', async () => {
+    const deps: RegistrationDeps = {
+      register: vi
+        .fn()
+        .mockRejectedValue(new NotextApiError(409, 'agent_limit', '/api/me/agents', 'nope')),
+      saveToken: vi.fn(),
+      uploadFile: vi.fn()
+    };
+    const result = await submitRegistration(deps, BASE_INPUT);
+    expect(result.kind).toBe('http');
+    if (result.kind === 'http') expect(result.error.code).toBe('agent_limit');
+    expect(deps.saveToken).not.toHaveBeenCalled();
+    expect(deps.uploadFile).not.toHaveBeenCalled();
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (e) component smoke + the page's pinned flow                        */
+/* ------------------------------------------------------------------ */
+
+describe('component smoke (TZ §8.3 e)', () => {
+  it('UrlModeChoice: two explained options, path selected by default, hints interpolate the slug', () => {
+    render(UrlModeChoice, { props: { slug: 'ada' } });
+    // the input sits inside its row label — the accessible name carries the
+    // label + hint text; match on the row's leading copy
+    const path = screen.getByRole('radio', {
+      name: new RegExp(`^${en['nt.register.urlmode.path']}`)
+    }) as HTMLInputElement;
+    const sub = screen.getByRole('radio', {
+      name: new RegExp(`^${en['nt.register.urlmode.subdomain']}`)
+    }) as HTMLInputElement;
+    expect(path.checked).toBe(true);
+    expect(sub.checked).toBe(false);
+    expect(
+      screen.getByText(en['nt.register.urlmode.path.hint'].replace('{slug}', 'ada'))
+    ).toBeTruthy();
+    expect(
+      screen.getByText(en['nt.register.urlmode.subdomain.hint'].replace('{slug}', 'ada'))
+    ).toBeTruthy();
+  });
+
+  it('PersonaExplainer renders the four EXACT links, external + rel noopener', () => {
+    render(PersonaExplainer);
+    const hrefs = Array.from(document.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual([
+      'https://soulgen-mu.vercel.app',
+      'https://github.com/blazejp83/soulgen',
+      'https://clawdocs.org/guides/soul-md',
+      'https://openclawcheatsheet.com/guides/soul-md'
+    ]);
+    for (const link of Array.from(document.querySelectorAll('a'))) {
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(link.getAttribute('target')).toBe('_blank');
+    }
+    expect(screen.getByRole('heading', { name: en['nt.register.explainer.title'] })).toBeTruthy();
+    expect(screen.getByText(en['nt.register.explainer.files'])).toBeTruthy();
+  });
+
+  it('the page: submit is disabled until the slug is shape-valid; NEVER gated on the availability check', async () => {
+    state.slugAvailable = false; // even a "taken" verdict must not gate submit
+    render(Page);
+    const submit = () => screen.getByRole('button', { name: en['nt.register.submit'] }) as HTMLButtonElement;
+    expect(submit().disabled).toBe(true); // empty slug
+    const slugInput = screen.getByLabelText(en['nt.register.slug.label']) as HTMLInputElement;
+    fireEvent.input(slugInput, { target: { value: 'ada-' } }); // shape-invalid
+    await tick();
+    expect(submit().disabled).toBe(true);
+    fireEvent.input(slugInput, { target: { value: 'ada' } }); // valid shape…
+    await tick();
+    // …and enabled IMMEDIATELY — before the debounced check fires or returns
+    expect(submit().disabled).toBe(false);
+    expect(screen.queryByText(en['nt.register.slug.taken'])).toBeNull(); // not yet known
+  });
+
+  it('the page: url_mode body follows the chosen radio (subdomain)', async () => {
+    render(Page);
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+      target: { value: 'ada' }
+    });
+    await tick();
+    fireEvent.click(
+      screen.getByRole('radio', { name: new RegExp(`^${en['nt.register.urlmode.subdomain']}`) })
+    );
+    fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
+    await waitFor(() => {
+      expect(
+        calls.find((c) => c.method === 'POST' && c.path === '/api/me/agents')?.body
+      ).toEqual({ slug: 'ada', url_mode: 'subdomain' });
+    });
+  });
+
+  it('the page: 401 → session redirect /login?next=%2Fharness%2Fregister', async () => {
+    state.registerStatus = 401;
+    state.registerCode = 'unauthorized';
+    render(Page);
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+      target: { value: 'ada' }
+    });
+    await tick();
+    fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
+    await waitFor(() => {
+      expect(gotoMock).toHaveBeenCalledWith('/login?next=%2Fharness%2Fregister');
+    });
+    expect(screen.queryByRole('alert')).toBeNull(); // no inline error — it redirected
+  });
+
+  it('the page: successful submit auto-saves the token (owning module) BEFORE any copy and shows the reveal', async () => {
+    render(Page);
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+      target: { value: 'ada' }
+    });
+    await tick();
+    const fileInput = document.querySelector('.slot input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(fileInput, 'files', {
+      value: [new File(['# soul'], 'SOUL.md', { type: 'text/markdown' })],
+      configurable: true
+    });
+    fireEvent.change(fileInput);
+    await waitFor(() => screen.getByText('SOUL.md'));
+    fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
+    await waitFor(() => {
+      expect(screen.getByText(ISSUED_TOKEN)).toBeTruthy();
+    });
+    // the reveal is announced once (role=status) and offers Copy token
+    expect(screen.getByRole('status').textContent).toBe(en['nt.reveal.aria']);
+    expect(screen.getByRole('button', { name: en['nt.reveal.copy'] })).toBeTruthy();
+    // uploads carried the issued token as the Bearer agent token
+    const put = calls.find((c) => c.method === 'PUT');
+    expect(put?.auth).toBe(`Bearer ${ISSUED_TOKEN}`);
+    expect(state.tokenAtPut).toBe(ISSUED_TOKEN); // saved BEFORE the uploads
+    // CTAs resolve to the dialog + settings
+    expect(screen.getByRole('link', { name: en['nt.reveal.cta.dialog'] }).getAttribute('href')).toBe(
+      '/harness'
+    );
+    expect(
+      screen.getByRole('link', { name: en['nt.reveal.cta.settings'] }).getAttribute('href')
+    ).toBe('/harness/settings');
+  });
+
+  it('the page: no agent yet → no ownership notice; an owned agent → the agent_limit notice above the form', async () => {
+    render(Page);
+    expect(screen.queryByText(en['nt.errors.agent_limit'])).toBeNull();
+    cleanup();
+    session.set({ user: USER, agents: [{ id: 'a1', slug: 'ada' }], viaFallbackToken: false });
+    render(Page);
+    expect(screen.getByText(en['nt.errors.agent_limit'])).toBeTruthy();
+  });
+});

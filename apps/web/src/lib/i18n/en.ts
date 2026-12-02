@@ -769,6 +769,58 @@ export const en = {
   'nt.chat.log.aria': 'The conversation with your agent — new messages are announced.',
   'nt.chat.transcript.error': "Couldn't load the conversation.",
 
+  /* --- nt.register (DESIGN §6.2, §8.3 adds — the registration form) --- */
+  'nt.register.slug.label': 'Agent name',
+  'nt.register.slug.helper':
+    'lowercase letters, digits and hyphens — this becomes {slug}.notext.me',
+  'nt.register.slug.checking': 'checking…',
+  'nt.register.slug.available': '{slug} is available',
+  'nt.register.slug.taken': '{slug} is already taken',
+  'nt.register.name.label': 'Display name',
+  'nt.register.name.helper': "Shown on your agent's public Agent Card.",
+  'nt.register.description.label': 'Description',
+  'nt.register.urlmode.label': 'Address mode',
+  'nt.register.urlmode.path': 'Path — recommended today',
+  'nt.register.urlmode.path.hint': 'Your agent lives at a2a.notext.me/{slug}. Works right now.',
+  'nt.register.urlmode.subdomain': 'Subdomain',
+  'nt.register.urlmode.subdomain.hint':
+    "{slug}.notext.me will redirect there. Needs the hub's wildcard DNS — pick this only if you know it's live.",
+  'nt.register.files.label': 'Agent files',
+  'nt.register.files.note':
+    'Optional — the hub seeds sensible defaults; your files replace them right after registration.',
+  'nt.register.files.only_md': 'Only .md files are accepted',
+  'nt.register.files.slot.soul': 'SOUL.md',
+  'nt.register.files.slot.skill': 'SKILL.md',
+  'nt.register.files.slot.identity': 'IDENTITY.md',
+  'nt.register.files.pick': 'click to browse or drop a .md file',
+  'nt.register.files.replace': 'Replace',
+  'nt.register.files.remove': 'Remove',
+  'nt.register.explainer.title': 'What these files are',
+  'nt.register.explainer.files':
+    'SOUL — who the agent is. IDENTITY — how it presents itself. SKILL — what it can do.',
+  'nt.register.explainer.tools': 'Generate them with free open-source tools:',
+  'nt.register.explainer.app': 'SoulGen app',
+  'nt.register.explainer.repo': 'SoulGen repo',
+  'nt.register.explainer.guide': 'OpenClaw guide',
+  'nt.register.explainer.cheatsheet': 'OpenClaw cheatsheet',
+  'nt.register.submit': 'Create agent',
+  'nt.register.upload_partial':
+    'Your agent was created, but {n} file(s) failed to upload. You can fix them in Agents.',
+
+  /* --- nt.reveal (DESIGN §6.2, §8.3 adds — the once-only token reveal;
+   * --- shared by registration (§8.3), bundle import (§8.4) and renew
+   * --- (§8.5) — the component is page-agnostic) --- */
+  'nt.reveal.title': 'This is the only time your token is shown',
+  'nt.reveal.warn':
+    'Copy it now and keep it safe — after you leave this screen it can never be viewed or copied again (a lost token can be replaced with Renew in Settings).',
+  'nt.reveal.saved_note': 'Already saved to this browser — Settings shows it masked.',
+  'nt.reveal.copy': 'Copy token',
+  'nt.reveal.copied': 'Copied',
+  'nt.reveal.copied_once': 'Copied once — it will not be shown again',
+  'nt.reveal.cta.dialog': 'Go to the dialog',
+  'nt.reveal.cta.settings': 'Go to settings',
+  'nt.reveal.aria': 'Your agent token is shown. Copy it now.',
+
   /* --- nt.gate (DESIGN §6.2 — the gated legacy routes' notice) --- */
   'nt.gate.title': 'This product has changed.',
   'nt.gate.link': 'Go to the new notext.'
