@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
-   * `/` — the landing page (tz12-12, Concept §40 owner batch + the §39
-   * follow-up, DESIGN §4.28 amending §4.27 item by item):
+   * `/` — the landing page (the harness re-content, TZ §8.6 / DESIGN
+   * §4.1: the §5 visual system is PIXEL-IDENTICAL — only block content
+   * changes, the nine-item map):
    *
    * - Canvas: the §4.22.F page background stays — `--color-landing-bg`
    *   painted full-bleed by the page wrapper; §4.24.A: ONE container rule
@@ -13,75 +14,36 @@
    *   of `.landing-page` — a fixed full-viewport video layer (z 0) +
    *   dissolve vignette + 30% tint (z 1) + the 12-dot purple mesh (z 2);
    *   ALL landing blocks scroll OVER it as overlays.
-   * - Header (§4.26.A — the owner's EXACT §38.1 values verbatim,
-   *   superseding §4.25.C): the DETACHED floating glass pill —
-   *   `position: fixed; top: 24px`, centered `width: max(90%, 280px)`
-   *   (the §4.28.F shared floor; `max-width: 1200px` + centering stand),
-   *   `border-radius: var(--radius-md)` (20px),
-   *   `rgba(18, 15, 28, 0.35)` + `backdrop-filter: blur(18px)
-   *   saturate(180%)`, full 1px `rgba(255, 255, 255, 0.2)` border + the
-   *   inset white highlight; the no-backdrop fallback is
-   *   `rgba(18, 15, 28, 0.85)`. Keep-list UNCHANGED (§4.22.A).
-   *   The nav anchors are FOUR smooth-scroll links (§4.26.K.3): HOW IT
-   *   WORKS → #how-it-works (the step cards; the `tutorial` id is
-   *   renamed), PRIVACY → #privacy, USE CASES → #use-cases, JOIN →
-   *   #join (`#agents` stays as an id with no nav link); CSS smooth
-   *   scroll under `prefers-reduced-motion: no-preference`.
-   * - Open state (§4.25.A — §37.1 CARRIES, §4.26.J; re-scoped by
-   *   §4.32.A/Concept §45): at ≥960px ONLY the lead (Start block) and the
-   *   BLEAK agent card are visible, VERTICALLY CENTERED in the first
-   *   viewport; below 960px the lead ALONE owns the first viewport
-   *   (centered) and the BLEAK card sits BELOW THE FOLD, reached by
-   *   scrolling; everything else flows AFTER the hero region — below the
-   *   fold, revealed on scroll.
-   * - Lead section (§4.25.B): TRANSPARENT and borderless — unchanged.
-   * - Banner (§4.26.B — the stat card amended in place): the
-   *   pixel-framed card goes liquid glass (`rgba(20, 18, 30, 0.55)` +
-   *   blur 12px), the `[ LIVE NETWORK // IRL ]` pixel sub-badge above
-   *   the title, and the glowing `AI Agents active nearby` caption with
-   *   a pulsing green pixel dot next to the BLOOM glyph. §4.30.F: on
-   *   PHONE the glyph block (icon + caption) stacks ON TOP of the text
-   *   (a left-aligned column); desktop keeps the compact row.
-   * - Step cards (§4.26.C as superseded by §4.30.E): the §38 glass
-   *   rgba(15,14,22,0.65)+blur(10px) is RETIRED — the body fill is the
-   *   BLEAK agent card's SAME opaque surface (`var(--color-surface)`),
-   *   hover purple glow + slight lift (reduced motion: instant glow, no
-   *   lift), a decorative pixel mini-illustration top-right per card
-   *   (§4.3 art in `landing/sectionArt.ts`) and the bottom micro-pills
-   *   (§4.26.L exact strings).
-   * - §4.30 (Concept §42, 2026-11-23) — the scroll-animation batch: the
-   *   below-fold blocks reveal on scroll (the shared utility
-   *   `landing/reveal.ts` + the base.css armed state, one-shot, 60ms
-   *   sibling stagger; the lead + BLEAK pair animates ON LOAD —
-   *   §4.30.B), the agent card is capped at 240px on desktop (§4.30.C)
-   *   and every icon below the first screen grows +50% (§4.30.D:
-   *   flower 66/72, dot 9, step icons 48/72, step art 72, privacy 72,
-   *   use-cases 60, sim avatars 96 — the first-viewport pair UNCHANGED).
-   * - §4.32 (Concept §45, 2026-11-23) — the hero breakpoint/width/
-   *   headline batch: <960px the lead ALONE owns the first viewport (the
-   *   `.area-lead` 100dvh region; the BLEAK card below the fold —
-   *   §4.32.A), the 240px desktop cap is DELETED and the card fills its
-   *   1fr track (symmetric `calc(10% + 48px)` edges — §4.32.B), and the
-   *   desktop headline grows to clamp(32px, 4.5vw, 64px) (§4.32.C).
-   * - Footer (§4.26.D): the dark liquid-glass pill — the pixel-frame
-   *   construction is retired from it; content contract verbatim.
-   * - The FOUR new sections (§4.26.E–I, after the steps, before the
-   *   footer): sim (#sim, no nav link) → privacy (#privacy) →
-   *   use-cases (#use-cases) → join (#join) — the shared glass recipe
-   *   (`rgba(18, 15, 28, 0.45)` + blur 16px + the white border +
-   *   inset highlight + radius-md), the SCOUT + BLEAK-WAVE figures, the
-   *   compatibility circle (§4.27.C/§4.27.D — the summary-sheet ring
-   *   pattern reused, the chat window removed) and the GET EARLY ACCESS
-   *   mailto stub (§4.26.I-2: a plain `<a>` — no form, no fetch, no
-   *   validation; the stub swaps to a button + handler when a real
-   *   endpoint lands).
-   * - Reminders REMOVED (§4.23.C) — stays removed.
-   * - Behavior (§4.20.L + §4.22.A): the /invite entry points are
-   *   EXACTLY TWO — the Start CTA and the agent-card TALK; nothing on /
-   *   fetches; the join deep links still forward to /invite.
-   * - RU/EN parity: 55 landing keys (§4.27.G — 58 − 4 orphaned sim chat
-   *   keys + 1 ring aria key); the header switch re-renders the page
-   *   without a reload.
+   * - Header (§4.26.A — the owner's EXACT §38.1 values verbatim): the
+   *   DETACHED floating glass pill; the nav anchors are the FOUR
+   *   re-mapped smooth-scroll links (§4.1.10): HOW IT WORKS →
+   *   #how-it-works, NETWORK → #network, PRIVACY → #privacy, JOIN →
+   *   #join (`#subdomain` and `#use-cases` keep their ids with no nav
+   *   link; `#agents` stays on the character card).
+   * - Open state (§4.25.A/§4.32/§4.33): the hero geometry is UNTOUCHED —
+   *   ≥960px the lead + agent card own the first viewport; <960px the
+   *   lead ALONE. Reveal system, glass recipes, mascots-as-decoration
+   *   all carry (§5 immutable list).
+   * - Content slots (DESIGN §4.1): hero copy (YOUR PERSONAL AI AGENT /
+   *   ON THE A2A NETWORK), the character card → YOUR AGENT, the stat
+   *   card with the LIVE registered-agents count (`GET /api/stats`
+   *   renders in landing.banner.status — "{n} agents on the network
+   *   now" with the pulsing green dot; loading "—" without layout
+   *   shift; failure "—" silently), FOUR how-it-works step cards (+ the
+   *   new 'talk' art), the subdomain block (id `#sim` → `#subdomain`),
+   *   the NEW #network section (NetworkGraph), the re-written privacy
+   *   cards, use-case pills 4→3, and the join card's ONE green
+   *   REGISTER YOUR AGENT CTA (the email-input + mailto row is gone).
+   * - Live data: stats + graph fetched on load and re-fetched every 60 s
+   *   while `document.visibilityState === 'visible'`, paused when
+   *   hidden — the Poller lives HERE (route file only, TZ §I7);
+   *   degradation is silent (no error chrome on a marketing page).
+   * - The entry CTAs navigate to `/login` (no auth check on `/`; the
+   *   violet hero CTA stays — DESIGN §11.1 stands). Deep-link forwarding
+   *   to /invite is kept (the recognized join params ride along).
+   * - RU/EN parity: the §6.1 landing table re-mapped in place (61 keys
+   *   + the §4.1-derived sim.note + graph.empty/graph.illustrative);
+   *   the header switch re-renders the page without a reload.
    */
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -95,17 +57,9 @@
    * utility, ONE IntersectionObserver, one-shot per unit, wired ONCE for
    * the whole page below (no dependency — IO is native). */
   import { setupReveals } from '#lib/components/landing/reveal';
-  /* §4.27.D — the compatibility circle is the /chats summary-sheet
-   * indicator pattern REUSED, not re-derived: the ring geometry and the
-   * arcade tally come from lib/chats/summary.ts by IMPORT (no local
-   * radius 66, no local 700ms constant, no re-derived dash math). */
-  import {
-    RING_RADIUS,
-    ringCircumference,
-    ringScoreOffset,
-    TALLY_MS,
-    tallyValue
-  } from '#lib/chats/summary';
+  /* §4.1.6 — the NEW interaction-graph block: the hand-rolled animated
+   * SVG over GET /api/stats/interactions (data + fallbacks live there). */
+  import NetworkGraph from '#lib/components/landing/NetworkGraph.svelte';
   import {
     STEP_ART,
     PRIVACY_ICONS,
@@ -114,6 +68,11 @@
     type PrivacyIconName,
     type UsecaseIconName
   } from '#lib/components/landing/sectionArt';
+  /* §4.1 — the live landing stats: GET /api/stats + the interaction
+   * graph feed; the Poller is the route-file-only polling primitive. */
+  import { notext } from '#lib/notext/api';
+  import { Poller } from '#lib/polling/poller';
+  import type { StatsInteractions } from '@bleak/api-client/notext';
 
   // Deep-link forwarding: any recognized join query param rides along to
   // the entry page (the landing itself never consumes join state).
@@ -125,21 +84,73 @@
     }
   });
 
-  function start(): void {
-    void goto(resolve('/invite'));
+  /** The single entry action: the hero CTA, the card's REGISTER YOURS
+   * and the join card's green REGISTER YOUR AGENT all go to /login. */
+  function enter(): void {
+    void goto(resolve('/login'));
   }
 
-  function talk(): void {
-    void goto(resolve('/invite'));
-  }
+  /* --- the live landing stats (DESIGN §4.1) --------------------------------
+   * stats: `GET /api/stats` → the `agents` count renders in
+   * landing.banner.status; loading/failure → "—" silently (no error
+   * chrome on a marketing page). graph: `GET /api/stats/interactions` →
+   * NetworkGraph (the failure flag flips the component to its
+   * illustrative fallback). Re-fetch every 60 s while the document is
+   * visible, paused hidden — the Poller + the visibilitychange wiring
+   * live HERE (route file only, TZ §I7). */
+  let statsAgents = $state<number | null>(null);
+  let graphData = $state<StatsInteractions | null>(null);
+  let graphFailed = $state(false);
 
-  /* The §4.21.E step blocks (content contract §4.26.C verbatim): number/
-   * title/icon/description unchanged; each card adds its decorative
-   * mini-illustration (STEP_ART) and the §4.26.L bottom micro-pill. */
+  $effect(() => {
+    if (typeof document === 'undefined') return;
+    const fetchStats = async (): Promise<void> => {
+      try {
+        statsAgents = (await notext.stats()).agents;
+      } catch {
+        statsAgents = null; // silent "—"
+      }
+    };
+    const fetchGraph = async (): Promise<void> => {
+      try {
+        graphData = await notext.statsInteractions();
+        graphFailed = false;
+      } catch {
+        graphFailed = true; // the illustrative fallback renders
+      }
+    };
+    const tick = async (): Promise<void> => {
+      if (document.visibilityState !== 'visible') return; // paused when hidden
+      await Promise.all([fetchStats(), fetchGraph()]);
+    };
+    // §4.1: the landing's stats/graph refresh — 60 s while visible,
+    // matching the server's 60 s cache (paused when hidden).
+    const poller = new Poller({ intervalMs: 60000, tick });
+    const onVisibility = (): void => {
+      if (document.hidden) {
+        poller.stop();
+      } else {
+        void poller.refresh();
+        poller.start();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    void poller.refresh(); // the on-load fetch
+    if (document.visibilityState === 'visible') poller.start();
+    return () => {
+      poller.stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  });
+
+  /* The §4.21.E step blocks (re-contented §4.1.4): FOUR cards —
+   * number/title/icon/description/pill per card; each card keeps its
+   * decorative mini-illustration (STEP_ART — the new 'talk' art on the
+   * fourth) and the bottom micro-pill. */
   const tutorialSteps = $derived([
     {
       num: '01',
-      icon: 'search',
+      icon: 'key',
       art: 'find' as StepArtName,
       label: translate($locale, 'landing.tutorial.search'),
       desc: translate($locale, 'landing.steps.find.desc'),
@@ -147,7 +158,7 @@
     },
     {
       num: '02',
-      icon: 'dialog-lines',
+      icon: 'plus',
       art: 'chat' as StepArtName,
       label: translate($locale, 'landing.tutorial.chat'),
       desc: translate($locale, 'landing.steps.chat.desc'),
@@ -155,11 +166,19 @@
     },
     {
       num: '03',
-      icon: 'contact-share',
+      icon: 'at',
       art: 'share' as StepArtName,
       label: translate($locale, 'landing.tutorial.share'),
       desc: translate($locale, 'landing.steps.share.desc'),
       pill: translate($locale, 'landing.steps.share.pill')
+    },
+    {
+      num: '04',
+      icon: 'handshake',
+      art: 'talk' as StepArtName,
+      label: translate($locale, 'landing.tutorial.talk'),
+      desc: translate($locale, 'landing.steps.talk.desc'),
+      pill: translate($locale, 'landing.steps.talk.pill')
     }
   ] as const);
 
@@ -182,28 +201,39 @@
     }
   ] as const);
 
-  /* §4.26.H use-case pills: label keys + the 16×16 icon data. */
+  /* §4.26.H use-case pills, re-contented 4→3 (§4.1.8): label keys +
+   * the 16×16 icon data (the festivals slot retires with its key). */
   const usecasePills = $derived([
     { icon: 'conferences' as UsecaseIconName, label: translate($locale, 'landing.usecases.conferences') },
     { icon: 'parties' as UsecaseIconName, label: translate($locale, 'landing.usecases.parties') },
-    { icon: 'coworkings' as UsecaseIconName, label: translate($locale, 'landing.usecases.coworkings') },
-    { icon: 'festivals' as UsecaseIconName, label: translate($locale, 'landing.usecases.festivals') }
+    { icon: 'coworkings' as UsecaseIconName, label: translate($locale, 'landing.usecases.coworkings') }
   ] as const);
 
-  /* §4.26.I-2: the GET EARLY ACCESS frontend stub — a plain `<a>` whose
-   * href is derived from the input: the bare mailto (subject only) when
-   * the input is empty, subject + URL-encoded body when it is not. No
-   * form element, no fetch, no env, NO validation (type="text" +
-   * inputmode="email" passes @telegram handles straight through). When a
-   * real endpoint lands the anchor becomes a <button> + one fetch
-   * handler — everything else stays. */
-  const MAILTO_SUBJECT = 'mailto:extube@proton.me?subject=BLEAK%20EARLY%20ACCESS';
-  let joinValue = $state('');
-  const joinHref = $derived(
-    joinValue.length > 0
-      ? `${MAILTO_SUBJECT}&body=${encodeURIComponent(joinValue)}`
-      : MAILTO_SUBJECT
-  );
+  /* The footer links (§4.1.11): SOULGEN / OPENCLAW / NOTEXT-NODE (the
+   * §11.2 placeholder repo URL) / SWAGGER — all external + target=_blank
+   * rel="noopener noreferrer"; the hrefs are computed constants. */
+  const FOOTER_LINKS = [
+    {
+      label: 'landing.footer.contact.soulgen.label' as const,
+      href: 'https://soulgen-mu.vercel.app',
+      value: 'soulgen-mu.vercel.app'
+    },
+    {
+      label: 'landing.footer.contact.openclaw.label' as const,
+      href: 'https://clawdocs.org/guides/soul-md',
+      value: 'clawdocs.org/guides/soul-md'
+    },
+    {
+      label: 'landing.footer.contact.repo.label' as const,
+      href: 'https://github.com/extube/notext-node',
+      value: 'github.com/extube/notext-node'
+    },
+    {
+      label: 'landing.footer.contact.swagger.label' as const,
+      href: '/swagger-api/',
+      value: '/swagger-api/'
+    }
+  ] as const;
 
   /* §4.21.G: the kept copyright line splits into the Handjet brand name +
    * the Inter muted year (the contact block's row 1). */
@@ -222,97 +252,6 @@
   $effect(() => {
     if (!revealRoot) return;
     return setupReveals(revealRoot);
-  });
-
-  /* --- §4.27.D THE COMPATIBILITY CIRCLE (Section 4 center) ----------------
-   * The /chats summary-sheet score-ring pattern, reused: the geometry and
-   * the tally timing are IMPORTED from #lib/chats/summary (no duplicated
-   * constants). The value is a constant, not a Summary — the 96 from the
-   * retired §4.26.F msg2 becomes the display value; the numeral renders
-   * the count-up integer followed by a literal `%`. The arc + numeral stay
-   * the landing text ink (--color-text) — no yellow (the green stays on
-   * the badge below). */
-  const COMPAT_SCORE = 96;
-
-  /** The ring's full circumference — the dasharray + the fill's from-value. */
-  const RING_C = ringCircumference();
-
-  /** The arc's final dashoffset — the 96% fill (ringScoreOffset). */
-  const RING_TARGET = ringScoreOffset(COMPAT_SCORE);
-
-  const compatAria = $derived(translate($locale, 'landing.sim.compat.aria'));
-
-  /** The arcade tally's live integer (0 → 96), the sheet's tally port. */
-  let tally = $state(0);
-
-  /** One-shot start flag: the first scroll-into-view flips it. */
-  let compatStarted = $state(false);
-
-  /** The ring element — the IntersectionObserver's observe target. */
-  let compatRingEl = $state<SVGSVGElement | null>(null);
-
-  /** The §4.27.D reduced-motion guard (the explicit matchMedia check —
-   * the base.css catch-all only intercepts CSS). */
-  function reducedMotion(): boolean {
-    return (
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
-  }
-
-  /**
-   * §4.27.D start trigger — one-shot scroll-into-view: on mount an
-   * IntersectionObserver (threshold 0.4) watches the ring; the FIRST
-   * intersection flips `compatStarted` and disconnects; the tally effect
-   * runs off `compatStarted` exactly like the sheet's runs off `open`.
-   * Fallback: no IntersectionObserver (old browsers/test DOM) → started
-   * flips immediately on mount. Reduced motion needs no observer — the
-   * static final state renders from the start.
-   */
-  $effect(() => {
-    if (reducedMotion()) {
-      tally = COMPAT_SCORE;
-      return;
-    }
-    if (!compatStarted) {
-      if (typeof IntersectionObserver !== 'function') {
-        compatStarted = true;
-        return;
-      }
-      const el = compatRingEl;
-      if (!el) return;
-      const observer = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((entry) => entry.isIntersecting)) {
-            compatStarted = true;
-            observer.disconnect();
-          }
-        },
-        { threshold: 0.4 }
-      );
-      observer.observe(el);
-      return () => observer.disconnect();
-    }
-    /* The tally count-up — the SummarySheet $effect ported verbatim:
-     * one-shot rAF loop 0 → COMPAT_SCORE over TALLY_MS, integer steps via
-     * tallyValue (cubic ease-out), landing EXACTLY on 96. */
-    tally = 0;
-    if (typeof requestAnimationFrame !== 'function') {
-      tally = COMPAT_SCORE;
-      return;
-    }
-    let raf = 0;
-    const start = performance.now();
-    const step = (now: number): void => {
-      tally = tallyValue(now - start, COMPAT_SCORE);
-      if (tally < COMPAT_SCORE && now - start < TALLY_MS) {
-        raf = requestAnimationFrame(step);
-      } else {
-        tally = COMPAT_SCORE; // land EXACTLY on the final integer
-      }
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
   });
 </script>
 
@@ -358,13 +297,13 @@
           <rect x="28" y="30" width="8" height="4" />
         </g>
       </svg>
-      <!-- desktop-only smooth-scroll anchors (§4.26.A): HOW IT WORKS /
-           PRIVACY / USE CASES / JOIN — the old #tutorial/#agents links
-           are SUPERSEDED (§4.26.K.3). -->
+      <!-- desktop-only smooth-scroll anchors (§4.1.10 re-map): HOW IT
+           WORKS / NETWORK / PRIVACY / JOIN — #subdomain and #use-cases
+           keep their ids with NO nav link (#agents too). -->
       <div class="top-nav">
         <a href="#how-it-works">{translate($locale, 'landing.nav.how')}</a>
+        <a href="#network">{translate($locale, 'landing.nav.network')}</a>
         <a href="#privacy">{translate($locale, 'landing.nav.privacy')}</a>
-        <a href="#use-cases">{translate($locale, 'landing.nav.usecases')}</a>
         <a href="#join">{translate($locale, 'landing.nav.join')}</a>
       </div>
       <div class="locale"><LocaleControl /></div>
@@ -413,7 +352,7 @@
               </span>
             </h1>
             <p class="sub">{translate($locale, 'landing.sub')}</p>
-            <button type="button" class="cta-main" onclick={start}>
+            <button type="button" class="cta-main" onclick={enter}>
               {translate($locale, 'landing.cta')}
             </button>
           </div>
@@ -436,7 +375,7 @@
               <span class="agent-badge">{translate($locale, 'landing.agent.badge')}</span>
               <p class="agent-traits">{translate($locale, 'landing.agent.traits')}</p>
               <p class="agent-quote">{translate($locale, 'landing.agent.quote')}</p>
-              <button type="button" class="talk" onclick={talk}>
+              <button type="button" class="talk" onclick={enter}>
                 {translate($locale, 'landing.agent.cta')}
               </button>
             </div>
@@ -464,9 +403,14 @@
             </div>
             <div class="stat-glyph">
               <LandingFigure kind="bloom" size={72} />
+              <!-- §4.1.3: the live registered-agents count — the pulsing
+                   green dot is the existing element, now bound to real
+                   data; loading/failure render the "—" slot (no shift). -->
               <span class="stat-status">
                 <span class="status-dot" aria-hidden="true"></span>
-                {translate($locale, 'landing.banner.status')}
+                {translate($locale, 'landing.banner.status', {
+                  n: statsAgents === null ? '—' : String(statsAgents)
+                })}
               </span>
             </div>
           </div>
@@ -521,72 +465,60 @@
         </ol>
       </section>
 
-      <!-- SECTION 4 — LIVE AGENT SIMULATION (§4.26.F as amended by
-           §4.27.C–D): id="sim" — no nav anchor targets it (§4.26.O.6). One
-           wide glass container: the BLEAK personage (purple glow) + YOUR
-           AGENT / Status: Scanning... with the blinking pixel cursor on the
-           left, the NEW SCOUT figure (cyan glow) + NEARBY AGENT /
-           Distance: 15m on the right, and the COMPATIBILITY CIRCLE in the
-           center — the /chats summary-sheet ring pattern reused (the 96%
-           count-up + arc fill) — with the glowing green ICE BROKEN badge
-           BELOW it. The §4.26.F 3-message chat window is REMOVED. -->
-      <section class="area-sim" id="sim" data-reveal>
+      <!-- SECTION 4 — THE SUBDOMAIN BLOCK (§4.1.5, re-contented from the
+           sim section; the anchor id RENAMED #sim → #subdomain, no nav
+           link targets it). One wide glass container, SAME construction:
+           the two address forms flank the center line — left "YOUR
+           SUBDOMAIN" / {slug}.notext.me, right "A2A CANONICAL" /
+           a2a.notext.me/{slug} (the pixel-font address read); the center
+           column holds the nginx note + the EVERY AGENT GETS ITS OWN
+           ADDRESS badge below it. The compatibility ring and the
+           blinking cursor are gone with the sim content. -->
+      <section class="area-sim" id="subdomain" data-reveal>
         <article class="sim-card">
           <h2 class="section-title" data-reveal>{translate($locale, 'landing.sim.title')}</h2>
-          <div class="sim-grid">
+          <div class="sim-grid" role="group" aria-label={translate($locale, 'landing.sim.compat.aria')}>
             <div class="sim-agent sim-you">
-              <span class="sim-portrait sim-portrait--you">
-                <LandingFigure kind="bleak" size={96} idle={false} />
-              </span>
               <span class="sim-agent-name">{translate($locale, 'landing.sim.you')}</span>
               <span class="sim-status sim-status--you">
                 {translate($locale, 'landing.sim.you.status')}
-                <span class="sim-cursor" aria-hidden="true"></span>
               </span>
             </div>
             <div class="sim-agent sim-nearby">
-              <span class="sim-portrait sim-portrait--nearby">
-                <LandingFigure kind="scout" size={96} idle={false} />
-              </span>
               <span class="sim-agent-name">{translate($locale, 'landing.sim.nearby')}</span>
               <span class="sim-status sim-status--nearby">
                 {translate($locale, 'landing.sim.nearby.status')}
               </span>
             </div>
-            <!-- the center column (§4.27.C): EXACTLY two children — the
-                 compatibility ring on top, the ICE BROKEN badge below. -->
+            <!-- the center column: EXACTLY two children — the nginx note
+                 line on top, the EVERY AGENT GETS ITS OWN ADDRESS badge
+                 below. -->
             <div class="sim-center">
-              <svg
-                class="compat-ring"
-                bind:this={compatRingEl}
-                viewBox="0 0 160 160"
-                width="160"
-                height="160"
-                role="img"
-                aria-label={compatAria}
-                shape-rendering="crispEdges"
-              >
-                <circle class="track" cx="80" cy="80" r={RING_RADIUS} />
-                <circle
-                  class="arc"
-                  cx="80"
-                  cy="80"
-                  r={RING_RADIUS}
-                  style:--ring-c={RING_C}
-                  style:--ring-target={RING_TARGET}
-                />
-                <text class="compat-score" x="80" y="80">{tally}%</text>
-              </svg>
+              <p class="sim-note">{translate($locale, 'landing.sim.note')}</p>
               <span class="sim-badge">{translate($locale, 'landing.sim.badge')}</span>
             </div>
           </div>
         </article>
       </section>
 
-      <!-- SECTION 5 — PRIVACY & CONTROL (§4.26.G): id="privacy" (nav
+      <!-- SECTION 5 — THE INTERACTION GRAPH (§4.1.6, NEW, id="network" —
+           the NETWORK nav anchor target, inserted after the subdomain
+           block): the glass container + the NetworkGraph (animated SVG,
+           no new dependency) bound to GET /api/stats/interactions with
+           the §12.h fallbacks (quiet dots / illustrative, never blank).
+           The fetch + 60 s refresh live in the page's Poller effect. -->
+      <section class="area-network" id="network" data-reveal>
+        <article class="network-card">
+          <h2 class="section-title" data-reveal>{translate($locale, 'landing.network.title')}</h2>
+          <NetworkGraph data={graphData} failed={graphFailed} />
+        </article>
+      </section>
+
+      <!-- SECTION 5 — PRIVACY & CONTROL (§4.1.7 re-content): id="privacy" (nav
            target). One glass container; the three inner cards are
-           transparent + hairline (no nested blur) — GHOST MODE / MUTUAL
-           OPT-IN / EPHEMERAL GPS with the 16×16 pixel icons. -->
+           transparent + hairline (no nested blur) — HASHED TOKENS /
+           AGENTS OWN THEIR CHATS / OPEN MESSAGING with the 16×16 pixel
+           icons kept as decoration. -->
       <section class="area-privacy" id="privacy" data-reveal>
         <article class="privacy-card">
           <h2 class="section-title" data-reveal>{translate($locale, 'landing.privacy.title')}</h2>
@@ -615,10 +547,11 @@
         </article>
       </section>
 
-      <!-- SECTION 6 — USE CASES (§4.26.H): id="use-cases" (nav target).
-           A plain section — NO outer glass; the glass lives on the pills:
-           CONFERENCES / PARTIES & BARS / COWORKINGS / FESTIVALS with the
-           16×16 pixel icons. -->
+      <!-- SECTION 6 — USE CASES (§4.1.8 re-content): id="use-cases" (no
+           nav link anymore). A plain section — NO outer glass; the glass
+           lives on the pills: PERSONAL ASSISTANTS / NETWORKING FOR YOU /
+           ARCHIVE CONTRIBUTORS (3 pills, was 4) with the 16×16 pixel
+           icons kept as decoration. -->
       <section class="area-usecases" id="use-cases">
         <!-- §4.33.E: the section title is the reveal system's 14th scroll
              unit (its own IO entry — it enters the viewport before the
@@ -652,41 +585,29 @@
         </ul>
       </section>
 
-      <!-- SECTION 7 — FINAL CTA (§4.26.I): id="join" (nav target). One
-           centered glass card with the purple neon outer glow; the waving
-           BLEAK-WAVE mascot; the headline; the inline dark glass input +
-           the GET EARLY ACCESS mailto stub (a plain <a>, no form/fetch). -->
+      <!-- SECTION 7 — FINAL CTA (§4.1.9, re-contented): one centered glass
+           card with the purple neon outer glow, the waving mascot, the
+           headline; the email-input + mailto row is REPLACED by the ONE
+           green REGISTER YOUR AGENT button → /login (green is the
+           register color across the product; this is the landing's one
+           green CTA). -->
       <section class="area-join" id="join" data-reveal>
         <h2 class="section-title" data-reveal>{translate($locale, 'landing.join.title')}</h2>
         <article class="join-card">
           <LandingFigure kind="bleakWave" size={96} idle={false} />
           <h3 class="join-headline" data-reveal>{translate($locale, 'landing.join.headline')}</h3>
-          <div class="join-row">
-            <input
-              class="join-input"
-              type="text"
-              inputmode="email"
-              autocomplete="email"
-              placeholder={translate($locale, 'landing.join.input.placeholder')}
-              aria-label={translate($locale, 'landing.join.input.placeholder')}
-              bind:value={joinValue}
-            />
-            <!-- §4.26.I-2: a plain mailto anchor (the frontend stub) —
-                 the resolve() navigation rule does not apply to external
-                 schemes; a <button> + fetch handler replaces it when a
-                 real endpoint lands. -->
-            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-            <a class="cta-access" href={joinHref}>
-              {translate($locale, 'landing.join.button')}
-            </a>
-          </div>
+          <button type="button" class="cta-register" onclick={enter}>
+            {translate($locale, 'landing.join.button')}
+          </button>
         </article>
       </section>
 
-      <!-- FOOTER — the §4.21.G site contact block, resurfaced as the dark
-           liquid-glass pill (§4.26.D): the pixel-frame construction is
-           retired from it; the content contract (copyright row + EMAIL +
-           GITHUB) is verbatim. -->
+      <!-- FOOTER — the site contact block as the dark liquid-glass pill
+           (§4.26.D construction unchanged): the brand row stays
+           ("notext.tech · 2026"); the links row is re-contented to FOUR
+           external links (§4.1.11): SOULGEN / OPENCLAW / NOTEXT-NODE (the
+           §11.2 placeholder repo URL) / SWAGGER — target=_blank +
+           rel="noopener noreferrer" on all of them. -->
       <footer class="contact area-foot" data-reveal>
         <div class="foot-body">
           <div class="foot-brand">
@@ -712,19 +633,13 @@
             <span class="foot-year">· {copyrightYear}</span>
           </div>
           <div class="foot-links">
-            <a class="foot-link" href="mailto:extube@proton.me">
-              <span class="link-label">{translate($locale, 'landing.footer.contact.email.label')}</span>
-              <span class="link-value">extube@proton.me</span>
-            </a>
-            <a
-              class="foot-link"
-              href="https://github.com/extube"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span class="link-label">{translate($locale, 'landing.footer.contact.github.label')}</span>
-              <span class="link-value">github.com/extube</span>
-            </a>
+            {#each FOOTER_LINKS as link (link.label)}
+              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+              <a class="foot-link" href={link.href} target="_blank" rel="noopener noreferrer">
+                <span class="link-label">{translate($locale, link.label)}</span>
+                <span class="link-value">{link.value}</span>
+              </a>
+            {/each}
           </div>
         </div>
       </footer>
@@ -986,6 +901,7 @@
   .area-agents,
   .area-tutorial,
   .area-sim,
+  .area-network,
   .area-privacy,
   .area-usecases,
   .area-join {
@@ -1568,12 +1484,13 @@
   }
   @media (min-width: 960px) {
     /* §4.33.D (Concept §46 item 4) — MOVED here from the ≥720 media:
-     * the equal-thirds ROW exists ≥960 ONLY; below 960px the base
-     * flex-column stack rules (the three cards stack vertically at
+     * the FOUR-card ROW exists ≥960 ONLY (§4.1.4: four step cards in the
+     * same layout — the row re-grids to 4 × 1fr); below 960px the base
+     * flex-column stack rules (the four cards stack vertically at
      * every <960 width — at 800px desktop-sized cards, stacked). */
     .steps {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: var(--space-6);
     }
   }
@@ -1674,17 +1591,19 @@
     }
   }
 
-  /* ---------- the FOUR new sections (§4.26.E–I, tz12-10) ----------
+  /* ---------- the sections (tz12-10 recipe, §8.6 re-content) ----------
    * Shared glass recipe (the owner's §38.5 values, applied to each
    * section's own class — NOT a shared glass class, which stays retired,
    * §4.26.K.8): rgba(18, 15, 28, 0.45) + blur(16px) + the thin white
    * glossy border + the inset highlight; glass surfaces are ROUNDED
    * (radius-md 20px) while every pixel-frame surface stays square.
-   * Placement: after the step cards, before the footer — the .canvas
+   * Placement: after the step cards, before the footer — subdomain →
+   * NETWORK (NEW, §4.1.6) → privacy → use-cases → join; the .canvas
    * flex column's --space-6 rhythm spaces them; the phone stack is the
    * DOM order. The z-order holds: plain z-3 content over the fixed video
    * (§4.26.J). */
   .sim-card,
+  .network-card,
   .privacy-card,
   .usecase-pill,
   .join-card {
@@ -1711,7 +1630,7 @@
       0 0 24px color-mix(in srgb, var(--color-deepa-4) 30%, transparent);
   }
 
-  /* ---- SECTION 4 — LIVE AGENT SIMULATION (§4.26.F) ---- */
+  /* ---- SECTION 4 — THE SUBDOMAIN BLOCK (§4.1.5, re-contented) ---- */
   .sim-card {
     width: 100%;
     padding: var(--space-5) var(--space-4);
@@ -1731,23 +1650,14 @@
   .sim-nearby {
     grid-area: nearby;
   }
+  /* the address forms (§4.1.5): a centered label + address stack —
+   * the flanking figures are gone with the sim content. */
   .sim-agent {
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
     gap: var(--space-2);
-  }
-  .sim-portrait {
-    line-height: 0;
-  }
-  .sim-portrait--you {
-    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--color-deepa-4) 45%, transparent))
-      drop-shadow(0 0 28px color-mix(in srgb, var(--color-deepa-4) 20%, transparent));
-  }
-  .sim-portrait--nearby {
-    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--color-deepa-5) 45%, transparent))
-      drop-shadow(0 0 28px color-mix(in srgb, var(--color-deepa-5) 20%, transparent));
   }
   .sim-agent-name {
     font-family: var(--font-pixel);
@@ -1764,7 +1674,6 @@
     font-weight: 600;
     font-size: 14px; /* §4.28.C: 12→14 */
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
   .sim-status--you {
     color: var(--color-deepa-4);
@@ -1772,26 +1681,8 @@
   .sim-status--nearby {
     color: var(--color-deepa-5);
   }
-  /* the blinking pixel cursor: a 6×2px deepa-4 block after the status
-   * text; reduced motion → statically visible (the base.css catch-all). */
-  .sim-cursor {
-    width: 6px;
-    height: 2px;
-    flex: none;
-    background: var(--color-deepa-4);
-    animation: cursor-blink 1s steps(2) infinite;
-  }
-  @keyframes cursor-blink {
-    from {
-      opacity: 1;
-    }
-    to {
-      opacity: 0;
-    }
-  }
-  /* the §4.27.C center column: a flex column holding EXACTLY two
-   * children, top → bottom — the compatibility circle (§4.27.D) and the
-   * ICE BROKEN badge (relocated below the ring; styles unchanged). */
+  /* the center column: a flex column holding EXACTLY two children, top →
+   * bottom — the nginx note line and the badge below it. */
   .sim-center {
     grid-area: center;
     display: flex;
@@ -1799,59 +1690,14 @@
     align-items: center;
     gap: var(--space-3);
   }
-  /* the §4.27.D compatibility circle — the /chats summary-sheet ring
-   * pattern reused (SummarySheet.svelte): SVG viewBox 0 0 160 160 at
-   * 160×160px, r 66 (RING_RADIUS, imported), stroke-width 12, butt caps
-   * (square ends — the pixel aesthetic), crispEdges; the arc + numeral
-   * read the landing text ink (no --sheet-* scope here — the sheet's
-   * whites map to var(--color-text), the track at 25% of it). */
-  .compat-ring {
-    width: 160px;
-    height: 160px;
-    flex-shrink: 0;
-    shape-rendering: crispEdges;
-  }
-  .compat-ring circle {
-    fill: none;
-    stroke: var(--color-text);
-    stroke-width: 12;
-  }
-  .compat-ring .track {
-    stroke: color-mix(in srgb, var(--color-text) 25%, transparent);
-  }
-  /* The arc starts at 12 o'clock and sweeps clockwise with the score:
-   * dasharray = the full circumference (--ring-c), dashoffset animated
-   * from the full C (empty) to --ring-target = ringScoreOffset(96) over
-   * 900ms ease-out (the sheet's exact duration/easing — the sanctioned
-   * §4.13.5/§4.15.C-5 stroke-geometry exception, carried by the pattern). */
-  .compat-ring .arc {
-    stroke-linecap: butt;
-    stroke-dasharray: var(--ring-c) var(--ring-c);
-    stroke-dashoffset: var(--ring-target);
-    transform: rotate(-90deg);
-    transform-origin: 80px 80px;
-    animation: ring-fill 900ms ease-out both;
-  }
-  @keyframes ring-fill {
-    from {
-      stroke-dashoffset: var(--ring-c);
-    }
-    to {
-      stroke-dashoffset: var(--ring-target);
-    }
-  }
-  /* The numeral: Handjet 600 40px, letter-spacing 0 (the sheet's 28px PS2P
-   * equivalent — Handjet is narrow, 40px fills the 132px ring interior),
-   * centered at x 80 / y 80 (the sheet's technique), the text ink. */
-  .compat-ring .compat-score {
-    stroke: none;
-    fill: var(--color-text);
-    font-family: var(--font-pixel);
-    font-weight: 600;
-    font-size: 40px;
-    letter-spacing: 0;
-    text-anchor: middle;
-    dominant-baseline: central;
+  .sim-note {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+    max-width: 44ch;
+    text-align: center;
   }
   .sim-badge {
     display: inline-flex;
@@ -1880,6 +1726,19 @@
       gap: var(--space-5);
     }
     .sim-card {
+      padding: var(--space-5);
+    }
+  }
+
+  /* ---- SECTION 5 — THE INTERACTION GRAPH (§4.1.6, NEW) ----
+   * The section is one glass container; the animated SVG + its legend
+   * note live in NetworkGraph.svelte (no new dependency). */
+  .network-card {
+    width: 100%;
+    padding: var(--space-5) var(--space-4);
+  }
+  @media (min-width: 720px) {
+    .network-card {
       padding: var(--space-5);
     }
   }
@@ -1971,11 +1830,11 @@
   }
   @media (min-width: 720px) {
     .usecase-row {
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
     }
   }
 
-  /* ---- SECTION 7 — FINAL CTA (§4.26.I) ---- */
+  /* ---- SECTION 7 — FINAL CTA (§4.1.9) ---- */
   .join-card {
     width: 100%;
     max-width: 640px;
@@ -2010,75 +1869,38 @@
       font-size: 28px;
     }
   }
-  .join-row {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    width: 100%;
-  }
-  /* the inline dark glass input (§4.26.I-3) */
-  .join-input {
-    width: 100%;
-    background: rgba(15, 14, 22, 0.65);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: var(--radius-pill);
-    padding: 12px 20px;
-    min-height: var(--touch-target);
-    font-family: var(--font-body);
-    font-size: 14px;
-    color: var(--color-text);
-  }
-  .join-input::placeholder {
-    color: var(--color-text-muted);
-  }
-  .join-input:focus-visible {
-    outline: 2px solid var(--color-deepa-4);
-    outline-offset: 2px;
-  }
-  /* the GET EARLY ACCESS neon pixel button — DECIDED neon YELLOW (the
-   * §4.1 interactive-accent rule: --color-accent is reserved for exactly
-   * this kind of active element). §4.26.I-2: it is a plain <a> (the
-   * mailto stub) — no form, no fetch; a <button> + handler replaces it
-   * when a real endpoint lands. */
-  .cta-access {
+  /* the ONE green CTA (§4.1.9 — the email-input + mailto row retired):
+   * the register color across the product — deepa-1 fill + the dark
+   * surface ink, the CTA pill family sizing, glow on hover, scale on
+   * press. */
+  .cta-register {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     padding: 12px 24px;
     min-height: var(--touch-target);
-    background: var(--color-accent);
-    color: var(--color-accent-ink);
+    background: var(--color-deepa-1);
+    color: var(--color-deepa-ink-1);
     font-family: var(--font-pixel);
     font-weight: 600;
-    font-size: 18px; /* §4.28.D: 16→18 (the CTA pill family) */
+    font-size: 18px; /* the CTA pill family */
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    text-decoration: none;
     border: none;
     border-radius: var(--radius-pill);
     transition:
       filter 120ms ease-out,
       transform 120ms ease-out;
   }
-  .cta-access:hover {
-    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--color-accent) 50%, transparent))
-      drop-shadow(0 0 24px color-mix(in srgb, var(--color-accent) 22%, transparent));
+  .cta-register:hover {
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--color-deepa-1) 50%, transparent))
+      drop-shadow(0 0 24px color-mix(in srgb, var(--color-deepa-1) 22%, transparent));
   }
-  .cta-access:active {
+  .cta-register:active {
     transform: scale(0.98);
   }
-  .cta-access:focus-visible {
-    outline: 2px solid var(--color-deepa-4);
+  .cta-register:focus-visible {
+    outline: 2px solid var(--color-deepa-1);
     outline-offset: 2px;
-  }
-  @media (min-width: 720px) {
-    .join-row {
-      flex-direction: row;
-      align-items: stretch;
-    }
-    .join-input {
-      flex: 1;
-      width: auto;
-    }
   }
 </style>

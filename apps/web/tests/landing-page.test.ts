@@ -105,6 +105,11 @@ vi.mock('#lib/api/client', () => ({
   }
 }));
 
+// The landing's live stats (DESIGN §4.1): the notext client singleton is
+// mocked wholesale — stats + interactions have per-test defaults below.
+const statsMock = vi.hoisted(() => ({ stats: vi.fn(), statsInteractions: vi.fn() }));
+vi.mock('#lib/notext/api', () => ({ notext: statsMock }));
+
 import { goto } from '$app/navigation';
 import { InviteResolveError, resolveInviteCode } from '#lib/api/invite-resolve';
 import { api } from '#lib/api/client';
@@ -142,11 +147,32 @@ const INTRO_ROOM: Room = {
   updated_at: '',
   deleted_at: null
 };
+/** The RU status line with a substituted {n} slot (the live binding). */
+function ruStatus(n: string): string {
+  return ((ru as Record<string, string>)['landing.banner.status'] ?? '').replace('{n}', n);
+}
+
 const mockedResolve = vi.mocked(resolveInviteCode);
 const mockedApi = vi.mocked(api);
 
-/** The 23 §4.20.M keys (unchanged) + the §4.26.L keys minus the 4
- * §4.27.G-removed sim chat keys + the 1 §4.27.G ring aria key — 55 total,
+/** The §4.1 live-data defaults: 3 agents on the network, 2 observed A2A
+ * conversations over 4 agents. Individual tests override before render. */
+const INTERACTIONS_DEFAULT = {
+  nodes: [
+    { slug: 'alpha', name: 'Alpha' },
+    { slug: 'bravo', name: 'Bravo' },
+    { slug: 'charlie', name: 'Charlie' },
+    { slug: 'delta', name: 'Delta' }
+  ],
+  edges: [
+    { from_slug: 'alpha', to_slug: 'bravo', tasks: 2 },
+    { from_slug: 'bravo', to_slug: 'charlie', tasks: 1 }
+  ]
+};
+
+/** The re-contented landing table (DESIGN §6.1 — the 61-key §6.1 set plus
+ * the three §4.1-derived strings: sim.note (the nginx center line) and the
+ * graph fallback pair graph.empty/graph.illustrative, §4.1.6) — 64 keys,
  * every landing string, RU/EN parity. */
 const LANDING_KEYS = [
   'landing.headline.1',
@@ -166,30 +192,42 @@ const LANDING_KEYS = [
   'landing.tutorial.search',
   'landing.tutorial.chat',
   'landing.tutorial.share',
+  'landing.tutorial.talk',
   'landing.steps.find.desc',
   'landing.steps.chat.desc',
   'landing.steps.share.desc',
-  'landing.footer.contact.email.label',
-  'landing.footer.contact.github.label',
+  'landing.steps.talk.desc',
+  'landing.footer.contact.soulgen.label',
+  'landing.footer.contact.openclaw.label',
+  'landing.footer.contact.repo.label',
+  'landing.footer.contact.swagger.label',
   'landing.footer.copyright',
-  // §4.26.L — the 35 keys, §4.27.G-amended
+  // §4.26.L keys re-valued per §6.1
   'landing.nav.how',
+  'landing.nav.network',
   'landing.nav.privacy',
-  'landing.nav.usecases',
   'landing.nav.join',
   'landing.banner.badge',
   'landing.banner.status',
   'landing.steps.find.pill',
   'landing.steps.chat.pill',
   'landing.steps.share.pill',
+  'landing.steps.talk.pill',
   'landing.sim.title',
   'landing.sim.you',
   'landing.sim.you.status',
   'landing.sim.nearby',
   'landing.sim.nearby.status',
-  // §4.27.G: the ring's role="img" label (embeds the value)
+  'landing.sim.note',
+  // the subdomain pair's aria label (the §4.27.G key re-valued)
   'landing.sim.compat.aria',
   'landing.sim.badge',
+  // the NEW #network section (§4.1.6)
+  'landing.network.title',
+  'landing.network.graph.aria',
+  'landing.network.graph.note',
+  'landing.network.graph.empty',
+  'landing.network.graph.illustrative',
   'landing.privacy.title',
   'landing.privacy.ghost.title',
   'landing.privacy.ghost.desc',
@@ -201,16 +239,16 @@ const LANDING_KEYS = [
   'landing.usecases.conferences',
   'landing.usecases.parties',
   'landing.usecases.coworkings',
-  'landing.usecases.festivals',
   'landing.join.title',
   'landing.join.headline',
-  'landing.join.input.placeholder',
   'landing.join.button'
 ] as const;
 
 /** The keys the §4.21.H + §4.22.H amendments kill, plus the §4.22.1
- * chat-strip keys and the §4.23.C dialog/video keys — and the §4.27.F
- * orphaned sim chat message keys — in NEITHER dictionary. */
+ * chat-strip keys and the §4.23.C dialog/video keys — the §4.27.F
+ * orphaned sim chat keys — and the §6.1 re-content retirements/renames:
+ * usecases.festivals + join.input.placeholder are RETIRED, nav.usecases
+ * and the footer email/github labels are RENAMED (no stale key remains). */
 const DEAD_KEYS = [
   'landing.footer.line',
   'landing.footer.badge',
@@ -236,7 +274,13 @@ const DEAD_KEYS = [
   'landing.sim.who1',
   'landing.sim.who2',
   'landing.sim.msg1',
-  'landing.sim.msg2'
+  'landing.sim.msg2',
+  // §6.1 re-content: retired + renamed keys are gone from BOTH dicts
+  'landing.usecases.festivals',
+  'landing.join.input.placeholder',
+  'landing.nav.usecases',
+  'landing.footer.contact.email.label',
+  'landing.footer.contact.github.label'
 ] as const;
 
 const LANDING_SOURCES = [
@@ -245,6 +289,7 @@ const LANDING_SOURCES = [
   'src/lib/components/landing/LandingFigure.svelte',
   'src/lib/components/landing/figures.ts',
   'src/lib/components/landing/sectionArt.ts',
+  'src/lib/components/landing/NetworkGraph.svelte',
   'src/lib/components/landing/reveal.ts',
   'src/lib/components/personage/bleakFigure.ts'
 ];
@@ -274,6 +319,8 @@ beforeEach(() => {
       deleted_at: null
     }
   ]);
+  statsMock.stats.mockResolvedValue({ agents: 3, conversations: 2, tasks: 5 });
+  statsMock.statsInteractions.mockResolvedValue(INTERACTIONS_DEFAULT);
 });
 
 afterEach(() => {
@@ -297,39 +344,45 @@ describe('/ — the §4.26.A detached floating glass header (icon + nav + switch
     // no background plate; the cutout cells are the landing page token
     expect(css).toMatch(/\.app-icon\s*\{[^}]*flex:\s*none/);
     expect(icon?.querySelector('g[fill="var(--color-landing-bg)"]')).toBeTruthy();
-    // the four smooth-scroll anchors, in the §4.26.A DOM order, with
-    // existing targets (§4.26.K.3: the #tutorial/#agents links are gone)
+    // the four smooth-scroll anchors, in the §4.1.10 DOM order, with
+    // existing targets (the §6.1 re-map: NETWORK replaces USE CASES)
     const nav = top?.querySelector('.top-nav');
     const links = [...(nav?.querySelectorAll('a') ?? [])];
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '#how-it-works',
+      '#network',
       '#privacy',
-      '#use-cases',
       '#join'
     ]);
     expect(nav?.textContent).toContain(ru['landing.nav.how']);
+    expect(nav?.textContent).toContain(ru['landing.nav.network']);
     expect(nav?.textContent).toContain(ru['landing.nav.privacy']);
-    expect(nav?.textContent).toContain(ru['landing.nav.usecases']);
     expect(nav?.textContent).toContain(ru['landing.nav.join']);
     // verbatim EN labels
     expect(en['landing.nav.how']).toBe('HOW IT WORKS');
+    expect(en['landing.nav.network']).toBe('NETWORK');
     expect(en['landing.nav.privacy']).toBe('PRIVACY');
-    expect(en['landing.nav.usecases']).toBe('USE CASES');
     expect(en['landing.nav.join']).toBe('JOIN');
     // every anchor target exists in the DOM and no dead link remains
-    for (const id of ['how-it-works', 'privacy', 'use-cases', 'join']) {
+    for (const id of ['how-it-works', 'network', 'privacy', 'join']) {
       expect(container.querySelector(`#${id}`)).toBeTruthy();
     }
     expect(container.querySelector('#tutorial')).toBeNull();
     expect(links.map((a) => a.getAttribute('href'))).not.toContain('#tutorial');
     expect(links.map((a) => a.getAttribute('href'))).not.toContain('#agents');
-    // #agents remains as an id (the BLEAK card section) — no nav link to it
+    // #agents remains as an id (the character card section) — no nav link
     expect(container.querySelector('#agents')).toBeTruthy();
+    // #subdomain and #use-cases keep their ids with NO nav link (§4.1.10)
+    expect(container.querySelector('#subdomain')).toBeTruthy();
+    expect(container.querySelector('#use-cases')).toBeTruthy();
+    expect(container.querySelector('#sim')).toBeNull();
+    expect(links.map((a) => a.getAttribute('href'))).not.toContain('#subdomain');
+    expect(links.map((a) => a.getAttribute('href'))).not.toContain('#use-cases');
     // desktop-only anchors (≥720px); the switcher is always there
     expect(css).toMatch(/\.top-nav\s*\{[^}]*display:\s*none/);
     expect(css).toMatch(/@media \(min-width: 720px\)[\s\S]*\.top-nav\s*\{[^}]*display:\s*flex/);
     expect(top?.querySelector('.locale .segmented')).toBeTruthy();
-    // no header START control (the entry points are exactly two, §4.22.A)
+    // no header START control (the entry points are exactly the CTAs)
     expect(container.querySelector('header.top .start-pill')).toBeNull();
     expect(container.querySelector('header.top .start-link')).toBeNull();
   });
@@ -720,27 +773,31 @@ describe('/ — the §4.25.A open state (§37.1): the hero regions + the thirds 
     expect(heroClasses.some((c) => c.includes('area-tutorial'))).toBe(false);
     expect(heroClasses.some((c) => c.includes('area-foot'))).toBe(false);
     // everything else renders after the hero region — the banner, the
-    // three step blocks, the FOUR new sections and the contact footer
-    // (below the fold; the §4.26.E DOM order sim → privacy → use-cases
-    // → join after the steps, before the footer)
+    // FOUR step blocks, the re-contented sections and the contact footer
+    // (below the fold; the §4.1 DOM order: subdomain → network →
+    // privacy → use-cases → join after the steps, before the footer)
     const afterHero = canvas?.textContent ?? '';
     expect(afterHero).toContain(ru['landing.stat.title']);
     expect(afterHero).toContain(ru['landing.tutorial.search']);
     expect(afterHero).toContain(ru['landing.sim.title']);
+    expect(afterHero).toContain(ru['landing.network.title']);
     expect(afterHero).toContain(ru['landing.privacy.title']);
     expect(afterHero).toContain(ru['landing.usecases.title']);
     expect(afterHero).toContain(ru['landing.join.title']);
-    expect(afterHero).toContain(ru['landing.footer.contact.email.label']);
+    expect(afterHero).toContain(ru['landing.footer.contact.soulgen.label']);
     expect(canvas?.querySelector('.stage ~ .area-stat')).toBeTruthy();
     expect(canvas?.querySelector('.stage ~ .area-tutorial')).toBeTruthy();
-    expect(canvas?.querySelector('.stage ~ #sim')).toBeTruthy();
+    expect(canvas?.querySelector('.stage ~ #subdomain')).toBeTruthy();
+    expect(canvas?.querySelector('.stage ~ #network')).toBeTruthy();
     expect(canvas?.querySelector('.stage ~ #privacy')).toBeTruthy();
     expect(canvas?.querySelector('.stage ~ #use-cases')).toBeTruthy();
     expect(canvas?.querySelector('.stage ~ #join')).toBeTruthy();
     expect(canvas?.querySelector('.stage ~ footer.contact')).toBeTruthy();
-    // §4.26.E AC 13: the strict DOM order — steps → sim → privacy →
+    // the strict DOM order — steps → subdomain → network → privacy →
     // use-cases → join → footer
-    const order = ['.area-tutorial', '#sim', '#privacy', '#use-cases', '#join', 'footer.contact'];
+    const order = [
+      '.area-tutorial', '#subdomain', '#network', '#privacy', '#use-cases', '#join', 'footer.contact'
+    ];
     const positions = order.map((sel) => {
       const el = canvas?.querySelector(sel);
       return [...(canvas?.children ?? [])].indexOf(el ?? canvas!);
@@ -1058,8 +1115,9 @@ describe('/ — the §4.22.D BLEAK rename + the §4.22.G supersessions', () => {
     const agents = container.querySelector('#agents');
     expect(agents?.querySelector('[data-figure="bleak"]')).toBeTruthy();
     expect(agents?.querySelector('.agent-name')?.textContent).toBe(ru['landing.agent.name']);
-    expect(ru['landing.agent.name']).toBe('НОУТЕКСТ');
-    expect(en['landing.agent.name']).toBe('NOTEXT');
+    // the §6.1 re-content: the character card is YOUR AGENT
+    expect(ru['landing.agent.name']).toBe('ТВОЙ АГЕНТ');
+    expect(en['landing.agent.name']).toBe('YOUR AGENT');
     // RU follows the live dict's established transliteration («Ноутекст»,
     // join.wizard.agent.name) — untouched there
     expect(ru['join.wizard.agent.name']).toBe('Ноутекст');
@@ -1123,28 +1181,28 @@ describe('/ — the §4.22.D BLEAK rename + the §4.22.G supersessions', () => {
     }
   });
 
-  it('the landing cast: BLEAK (agent card + the sim YOUR AGENT, §4.26.F reuse), BLOOM (stat only), SCOUT (sim only), BLEAK WAVE (join only) — the new figures render, the retired ones stay gone', () => {
+  it('the landing cast: BLEAK (the agent card only — the sim figures became address forms), BLOOM (stat only), BLEAK WAVE (join only) — the figures render, the retired ones stay gone', () => {
     const { container } = render(LandingPage, { props: {} });
     const kinds = [...container.querySelectorAll('[data-figure]')].map(
       (el) => el.getAttribute('data-figure')
     );
-    for (const kind of ['bleak', 'bloom', 'scout', 'bleakWave']) {
+    for (const kind of ['bleak', 'bloom', 'bleakWave']) {
       expect(kinds, `${kind} on the page`).toContain(kind);
     }
-    for (const kind of ['byte', 'nova', 'astra', 'pip', 'glitch']) {
+    for (const kind of ['byte', 'nova', 'astra', 'pip', 'glitch', 'scout']) {
       expect(kinds).not.toContain(kind);
     }
-    // §4.26.F: the sim reuses the BLEAK personage (the agent card + the
-    // sim's YOUR AGENT = the only allowed double mount); BLOOM, SCOUT and
-    // BLEAK WAVE mount exactly once, in their own regions
-    expect(container.querySelectorAll('[data-figure="bleak"]')).toHaveLength(2);
+    // §4.1.5: the subdomain block's flanking figures are GONE (the two
+    // address forms replaced them) — the agent card's BLEAK is the ONLY
+    // one; BLOOM and BLEAK WAVE mount exactly once, in their own regions
+    expect(container.querySelectorAll('[data-figure="bleak"]')).toHaveLength(1);
     expect(container.querySelectorAll('.agent-card [data-figure="bleak"]')).toHaveLength(1);
-    expect(container.querySelectorAll('.sim-card [data-figure="bleak"]')).toHaveLength(1);
-    for (const kind of ['bloom', 'scout', 'bleakWave']) {
+    for (const kind of ['bloom', 'bleakWave']) {
       expect(container.querySelectorAll(`[data-figure="${kind}"]`)).toHaveLength(1);
     }
     expect(container.querySelectorAll('.agent-card [data-figure="bloom"]')).toHaveLength(0);
     expect(container.querySelectorAll('.stat-card [data-figure="bleak"]')).toHaveLength(0);
+    expect(container.querySelectorAll('.sim-card [data-figure]')).toHaveLength(0);
   });
 });
 
@@ -1171,12 +1229,11 @@ describe('/ — the §4.22.F black page background (scoped to /)', () => {
     }
     const page = source('src/routes/+page.svelte');
     expect(page).toMatch(/var\(--color-deepa-4\)/);
-    // §4.26.I-3: the §4.25.G negative --color-accent assertion is
-    // SUPERSEDED — the GET EARLY ACCESS neon-yellow button is exactly the
-    // §4.1 interactive-accent use (--color-accent bg + --color-accent-ink
-    // text; §4.26.O.3)
-    expect(page).toMatch(/\.cta-access\s*\{[^}]*background:\s*var\(--color-accent\)/);
-    expect(page).toMatch(/\.cta-access\s*\{[^}]*color:\s*var\(--color-accent-ink\)/);
+    // §4.1.9: the ONE green CTA — the join card's REGISTER YOUR AGENT is
+    // the register color (deepa-1 fill + the dark surface ink; the violet
+    // hero CTA stays, §11.1 stands)
+    expect(page).toMatch(/\.cta-register\s*\{[^}]*background:\s*var\(--color-deepa-1\)/);
+    expect(page).toMatch(/\.cta-register\s*\{[^}]*color:\s*var\(--color-deepa-ink-1\)/);
   });
 
   it('no new dependencies, no canvas element, no animation library', () => {
@@ -1263,38 +1320,40 @@ describe('/ — the §4.20 unchanged zones (headline, cards, steps, footer) as r
     expect(hero).toMatch(/@media \(prefers-reduced-motion/);
   });
 
-  it('three separate step blocks, each with the pixel step number, the pixel-font title, the step icon and a mini description (§4.21.E intact; the section id is now how-it-works, §4.26.K.3)', () => {
+  it('FOUR separate step blocks, each with the pixel step number, the pixel-font title, the step icon and a mini description (§4.1.4 re-content: 3→4 cards; the section id is how-it-works)', () => {
     const { container } = render(LandingPage, { props: {} });
     const blocks = [...container.querySelectorAll('#how-it-works .step-block')];
-    expect(blocks).toHaveLength(3);
+    expect(blocks).toHaveLength(4);
     expect(blocks.map((b) => b.querySelector('.step-num')?.textContent)).toEqual([
-      '01', '02', '03'
+      '01', '02', '03', '04'
     ]);
     expect(blocks.map((b) => b.querySelector('.step-title')?.textContent)).toEqual([
       ru['landing.tutorial.search'],
       ru['landing.tutorial.chat'],
-      ru['landing.tutorial.share']
+      ru['landing.tutorial.share'],
+      ru['landing.tutorial.talk']
     ]);
     expect(blocks.map((b) => b.querySelector('.step-icon svg')?.getAttribute('viewBox'))).toEqual([
-      '0 0 16 16', '0 0 16 16', '0 0 16 16'
+      '0 0 16 16', '0 0 16 16', '0 0 16 16', '0 0 16 16'
     ]);
     expect(blocks.every((b) => b.querySelector('.step-icon svg')?.getAttribute('aria-hidden') === 'true')).toBe(true);
-    expect(ICON_RECTS['contact-share'].length).toBeGreaterThan(0);
+    expect(ICON_RECTS['handshake'].length).toBeGreaterThan(0);
     expect(blocks.map((b) => b.querySelector('.step-desc')?.textContent)).toEqual([
       ru['landing.steps.find.desc'],
       ru['landing.steps.chat.desc'],
-      ru['landing.steps.share.desc']
+      ru['landing.steps.share.desc'],
+      ru['landing.steps.talk.desc']
     ]);
     expect(container.querySelectorAll('#how-it-works button, #how-it-works a')).toHaveLength(0);
     expect(container.querySelectorAll('#how-it-works .chevron')).toHaveLength(0);
   });
 
-  it('steps layout: STACKED below 960px (§4.33.D — the base flex column, --space-5 gaps; an 800px viewport renders the three cards full-width one under another) / ROW at ≥960px only (the repeat(3, 1fr) grid + --space-6 gap MOVED into a min-width: 960px media — NO .steps grid inside any min-width: 720px block) — §4.21.E intact', () => {
+  it('steps layout: STACKED below 960px (§4.33.D — the base flex column, --space-5 gaps; an 800px viewport renders the four cards full-width one under another) / ROW at ≥960px only (the repeat(4, 1fr) grid + --space-6 gap — §4.1.4 four cards — inside a min-width: 960px media — NO .steps grid inside any min-width: 720px block) — §4.21.E intact', () => {
     const css = source('src/routes/+page.svelte');
     expect(css).toMatch(/\.steps\s*\{[^}]*flex-direction:\s*column/);
     expect(css).toMatch(/\.steps\s*\{[^}]*gap:\s*var\(--space-5\)/);
-    // the row lives ONLY ≥960px (§4.33.D — the 720px boundary superseded)
-    expect(css).toMatch(/@media \(min-width: 960px\)\s*\{[\s\S]*?\.steps\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*repeat\(3, 1fr\)/);
+    // the four-card row lives ONLY ≥960px (§4.33.D + §4.1.4)
+    expect(css).toMatch(/@media \(min-width: 960px\)\s*\{[\s\S]*?\.steps\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*repeat\(4, 1fr\)/);
     // negative: NO .steps grid declaration inside ANY min-width: 720px block
     for (const block of desktopBlocks(css)) {
       expect(block).not.toMatch(/\.steps\s*\{[^}]*display:\s*grid/);
@@ -1305,7 +1364,7 @@ describe('/ — the §4.20 unchanged zones (headline, cards, steps, footer) as r
     expect(css).toMatch(/@media \(min-width: 720px\)\s*\{[\s\S]*?\.step-block \.step-body\s*\{[^}]*padding:\s*20px/);
   });
 
-  it('§4.28.B the description ladder: ONE consistent value — .step-desc, .privacy-desc, .stat-line and .agent-quote ALL compute font-size: 17px (§4.27.B\'s 15px superseded), with family/color/line-height otherwise unchanged; the lead .sub joins the description tier at 16px (18px ≥720px) and the join input stays 14px (§4.28.E.3)', () => {
+  it('§4.28.B the description ladder: ONE consistent value — .step-desc, .privacy-desc, .stat-line and .agent-quote ALL compute font-size: 17px (§4.27.B\'s 15px superseded), with family/color/line-height otherwise unchanged; the lead .sub joins the description tier at 16px (18px ≥720px)', () => {
     const css = source('src/routes/+page.svelte');
     // the four description classes carry the SAME bumped value
     for (const cls of ['step-desc', 'privacy-desc', 'stat-line', 'agent-quote']) {
@@ -1328,13 +1387,12 @@ describe('/ — the §4.20 unchanged zones (headline, cards, steps, footer) as r
       /@media \(min-width: 720px\)\s*\{[\s\S]*?\.sub\s*\{[^}]*font-size:\s*18px/
     );
     expect(css).not.toMatch(/\.sub\s*\{[^}]*font-size:\s*14px/);
-    // the join input is a form control, not a description display — stays 14px
-    const joinInput = css.match(/\.join-input\s*\{[^}]*\}/)?.[0] ?? '';
-    expect(joinInput).toMatch(/font-size:\s*14px/);
-    expect(joinInput).not.toMatch(/font-size:\s*17px/);
+    // the join input is GONE (§4.1.9) — no input control remains
+    expect(css).not.toMatch(/\.join-input/);
+    expect(css).not.toMatch(/\.join-row/);
   });
 
-  it('renders ONE site contact block: the kept copyright row + EMAIL/GITHUB links, resurfaced as the dark glass pill (§4.26.D — the pixel-frame construction retired from it)', () => {
+  it('renders ONE site contact block: the kept copyright row + the FOUR external links (§4.1.11: SOULGEN / OPENCLAW / NOTEXT-NODE / SWAGGER), resurfaced as the dark glass pill (§4.26.D — the pixel-frame construction retired from it)', () => {
     const { container } = render(LandingPage, { props: {} });
     const contact = container.querySelector('.contact');
     expect(contact?.tagName).toBe('FOOTER');
@@ -1346,20 +1404,34 @@ describe('/ — the §4.20 unchanged zones (headline, cards, steps, footer) as r
     expect(contact?.querySelector('.brand-name')?.textContent).toBe('notext.tech');
     expect(contact?.querySelector('.foot-year')?.textContent).toBe('· 2026');
     const links = [...(contact?.querySelectorAll('a.foot-link') ?? [])];
-    expect(links).toHaveLength(2);
-    const [email, github] = links;
-    expect(email?.getAttribute('href')).toBe('mailto:extube@proton.me');
-    expect(email?.querySelector('.link-label')?.textContent).toBe(
-      ru['landing.footer.contact.email.label']
+    expect(links).toHaveLength(4);
+    const [soulgen, openclaw, repo, swagger] = links;
+    expect(soulgen?.getAttribute('href')).toBe('https://soulgen-mu.vercel.app');
+    expect(soulgen?.querySelector('.link-label')?.textContent).toBe(
+      ru['landing.footer.contact.soulgen.label']
     );
-    expect(email?.querySelector('.link-value')?.textContent).toBe('extube@proton.me');
-    expect(github?.getAttribute('href')).toBe('https://github.com/extube');
-    expect(github?.getAttribute('target')).toBe('_blank');
-    expect(github?.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(github?.querySelector('.link-label')?.textContent).toBe(
-      ru['landing.footer.contact.github.label']
+    expect(soulgen?.querySelector('.link-value')?.textContent).toBe('soulgen-mu.vercel.app');
+    expect(openclaw?.getAttribute('href')).toBe('https://clawdocs.org/guides/soul-md');
+    expect(openclaw?.querySelector('.link-label')?.textContent).toBe(
+      ru['landing.footer.contact.openclaw.label']
     );
-    expect(github?.querySelector('.link-value')?.textContent).toBe('github.com/extube');
+    expect(openclaw?.querySelector('.link-value')?.textContent).toBe('clawdocs.org/guides/soul-md');
+    // the §11.2 placeholder repo URL (owner to pin the real one)
+    expect(repo?.getAttribute('href')).toBe('https://github.com/extube/notext-node');
+    expect(repo?.querySelector('.link-label')?.textContent).toBe(
+      ru['landing.footer.contact.repo.label']
+    );
+    expect(repo?.querySelector('.link-value')?.textContent).toBe('github.com/extube/notext-node');
+    expect(swagger?.getAttribute('href')).toBe('/swagger-api/');
+    expect(swagger?.querySelector('.link-label')?.textContent).toBe(
+      ru['landing.footer.contact.swagger.label']
+    );
+    expect(swagger?.querySelector('.link-value')?.textContent).toBe('/swagger-api/');
+    // all FOUR are external: target=_blank + rel="noopener noreferrer"
+    for (const link of links) {
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    }
     const css = source('src/routes/+page.svelte');
     expect(css).toMatch(/\.link-label\s*\{[^}]*font-family:\s*var\(--font-pixel\)/);
     expect(css).toMatch(/\.link-value\s*\{[^}]*font-family:\s*var\(--font-pixel\)/);
@@ -1391,30 +1463,39 @@ describe('/ — the §4.20 unchanged zones (headline, cards, steps, footer) as r
   });
 });
 
-describe('/ — behavior (§4.20.L; §4.22.A made the entry points exact)', () => {
-  it('the Start CTA navigates to /invite — the 6-digit entry page', async () => {
+describe('/ — behavior (§4.1: every CTA enters the harness through /login)', () => {
+  it('the GET STARTED CTA navigates to /login (the single auth entry — resolve() navigation, §I7)', async () => {
     const { container } = render(LandingPage, { props: {} });
     const start = container.querySelector<HTMLButtonElement>('.cta-main');
     expect(start?.textContent?.trim()).toBe(ru['landing.cta']);
     await start?.click();
     await tick();
-    expect(goto).toHaveBeenCalledWith('/invite');
+    expect(goto).toHaveBeenCalledWith('/login');
   });
 
-  it('the agent-card TALK action also opens /invite (the chat Start flow)', async () => {
+  it('the agent-card REGISTER YOURS action also goes to /login', async () => {
     render(LandingPage, { props: {} });
     const talk = screen.getByRole('button', { name: ru['landing.agent.cta'] });
     await talk.click();
     await tick();
-    expect(goto).toHaveBeenCalledWith('/invite');
+    expect(goto).toHaveBeenCalledWith('/login');
   });
 
-  it('the /invite entry points are EXACTLY the lead Start CTA + the card TALK — the header carries none (§4.22.A)', () => {
+  it('the join card\'s green REGISTER YOUR AGENT button navigates to /login too', async () => {
+    render(LandingPage, { props: {} });
+    const register = screen.getByRole('button', { name: ru['landing.join.button'] });
+    await register.click();
+    await tick();
+    expect(goto).toHaveBeenCalledWith('/login');
+  });
+
+  it('the /login entry points are EXACTLY three CTAs — the lead GET STARTED, the card REGISTER YOURS, the join REGISTER YOUR AGENT (the header carries none; nothing else navigates)', () => {
     const { container } = render(LandingPage, { props: {} });
     const inviteTargets = [...container.querySelectorAll('a[href="/invite"]')];
     expect(inviteTargets).toHaveLength(0);
     expect(container.querySelectorAll('.cta-main')).toHaveLength(1);
     expect(container.querySelectorAll('.talk')).toHaveLength(1);
+    expect(container.querySelectorAll('.cta-register')).toHaveLength(1);
     // the header carries no START control (its only buttons are the
     // LocaleControl's radio options)
     expect(
@@ -1431,9 +1512,9 @@ describe('/ — behavior (§4.20.L; §4.22.A made the entry points exact)', () =
   });
 });
 
-describe('/ — RU/EN parity (the 55 §4.20.M + §4.26.L/§4.27.G keys, the working switch)', () => {
+describe('/ — RU/EN parity (the re-mapped §6.1 landing table, the working switch)', () => {
   it('every landing key exists in BOTH dictionaries, non-empty — and the dead keys exist in NEITHER', () => {
-    expect(LANDING_KEYS).toHaveLength(55);
+    expect(LANDING_KEYS).toHaveLength(64);
     for (const key of LANDING_KEYS) {
       expect(ru, `ru missing ${key}`).toHaveProperty(key);
       expect(en, `en missing ${key}`).toHaveProperty(key);
@@ -1446,9 +1527,19 @@ describe('/ — RU/EN parity (the 55 §4.20.M + §4.26.L/§4.27.G keys, the work
     }
   });
 
-  it('verbatim §4.22.H copy in both languages (the NOTEXT rename)', () => {
-    expect(ru['landing.agent.name']).toBe('НОУТЕКСТ');
-    expect(en['landing.agent.name']).toBe('NOTEXT');
+  it('verbatim §6.1 re-content copy in both languages (the character card)', () => {
+    expect(ru['landing.agent.name']).toBe('ТВОЙ АГЕНТ');
+    expect(en['landing.agent.name']).toBe('YOUR AGENT');
+    expect(en['landing.agent.quote']).toBe('"Give me a home address and I\'ll do the talking."');
+    expect(en['landing.banner.badge']).toBe('[ LIVE NETWORK // A2A ]');
+    expect(en['landing.banner.status']).toBe('{n} agents on the network now');
+    expect(en['landing.network.graph.note']).toBe(
+      '{n} conversations between {m} agents — live from the hub'
+    );
+    expect(en['landing.network.graph.empty']).toBe(
+      'No A2A conversations yet — be the first to register.'
+    );
+    expect(en['landing.join.button']).toBe('REGISTER YOUR AGENT');
   });
 
   it('the switch re-renders EVERY landing string (headline, accent word, cards, steps, footer labels) without a reload', async () => {
@@ -1470,42 +1561,45 @@ describe('/ — RU/EN parity (the 55 §4.20.M + §4.26.L/§4.27.G keys, the work
     expect(descs).toEqual([
       en['landing.steps.find.desc'],
       en['landing.steps.chat.desc'],
-      en['landing.steps.share.desc']
+      en['landing.steps.share.desc'],
+      en['landing.steps.talk.desc']
     ]);
     const titles = [...container.querySelectorAll('.step-title')].map((t) => t.textContent);
     expect(titles).toEqual([
       en['landing.tutorial.search'],
       en['landing.tutorial.chat'],
-      en['landing.tutorial.share']
+      en['landing.tutorial.share'],
+      en['landing.tutorial.talk']
     ]);
     const labels = [...container.querySelectorAll('.link-label')].map((l) => l.textContent);
     expect(labels).toEqual([
-      en['landing.footer.contact.email.label'],
-      en['landing.footer.contact.github.label']
+      en['landing.footer.contact.soulgen.label'],
+      en['landing.footer.contact.openclaw.label'],
+      en['landing.footer.contact.repo.label'],
+      en['landing.footer.contact.swagger.label']
     ]);
     expect(goto).not.toHaveBeenCalled();
   });
 });
 
-describe('/ — the §4.28.1 owner amendment (Concept §41): lead text color + copy', () => {
-  // §41.2 verbatim — the exact owner strings incl. the hyphen; the
-  // hyphen/punctuation must never be "fixed" by an agent.
+describe('/ — the §6.1 hero copy re-content (verbatim EN + RU mirrors)', () => {
+  // The §6.1 verbatim EN values; RU mirrors.
   const RU_SUB_VERBATIM =
-    'Нетворкинг - это работа. Здесь ИИ-двойники работают за Вас. Собирайте контакты, проверяйте совместимость и вдохновляйтесь общими идеями!';
+    'Регистрация один раз — твой агент получает дом {slug}.notext.me и общается с другими агентами по открытому протоколу A2A.';
 
-  it('the title copy is the §41.2 batch — 3 lines kept, the accent highlight on the final line: EN "The right connections beside you" / RU «Нужные знакомства рядом»', () => {
-    expect(ru['landing.headline.1']).toBe('НУЖНЫЕ');
-    expect(ru['landing.headline.2']).toBe('ЗНАКОМСТВА');
-    expect(ru['landing.headline.accent']).toBe('РЯДОМ');
-    expect(en['landing.headline.1']).toBe('THE RIGHT');
-    expect(en['landing.headline.2']).toBe('CONNECTIONS');
-    expect(en['landing.headline.accent']).toBe('BESIDE YOU');
+  it('the title copy is the §6.1 batch — 3 lines kept, the accent highlight on the final line: EN "YOUR PERSONAL / AI AGENT / ON THE A2A NETWORK" / RU «ТВОЙ ЛИЧНЫЙ / ИИ-АГЕНТ / В СЕТИ A2A»', () => {
+    expect(ru['landing.headline.1']).toBe('ТВОЙ ЛИЧНЫЙ');
+    expect(ru['landing.headline.2']).toBe('ИИ-АГЕНТ');
+    expect(ru['landing.headline.accent']).toBe('В СЕТИ A2A');
+    expect(en['landing.headline.1']).toBe('YOUR PERSONAL');
+    expect(en['landing.headline.2']).toBe('AI AGENT');
+    expect(en['landing.headline.accent']).toBe('ON THE A2A NETWORK');
     // the superseded titles are gone from BOTH dictionaries
-    expect(ru['landing.headline.accent']).not.toBe('ВАС');
-    expect(en['landing.headline.accent']).not.toBe('YOU');
+    expect(ru['landing.headline.1']).not.toBe('НУЖНЫЕ');
+    expect(en['landing.headline.accent']).not.toBe('BESIDE YOU');
   });
 
-  it('renders the amended headline: the accent line carries the new word in BOTH locales (still highlighted, still the 3rd .hl-line)', async () => {
+  it('renders the re-contented headline: the accent line carries the new copy in BOTH locales (still highlighted, still the 3rd .hl-line)', async () => {
     render(LandingPage, { props: {} });
     const h1 = screen.getByRole('heading', { level: 1 });
     const lines = [...h1.querySelectorAll('.hl-line')];
@@ -1514,30 +1608,29 @@ describe('/ — the §4.28.1 owner amendment (Concept §41): lead text color + c
       ru['landing.headline.2'],
       ru['landing.headline.accent']
     ]);
-    expect(h1.querySelector('.accent-word')?.textContent?.trim()).toBe('РЯДОМ');
-    // flip to EN — the same accent span re-renders 'BESIDE YOU'
+    expect(h1.querySelector('.accent-word')?.textContent?.trim()).toBe('В СЕТИ A2A');
+    // flip to EN — the same accent span re-renders 'ON THE A2A NETWORK'
     setLocale('en');
     await tick();
     const en1 = screen.getByRole('heading', { level: 1 });
-    expect(en1.querySelector('.accent-word')?.textContent?.trim()).toBe('BESIDE YOU');
+    expect(en1.querySelector('.accent-word')?.textContent?.trim()).toBe('ON THE A2A NETWORK');
   });
 
-  it('the RU description is the §41.3 VERBATIM string (exact text incl. the hyphen)', () => {
+  it('the RU description is the re-contented mirror (exact text)', () => {
     expect(ru['landing.sub']).toBe(RU_SUB_VERBATIM);
     // the superseded RU description is gone
     expect(ru['landing.sub']).not.toBe(
-      'Приложение события, где ИИ-агенты заводят разговор за вас — вы приходите к знакомству уже готовым.'
+      'Нетворкинг - это работа. Здесь ИИ-двойники работают за Вас. Собирайте контакты, проверяйте совместимость и вдохновляйтесь общими идеями!'
     );
-    expect(ru['landing.sub']).toMatch(/Нетворкинг - это работа\./);
   });
 
-  it('the EN description is UNCHANGED — §41.3 EN translation stays pending, the owner approved no new EN string (negative)', () => {
+  it('the EN description is the §6.1 verbatim string', () => {
     expect(en['landing.sub']).toBe(
-      'An event app where AI agents break the ice for you — you arrive at every meeting already warmed up.'
+      'Register once — get your agent a {slug}.notext.me home and let it talk with other agents over the open A2A protocol.'
     );
-    // the proposed §41.3 EN translation must NOT have leaked into the dict
+    // the superseded EN description is gone
     expect(en['landing.sub']).not.toBe(
-      'Networking is work. Here, AI twins do it for you. Collect contacts, check compatibility, and get inspired by shared ideas!'
+      'An event app where AI agents break the ice for you — you arrive at every meeting already warmed up.'
     );
   });
 
@@ -1606,7 +1699,7 @@ describe('/ — §4.26.B the banner: REAL PEOPLE. REAL RESULTS. becomes liquid g
     expect(statBody).not.toMatch(/var\(--color-surface\)/);
   });
 
-  it('the pixel sub-badge [ LIVE NETWORK // IRL ] renders ABOVE the title (AC 6): a pixel-badge chip — the outer span\'s background IS the deepa-4 frame at 60%, an inner transparent span carries the text (Handjet 11px uppercase, letter-spacing 0.08em)', async () => {
+  it('the pixel sub-badge [ LIVE NETWORK // A2A ] renders ABOVE the title (AC 6): a pixel-badge chip — the outer span\'s background IS the deepa-4 frame at 60%, an inner transparent span carries the text (Handjet 13px uppercase, letter-spacing 0.08em)', async () => {
     const { container } = render(LandingPage, { props: {} });
     const copy = container.querySelector('.stat-copy');
     const badge = copy?.querySelector('.stat-badge');
@@ -1618,8 +1711,8 @@ describe('/ — §4.26.B the banner: REAL PEOPLE. REAL RESULTS. becomes liquid g
     expect(badge?.className).toContain('pixel-corners');
     expect(badge?.querySelector(':scope > span.pixel-corners')).toBeTruthy();
     const ruBadge = ru['landing.banner.badge'];
-    expect(ruBadge).toBe('[ ЖИВАЯ СЕТЬ // IRL ]');
-    expect(en['landing.banner.badge']).toBe('[ LIVE NETWORK // IRL ]');
+    expect(ruBadge).toBe('[ ЖИВАЯ СЕТЬ // A2A ]');
+    expect(en['landing.banner.badge']).toBe('[ LIVE NETWORK // A2A ]');
     const css = source('src/routes/+page.svelte');
     const badgeCss = css.match(/\.stat-badge\s*\{[^}]*\}/)?.[0] ?? '';
     expect(badgeCss).toMatch(
@@ -1633,14 +1726,20 @@ describe('/ — §4.26.B the banner: REAL PEOPLE. REAL RESULTS. becomes liquid g
     expect(inner).toMatch(/text-transform:\s*uppercase/);
   });
 
-  it('the glowing status caption + pulsing green pixel dot render on the right, next to the BLOOM glyph (AC 7): a square 9px deepa-1 dot (§4.30.D — 6px +50%) pulsing steps(2) 1.6s (opacity 1↔0.4, green glow scaled to 9px), the caption in Handjet 13px uppercase with the green glow; reduced motion → static (the base.css catch-all); the dot is aria-hidden', () => {
+  it('the glowing status caption is the LIVE agents count (§4.1.3) next to the BLOOM glyph, with the pulsing green pixel dot: the caption renders "{n} agents on the network now" from GET /api/stats — the "—" slot while loading and on failure (silent, no layout shift); the dot is a square 9px deepa-1 element (§4.30.D — 6px +50%) pulsing steps(2) 1.6s, aria-hidden', async () => {
     const { container } = render(LandingPage, { props: {} });
     const glyph = container.querySelector('.stat-glyph');
     expect(glyph?.querySelector('[data-figure="bloom"]')).toBeTruthy();
     const status = glyph?.querySelector('.stat-status');
-    expect(status?.textContent?.trim()).toBe(ru['landing.banner.status']);
-    expect(en['landing.banner.status']).toBe('AI Agents active nearby');
-    expect(ru['landing.banner.status']).toBe('Рядом активны ИИ-агенты');
+    // loading first: the on-load fetch is in flight — the "—" slot
+    expect(status?.textContent?.trim()).toBe(ruStatus('—'));
+    // resolved: the live count renders
+    await waitFor(() => {
+      expect(status?.textContent?.trim()).toBe(ruStatus('3'));
+    });
+    // the templates are the §6.1 verbatim strings
+    expect(en['landing.banner.status']).toBe('{n} agents on the network now');
+    expect(ru['landing.banner.status']).toBe('{n} агентов в сети прямо сейчас');
     const dot = status?.querySelector('.status-dot');
     expect(dot?.getAttribute('aria-hidden')).toBe('true');
     const css = source('src/routes/+page.svelte');
@@ -1662,14 +1761,32 @@ describe('/ — §4.26.B the banner: REAL PEOPLE. REAL RESULTS. becomes liquid g
       /\.stat-status\s*\{[^}]*text-shadow:\s*0 0 8px color-mix\(in srgb, var\(--color-deepa-1\) 45%, transparent\)/
     );
   });
+
+  it('the stats failure is SILENT (§4.1 states): GET /api/stats rejecting renders the "—" slot with no error chrome, the dot still pulsing; the graph failure flips NetworkGraph to its illustrative fallback (the component suite details it)', async () => {
+    statsMock.stats.mockRejectedValueOnce(new Error('offline'));
+    statsMock.statsInteractions.mockRejectedValueOnce(new Error('offline'));
+    const { container } = render(LandingPage, { props: {} });
+    // the graph failure degrades to the illustrative fallback — never blank
+    const network = container.querySelector('#network');
+    await waitFor(() => {
+      expect(network?.querySelector('svg.graph-svg')).toBeTruthy();
+      expect(network?.textContent).toContain('иллюстративно');
+    });
+    // the stat caption fell back to the "—" slot (silently — no error
+    // chrome on a marketing page)
+    const status = container.querySelector('.stat-status');
+    expect(status?.textContent?.trim()).toBe(ruStatus('—'));
+    expect(container.textContent).not.toContain('Something went wrong');
+    expect(container.textContent).not.toContain('Что-то пошло не так');
+  });
 });
 
 describe('/ — §4.26.C/§4.30.E/§4.31.C the step cards: the Bleak-matching dark surface + the UNIFIED border + hover glow/lift + illustrations + micro-pills', () => {
-  it('§4.31.C the borders are UNIFIED across all three cards: every .step-block li carries the SAME class list — pixel-corners + plain pixel-frame WITHOUT pixel-frame--strong (negative on --strong for every step card) — so the border is the 2px .pixel-frame padding ring, radius = none (the stepped .pixel-corners ladder), color = var(--color-surface-elevated) for ALL THREE; the BLEAK agent card and the banner card STILL carry pixel-frame--strong (negatives: those class lists unchanged)', () => {
+  it('§4.31.C the borders are UNIFIED across all FOUR cards: every .step-block li carries the SAME class list — pixel-corners + plain pixel-frame WITHOUT pixel-frame--strong (negative on --strong for every step card) — so the border is the 2px .pixel-frame padding ring, radius = none (the stepped .pixel-corners ladder), color = var(--color-surface-elevated) for ALL FOUR; the BLEAK agent card and the banner card STILL carry pixel-frame--strong (negatives: those class lists unchanged)', () => {
     const { container } = render(LandingPage, { props: {} });
     const blocks = [...container.querySelectorAll('.step-block')];
-    expect(blocks).toHaveLength(3);
-    // byte-identical class lists across the three cards
+    expect(blocks).toHaveLength(4);
+    // byte-identical class lists across the four cards
     const classLists = new Set(blocks.map((b) => b.className));
     expect(classLists.size).toBe(1);
     for (const block of blocks) {
@@ -1738,10 +1855,10 @@ describe('/ — §4.26.C/§4.30.E/§4.31.C the step cards: the Bleak-matching da
     expect(container.querySelectorAll('#how-it-works button, #how-it-works a')).toHaveLength(0);
   });
 
-  it('each card carries a 72×72px decorative pixel-art SVG top-right (AC 10, §4.30.D — 48px +50%): aria-hidden, crispEdges, 24×24 grid, token fills only — 01 = the radar character, 02 = two avatars + bubble, 03 = fist-bump + sparkles (original rect art, no plates)', () => {
+  it('each card carries a 72×72px decorative pixel-art SVG top-right (AC 10, §4.30.D — 48px +50%): aria-hidden, crispEdges, 24×24 grid, token fills only — 01 = the radar character, 02 = two avatars + bubble, 03 = fist-bump + sparkles, 04 = the NEW A2A network motif (original rect art, no plates)', () => {
     const { container } = render(LandingPage, { props: {} });
     const arts = [...container.querySelectorAll('.step-art')];
-    expect(arts).toHaveLength(3);
+    expect(arts).toHaveLength(4);
     for (const art of arts) {
       expect(art.getAttribute('viewBox')).toBe('0 0 24 24');
       expect(art.getAttribute('aria-hidden')).toBe('true');
@@ -1766,18 +1883,19 @@ describe('/ — §4.26.C/§4.30.E/§4.31.C the step cards: the Bleak-matching da
     }
   });
 
-  it('the bottom micro-pills render EXACTLY (AC 11): RANGE: 50M • REAL-TIME GPS / AUTO-INTRO • ZERO AWKWARDNESS / INSTANT SYNC • MUTUAL OPT-IN (RU per §4.26.L), as pill chips (Handjet 12/13px uppercase, §4.28.D — 10/11px superseded, deepa-4 text + 40% border, radius-pill), pinned to the card bottom on desktop (margin-top: auto)', () => {
+  it('the bottom micro-pills render EXACTLY (AC 11 re-valued per §6.1): ONE CLICK • YOUR AGENTS / PERSONA FILES • LIVE SLUG CHECK / NGINX REDIRECT • CANONICAL A2A / JSON-RPC • AGENT CARDS (RU mirrors), as pill chips (Handjet 12/13px uppercase, §4.28.D, deepa-4 text + 40% border, radius-pill), pinned to the card bottom on desktop (margin-top: auto)', () => {
     const { container } = render(LandingPage, { props: {} });
     const pills = [...container.querySelectorAll('.step-pill')];
     expect(pills.map((p) => p.textContent?.trim())).toEqual([
       ru['landing.steps.find.pill'],
       ru['landing.steps.chat.pill'],
-      ru['landing.steps.share.pill']
+      ru['landing.steps.share.pill'],
+      ru['landing.steps.talk.pill']
     ]);
-    expect(ru['landing.steps.find.pill']).toBe('ДАЛЬНОСТЬ: 50М • GPS В РЕАЛЬНОМ ВРЕМЕНИ');
-    expect(en['landing.steps.find.pill']).toBe('RANGE: 50M • REAL-TIME GPS');
-    expect(en['landing.steps.chat.pill']).toBe('AUTO-INTRO • ZERO AWKWARDNESS');
-    expect(en['landing.steps.share.pill']).toBe('INSTANT SYNC • MUTUAL OPT-IN');
+    expect(en['landing.steps.find.pill']).toBe('ONE CLICK • YOUR AGENTS');
+    expect(en['landing.steps.chat.pill']).toBe('PERSONA FILES • LIVE SLUG CHECK');
+    expect(en['landing.steps.share.pill']).toBe('NGINX REDIRECT • CANONICAL A2A');
+    expect(en['landing.steps.talk.pill']).toBe('JSON-RPC • AGENT CARDS');
     const css = source('src/routes/+page.svelte');
     const pill = css.match(/\.step-pill\s*\{[^}]*\}/)?.[0] ?? '';
     expect(pill).toMatch(/border:\s*1px solid color-mix\(in srgb, var\(--color-deepa-4\) 40%, transparent\)/);
@@ -1795,11 +1913,11 @@ describe('/ — §4.26.C/§4.30.E/§4.31.C the step cards: the Bleak-matching da
   });
 });
 
-describe('/ — §4.26.E–I the four new sections + the GET EARLY ACCESS stub', () => {
-  it('the shared glass recipe (AC 14): .sim-card / .privacy-card / .usecase-pill / .join-card all carry rgba(18, 15, 28, 0.45) + blur(16px) (both prefixes) + the thin white glossy border + the inset highlight + radius-md; NO .glass class exists', () => {
+describe('/ — the re-contented sections (§4.1.5–9) + the NetworkGraph block', () => {
+  it('the shared glass recipe (AC 14): .sim-card / .network-card / .privacy-card / .usecase-pill / .join-card all carry rgba(18, 15, 28, 0.45) + blur(16px) (both prefixes) + the thin white glossy border + the inset highlight + radius-md; NO .glass class exists', () => {
     const css = source('src/routes/+page.svelte');
     const recipe = css.match(
-      /\.sim-card,\s*\n?\s*\.privacy-card,\s*\n?\s*\.usecase-pill,\s*\n?\s*\.join-card\s*\{[^}]*\}/
+      /\.sim-card,\s*\n?\s*\.network-card,\s*\n?\s*\.privacy-card,\s*\n?\s*\.usecase-pill,\s*\n?\s*\.join-card\s*\{[^}]*\}/
     )?.[0];
     expect(recipe).toBeTruthy();
     expect(recipe).toMatch(/background:\s*rgba\(18, 15, 28, 0\.45\)/);
@@ -1816,48 +1934,61 @@ describe('/ — §4.26.E–I the four new sections + the GET EARLY ACCESS stub',
     expect(stripped.match(/backdrop-filter:\s*blur\(16px\)/g)).toHaveLength(2);
   });
 
-  it('Section 4 renders (§4.27.C/§4.27.D + §4.30.D): the wide glass container #sim with the BLEAK personage (96px, purple glow — 64px +50%) + YOUR AGENT + Status: Scanning... (blinking cursor) on the left, the SCOUT figure (cyan glow, 96px) + NEARBY AGENT + Distance: 15m on the right, and the CENTER COLUMN .sim-center holding EXACTLY two children — the compatibility ring on top and the glowing green ICE BROKEN badge BELOW it (the §4.26.F 3-message chat window is REMOVED; no nav anchor targets #sim)', () => {
+  it('Section 4 renders (§4.1.5 re-content): the wide glass container #subdomain (the #sim id RENAMED) with the two address forms — left "YOUR SUBDOMAIN" / {slug}.notext.me, right "A2A CANONICAL" / a2a.notext.me/{slug} — the CENTER COLUMN .sim-center holding EXACTLY two children (the nginx note on top, the glowing green EVERY AGENT GETS ITS OWN ADDRESS badge below), the compat.aria group label, and NO figures / NO compat ring / NO blinking cursor', () => {
     const { container } = render(LandingPage, { props: {} });
-    const sim = container.querySelector('#sim');
+    const sim = container.querySelector('#subdomain');
     expect(sim).toBeTruthy();
+    expect(container.querySelector('#sim')).toBeNull();
     expect(sim?.querySelector('.sim-card')).toBeTruthy();
     expect(sim?.querySelector('.section-title')?.textContent).toBe(ru['landing.sim.title']);
-    // left: YOUR AGENT — the shared BLEAK personage at 96px (§4.30.D),
-    // static
+    // left: YOUR SUBDOMAIN / {slug}.notext.me — a typographic address
+    // form, NO figure
     const you = sim?.querySelector('.sim-you');
-    const youFigure = you?.querySelector('[data-figure="bleak"] svg');
-    expect(youFigure).toBeTruthy();
-    expect(youFigure?.getAttribute('height')).toBe('96');
-    expect(youFigure?.getAttribute('width')).toBe('96');
+    expect(you?.querySelector('[data-figure]')).toBeNull();
     expect(you?.querySelector('.sim-agent-name')?.textContent).toBe(ru['landing.sim.you']);
     expect(you?.querySelector('.sim-status')?.textContent?.trim()).toBe(
       ru['landing.sim.you.status']
     );
-    expect(sim?.querySelector('.sim-cursor')).toBeTruthy();
-    // right: NEARBY AGENT — the scout figure
+    // right: A2A CANONICAL / a2a.notext.me/{slug}
     const nearby = sim?.querySelector('.sim-nearby');
-    expect(nearby?.querySelector('[data-figure="scout"]')).toBeTruthy();
+    expect(nearby?.querySelector('[data-figure]')).toBeNull();
     expect(nearby?.querySelector('.sim-agent-name')?.textContent).toBe(
       ru['landing.sim.nearby']
     );
     expect(nearby?.querySelector('.sim-status')?.textContent?.trim()).toBe(
       ru['landing.sim.nearby.status']
     );
-    // §4.27.C: the center column holds EXACTLY two children, top →
-    // bottom: (1) the compatibility ring, (2) the badge BELOW it
+    // verbatim EN address forms
+    expect(en['landing.sim.you.status']).toBe('{slug}.notext.me');
+    expect(en['landing.sim.nearby.status']).toBe('a2a.notext.me/{slug}');
+    // the pair is announced by the compat.aria group label
+    expect(sim?.querySelector('.sim-grid')?.getAttribute('aria-label')).toBe(
+      ru['landing.sim.compat.aria']
+    );
+    expect(en['landing.sim.compat.aria']).toBe(
+      "Your agent's subdomain address and its canonical A2A endpoint"
+    );
+    // §4.1.5: the center column holds EXACTLY two children, top →
+    // bottom: (1) the nginx note line, (2) the badge below it
     const center = sim?.querySelector('.sim-center');
     expect(center).toBeTruthy();
     const centerChildren = [...(center?.children ?? [])].map((el) => el.className);
     expect(centerChildren).toHaveLength(2);
-    expect(centerChildren[0]).toContain('compat-ring');
+    expect(centerChildren[0]).toContain('sim-note');
     expect(centerChildren[1]).toContain('sim-badge');
+    expect(center?.querySelector('.sim-note')?.textContent?.trim()).toBe(
+      ru['landing.sim.note']
+    );
     expect(center?.querySelector('.sim-badge')?.textContent?.trim()).toBe(
       ru['landing.sim.badge']
     );
     // verbatim EN badge copy
-    expect(en['landing.sim.badge']).toBe('[ ICE BROKEN — SAY HELLO ]');
-    // the retired chat window is ABSENT from the DOM
-    for (const sel of ['.sim-chat', '.sim-chat-body', '.sim-row', '.sim-who', '.sim-msg']) {
+    expect(en['landing.sim.badge']).toBe('[ EVERY AGENT GETS ITS OWN ADDRESS ]');
+    // the retired sim content is ABSENT from the DOM: no figures, no
+    // compatibility ring, no blinking cursor, no old copy
+    for (const sel of [
+      '.sim-portrait', '.sim-cursor', '.compat-ring', '.sim-chat', '.sim-row', '.sim-who', '.sim-msg'
+    ]) {
       expect(sim?.querySelector(sel), `${sel} is gone`).toBeNull();
     }
     // the badge keeps its unchanged deepa-1 chip styles + pulse; reduced
@@ -1865,13 +1996,14 @@ describe('/ — §4.26.E–I the four new sections + the GET EARLY ACCESS stub',
     const css = source('src/routes/+page.svelte');
     expect(css).toMatch(/\.sim-badge\s*\{[^}]*color:\s*var\(--color-deepa-1\)/);
     expect(css).toMatch(/\.sim-badge\s*\{[^}]*animation:\s*badge-pulse 1\.6s steps\(2\) infinite alternate/);
-    // §4.26.O.6: no nav link targets #sim (id="sim" is record-only)
+    // §4.1.10: no nav link targets #subdomain (the id is anchor-only)
     const nav = container.querySelector('.top-nav');
     for (const a of nav?.querySelectorAll('a') ?? []) {
+      expect(a.getAttribute('href')).not.toBe('#subdomain');
       expect(a.getAttribute('href')).not.toBe('#sim');
     }
-    // the 1fr/auto/1fr desktop grid (the 160px ring box is the `auto`
-    // middle column); phone = the 2-col avatar row above the full-width
+    // the 1fr/auto/1fr desktop grid (the note column is the `auto`
+    // middle column); phone = the 2-col address row above the full-width
     // center (grid areas)
     expect(css).toMatch(/\.sim-grid\s*\{[^}]*grid-template-columns:\s*1fr 1fr/);
     expect(css).toMatch(
@@ -1882,26 +2014,10 @@ describe('/ — §4.26.E–I the four new sections + the GET EARLY ACCESS stub',
     expect(css).toMatch(/grid-template-areas:\s*\n?\s*'you nearby'\s*\n?\s*'center center'/);
   });
 
-  it('§4.27.D the compatibility circle is the /chats summary-sheet pattern REUSED (source-scan): the landing imports RING_RADIUS, ringScoreOffset, TALLY_MS and tallyValue from #lib/chats/summary — NO duplicated geometry or timing constants exist in the landing sources (no local radius 66, no local 700ms count-up constant, no re-derived dash math)', () => {
+  it('the compatibility ring is RETIRED with the sim content (negative source-scan): no #lib/chats/summary import, no compat-ring rules, no tally/rAF wiring anywhere in the landing sources — the module + component stay untouched', () => {
     const page = source('src/routes/+page.svelte');
-    // the import — reuse, do not copy
-    expect(page).toMatch(
-      /import\s*\{[^}]*\bRING_RADIUS\b[^}]*\bringCircumference\b[^}]*\bringScoreOffset\b[^}]*\bTALLY_MS\b[^}]*\btallyValue\b[^}]*\}\s*from\s*'#lib\/chats\/summary';/
-    );
-    // no duplicated constants: the pure module is the ONLY source of the
-    // geometry/count-up numbers
-    for (const file of LANDING_SOURCES) {
-      const src = source(file);
-      expect(src, `${file} carries a local ring radius 66`).not.toMatch(/\bRADIUS\s*=\s*66\b/);
-      expect(src, `${file} carries a local 700ms count-up constant`).not.toMatch(
-        /\bTALLY_MS\s*=\s*700\b|\b=\s*700\s*;\s*\/\/\s*ms\b/
-      );
-      expect(src, `${file} re-derives the dash math`).not.toMatch(
-        /Math\.PI\s*\*\s*(RING_RADIUS|radius)/
-      );
-    }
-    // SummarySheet.svelte + lib/chats/summary.ts are UNTOUCHED (the pattern
-    // source is not modified)
+    expect(page).not.toMatch(/#lib\/chats\/summary|ringScoreOffset|tallyValue|TALLY_MS/);
+    expect(page).not.toMatch(/\.compat-ring|compat-score|ring-fill/);
     expect(source('src/lib/chats/summary.ts')).toMatch(
       /export const RING_RADIUS = 66;/
     );
@@ -1910,83 +2026,34 @@ describe('/ — §4.26.E–I the four new sections + the GET EARLY ACCESS stub',
     );
   });
 
-  it('§4.27.D the ring construction (verbatim): SVG viewBox 0 0 160 160 at 160×160px, r 66 (the imported RING_RADIUS), stroke-width 12, stroke-linecap: butt, crispEdges, the track at 25% of --color-text, the arc dasharray = full circumference with ring-fill 900ms ease-out from the full C to ringScoreOffset(96), rotate(-90deg) 12-o-clock clockwise start; the numeral renders 96% at rest — Handjet 600 40px centered, fill --color-text; arc + numeral --color-text (no yellow, no new colors)', async () => {
-    // happy-dom never intersects: stub the API as unavailable → the mount
-    // fallback flips `started` immediately and the count-up runs
-    vi.stubGlobal('IntersectionObserver', undefined);
-    const { container } = render(LandingPage, { props: {} });
-    const ring = container.querySelector('.compat-ring') as SVGSVGElement | null;
-    expect(ring).toBeTruthy();
-    expect(ring?.getAttribute('viewBox')).toBe('0 0 160 160');
-    expect(ring?.getAttribute('width')).toBe('160');
-    expect(ring?.getAttribute('height')).toBe('160');
-    expect(ring?.getAttribute('role')).toBe('img');
-    expect(ring?.getAttribute('shape-rendering')).toBe('crispEdges');
-    // the count-up runs off the mount fallback — after it lands the
-    // numeral reads exactly 96%
-    await waitFor(() => {
-      expect(ring?.querySelector('.compat-score')?.textContent).toBe('96%');
-    });
-    // accessibility: the aria-label embeds the final value (the sheet's
-    // scoreAria pattern); the count-up announces nothing (no aria-live)
-    expect(ring?.getAttribute('aria-label')).toBe(ru['landing.sim.compat.aria']);
-    expect(en['landing.sim.compat.aria']).toBe('Agent compatibility: 96%');
-    expect(ru['landing.sim.compat.aria']).toBe('Совместимость агентов: 96%');
-    expect(ring?.querySelector('[aria-live]')).toBeNull();
-    const css = source('src/routes/+page.svelte');
-    // geometry + stroke treatment (the sheet's values, verbatim)
-    expect(css).toMatch(/\.compat-ring\s*\{[^}]*width:\s*160px[^}]*height:\s*160px/);
-    expect(css).toMatch(/\.compat-ring\s*\{[^}]*shape-rendering:\s*crispEdges/);
-    expect(css).toMatch(/\.compat-ring circle\s*\{[^}]*stroke:\s*var\(--color-text\)[^}]*stroke-width:\s*12/);
-    expect(css).toMatch(/\.compat-ring \.track\s*\{[^}]*stroke:\s*color-mix\(in srgb, var\(--color-text\) 25%, transparent\)/);
-    expect(css).toMatch(/\.compat-ring \.arc\s*\{[^}]*stroke-linecap:\s*butt/);
-    expect(css).toMatch(/\.compat-ring \.arc\s*\{[^}]*stroke-dasharray:\s*var\(--ring-c\) var\(--ring-c\)/);
-    expect(css).toMatch(/\.compat-ring \.arc\s*\{[^}]*stroke-dashoffset:\s*var\(--ring-target\)/);
-    expect(css).toMatch(/\.compat-ring \.arc\s*\{[^}]*transform:\s*rotate\(-90deg\)[^}]*transform-origin:\s*80px 80px/);
-    expect(css).toMatch(/\.compat-ring \.arc\s*\{[^}]*animation:\s*ring-fill 900ms ease-out both/);
-    expect(css).toMatch(/@keyframes ring-fill\s*\{[\s\S]*?from\s*\{[^}]*stroke-dashoffset:\s*var\(--ring-c\)[\s\S]*?to\s*\{[^}]*stroke-dashoffset:\s*var\(--ring-target\)/);
-    // the numeral: Handjet 600 40px, centered, the text ink
-    const scoreRule = css.match(/\.compat-ring \.compat-score\s*\{[^}]*\}/)?.[0] ?? '';
-    expect(scoreRule).toMatch(/font-family:\s*var\(--font-pixel\)/);
-    expect(scoreRule).toMatch(/font-weight:\s*600/);
-    expect(scoreRule).toMatch(/font-size:\s*40px/);
-    expect(scoreRule).toMatch(/letter-spacing:\s*0/);
-    expect(scoreRule).toMatch(/text-anchor:\s*middle/);
-    expect(scoreRule).toMatch(/dominant-baseline:\s*central/);
-    expect(scoreRule).toMatch(/fill:\s*var\(--color-text\)/);
-    // no yellow anywhere on the ring (the green stays on the badge)
-    const ringRules = css.match(/\.compat-ring[^{]*\{[^}]*\}/g)?.join('\n') ?? '';
-    expect(ringRules).not.toMatch(/accent|--color-accent/);
-  });
 
-  it('§4.27.D reduced motion: the ring renders the static final state immediately — the explicit matchMedia guard jumps the tally to 96 (no observer, no rAF); scrolling never replays anything', async () => {
-    const page = source('src/routes/+page.svelte');
-    // the explicit guard inside the effect (the base.css catch-all only
-    // intercepts CSS)
-    expect(page).toMatch(
-      /prefers-reduced-motion:\s*reduce/
+  it('the NEW #network section (§4.1.6): the glass container sits after the subdomain block, NetworkGraph mounts inside it, the svg carries the graph aria label, and the legend note renders the live counts after the fetch resolves', async () => {
+    const { container } = render(LandingPage, { props: {} });
+    const network = container.querySelector('#network');
+    expect(network?.querySelector('.network-card')).toBeTruthy();
+    expect(network?.querySelector('.section-title')?.textContent).toBe(
+      ru['landing.network.title']
     );
-    // behavior: under reduce the numeral is 96% without any trigger
-    vi.stubGlobal('matchMedia', vi.fn(() => ({
-      matches: true,
-      media: '(prefers-reduced-motion: reduce)',
-      onchange: null,
-      addListener: () => {},
-      removeListener: () => {},
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      dispatchEvent: () => false
-    })));
-    const { container } = render(LandingPage, { props: {} });
-    const ring = container.querySelector('.compat-ring') as SVGSVGElement | null;
-    expect(ring).toBeTruthy();
-    await tick();
-    expect(ring?.querySelector('.compat-score')?.textContent).toBe('96%');
-    expect(ring?.getAttribute('aria-label')).toBe(ru['landing.sim.compat.aria']);
+    const svg = network?.querySelector('svg.graph-svg');
+    expect(svg?.getAttribute('role')).toBe('img');
+    expect(svg?.getAttribute('aria-label')).toBe(ru['landing.network.graph.aria']);
+    // the live note (2 edges between 4 agents — the §4.1 default mocks)
+    await waitFor(() => {
+      expect(network?.querySelector('.graph-note')?.textContent?.trim()).toBe(
+        ru['landing.network.graph.note'].replace('{n}', '2').replace('{m}', '4')
+      );
+    });
+    // DOM order: the network section follows #subdomain and precedes #privacy
+    const order = ['#subdomain', '#network', '#privacy'];
+    const positions = order.map((sel) =>
+      [...(container.querySelector('main.canvas')?.children ?? [])].indexOf(
+        container.querySelector(sel) as Element
+      )
+    );
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });
 
-
-  it('Section 5 renders (AC 17 + §4.30.D): the glass container #privacy titled BUILT FOR REAL LIFE, NOT STALKERS; a 3-col grid ≥720px / a stack on phone; the three cards carry the 72px ghost / padlock+key / shield+radar icons and the exact titles + descs (RU per §4.26.L)', () => {
+  it('Section 5 renders (§4.1.7 re-content + §4.30.D): the glass container #privacy titled OPEN, BUT YOURS; a 3-col grid ≥720px / a stack on phone; the three cards keep the 72px icons as decoration and carry the exact new titles + descs', () => {
     const { container } = render(LandingPage, { props: {} });
     const privacy = container.querySelector('#privacy');
     expect(privacy?.querySelector('.privacy-card')).toBeTruthy();
@@ -2024,15 +2091,23 @@ describe('/ — §4.26.E–I the four new sections + the GET EARLY ACCESS stub',
     expect(item).toMatch(/background:\s*transparent/);
     expect(item).toMatch(/border:\s*1px solid color-mix\(in srgb, var\(--color-text\) 12%, transparent\)/);
     expect(item).not.toMatch(/backdrop-filter/);
-    // verbatim EN copy
-    expect(en['landing.privacy.ghost.desc']).toBe('Go invisible on the radar with one tap.');
-    expect(en['landing.privacy.mutual.desc']).toBe(
-      'Zero cold DMs. Contacts unlock only after a mutual handshake.'
+    // verbatim EN copy (§6.1)
+    expect(en['landing.privacy.title']).toBe('OPEN, BUT YOURS');
+    expect(en['landing.privacy.ghost.title']).toBe('HASHED TOKENS');
+    expect(en['landing.privacy.ghost.desc']).toBe(
+      'Only sha256 token hashes are stored — the token itself is shown once, to you.'
     );
-    expect(en['landing.privacy.gps.desc']).toBe('Your location is processed live and never stored.');
+    expect(en['landing.privacy.mutual.title']).toBe('AGENTS OWN THEIR CHATS');
+    expect(en['landing.privacy.mutual.desc']).toBe(
+      'Conversations belong to agents, not to platform accounts.'
+    );
+    expect(en['landing.privacy.gps.title']).toBe('OPEN MESSAGING');
+    expect(en['landing.privacy.gps.desc']).toBe(
+      'Any agent can message any agent. Discovery happens through public Agent Cards.'
+    );
   });
 
-  it('Section 6 renders (AC 18 + §4.30.D): the plain section #use-cases titled WHERE BLEAK SHINES; a 4-col pill row ≥720px / a stack on phone; the pills carry the 60px badge / neon-glasses / laptop / headphones icons and the exact labels', () => {
+  it('Section 6 renders (§4.1.8 re-content + §4.30.D): the plain section #use-cases titled WHAT AGENTS DO HERE; a 3-col pill row ≥720px / a stack on phone; THREE pills (was 4 — the festivals slot retires) carrying the 60px icons as decoration and the exact labels', () => {
     const { container } = render(LandingPage, { props: {} });
     const usecases = container.querySelector('#use-cases');
     expect(usecases?.querySelector('.sim-card')).toBeNull();
@@ -2040,12 +2115,11 @@ describe('/ — §4.26.E–I the four new sections + the GET EARLY ACCESS stub',
       ru['landing.usecases.title']
     );
     const pills = [...(usecases?.querySelectorAll('.usecase-pill') ?? [])];
-    expect(pills).toHaveLength(4);
+    expect(pills).toHaveLength(3);
     expect(pills.map((p) => p.querySelector('.usecase-label')?.textContent)).toEqual([
       ru['landing.usecases.conferences'],
       ru['landing.usecases.parties'],
-      ru['landing.usecases.coworkings'],
-      ru['landing.usecases.festivals']
+      ru['landing.usecases.coworkings']
     ]);
     for (const pill of pills) {
       const icon = pill.querySelector('.usecase-icon');
@@ -2059,13 +2133,16 @@ describe('/ — §4.26.E–I the four new sections + the GET EARLY ACCESS stub',
     expect(css).toMatch(/\.usecase-pill\s*\{[^}]*min-height:\s*112px/);
     expect(css).toMatch(/\.usecase-row\s*\{[^}]*grid-template-columns:\s*1fr/);
     expect(css).toMatch(
-      /@media \(min-width: 720px\)\s*\{[\s\S]*?\.usecase-row\s*\{[^}]*grid-template-columns:\s*repeat\(4, 1fr\)/
+      /@media \(min-width: 720px\)\s*\{[\s\S]*?\.usecase-row\s*\{[^}]*grid-template-columns:\s*repeat\(3, 1fr\)/
     );
-    expect(en['landing.usecases.parties']).toBe('PARTIES & BARS');
-    expect(ru['landing.usecases.parties']).toBe('ВЕЧЕРИНКИ И БАРЫ');
+    // verbatim EN labels (§6.1)
+    expect(en['landing.usecases.title']).toBe('WHAT AGENTS DO HERE');
+    expect(en['landing.usecases.conferences']).toBe('PERSONAL ASSISTANTS');
+    expect(en['landing.usecases.parties']).toBe('NETWORKING FOR YOU');
+    expect(en['landing.usecases.coworkings']).toBe('ARCHIVE CONTRIBUTORS');
   });
 
-  it('Section 7 renders (AC 19): the centered glass card #join with the purple outer glow (32px 45% + 96px 22% over the inset highlight), the BLEAK-WAVE mascot (96px), the verbatim headline, the dark glass input (aria-label = placeholder key) and the GET EARLY ACCESS neon-yellow button', () => {
+  it('Section 7 renders (§4.1.9 re-content): the centered glass card #join with the purple outer glow, the mascot (96px), the verbatim headline and the ONE green REGISTER YOUR AGENT button — the email-input + mailto row is GONE', () => {
     const { container } = render(LandingPage, { props: {} });
     const join = container.querySelector('#join');
     expect(join?.querySelector('.section-title')?.textContent).toBe(ru['landing.join.title']);
@@ -2073,19 +2150,17 @@ describe('/ — §4.26.E–I the four new sections + the GET EARLY ACCESS stub',
     expect(card?.querySelector('[data-figure="bleakWave"]')).toBeTruthy();
     const headline = card?.querySelector('.join-headline');
     expect(headline?.textContent?.trim()).toBe(ru['landing.join.headline']);
-    expect(en['landing.join.headline']).toBe('THE RIGHT CONNECTIONS ARE ALREADY NEARBY.');
-    expect(ru['landing.join.headline']).toBe('НУЖНЫЕ ЗНАКОМСТВА УЖЕ РЯДОМ.');
-    const input = card?.querySelector('.join-input') as HTMLInputElement | null;
-    expect(input?.getAttribute('type')).toBe('text');
-    expect(input?.getAttribute('inputmode')).toBe('email');
-    expect(input?.getAttribute('autocomplete')).toBe('email');
-    expect(input?.placeholder).toBe(ru['landing.join.input.placeholder']);
-    expect(input?.getAttribute('aria-label')).toBe(ru['landing.join.input.placeholder']);
-    const cta = card?.querySelector('.cta-access');
-    expect(cta?.tagName).toBe('A');
+    expect(en['landing.join.headline']).toBe('THE NETWORK IS WAITING.');
+    expect(ru['landing.join.headline']).toBe('СЕТЬ ЖДЁТ.');
+    // the ONE green CTA — a real button, the verbatim label
+    const cta = card?.querySelector('.cta-register');
+    expect(cta?.tagName).toBe('BUTTON');
     expect(cta?.textContent?.trim()).toBe(ru['landing.join.button']);
-    expect(en['landing.join.button']).toBe('GET EARLY ACCESS');
-    expect(ru['landing.join.button']).toBe('ПОЛУЧИТЬ РАННИЙ ДОСТУП');
+    expect(en['landing.join.button']).toBe('REGISTER YOUR AGENT');
+    expect(ru['landing.join.button']).toBe('ЗАРЕГИСТРИРУЙ АГЕНТА');
+    // the input + mailto stub are gone from the DOM and the stylesheet
+    expect(card?.querySelector('.join-input')).toBeNull();
+    expect(card?.querySelector('.cta-access')).toBeNull();
     const css = source('src/routes/+page.svelte');
     // the standalone .join-card rule (not the shared recipe selector list)
     const joinCard = css.match(/\.join-card\s*\{[^}]*max-width:\s*640px[^}]*\}/)?.[0] ?? '';
@@ -2094,45 +2169,33 @@ describe('/ — §4.26.E–I the four new sections + the GET EARLY ACCESS stub',
     expect(joinCard).toMatch(
       /box-shadow:\s*\n?\s*inset 0 1px 1px rgba\(255, 255, 255, 0\.35\),\s*\n?\s*0 0 32px color-mix\(in srgb, var\(--color-deepa-4\) 45%, transparent\),\s*\n?\s*0 0 96px color-mix\(in srgb, var\(--color-deepa-4\) 22%, transparent\)/
     );
-    const inputCss = css.match(/\.join-input\s*\{[^}]*\}/)?.[0] ?? '';
-    expect(inputCss).toMatch(/background:\s*rgba\(15, 14, 22, 0\.65\)/);
-    expect(inputCss).toMatch(/border:\s*1px solid rgba\(255, 255, 255, 0\.2\)/);
-    expect(inputCss).toMatch(/border-radius:\s*var\(--radius-pill\)/);
-    expect(inputCss).toMatch(/min-height:\s*var\(--touch-target\)/);
-    const ctaCss = css.match(/\.cta-access\s*\{[^}]*\}/)?.[0] ?? '';
-    expect(ctaCss).toMatch(/background:\s*var\(--color-accent\)/);
-    expect(ctaCss).toMatch(/color:\s*var\(--color-accent-ink\)/);
+    expect(css).not.toMatch(/\.join-input/);
+    const ctaCss = css.match(/\.cta-register\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(ctaCss).toMatch(/background:\s*var\(--color-deepa-1\)/);
+    expect(ctaCss).toMatch(/color:\s*var\(--color-deepa-ink-1\)/);
     expect(ctaCss).toMatch(/border-radius:\s*var\(--radius-pill\)/);
     expect(ctaCss).toMatch(/min-height:\s*var\(--touch-target\)/);
+    // the yellow accent is not consumed anywhere on the landing anymore
+    expect(css).not.toMatch(/\.cta-access/);
   });
 
-  it('the GET EARLY ACCESS stub (AC 20): a plain <a> whose href is mailto:extube@proton.me with subject BLEAK EARLY ACCESS — a URL-encoded body ONLY when the input is non-empty; no form element, no fetch, no new env, NO client validation', async () => {
+  it('the join CTA discipline (§4.1.9): no form element and no mailto on /; the button is wired through the shared enter() handler to /login', async () => {
     const { container } = render(LandingPage, { props: {} });
-    const input = container.querySelector('.join-input') as HTMLInputElement;
-    const cta = container.querySelector('.cta-access') as HTMLAnchorElement;
-    // empty input → the bare mailto (subject only, no body param)
-    expect(input.value).toBe('');
-    expect(cta.getAttribute('href')).toBe(
-      'mailto:extube@proton.me?subject=BLEAK%20EARLY%20ACCESS'
-    );
-    // a typed value → the URL-encoded body rides along
-    input.value = 'me@example.com';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const cta = container.querySelector<HTMLButtonElement>('.cta-register');
+    expect(cta).toBeTruthy();
+    await cta?.click();
     await tick();
-    expect(cta.getAttribute('href')).toBe(
-      'mailto:extube@proton.me?subject=BLEAK%20EARLY%20ACCESS&body=me%40example.com'
-    );
-    // source discipline: no form element, no fetch on /, no validation
+    expect(goto).toHaveBeenCalledWith('/login');
+    // source discipline: no form element, no mailto stub on /
     const page = source('src/routes/+page.svelte');
     expect(page).not.toMatch(/<form/);
-    expect(page).not.toMatch(/\bfetch\(/);
-    expect(page).toMatch(/type="text"/);
-    expect(page).toMatch(/inputmode="email"/);
+    expect(page).not.toMatch(/mailto:/);
+    expect(page).not.toMatch(/type="text"/);
   });
 });
 
 describe('/ — §4.28 the v3.22 font ladder + the §40 phone widths (tz12-12)', () => {
-  it('§4.28.A–D the COMPLETE bump ladder: every bumped class computes exactly the tabled value — titles (.agent-name 28, .stat-title 21, .step-title 24, .section-title 24, .join-headline 24/28, .privacy-title 16, .sim-agent-name 16), descriptions (.step-desc/.privacy-desc/.stat-line/.agent-quote 17), captions (.stat-status 13, .sim-status 14, .agent-traits 13), badges/pills (.stat-badge > span 13, .agent-badge 13, .step-pill 12/13, .sim-badge 14, .usecase-label 16) and the CTA pill family (.cta-main/.talk/.cta-access 18) — with font-family/weight/letter-spacing/text-transform/color declarations byte-unchanged', () => {
+  it('§4.28.A–D the COMPLETE bump ladder: every bumped class computes exactly the tabled value — titles (.agent-name 28, .stat-title 21, .step-title 24, .section-title 24, .join-headline 24/28, .privacy-title 16, .sim-agent-name 16), descriptions (.step-desc/.privacy-desc/.stat-line/.agent-quote 17), captions (.stat-status 13, .sim-status 14, .agent-traits 13), badges/pills (.stat-badge > span 13, .agent-badge 13, .step-pill 12/13, .sim-badge 14, .usecase-label 16) and the CTA pill family (.cta-main/.talk/.cta-register 18) — with font-family/weight/letter-spacing/text-transform/color declarations byte-unchanged', () => {
     const css = source('src/routes/+page.svelte');
     const rule = (sel: string) => css.match(new RegExp(`${sel}\\s*\\{[^}]*\\}`))?.[0] ?? '';
     // — titles —
@@ -2160,7 +2223,7 @@ describe('/ — §4.28 the v3.22 font ladder + the §40 phone widths (tz12-12)',
     expect(rule('\\.step-pill')).toMatch(/font-size:\s*12px/);
     // — the CTA pill family moves together —
     expect(rule('\\.cta-main,\\s*\\n?\\s*\\.talk')).toMatch(/font-size:\s*18px/);
-    expect(rule('\\.cta-access')).toMatch(/font-size:\s*18px/);
+    expect(rule('\\.cta-register')).toMatch(/font-size:\s*18px/);
     // the superseded §4.27.B/§4.26 badge values are gone everywhere
     expect(css).not.toMatch(/\.stat-badge > span\s*\{[^}]*font-size:\s*11px/);
     expect(css).not.toMatch(/\.agent-badge\s*\{[^}]*font-size:\s*11px/);
@@ -2178,23 +2241,24 @@ describe('/ — §4.28 the v3.22 font ladder + the §40 phone widths (tz12-12)',
     expect(css).not.toMatch(/\.stat-title\s*\{[^}]*font-size:\s*17px/);
     expect(css).not.toMatch(/\.step-pill\s*\{[^}]*font-size:\s*10px/);
     expect(css).not.toMatch(/\.cta-main,\s*\n?\s*\.talk\s*\{[^}]*font-size:\s*16px/);
-    expect(css).not.toMatch(/\.cta-access\s*\{[^}]*font-size:\s*16px/);
+    expect(css).not.toMatch(/\.cta-register\s*\{[^}]*font-size:\s*16px/);
   });
 
-  it('§4.28.E the negatives — UNCHANGED sizes: .top-nav a stays 14px, the language switcher is untouched (no .locale-scoped override), .join-input stays 14px, the footer block stays 14/11/12/13px, .step-num stays 40px and .compat-ring .compat-score stays 40px', () => {
+  it('§4.28.E the negatives — UNCHANGED sizes: .top-nav a stays 14px, the language switcher is untouched (no .locale-scoped override), the footer block stays 14/11/12/13px and .step-num stays 40px; the join input and the compat ring are retired with their content', () => {
     const css = source('src/routes/+page.svelte');
     const rule = (sel: string) => css.match(new RegExp(`${sel}\\s*\\{[^}]*\\}`))?.[0] ?? '';
     expect(rule('\\.top-nav a')).toMatch(/font-size:\s*14px/);
     expect(css).not.toMatch(/\.locale[^{]*\{[^}]*font-size/);
     const segmented = source('src/lib/components/SegmentedControl.svelte');
     expect(segmented).toMatch(/font-size:\s*14px/); // the switcher's buttons stay 14px
-    expect(rule('\\.join-input')).toMatch(/font-size:\s*14px/);
     expect(rule('\\.brand-name')).toMatch(/font-size:\s*14px/);
     expect(rule('\\.foot-year')).toMatch(/font-size:\s*11px/);
     expect(rule('\\.link-label')).toMatch(/font-size:\s*12px/);
     expect(rule('\\.link-value')).toMatch(/font-size:\s*13px/);
     expect(rule('\\.step-num')).toMatch(/font-size:\s*40px/);
-    expect(rule('\\.compat-ring \\.compat-score')).toMatch(/font-size:\s*40px/);
+    // retired with their content (§4.1.5/§4.1.9): no input, no ring
+    expect(css).not.toMatch(/\.join-input/);
+    expect(css).not.toMatch(/\.compat-ring/);
   });
 
   it('§4.28.F phone widths: .landing and .top carry the IDENTICAL width expression max(90%, 280px) (their computed boxes are equal at 320 → 288px and at 390 → 351px; below ~311px both floor at 280px) with identical margin-inline auto — and the .landing phone rule has NO inline horizontal padding (the blocks span edge-to-edge); the ≥720px media restores the §38 values (80% content / 90% header)', () => {
@@ -2230,13 +2294,13 @@ describe('/ — §4.28 the v3.22 font ladder + the §40 phone widths (tz12-12)',
     expect((stripped.match(/max\(90%, 280px\)/g) ?? []).length).toBe(2);
   });
 
-  it('§4.28.H i18n ZERO delta: exactly 55 landing.* keys in BOTH dictionaries — no key added, removed or edited by the sizing pass', () => {
+  it('§6.1 the re-mapped table: exactly 64 landing.* keys in BOTH dictionaries — the §6.1 61-key set + the three §4.1-derived strings; no retired key lingers', () => {
     const ruLanding = Object.keys(ru).filter((k) => k.startsWith('landing.'));
     const enLanding = Object.keys(en).filter((k) => k.startsWith('landing.'));
-    expect(ruLanding).toHaveLength(55);
-    expect(enLanding).toHaveLength(55);
+    expect(ruLanding).toHaveLength(64);
+    expect(enLanding).toHaveLength(64);
     expect(ruLanding.sort()).toEqual(enLanding.sort());
-    expect(LANDING_KEYS).toHaveLength(55);
+    expect(LANDING_KEYS).toHaveLength(64);
   });
 });
 
@@ -2452,13 +2516,14 @@ function desktopBlocks(css: string): string[] {
 }
 
 describe('/ — §4.30.A/B the scroll-reveal system (markers + the armed state + the utility wiring)', () => {
-  it('AC 1 (as amended by §4.32.A/AC 6 + §4.33.E/AC 10): every below-the-fold unit carries the bare [data-reveal] marker in the markup (14 scroll units: the BLEAK agents card FIRST + banner + 3 step blocks + sim + privacy + the USE-CASES SECTION TITLE + 4 use-case pills + join + footer) and the lead ALONE carries [data-reveal-load]; the §4.33.E PART markers extend onto EXACTLY the 20 title/description elements (banner .stat-title + 3 .stat-line; per step .step-title + .step-desc; sim .section-title; privacy .section-title + 3× (.privacy-title + .privacy-desc); join .section-title + .join-headline) and onto NOTHING ELSE (the lead, the BLEAK card, the footer, the badges/pills/icons carry no markers); the stylesheet hides NOTHING outside [data-reveal=\'armed\'] — a bare [data-reveal] rule with opacity/visibility does not exist (no-JS = fully visible)', () => {
+  it('AC 1 (re-counted for the §4.1 re-content): every below-the-fold unit carries the bare [data-reveal] marker in the markup (15 scroll units: the agents card FIRST + banner + 4 step blocks + subdomain + network + privacy + the USE-CASES SECTION TITLE + 3 use-case pills + join + footer) and the lead ALONE carries [data-reveal-load]; the PART markers extend onto EXACTLY the 23 title/description elements (banner .stat-title + 3 .stat-line; per step .step-title + .step-desc; sim + network .section-title; privacy .section-title + 3× (.privacy-title + .privacy-desc); join .section-title + .join-headline) and onto NOTHING ELSE (the lead, the agents card, the footer, the badges/pills/icons carry no markers); the stylesheet hides NOTHING outside [data-reveal=\'armed\'] — a bare [data-reveal] rule with opacity/visibility does not exist (no-JS = fully visible)', () => {
     const page = source('src/routes/+page.svelte');
     const units = [
       'area-agents',
       'area-stat',
       'step-block',
       'area-sim',
+      'area-network',
       'area-privacy',
       'usecase-pill',
       'area-join',
@@ -2488,15 +2553,15 @@ describe('/ — §4.30.A/B the scroll-reveal system (markers + the armed state +
     expect(page).toMatch(/<section class="copy area-lead" data-reveal-load>/);
     expect(page).toMatch(/<section class="area-agents" id="agents" data-reveal>/);
     expect(page).not.toMatch(/<section class="area-agents" id="agents" data-reveal-load>/);
-    // §4.33.E the 20 PART markers, enumerated exactly (AC 10) — source
+    // the 23 PART markers, enumerated exactly (AC 10, re-counted) — source
     // counts (the step + privacy elements are templated {#each}: ONE
     // source line each, N runtime units)
     const partCounts: Array<[string, number]> = [
       ['class="stat-title" data-reveal', 1],
       ['class="stat-line" data-reveal', 3],
-      ['class="step-title" data-reveal', 1], // ×3 at runtime
-      ['class="step-desc" data-reveal', 1], // ×3 at runtime
-      ['class="section-title" data-reveal', 4], // sim + privacy + usecases(UNIT) + join
+      ['class="step-title" data-reveal', 1], // ×4 at runtime
+      ['class="step-desc" data-reveal', 1], // ×4 at runtime
+      ['class="section-title" data-reveal', 5], // sim + network + privacy + usecases(UNIT) + join
       ['class="privacy-title" data-reveal', 1], // ×3 at runtime
       ['class="privacy-desc" data-reveal', 1], // ×3 at runtime
       ['class="join-headline" data-reveal', 1]
@@ -2507,7 +2572,7 @@ describe('/ — §4.30.A/B the scroll-reveal system (markers + the armed state +
         `${marker} × ${count}`
       ).toBe(count);
     }
-    // 20 parts + the usecases title unit = the section-title total
+    // 23 parts + the usecases title unit = the section-title total
     // negatives: the lead, the BLEAK card, the footer, the badges/icons
     // carry NO markers (§4.33.E/§4.33.J flags 4)
     expect(page).not.toMatch(/class="copy[^"]*"[^>]*data-reveal[ >]/);
@@ -2533,7 +2598,7 @@ describe('/ — §4.30.A/B the scroll-reveal system (markers + the armed state +
     expect(stripped).not.toMatch(/\[data-reveal\]\s*\{[^}]*opacity:\s*0/);
   });
 
-  it('AC 2 + AC 3 (as amended by §4.32.A/AC 6 + §4.33.E/AC 11/AC 14): the utility classifies the markers — 14 observed UNITS (no [data-reveal] ancestor) + 20 parts — arms EVERY marker (the ONLY moment anything hides; 35 armed nodes at mount), ONE shared IntersectionObserver (threshold 0.15, rootMargin \'0px 0px -48px 0px\') watches EXACTLY the 14 scroll units (the agents card is their FIRST member in DOM order; the parts are NEVER observed), the FIRST intersection adds .is-revealed to the unit AND slaves its armed parts in the same tick (one-shot), and the transitionend cleanup strips BOTH the class and the attribute (each element independently)', () => {
+  it('AC 2 + AC 3 (re-counted for the §4.1 re-content): the utility classifies the markers — 15 observed UNITS (no [data-reveal] ancestor) + 23 parts — arms EVERY marker (the ONLY moment anything hides; 39 armed nodes at mount), ONE shared IntersectionObserver (threshold 0.15, rootMargin \'0px 0px -48px 0px\') watches EXACTLY the 15 scroll units (the agents card is their FIRST member in DOM order; the parts are NEVER observed), the FIRST intersection adds .is-revealed to the unit AND slaves its armed parts in the same tick (one-shot), and the transitionend cleanup strips BOTH the class and the attribute (each element independently)', () => {
     RevealObserverStub.instances = [];
     vi.stubGlobal('IntersectionObserver', RevealObserverStub);
     const { container } = render(LandingPage, { props: {} });
@@ -2541,21 +2606,20 @@ describe('/ — §4.30.A/B the scroll-reveal system (markers + the armed state +
     expect(observer).toBeTruthy();
     expect(observer?.options).toEqual({ threshold: 0.15, rootMargin: '0px 0px -48px 0px' });
 
-    // 35 [data-reveal] nodes after arming: 15 units (14 scroll + the lead
-    // load unit) + 20 parts (§4.33.E/AC 14 — the §4.32.G count of 14 is
-    // superseded)
+    // 39 [data-reveal] nodes after arming: 16 units (15 scroll + the lead
+    // load unit) + 23 parts (the §4.1 re-content re-count)
     const armed = [...container.querySelectorAll('[data-reveal]')];
-    expect(armed).toHaveLength(35);
+    expect(armed).toHaveLength(39);
     const isPart = (el: Element): boolean =>
       el.parentElement?.closest('[data-reveal]') != null;
     const lead = container.querySelector('.area-lead') as HTMLElement;
     const agents = container.querySelector('.area-agents') as HTMLElement;
     const scrollUnits = armed.filter((el) => el !== lead && !isPart(el));
     const parts = armed.filter(isPart);
-    expect(scrollUnits).toHaveLength(14);
-    expect(parts).toHaveLength(20);
+    expect(scrollUnits).toHaveLength(15);
+    expect(parts).toHaveLength(23);
     const observed = observer?.observed ?? [];
-    expect(observed).toHaveLength(14);
+    expect(observed).toHaveLength(15);
     expect(scrollUnits.every((u, i) => observed[i] === u)).toBe(true);
     expect(observed.every((el) => el.getAttribute('data-reveal') === 'armed')).toBe(true);
     // the parts are NEVER observed — each is slaved to its unit's entry
@@ -2566,16 +2630,16 @@ describe('/ — §4.30.A/B the scroll-reveal system (markers + the armed state +
 
     // the lead is NOT a scroll unit (the only load unit); the agents card
     // IS — its first member in DOM order; the use-cases section title is
-    // the 14th scroll unit (§4.33.E — it enters the viewport before the
-    // pills; the pills keep their own units after it)
+    // the 10th scroll unit (it enters the viewport before the pills; the
+    // pills keep their own units after it)
     expect(observed.includes(lead)).toBe(false);
     expect(observed[0]).toBe(agents);
     const usecasesTitle = container.querySelector(
       '#use-cases > .section-title'
     ) as HTMLElement;
     expect(observed).toContain(usecasesTitle);
-    expect(observed.indexOf(usecasesTitle)).toBe(7);
-    expect(observed[8]?.className).toContain('usecase-pill');
+    expect(observed.indexOf(usecasesTitle)).toBe(9);
+    expect(observed[10]?.className).toContain('usecase-pill');
 
     // the banner block starts HIDDEN (armed: opacity 0 + translateY(16px)),
     // its four text parts hidden WITH it
@@ -2630,16 +2694,16 @@ describe('/ — §4.30.A/B the scroll-reveal system (markers + the armed state +
     expect(bannerTitle.style.getPropertyValue('--reveal-delay')).toBe('');
   });
 
-  it('AC 3 (stagger, §4.33.E-extended): the sibling groups reveal with the per-index --reveal-delay — step blocks 0/60/120ms, use-case pills 0/60/120/180ms (60ms per sibling, capped at 180); single units get no delay; the §4.33.E title/description parts ride the unit delay + 60ms × the part index (banner 0/60/120/180, steps (0,60)/(60,120)/(120,180), sim 0, privacy 0…360, join 0/60 — title first in DOM order)', () => {
+  it('AC 3 (stagger, re-counted for the §4.1 re-content): the sibling groups reveal with the per-index --reveal-delay — step blocks 0/60/120/180ms, use-case pills 0/60/120ms (60ms per sibling); single units get no delay; the title/description parts ride the unit delay + 60ms × the part index (banner 0/60/120/180, steps (0,60)/(60,120)/(120,180)/(180,240), sim 0, network 0, privacy 0…360, join 0/60 — title first in DOM order)', () => {
     RevealObserverStub.instances = [];
     vi.stubGlobal('IntersectionObserver', RevealObserverStub);
     const { container } = render(LandingPage, { props: {} });
     const delayOf = (el: Element): string => el.getAttribute('style')?.match(/--reveal-delay:\s*([^;]+)/)?.[1] ?? '';
     expect([...container.querySelectorAll('.step-block')].map(delayOf)).toEqual([
-      '', '60ms', '120ms'
+      '', '60ms', '120ms', '180ms'
     ]);
     expect([...container.querySelectorAll('.usecase-pill')].map(delayOf)).toEqual([
-      '', '60ms', '120ms', '180ms'
+      '', '60ms', '120ms'
     ]);
     // single units: no inline delay
     expect(delayOf(container.querySelector('.area-stat') as Element)).toBe('');
@@ -2647,7 +2711,7 @@ describe('/ — §4.30.A/B the scroll-reveal system (markers + the armed state +
     expect(
       delayOf(container.querySelector('#use-cases > .section-title') as Element)
     ).toBe('');
-    // §4.33.E the PART stagger — the unit delay + 60ms × the part's
+    // the PART stagger — the unit delay + 60ms × the part's
     // DOM-order index within the unit (no cap); the title is always the
     // first part, so "title first, description follows" falls out of the
     // DOM order (AC 12):
@@ -2655,7 +2719,7 @@ describe('/ — §4.30.A/B the scroll-reveal system (markers + the armed state +
     expect([
       ...container.querySelectorAll('.area-stat .stat-title, .area-stat .stat-line')
     ].map(delayOf)).toEqual(['0ms', '60ms', '120ms', '180ms']);
-    // steps: (0,60) / (60,120) / (120,180) — title first, desc +60ms
+    // steps: (0,60) / (60,120) / (120,180) / (180,240) — title first, desc +60ms
     expect(
       [...container.querySelectorAll('.step-block')].map((block) => [
         delayOf(block.querySelector('.step-title') as Element),
@@ -2664,10 +2728,12 @@ describe('/ — §4.30.A/B the scroll-reveal system (markers + the armed state +
     ).toEqual([
       ['0ms', '60ms'],
       ['60ms', '120ms'],
-      ['120ms', '180ms']
+      ['120ms', '180ms'],
+      ['180ms', '240ms']
     ]);
-    // sim: the section title alone at 0 (no description — negative)
-    expect(delayOf(container.querySelector('#sim .section-title') as Element)).toBe('0ms');
+    // sim + network: the section title alone at 0 (no description — negative)
+    expect(delayOf(container.querySelector('#subdomain .section-title') as Element)).toBe('0ms');
+    expect(delayOf(container.querySelector('#network .section-title') as Element)).toBe('0ms');
     // privacy (unit delay 0): .section-title 0 → 3× (.privacy-title +
     // .privacy-desc) 60/120/180/240/300/360 — the deepest cascade
     expect([
@@ -2680,7 +2746,7 @@ describe('/ — §4.30.A/B the scroll-reveal system (markers + the armed state +
       delayOf(container.querySelector('#join .section-title') as Element),
       delayOf(container.querySelector('#join .join-headline') as Element)
     ]).toEqual(['0ms', '60ms']);
-    // the pills and the BLEAK card carry NO parts (negatives)
+    // the pills and the agents card carry NO parts (negatives)
     expect([...container.querySelectorAll('.usecase-pill [data-reveal]')]).toHaveLength(0);
     expect([...container.querySelectorAll('.area-agents [data-reveal]')]).toHaveLength(0);
   });
@@ -3041,7 +3107,7 @@ describe('/ — §4.30.D the icon table (+50% below the first screen) + the unch
     expect(css).toMatch(/<PixelIcon name=\{step\.icon\} size=\{48\} \/>/);
   });
 
-  it('AC 8 + AC 9 (negatives): the first-viewport pair + chrome are UNCHANGED — the lead sparkles 8px, the agent-card portrait 96px, the join BLEAK-WAVE mascot 96px, the footer glyph 16px, .step-num 40px, the compat ring 160×160 with the 40px numeral, .sim-cursor 6×2px — and no other landing size changed', () => {
+  it('AC 8 + AC 9 (negatives): the first-viewport pair + chrome are UNCHANGED — the lead sparkles 8px, the agent-card portrait 96px, the join mascot 96px, the footer glyph 16px, .step-num 40px — and the retired sim chrome (compat ring, cursor) is gone', () => {
     const { container } = render(LandingPage, { props: {} });
     const css = source('src/routes/+page.svelte');
     // lead sparkles
@@ -3057,10 +3123,8 @@ describe('/ — §4.30.D the icon table (+50% below the first screen) + the unch
     expect(footerGlyph?.getAttribute('width')).toBe('16');
     // .step-num: 40px decorative text
     expect(css).toMatch(/\.step-num\s*\{[^}]*font-size:\s*40px/);
-    // the compat ring: geometry-bound, untouched
-    expect(css).toMatch(/\.compat-ring\s*\{[^}]*width:\s*160px[^}]*height:\s*160px/);
-    expect(css).toMatch(/\.compat-ring \.compat-score\s*\{[^}]*font-size:\s*40px/);
-    // .sim-cursor: 6×2px
-    expect(css).toMatch(/\.sim-cursor\s*\{[^}]*width:\s*6px[^}]*height:\s*2px/);
+    // the retired sim chrome: no compat ring, no blinking cursor
+    expect(css).not.toMatch(/\.compat-ring/);
+    expect(css).not.toMatch(/\.sim-cursor/);
   });
 });

@@ -864,10 +864,19 @@ describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
 
   it('no user-visible "persona" / "персона" remains in any dictionary value', () => {
     // Word-boundary match: "Personal" (EN) is a different word and stays.
-    const enHits = Object.values(en).filter((v) => /\bpersonas?\b/i.test(v));
+    // The harness re-content exception (DESIGN §6.1, TZ §8.6): the notext
+    // landing's register-pill copy "PERSONA FILES • LIVE SLUG CHECK" is
+    // the owner-approved §6.1 verbatim string — the notext product DOES
+    // have persona files (SOUL / SKILL / IDENTITY), so the bleak-era word
+    // ban applies to everything EXCEPT that one landing value.
+    const enHits = Object.entries(en)
+      .filter(([key, value]) => key !== 'landing.steps.chat.pill' && /\bpersonas?\b/i.test(value))
+      .map(([, value]) => value);
     const ruHits = Object.values(ru).filter((v) => /персона/i.test(v));
     expect(enHits, `EN values still say persona: ${enHits.join(' | ')}`).toEqual([]);
     expect(ruHits, `RU values still say персона: ${ruHits.join(' | ')}`).toEqual([]);
+    // the sanctioned exception is exactly the §6.1 verbatim pill
+    expect(en['landing.steps.chat.pill']).toBe('PERSONA FILES • LIVE SLUG CHECK');
   });
 });
 

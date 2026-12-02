@@ -48,6 +48,10 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       .map(rel)
       .sort();
     expect(pollingRoutes).toEqual([
+      // §4.1 (the §8.6 landing re-content): the landing polls stats +
+      // interactions every 60 s while the document is visible (paused
+      // hidden) — the Poller lives in the route file, TZ §I7.
+      'src/routes/+page.svelte',
       'src/routes/chats/+page.svelte',
       'src/routes/chats/[address]/+page.svelte',
       // rev. 4 §2.2 row (TZ13-03): the admin panel polls members 5 s, and
@@ -74,9 +78,8 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
     ]);
   });
 
-  it('the landing `/`, the join entry `/invite`, the room intro `/invite/[code]` and the create route use NO poller (§2.2 cadence table — mount-time fetches only; tz12-02 re-homing; §4.34.A route map)', () => {
+  it('the join entry `/invite`, the room intro `/invite/[code]` and the create route use NO poller (§2.2 cadence table — mount-time fetches only; tz12-02 re-homing; §4.34.A route map; the landing left the no-poller list for the §4.1 60 s stats refresh)', () => {
     for (const file of [
-      'src/routes/+page.svelte',
       'src/routes/invite/+page.svelte',
       'src/routes/invite/[code]/+page.svelte',
       'src/routes/invite/[code]/create/+page.svelte'
@@ -86,8 +89,11 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
     }
   });
 
-  it('poll cadences match the §2.2 table (4s room/chats/profile, 2s transcript, 5s host)', () => {
+  it('poll cadences match the §2.2 table (60s landing stats, 4s room/chats/profile, 2s transcript, 5s host)', () => {
     const expected: Record<string, string> = {
+      // §4.1: the landing's stats/graph refresh — 60 s while visible,
+      // matching the server's 60 s cache (paused when hidden).
+      'src/routes/+page.svelte': '60000',
       'src/routes/room/+page.svelte': '4000',
       'src/routes/chats/+page.svelte': '4000',
       'src/routes/chats/[address]/+page.svelte': '2000',
