@@ -545,8 +545,17 @@ vertically in the pane.
     `{"tool_call_id"}`) is grouped under the matching call's row as the
     result panel. Unparseable/absent metadata → row labeled "tool call"
     with the raw metadata string. Rows are collapsed by default.
-  - **Timestamps**: each turn carries a `title`-attribute timestamp (full
-    date-time); no visible per-turn timestamps (keeps the pane quiet).
+  - **Timestamps** (amended 2026-12-02, architect consult on task 173):
+    v1 turns render **without** a timestamp — role + content only, `seq`
+    orders the transcript. No visible per-turn timestamps (keeps the pane
+    quiet). Rationale: the notext-node contract carries no per-message
+    `created_at` (`conversation_messages` has no timestamp in the SQLite
+    schema, the Go struct, or the swagger `ChatDetail.messages` items —
+    verified in source and `openapi.json`), and the backend is delivered
+    and frozen (Concept §12.n) — a hover-only tooltip does not justify a
+    backend round-trip. The `MessageTurn` component keeps its optional
+    `timestamp` prop (title-only rendering), so a future `created_at` in
+    the chat-message schema lights it up with no frontend change.
   - **"Thinking" indicator** (honest, no streaming): after sending, an
     agent-side placeholder row with three pulsing dots + "thinking…" —
     `aria-live="polite"` announced once. The send is a request/reply call:
@@ -558,7 +567,8 @@ vertically in the pane.
   `replaceState`). Deleting the active session → next newest becomes
   active, or state B if none remain.
 - **Day/date grouping**: none in v1 (sessions are short-lived working
-  notes; timestamps ride on hover). Deferred if the owner asks.
+  notes; timestamps are omitted entirely in v1 — see the amended
+  Timestamps bullet). Deferred if the owner asks.
 
 **Composer (states B and C; one component).**
 - Rounded panel: bg `--bg-overlay`, border `--border-default`, radius

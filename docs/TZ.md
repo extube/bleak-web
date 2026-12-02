@@ -726,7 +726,12 @@ features.
    storage inventory = exactly the `notext.*` keys of §I4; no raw hex in
    `.svelte` (incl. all notext components); `new Poller` route-files-only;
    navigation via `resolve()`/`rel="external"`; the `sendMessage` token
-   absent.
+   absent; **transcript honesty** (amended 2026-12-02, architect consult
+   on task 173): no `/harness` turn renders a derived or fabricated
+   per-turn timestamp (MessageTurn receives no `timestamp` prop from the
+   route layer; no code path maps chat-level `created_at`/`updated_at`
+   onto message turns) — guards the amended DESIGN §4.3 Timestamps
+   bullet.
 4. **Concept §11 MVP checklist** — run every item end-to-end against a
    running notext-node; record results in the report; fix what fails
    (fix rounds via `bug/<hash>-*` if found post-CI).
