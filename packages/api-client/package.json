@@ -5,7 +5,8 @@
   "description": "Typed API client for the bleak-node REST API (hand-written from docs/swagger.json)",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./notext": "./src/notext/index.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

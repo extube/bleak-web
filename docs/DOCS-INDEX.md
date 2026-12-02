@@ -12,7 +12,7 @@
 | **design** | `docs/DESIGN.md` (sections your rev touches) + `docs/Concept.md` §6 |
 | **concept** | `docs/Concept.md` (whole) + current-pass docs as needed |
 | **devops** | `AGENTS.md` + `.opencode/**` (environment ownership) |
-| API contract | `/mount/bleak-node/docs/swagger.json` (read-only) + `/mount/bleak-node/CONCEPT.md` §7 |
+| API contract (notext pivot) | `/mount/notext-node/internal/swagger/openapi.json` (read-only) + `/mount/notext-node/README.md` endpoint table |
 | Visual refs (gitignored, local only) | `docs/refs/*.png` |
 | Rules of engagement (all agents) | `AGENTS.md` — communication/escalation, git flow, task/session/log system, QA-is-CI |
 

@@ -11,6 +11,10 @@
   import '@fontsource/press-start-2p/cyrillic.css';
   import '@fontsource/press-start-2p/cyrillic-ext.css';
   import '#lib/styles/base.css';
+  // notext design tokens (DESIGN §2, TZ §I1): declared once, on :root, from
+  // the root layout — the gated bleak pages and the landing are unaffected
+  // by construction (the name sets are disjoint, pinned by the tokens test).
+  import '#lib/components/notext/tokens-notext.css';
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { page } from '$app/state';
@@ -21,6 +25,11 @@
   import { api } from '#lib/api/client';
   import TabBar from '#lib/components/TabBar.svelte';
   import ToastStack from '#lib/components/toast/ToastStack.svelte';
+  // notext pivot (Concept §3/§7): legacy routes are gated behind the
+  // PUBLIC_PRODUCT flag; in notext mode they render a short "this product
+  // has changed" notice — the bleak code stays, untouched, behind the gate.
+  import ProductChangedNotice from '#lib/components/notext/ProductChangedNotice.svelte';
+  import { PRODUCT, isLegacyRoute } from '#lib/notext/flags';
 
   let { children } = $props();
 
@@ -66,6 +75,10 @@
       page.url.pathname.startsWith('/invite') ||
       page.url.pathname.startsWith('/host')
   );
+
+  // notext mode: legacy routes render the change notice; the tab bar (a
+  // bleak-product chrome) never appears in notext mode at all.
+  const gated = $derived(PRODUCT === 'notext' && isLegacyRoute(page.url.pathname));
 </script>
 
 <svelte:head>
@@ -74,8 +87,12 @@
 </svelte:head>
 
 <div class="app-shell">
-  {@render children()}
-  {#if !isJoin}
+  {#if gated}
+    <ProductChangedNotice />
+  {:else}
+    {@render children()}
+  {/if}
+  {#if PRODUCT === 'bleak' && !isJoin}
     <TabBar />
   {/if}
 </div>

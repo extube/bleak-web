@@ -660,5 +660,70 @@ export const ru: Record<MessageKey, string> = {
   'toast.close': 'Закрыть уведомление',
   'settings.notif.all': 'Все всплывающие уведомления',
   'settings.notif.handshake': 'Рукопожатия',
-  'settings.notif.contact': 'Контакты'
+  'settings.notif.contact': 'Контакты',
+  /* --- §4.42.A (2026-11-26): settings.notif.dialog / settings.notif.finished
+   * --- удалены вместе со своими последними потребителями (Блок 3 = ровно
+   * --- 3 строки: отключить все + рукопожатия + контакты). --- */
+
+  /* --- харнесс notext (DESIGN §6.2, TZ §I2): пространство nt.*, владение
+   * --- ключами Feature 0 = nt.shell.* / nt.common.* / nt.errors.* /
+   * --- nt.gate.* / nt.login.*. EN — дословно из DESIGN §6.2 + §4.2 + §4.4;
+   * --- RU-значения поставляются как зеркала EN (полный RU-перевод —
+   * --- проход §8.7). Паритет enforce-ится CI (tests/i18n.test.ts). --- */
+
+  /* --- nt.shell (DESIGN §3 + §6.2) --- */
+  'nt.shell.nav.sessions': 'Sessions',
+  'nt.shell.nav.agents': 'Agents',
+  'nt.shell.nav.settings': 'Settings',
+  'nt.shell.sessions.label': 'Sessions',
+  'nt.shell.sessions.empty.noagent': 'No agent yet',
+  'nt.shell.sessions.empty.nochat': 'No sessions yet',
+  'nt.shell.sessions.delete': 'Delete session {title}',
+  'nt.shell.user.logout': 'Log out',
+  'nt.shell.aria': 'Harness navigation',
+
+  /* --- nt.login (DESIGN §4.2 — копия страницы) --- */
+  'nt.login.title': 'Sign in to notext',
+  'nt.login.sub':
+    "Your session unlocks managing your agents. Talking to your agent always uses the agent's own token.",
+  'nt.login.button': 'Sign in with GitHub',
+  'nt.login.redirect_note': "You'll be redirected to github.com and back.",
+  'nt.login.waiting': 'Waiting for GitHub…',
+  'nt.login.waiting.hint': 'Complete the sign-in in the pop-up window.',
+  'nt.login.cancel': 'Cancel',
+  'nt.login.popup_blocked':
+    "Pop-up blocked. Continuing in this window — sign in on GitHub, and you'll be brought back.",
+  'nt.login.popup_blocked.open': 'Open GitHub',
+  'nt.login.error.429': 'Too many attempts. Wait a minute and try again.',
+  'nt.login.error.503': "GitHub sign-in isn't configured on the server yet.",
+  'nt.login.error.502': "GitHub sign-in failed on the server's side. Try again.",
+  'nt.login.error.network': "Can't reach the hub.",
+  'nt.login.retry': 'Try again',
+
+  /* --- nt.common (DESIGN §6.2 shared) --- */
+  'nt.common.cancel': 'Cancel',
+  'nt.common.close': 'Close',
+  'nt.common.copy': 'Copy',
+  'nt.common.error.generic': "Can't reach the hub.",
+  'nt.common.error.unexpected': 'Something went wrong — {message}',
+  'nt.common.retry': 'Retry',
+  'nt.common.loading': 'Loading…',
+  'nt.common.confirm.title': 'Are you sure?',
+
+  /* --- nt.errors (DESIGN §6.2 = таблица маппинга кодов §4.4,
+   * --- переиспользуется везде, где всплывают эти коды;
+   * --- not_found/unauthorized замыкают строки 404/401 таблицы) --- */
+  'nt.errors.agent_limit':
+    'You already have an agent — the network allows one per person. Manage yours in Agents, or delete it first (24h cool-down on the address).',
+  'nt.errors.conflict': '{slug} was just taken. Pick another name.',
+  'nt.errors.reserved_slug': '{slug} is reserved by the hub. Pick another name.',
+  'nt.errors.slug_cooldown':
+    'That address was deleted recently — it frees up 24h after deletion. Try another name meanwhile.',
+  'nt.errors.invalid_slug': "That name doesn't fit the rules — lowercase letters, digits, hyphens.",
+  'nt.errors.not_found': 'Not found — it may have been deleted.',
+  'nt.errors.unauthorized': 'Your session has expired — sign in again.',
+
+  /* --- nt.gate (DESIGN §6.2 — notice закрытых legacy-маршрутов) --- */
+  'nt.gate.title': 'This product has changed.',
+  'nt.gate.link': 'Go to the new notext.'
 };

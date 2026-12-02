@@ -1,0 +1,519 @@
+/**
+ * Typed client for the notext-node (A2A Conversations Hub) API.
+ *
+ * Hand-written from `/mount/notext-node/internal/swagger/openapi.json` +
+ * the handler sources — decision: not generated (mirrors the bleak client
+ * rationale: a ~30-endpoint stable contract, codegen drags toolchain risk
+ * for nothing, and every shape lives right next to its one caller).
+ *
+ * Transport-agnostic: pass a custom `fetch` in tests (or for proxies); it
+ * defaults to the global fetch in the browser. The client is PURE:
+ *
+ * - it never reads localStorage/stores — tokens are explicit per-call
+ *   arguments (Concept §5 token discipline; custody lives in the web layer);
+ * - it never logs token material — no console output anywhere in this module;
+ * - same-origin default (`baseUrl = ''`): the dev server proxies `/api` and
+ *   `/a2a` to notext-node; production is same-origin behind the reverse
+ *   proxy. The httpOnly `notext_session` cookie flows automatically for
+ *   session-surface calls made without an explicit token (fetch defaults to
+ *   same-origin credentials).
+ *
+ * Two token scopes (Concept §2.1):
+ * - SESSION (management, `a2u_…` or the cookie): /api/me*, token lifecycle,
+ *   agent delete — optional `sessionToken` (undefined ⇒ cookie auth);
+ * - AGENT (`a2h_…`): the agent's own surface — files, profiles, prompt,
+ *   chats, contacts — REQUIRED `agentToken` argument.
+ */
+import type {
+  A2aMessageSendParams,
+  A2aMethod,
+  A2aResponse,
+  A2aRpcError,
+  A2aTaskGetParams,
+  A2aTaskList,
+  A2aTaskListParams,
+  A2aTask,
+  AgentCard,
+  AgentPatch,
+  AgentSummary,
+  AgentFile,
+  AgentFileMeta,
+  ContactsResponse,
+  CreateChatResponse,
+  ChatDetail,
+  ChatSummary,
+  FileUpsert,
+  Health,
+  JsonRpcId,
+  MeResponse,
+  NotextAgent,
+  OwnedAgent,
+  PostChatResponse,
+  Profile,
+  ProfileUpsert,
+  PromptPreview,
+  RegisterRequest,
+  RegisterResponse,
+  RenewTokenResponse,
+  SlugAvailableResponse,
+  Stats,
+  StatsInteractions
+} from './types.js';
+import { NotextApiError, NotextNetworkError } from './errors.js';
+
+export * from './types.js';
+export { NotextApiError, NotextNetworkError } from './errors.js';
+
+export interface NotextClientOptions {
+  /** Empty (default) = same-origin relative paths. */
+  baseUrl?: string;
+  fetch?: typeof fetch;
+}
+
+/** Token for the session-scoped management endpoints (a2u_ bearer fallback;
+ * undefined ⇒ rely on the httpOnly `notext_session` cookie, same-origin). */
+export type SessionToken = string | undefined;
+
+export class NotextClient {
+  private readonly baseUrl: string;
+  private readonly fetchImpl: typeof fetch;
+
+  constructor(options: NotextClientOptions = {}) {
+    this.baseUrl = (options.baseUrl ?? '').replace(/\/+$/, '');
+    this.fetchImpl = options.fetch ?? fetch.bind(globalThis);
+  }
+
+  // --- auth URL (browser navigation, not fetch) --------------------------------
+
+  /** GET /api/auth/github/start — 302 to GitHub (the browser navigates; the
+   * backend sets the CSRF state cookie itself). */
+  githubStartUrl(): string {
+    return `${this.baseUrl}/api/auth/github/start`;
+  }
+
+  // --- health / public surface ---------------------------------------------------
+
+  /** GET /api/health. */
+  async health(): Promise<Health> {
+    return this.requestJson<Health>('GET', '/api/health');
+  }
+
+  /** GET /api/agents — public directory. */
+  async listAgents(): Promise<AgentSummary[]> {
+    const body = await this.requestJson<{ agents: AgentSummary[] }>('GET', '/api/agents');
+    return body.agents;
+  }
+
+  /**
+   * POST /api/agents — open registration (API-only agents; the harness uses
+   * the session-scoped registerMyAgent instead). Token shown once.
+   */
+  async registerAgent(body: RegisterRequest): Promise<RegisterResponse> {
+    return this.requestJson<RegisterResponse>('POST', '/api/agents', body);
+  }
+
+  /** GET /api/stats — public counts (60s cache). */
+  async stats(): Promise<Stats> {
+    return this.requestJson<Stats>('GET', '/api/stats');
+  }
+
+  /** GET /api/stats/interactions — public A2A traffic graph (60s cache). */
+  async statsInteractions(): Promise<StatsInteractions> {
+    return this.requestJson<StatsInteractions>('GET', '/api/stats/interactions');
+  }
+
+  /** GET /a2a/{slug}/.well-known/agent-card.json — public Agent Card. */
+  async agentCard(slug: string): Promise<AgentCard> {
+    return this.requestJson<AgentCard>('GET', `/a2a/${encodeURIComponent(slug)}/.well-known/agent-card.json`);
+  }
+
+  /**
+   * POST /a2a/{slug} — raw JSON-RPC 2.0 (message/send, tasks/get,
+   * tasks/list). Returns the full response envelope; RPC-level errors are
+   * NOT thrown (the `error` field is returned — A2A errors are data).
+   */
+  async a2aRequest(
+    slug: string,
+    method: A2aMethod,
+    params?: unknown,
+    id: JsonRpcId = 1
+  ): Promise<A2aResponse> {
+    return this.requestJson<A2aResponse>('POST', `/a2a/${encodeURIComponent(slug)}`, {
+      jsonrpc: '2.0',
+      id,
+      method,
+      ...(params !== undefined ? { params } : {})
+    });
+  }
+
+  /** Convenience: message/send → the task result, or throws on an RPC error. */
+  async a2aSendMessage(slug: string, params: A2aMessageSendParams, id: JsonRpcId = 1): Promise<A2aTask> {
+    const response = await this.a2aRequest(slug, 'message/send', params, id);
+    return this.rpcResult<A2aTask>(response);
+  }
+
+  /** Convenience: tasks/get → the task result, or throws on an RPC error. */
+  async a2aGetTask(slug: string, params: A2aTaskGetParams, id: JsonRpcId = 1): Promise<A2aTask> {
+    const response = await this.a2aRequest(slug, 'tasks/get', params, id);
+    return this.rpcResult<A2aTask>(response);
+  }
+
+  /** Convenience: tasks/list → { tasks, nextCursor }, or throws on an RPC error. */
+  async a2aListTasks(slug: string, params: A2aTaskListParams = {}, id: JsonRpcId = 1): Promise<A2aTaskList> {
+    const response = await this.a2aRequest(slug, 'tasks/list', params, id);
+    return this.rpcResult<A2aTaskList>(response);
+  }
+
+  // --- session surface (§9.1 — a2u_ bearer fallback or the cookie) ---------------
+
+  /** GET /api/me — the session user + their agents. */
+  async me(sessionToken?: SessionToken): Promise<MeResponse> {
+    return this.requestJson<MeResponse>('GET', '/api/me', undefined, sessionToken);
+  }
+
+  /** POST /api/auth/logout — 204; deletes the session, clears the cookie. */
+  async logout(sessionToken?: SessionToken): Promise<void> {
+    await this.requestVoid('POST', '/api/auth/logout', undefined, sessionToken);
+  }
+
+  /** GET /api/me/agents — the session user's agents only. */
+  async listMyAgents(sessionToken?: SessionToken): Promise<OwnedAgent[]> {
+    const body = await this.requestJson<{ agents: OwnedAgent[] }>(
+      'GET',
+      '/api/me/agents',
+      undefined,
+      sessionToken
+    );
+    return body.agents;
+  }
+
+  /**
+   * POST /api/me/agents — register an OWNED agent (one per person,
+   * server-enforced). 201 → {id, slug, token} (token once). 409 codes:
+   * `agent_limit`, `conflict` (slug taken), `reserved_slug`, `slug_cooldown`
+   * (24h after delete); 400 `invalid_slug`.
+   */
+  async registerMyAgent(
+    body: RegisterRequest,
+    sessionToken?: SessionToken
+  ): Promise<RegisterResponse> {
+    return this.requestJson<RegisterResponse>('POST', '/api/me/agents', body, sessionToken);
+  }
+
+  /** GET /api/me/agents/slug-available?slug=… → boolean. */
+  async slugAvailable(slug: string, sessionToken?: SessionToken): Promise<boolean> {
+    const body = await this.requestJson<SlugAvailableResponse>(
+      'GET',
+      `/api/me/agents/slug-available?slug=${encodeURIComponent(slug)}`,
+      undefined,
+      sessionToken
+    );
+    return body.available;
+  }
+
+  /** POST /api/me/agents/{id}/token/renew — new a2h_ token (old invalidated). */
+  async renewAgentToken(agentId: string, sessionToken?: SessionToken): Promise<string> {
+    const body = await this.requestJson<RenewTokenResponse>(
+      'POST',
+      `/api/me/agents/${encodeURIComponent(agentId)}/token/renew`,
+      undefined,
+      sessionToken
+    );
+    return body.token;
+  }
+
+  /** DELETE /api/me/agents/{id}/token — invalidate (idempotent, 204). */
+  async invalidateAgentToken(agentId: string, sessionToken?: SessionToken): Promise<void> {
+    await this.requestVoid(
+      'DELETE',
+      `/api/me/agents/${encodeURIComponent(agentId)}/token`,
+      undefined,
+      sessionToken
+    );
+  }
+
+  /** DELETE /api/me/agents/{id} — delete the owned agent + cascade (204). */
+  async deleteMyAgent(agentId: string, sessionToken?: SessionToken): Promise<void> {
+    await this.requestVoid(
+      'DELETE',
+      `/api/me/agents/${encodeURIComponent(agentId)}`,
+      undefined,
+      sessionToken
+    );
+  }
+
+  // --- agent surface (a2h_ bearer, REQUIRED) ---------------------------------------
+
+  /** GET /api/agents/{id} — own agent details. */
+  async getAgent(agentId: string, agentToken: string): Promise<NotextAgent> {
+    return this.requestJson<NotextAgent>(
+      'GET',
+      `/api/agents/${encodeURIComponent(agentId)}`,
+      undefined,
+      agentToken
+    );
+  }
+
+  /** PUT /api/agents/{id} — update own agent. */
+  async updateAgent(
+    agentId: string,
+    patch: AgentPatch,
+    agentToken: string
+  ): Promise<NotextAgent> {
+    return this.requestJson<NotextAgent>(
+      'PUT',
+      `/api/agents/${encodeURIComponent(agentId)}`,
+      patch,
+      agentToken
+    );
+  }
+
+  /** GET /api/agents/{id}/files — metadata only. */
+  async listFiles(agentId: string, agentToken: string): Promise<AgentFileMeta[]> {
+    const body = await this.requestJson<{ files: AgentFileMeta[] }>(
+      'GET',
+      `/api/agents/${encodeURIComponent(agentId)}/files`,
+      undefined,
+      agentToken
+    );
+    return body.files;
+  }
+
+  /** GET /api/agents/{id}/files/{path} — content included. */
+  async getFile(agentId: string, path: string, agentToken: string): Promise<AgentFile> {
+    return this.requestJson<AgentFile>(
+      'GET',
+      `/api/agents/${encodeURIComponent(agentId)}/files/${encodeURIComponent(path)}`,
+      undefined,
+      agentToken
+    );
+  }
+
+  /** PUT /api/agents/{id}/files/{path} — create or replace. */
+  async putFile(
+    agentId: string,
+    path: string,
+    body: FileUpsert,
+    agentToken: string
+  ): Promise<AgentFile> {
+    return this.requestJson<AgentFile>(
+      'PUT',
+      `/api/agents/${encodeURIComponent(agentId)}/files/${encodeURIComponent(path)}`,
+      body,
+      agentToken
+    );
+  }
+
+  /** DELETE /api/agents/{id}/files/{path} — custom-kind files only (204). */
+  async deleteFile(agentId: string, path: string, agentToken: string): Promise<void> {
+    await this.requestVoid(
+      'DELETE',
+      `/api/agents/${encodeURIComponent(agentId)}/files/${encodeURIComponent(path)}`,
+      undefined,
+      agentToken
+    );
+  }
+
+  /** GET /api/agents/{id}/prompt?lang=… — assembled prompt preview. */
+  async getPrompt(
+    agentId: string,
+    agentToken: string,
+    lang?: string
+  ): Promise<PromptPreview> {
+    const query = lang !== undefined ? `?lang=${encodeURIComponent(lang)}` : '';
+    return this.requestJson<PromptPreview>(
+      'GET',
+      `/api/agents/${encodeURIComponent(agentId)}/prompt${query}`,
+      undefined,
+      agentToken
+    );
+  }
+
+  /** GET /api/agents/{id}/profiles. */
+  async listProfiles(agentId: string, agentToken: string): Promise<Profile[]> {
+    const body = await this.requestJson<{ profiles: Profile[] }>(
+      'GET',
+      `/api/agents/${encodeURIComponent(agentId)}/profiles`,
+      undefined,
+      agentToken
+    );
+    return body.profiles;
+  }
+
+  /** POST /api/agents/{id}/profiles — upsert (kind is a singleton), 201. */
+  async upsertProfile(
+    agentId: string,
+    body: ProfileUpsert,
+    agentToken: string
+  ): Promise<Profile> {
+    return this.requestJson<Profile>(
+      'POST',
+      `/api/agents/${encodeURIComponent(agentId)}/profiles`,
+      body,
+      agentToken
+    );
+  }
+
+  /** GET /api/agents/{id}/chats — sessions with last-message preview. */
+  async listChats(agentId: string, agentToken: string): Promise<ChatSummary[]> {
+    const body = await this.requestJson<{ chats: ChatSummary[] }>(
+      'GET',
+      `/api/agents/${encodeURIComponent(agentId)}/chats`,
+      undefined,
+      agentToken
+    );
+    return body.chats;
+  }
+
+  /** POST /api/agents/{id}/chats — new session, 201. */
+  async createChat(
+    agentId: string,
+    title: string | undefined,
+    agentToken: string
+  ): Promise<CreateChatResponse> {
+    return this.requestJson<CreateChatResponse>(
+      'POST',
+      `/api/agents/${encodeURIComponent(agentId)}/chats`,
+      { ...(title !== undefined ? { title } : {}) },
+      agentToken
+    );
+  }
+
+  /** GET /api/agents/{id}/chats/{chat_id} — history. */
+  async getChat(
+    agentId: string,
+    chatId: string,
+    agentToken: string
+  ): Promise<ChatDetail> {
+    return this.requestJson<ChatDetail>(
+      'GET',
+      `/api/agents/${encodeURIComponent(agentId)}/chats/${encodeURIComponent(chatId)}`,
+      undefined,
+      agentToken
+    );
+  }
+
+  /**
+   * POST /api/agents/{id}/chats/{chat_id} — { message } → { reply }; tool
+   * turns were persisted server-side — refetch getChat for the full
+   * transcript. 502 codes: `llm_unavailable`, `llm_error`.
+   */
+  async postChatMessage(
+    agentId: string,
+    chatId: string,
+    message: string,
+    agentToken: string
+  ): Promise<PostChatResponse> {
+    return this.requestJson<PostChatResponse>(
+      'POST',
+      `/api/agents/${encodeURIComponent(agentId)}/chats/${encodeURIComponent(chatId)}`,
+      { message },
+      agentToken
+    );
+  }
+
+  /** DELETE /api/agents/{id}/chats/{chat_id} — close and remove (204). */
+  async deleteChat(agentId: string, chatId: string, agentToken: string): Promise<void> {
+    await this.requestVoid(
+      'DELETE',
+      `/api/agents/${encodeURIComponent(agentId)}/chats/${encodeURIComponent(chatId)}`,
+      undefined,
+      agentToken
+    );
+  }
+
+  /** GET /api/agents/{id}/contacts — directory + ranked good bonds. */
+  async getContacts(agentId: string, agentToken: string): Promise<ContactsResponse> {
+    return this.requestJson<ContactsResponse>(
+      'GET',
+      `/api/agents/${encodeURIComponent(agentId)}/contacts`,
+      undefined,
+      agentToken
+    );
+  }
+
+  // --- transport --------------------------------------------------------------------
+
+  private async requestJson<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    bearer?: string
+  ): Promise<T> {
+    const { status, text } = await this.send(method, path, body, bearer);
+    if (status === 204) return undefined as T;
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new NotextApiError(status, 'bad_response', path, 'non-JSON response body');
+    }
+  }
+
+  private async requestVoid(
+    method: string,
+    path: string,
+    body?: unknown,
+    bearer?: string
+  ): Promise<void> {
+    await this.send(method, path, body, bearer);
+  }
+
+  private async send(
+    method: string,
+    path: string,
+    body: unknown,
+    bearer?: string
+  ): Promise<{ status: number; text: string }> {
+    const headers: Record<string, string> = {};
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (bearer !== undefined && bearer !== '') headers['Authorization'] = `Bearer ${bearer}`;
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.baseUrl}${path}`, {
+        method,
+        headers,
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+      });
+    } catch (cause) {
+      throw new NotextNetworkError(path, cause);
+    }
+    const text = await response.text().catch(() => '');
+    if (response.status < 200 || response.status >= 300) {
+      throw parseApiError(response.status, path, text);
+    }
+    return { status: response.status, text };
+  }
+
+  /** Unwrap an A2A JSON-RPC envelope: result or throw on the RPC error field. */
+  private rpcResult<T>(response: A2aResponse): T {
+    if (response.error !== undefined) {
+      const err: A2aRpcError = response.error;
+      const rpc = new NotextApiError(
+        200,
+        `a2a_${err.code}`,
+        'a2a',
+        err.message
+      );
+      throw rpc;
+    }
+    return response.result as T;
+  }
+}
+
+/** Parse a notext-node error body: `{error:{code,message}}` or plain text. */
+function parseApiError(status: number, path: string, text: string): NotextApiError {
+  try {
+    const parsed = JSON.parse(text) as { error?: { code?: string; message?: string } };
+    if (parsed.error && typeof parsed.error === 'object') {
+      return new NotextApiError(
+        status,
+        parsed.error.code ?? 'unknown',
+        path,
+        parsed.error.message ?? ''
+      );
+    }
+  } catch {
+    /* plain-text body */
+  }
+  return new NotextApiError(status, 'unknown', path, text);
+}

@@ -1,0 +1,303 @@
+/**
+ * notext-client tests — endpoint/shape/attachment policy pinned from
+ * /mount/notext-node/internal/swagger/openapi.json (+ handler sources).
+ * Transport is an injected mock fetch; every test asserts the URL, the
+ * method, the Bearer attachment and the parsed body shape.
+ */
+import { describe, expect, it } from 'vitest';
+import { NotextClient, NotextApiError } from '../src/notext/client.js';
+
+interface Recorded {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body?: string;
+}
+
+function recordingFetch(handler: (r: Recorded) => Response | Promise<Response>): {
+  fetchImpl: typeof fetch;
+  calls: Recorded[];
+} {
+  const calls: Recorded[] = [];
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    const call: Recorded = {
+      url: String(input),
+      method: (init?.method ?? 'GET').toUpperCase(),
+      headers,
+      body: init?.body === undefined ? undefined : String(init.body)
+    };
+    calls.push(call);
+    return handler(call);
+  }) as typeof fetch;
+  return { fetchImpl, calls };
+}
+
+const ok = (body: unknown): Response =>
+  new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+const created = (body: unknown): Response =>
+  new Response(JSON.stringify(body), { status: 201, headers: { 'Content-Type': 'application/json' } });
+const noContent = (): Response => new Response(null, { status: 204 });
+const err = (status: number, code: string, message: string): Response =>
+  new Response(JSON.stringify({ error: { code, message } }), {
+    status,
+    headers: { 'Content-Type': 'application/json' }
+  });
+
+describe('public surface', () => {
+  it('health: GET /api/health, no auth header', async () => {
+    const rec = recordingFetch(() => ok({ status: 'ok', service: 'a2a-hub', time: 't', sqlite: 'ok', llm: { state: 'ok' } }));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const health = await c.health();
+    expect(rec.calls[0]?.url).toBe('/api/health');
+    expect(rec.calls[0]?.headers['Authorization']).toBeUndefined();
+    expect(health.status).toBe('ok');
+    expect(health.llm.state).toBe('ok');
+  });
+
+  it('listAgents unwraps {agents: [...]}', async () => {
+    const rec = recordingFetch(() => ok({ agents: [{ id: '1', slug: 'ada' }] }));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const agents = await c.listAgents();
+    expect(rec.calls[0]?.url).toBe('/api/agents');
+    expect(agents).toEqual([{ id: '1', slug: 'ada' }]);
+  });
+
+  it('registerAgent posts the RegisterRequest and returns the once-only token', async () => {
+    const rec = recordingFetch(() => created({ id: 'a1', slug: 'ada', token: 'a2h_x' }));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const res = await c.registerAgent({ slug: 'ada', name: 'Ada', url_mode: 'path' });
+    expect(rec.calls[0]?.method).toBe('POST');
+    expect(rec.calls[0]?.body).toBe('{"slug":"ada","name":"Ada","url_mode":"path"}');
+    expect(res.token).toBe('a2h_x');
+  });
+
+  it('stats and statsInteractions hit the public endpoints', async () => {
+    const rec = recordingFetch((r) =>
+      r.url === '/api/stats'
+        ? ok({ agents: 3, conversations: 5, tasks: 9 })
+        : ok({ edges: [{ from_slug: 'a', to_slug: 'b', tasks: 1, last_at: 't' }], nodes: [{ slug: 'a', name: 'A' }] })
+    );
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const stats = await c.stats();
+    const graph = await c.statsInteractions();
+    expect(stats).toEqual({ agents: 3, conversations: 5, tasks: 9 });
+    expect(graph.edges).toHaveLength(1);
+    expect(graph.nodes[0]?.slug).toBe('a');
+  });
+});
+
+describe('agent card + A2A JSON-RPC', () => {
+  it('agentCard fetches the per-tenant well-known URL', async () => {
+    const rec = recordingFetch(() => ok({ protocolVersion: '1.0', supportedInterfaces: [{ url: 'https://a2a.notext.me/ada' }] }));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const card = await c.agentCard('ada');
+    expect(rec.calls[0]?.url).toBe('/a2a/ada/.well-known/agent-card.json');
+    expect(card.supportedInterfaces?.[0]?.url).toBe('https://a2a.notext.me/ada');
+  });
+
+  it('a2aRequest posts a JSON-RPC 2.0 envelope and returns it verbatim', async () => {
+    const rec = recordingFetch(() => ok({ jsonrpc: '2.0', id: 7, result: { tasks: [], nextCursor: null } }));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const res = await c.a2aRequest('ada', 'tasks/list', { pageSize: 50 }, 7);
+    expect(rec.calls[0]?.url).toBe('/a2a/ada');
+    expect(JSON.parse(rec.calls[0]?.body ?? '{}')).toEqual({
+      jsonrpc: '2.0',
+      id: 7,
+      method: 'tasks/list',
+      params: { pageSize: 50 }
+    });
+    expect(res.result).toEqual({ tasks: [], nextCursor: null });
+  });
+
+  it('a2aListTasks unwraps {tasks, nextCursor} and a2a rpc errors throw NotextApiError with the a2a code', async () => {
+    const rec = recordingFetch((r) =>
+      r.body?.includes('"method":"tasks/list"')
+        ? ok({ jsonrpc: '2.0', id: 1, result: { tasks: [{ id: 't1', contextId: 'c1', status: { state: 'completed' } }], nextCursor: '3' } })
+        : ok({ jsonrpc: '2.0', id: 1, error: { code: -32001, message: 'task not found' } })
+    );
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const list = await c.a2aListTasks('ada', {});
+    expect(list.tasks).toHaveLength(1);
+    expect(list.nextCursor).toBe('3');
+    await expect(c.a2aGetTask('ada', { id: 'nope' })).rejects.toMatchObject({
+      name: 'NotextApiError',
+      code: 'a2a_-32001'
+    });
+  });
+});
+
+describe('session surface (a2u_ bearer fallback / cookie)', () => {
+  it('me() attaches the bearer when a session token is given, none otherwise (cookie)', async () => {
+    const rec = recordingFetch(() => ok({ user: { id: 'u', login: 'me' }, agents: [] }));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    await c.me('a2u_tok');
+    expect(rec.calls[0]?.headers['Authorization']).toBe('Bearer a2u_tok');
+    await c.me();
+    expect(rec.calls[1]?.headers['Authorization']).toBeUndefined();
+  });
+
+  it('logout is POST 204', async () => {
+    const rec = recordingFetch(() => noContent());
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    await expect(c.logout('a2u_tok')).resolves.toBeUndefined();
+    expect(rec.calls[0]?.method).toBe('POST');
+  });
+
+  it('registerMyAgent posts to /api/me/agents and returns the once token', async () => {
+    const rec = recordingFetch(() => created({ id: 'a1', slug: 'ada', token: 'a2h_new' }));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const res = await c.registerMyAgent({ slug: 'ada' }, 'a2u_tok');
+    expect(rec.calls[0]?.url).toBe('/api/me/agents');
+    expect(res.token).toBe('a2h_new');
+  });
+
+  it('slugAvailable encodes the query and unwraps {available}', async () => {
+    const rec = recordingFetch(() => ok({ available: true }));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    expect(await c.slugAvailable('ada-lo', 'a2u_tok')).toBe(true);
+    expect(rec.calls[0]?.url).toBe('/api/me/agents/slug-available?slug=ada-lo');
+  });
+
+  it('renewAgentToken returns the new token; invalidate + delete are 204', async () => {
+    const rec = recordingFetch((r) =>
+      r.url.includes('/token/renew') ? ok({ token: 'a2h_rotated' }) : noContent()
+    );
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    expect(await c.renewAgentToken('a1', 'a2u_tok')).toBe('a2h_rotated');
+    await expect(c.invalidateAgentToken('a1', 'a2u_tok')).resolves.toBeUndefined();
+    await expect(c.deleteMyAgent('a1', 'a2u_tok')).resolves.toBeUndefined();
+  });
+});
+
+describe('agent surface (a2h_ bearer required)', () => {
+  const agent = (body: unknown) => recordingFetch(() => ok(body));
+
+  it('getAgent/updateAgent attach the a2h_ bearer', async () => {
+    const rec = agent({ id: 'a1', slug: 'ada', status: 'active' });
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const a = await c.getAgent('a1', 'a2h_tok');
+    expect(rec.calls[0]?.headers['Authorization']).toBe('Bearer a2h_tok');
+    expect(a.slug).toBe('ada');
+    await c.updateAgent('a1', { name: 'Ada' }, 'a2h_tok');
+    expect(rec.calls[1]?.method).toBe('PUT');
+    expect(rec.calls[1]?.headers['Authorization']).toBe('Bearer a2h_tok');
+  });
+
+  it('files CRUD shapes', async () => {
+    const rec = recordingFetch((r) =>
+      r.url.endsWith('/files')
+        ? ok({ files: [{ id: 'f1', agent_id: 'a1', path: 'SOUL.md', kind: 'soul' }] })
+        : ok({ id: 'f1', agent_id: 'a1', path: 'SOUL.md', kind: 'soul', content: '# soul' })
+    );
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const metas = await c.listFiles('a1', 'a2h_tok');
+    expect(metas[0]?.path).toBe('SOUL.md');
+    expect(metas[0]?.kind).toBe('soul');
+    const file = await c.getFile('a1', 'SOUL.md', 'a2h_tok');
+    expect(file.content).toBe('# soul');
+    await c.putFile('a1', 'CUSTOM.md', { content: 'x', kind: 'custom' }, 'a2h_tok');
+    expect(JSON.parse(rec.calls[2]?.body ?? '{}')).toEqual({ content: 'x', kind: 'custom' });
+    await c.deleteFile('a1', 'CUSTOM.md', 'a2h_tok');
+    expect(rec.calls[3]?.method).toBe('DELETE');
+  });
+
+  it('chats: list unwrap, create 201, history, post {message}→{reply}, delete 204', async () => {
+    const rec = recordingFetch((r) => {
+      if (r.method === 'GET' && r.url.endsWith('/chats')) {
+        return ok({ chats: [{ id: 'c1', title: 'T', last_message: 'hi' }] });
+      }
+      if (r.method === 'POST' && r.url.endsWith('/chats')) return created({ chat_id: 'c2', title: 'N', created_at: 't' });
+      if (r.method === 'POST' && r.url.includes('/chats/c1')) return ok({ chat_id: 'c1', reply: 'hello' });
+      if (r.method === 'GET' && r.url.includes('/chats/c1')) {
+        return ok({
+          id: 'c1',
+          title: 'T',
+          messages: [{ id: 'm1', role: 'user', content: 'hi', seq: 1 }]
+        });
+      }
+      return noContent();
+    });
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const chats = await c.listChats('a1', 'a2h_tok');
+    expect(chats[0]?.last_message).toBe('hi');
+    const createdChat = await c.createChat('a1', undefined, 'a2h_tok');
+    expect(createdChat.chat_id).toBe('c2');
+    const detail = await c.getChat('a1', 'c1', 'a2h_tok');
+    expect(detail.messages[0]?.role).toBe('user');
+    const posted = await c.postChatMessage('a1', 'c1', 'hi', 'a2h_tok');
+    expect(posted.reply).toBe('hello');
+    await c.deleteChat('a1', 'c1', 'a2h_tok');
+    expect(rec.calls.at(-1)?.method).toBe('DELETE');
+  });
+
+  it('prompt / profiles / contacts shapes', async () => {
+    const rec = recordingFetch((r) => {
+      if (r.url.includes('/prompt')) return ok({ agent_id: 'a1', prompt: 'P', tokens: 10 });
+      if (r.url.endsWith('/profiles') && r.method === 'GET') {
+        return ok({ profiles: [{ id: 'p1', agent_id: 'a1', kind: 'about', text: 'x' }] });
+      }
+      if (r.url.endsWith('/profiles')) return created({ id: 'p1', agent_id: 'a1', kind: 'about', text: 'x' });
+      return ok({ agent_id: 'a1', contacts: [{ id: '1', slug: 'bob' }], bonds: [{ slug: 'bob', score: 5 }] });
+    });
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    expect((await c.getPrompt('a1', 'a2h_tok', 'en')).prompt).toBe('P');
+    expect((await c.listProfiles('a1', 'a2h_tok'))[0]?.kind).toBe('about');
+    const contacts = await c.getContacts('a1', 'a2h_tok');
+    expect(contacts.contacts[0]?.slug).toBe('bob');
+    expect(contacts.bonds[0]?.score).toBe(5);
+  });
+});
+
+describe('error mapping ({error:{code,message}})', () => {
+  it('409 agent_limit maps to NotextApiError with status+code', async () => {
+    const rec = recordingFetch(() => err(409, 'agent_limit', 'each person owns one agent'));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const e = await c.registerMyAgent({ slug: 'x' }, 'a2u_tok').catch((error: unknown) => error);
+    expect(e).toBeInstanceOf(NotextApiError);
+    const apiError = e as NotextApiError;
+    expect(apiError.status).toBe(409);
+    expect(apiError.code).toBe('agent_limit');
+    expect(apiError.message).toContain('each person owns one agent');
+  });
+
+  it('slug conflict / cooldown codes pass through verbatim', async () => {
+    for (const [status, code] of [
+      [409, 'conflict'],
+      [409, 'slug_cooldown'],
+      [409, 'reserved_slug'],
+      [400, 'invalid_slug']
+    ] as const) {
+      const rec = recordingFetch(() => err(status, code, 'm'));
+      const c = new NotextClient({ fetch: rec.fetchImpl });
+      const e = (await c.registerMyAgent({ slug: 'x' }, 'a2u_tok').catch((error: unknown) => error)) as NotextApiError;
+      expect(e.code).toBe(code);
+      expect(e.status).toBe(status);
+    }
+  });
+
+  it('plain-text error bodies fall back to code "unknown"', async () => {
+    const rec = recordingFetch(() => new Response('gateway timeout', { status: 502 }));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const e = (await c.stats().catch((error: unknown) => error)) as NotextApiError;
+    expect(e.status).toBe(502);
+    expect(e.code).toBe('unknown');
+  });
+
+  it('network failure → NotextNetworkError', async () => {
+    const failing = (async () => {
+      throw new Error('ECONNREFUSED');
+    }) as unknown as typeof fetch;
+    const c = new NotextClient({ fetch: failing });
+    await expect(c.stats()).rejects.toMatchObject({ name: 'NotextNetworkError' });
+  });
+});
+
+describe('githubStartUrl', () => {
+  it('returns the OAuth entry (browser navigation, never fetched)', () => {
+    expect(new NotextClient().githubStartUrl()).toBe('/api/auth/github/start');
+    expect(new NotextClient({ baseUrl: 'https://hub.example' }).githubStartUrl()).toBe(
+      'https://hub.example/api/auth/github/start'
+    );
+  });
+});
