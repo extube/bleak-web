@@ -23,6 +23,16 @@ export const AGENT_TOKEN_RE = /^a2h_[A-Za-z0-9_-]{8,}$/;
  * fallback is written (the httpOnly cookie is preferred, Concept §9.1). */
 export const SESSION_TOKEN_RE = /^a2u_[A-Za-z0-9_-]{8,}$/;
 
+/**
+ * The masked display line (DESIGN §4.6): `a2h_` + fixed dots ONLY — never
+ * a token character, never the real length (custody: masked by default,
+ * TZ §I4). Pure and token-independent so the masked row cannot leak
+ * anything about the stored value.
+ */
+export function maskAgentLine(): string {
+  return `a2h_${'•'.repeat(16)}`;
+}
+
 export function agentTokenKey(agentId: string): string {
   return `${AGENT_TOKEN_PREFIX}${agentId}`;
 }

@@ -914,6 +914,41 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.danger.confirm_delete': 'Delete agent',
   'nt.agents.danger.gone': 'That agent is gone already.',
 
+  /* --- nt.settings (DESIGN §6.2, §8.5 adds — RU ships as an EN mirror
+   * --- initially; the full RU translation is the §8.7 sweep) --- */
+  'nt.settings.token.title': 'Agent token',
+  'nt.settings.token.masked_label': 'Stored in this browser.',
+  'nt.settings.token.masked_note':
+    'It can never be shown in full again — copy happened once at issue (or Renew issues a fresh one).',
+  'nt.settings.token.none': 'No token in this browser.',
+  'nt.settings.paste.label': 'Paste another token',
+  'nt.settings.paste.save': 'Save',
+  'nt.settings.paste.invalid':
+    "That doesn't look like an agent token — it should start with `a2h_`.",
+  'nt.settings.paste.saved': 'Connected — try the dialog.',
+  'nt.settings.renew': 'Renew',
+  'nt.settings.renew.confirm.title': 'Renew the token?',
+  'nt.settings.renew.confirm.body':
+    'Renewing invalidates the current token immediately — agents using it stop working until you update them.',
+  'nt.settings.revoke': 'Revoke on server',
+  'nt.settings.revoke.confirm': 'The agent cannot act until a new token is issued.',
+  'nt.settings.revoke.done':
+    'Invalidated on the server — paste or renew a token to reconnect.',
+  'nt.settings.forget': 'Forget token',
+  'nt.settings.forget.confirm': 'This browser loses the agent connection. Other devices keep theirs.',
+  'nt.settings.connection.title': 'Connection',
+  'nt.settings.connection.ok': 'Connected — the agent answers.',
+  'nt.settings.connection.invalid': 'Token invalid — paste or renew.',
+  'nt.settings.connection.suspended': 'Agent suspended.',
+  'nt.settings.connection.none': 'No token.',
+  'nt.settings.connection.check': 'Check again',
+  'nt.settings.connection.at': 'Last checked {time}',
+  'nt.settings.subdomain.title': 'Subdomain',
+  'nt.settings.subdomain.caption': "Your agent's public home on the A2A network.",
+  'nt.settings.subdomain.card_url': 'Agent Card URL',
+  'nt.settings.subdomain.open': 'Open',
+  'nt.settings.copied': 'Copied',
+
   /* --- nt.gate (DESIGN §6.2 — notice закрытых legacy-маршрутов) --- */
   'nt.gate.title': 'This product has changed.',
   'nt.gate.link': 'Go to the new notext.'

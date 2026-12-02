@@ -1,0 +1,133 @@
+<script lang="ts">
+  /**
+   * SubdomainPanel (DESIGN §4.6 §3, §10, TZ §8.5): the address card —
+   * `{slug}.notext.me` (18px monospace + copy), the Agent Card URL
+   * (absolute, 13px monospace + copy + external Open) and the caption.
+   * The url_mode display lives on the Agents identity card — Settings
+   * keeps address actions only. No fetch, no storage (TZ §I3); the copy
+   * buttons are the kit CopyButton (role="status" announcement).
+   */
+  import { locale, translate, type MessageKey } from '#lib/i18n/locale';
+  import CopyButton from '#lib/components/notext/kit/CopyButton.svelte';
+
+  interface Props {
+    slug: string;
+  }
+
+  let { slug }: Props = $props();
+
+  const title = $derived(translate($locale, 'nt.settings.subdomain.title' as MessageKey));
+  const caption = $derived(translate($locale, 'nt.settings.subdomain.caption' as MessageKey));
+  const cardUrlLabel = $derived(
+    translate($locale, 'nt.settings.subdomain.card_url' as MessageKey)
+  );
+  const openLabel = $derived(translate($locale, 'nt.settings.subdomain.open' as MessageKey));
+  const copyLabel = $derived(translate($locale, 'nt.common.copy' as MessageKey));
+  const copiedLabel = $derived(translate($locale, 'nt.settings.copied' as MessageKey));
+
+  const domain = $derived(`${slug}.notext.me`);
+  /** The hub serves the card at the canonical path — the absolute URL
+   * (same origin) is what the user copies and opens elsewhere. */
+  const cardPath = $derived(`/a2a/${encodeURIComponent(slug)}/.well-known/agent-card.json`);
+  const cardUrl = $derived(
+    typeof location !== 'undefined' && location.origin !== ''
+      ? new URL(cardPath, location.origin).href
+      : cardPath
+  );
+</script>
+
+<section class="panel" id="subdomain" aria-labelledby="nt-settings-subdomain-title">
+  <h2 class="panel-title" id="nt-settings-subdomain-title">{title}</h2>
+
+  <div class="domain">
+    <div class="domain-row">
+      <span class="domain-text">{domain}</span>
+      <CopyButton value={domain} label={copyLabel} copiedLabel={copiedLabel} />
+    </div>
+    <p class="caption">{caption}</p>
+  </div>
+
+  <div class="card-row">
+    <span class="row-label">{cardUrlLabel}</span>
+    <span class="card-url">{cardUrl}</span>
+  </div>
+  <div class="card-actions">
+    <CopyButton value={cardUrl} label={copyLabel} copiedLabel={copiedLabel} />
+    <!-- backend URL (the hub serves it), not a client route — rel=external
+         exempts it from the route-resolve rule -->
+    <a class="open" href={cardUrl} rel="external" target="_blank">{openLabel}</a>
+  </div>
+</section>
+
+<style>
+  .panel {
+    display: grid;
+    gap: var(--nt-space-3);
+    padding: var(--nt-space-5);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--nt-radius-card);
+  }
+  .panel-title {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .domain {
+    display: grid;
+    gap: var(--nt-space-2);
+    padding: var(--nt-space-4);
+    background: var(--bg-overlay);
+    border: 1px solid var(--border-default);
+    border-radius: var(--nt-radius-card);
+  }
+  .domain-row {
+    display: flex;
+    align-items: center;
+    gap: var(--nt-space-3);
+    flex-wrap: wrap;
+  }
+  .domain-text {
+    font-family: var(--nt-font-mono);
+    font-size: 18px;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+  .caption {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+  .card-row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--nt-space-3);
+    flex-wrap: wrap;
+  }
+  .row-label {
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .card-url {
+    font-family: var(--nt-font-mono);
+    font-size: 13px;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+  .card-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--nt-space-3);
+    flex-wrap: wrap;
+  }
+  .open {
+    font-family: var(--nt-font-sans);
+    font-size: 14px;
+    color: var(--accent-blue);
+  }
+</style>

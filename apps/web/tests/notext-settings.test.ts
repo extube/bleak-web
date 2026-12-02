@@ -1,0 +1,430 @@
+/**
+ * /harness/settings + the shared SettingsView (TZ §8.5, DESIGN §4.6):
+ * the masked display never leaks token characters, the paste-restore
+ * validation table (shape check BEFORE save → save + clear + connection
+ * re-check + success flash), the LIVE renew (confirm → POST → the §8.3
+ * once-only reveal with auto-save + fresh copied-state), the revoke-vs-
+ * forget semantics (server DELETE + dead-token line vs local-only clear,
+ * never the API), the connection mapping 200/401/403/none with the
+ * entry/token-change/manual triggers (no idle polling) and the 404 →
+ * gone copy + me-refresh. The transport is a controllable fake — no
+ * real network, tokens never asserted into logs/URLs.
+ */
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+
+/* --- the controllable fake transport ------------------------------------ */
+
+const { state, calls, fetchFake, gotoMock } = vi.hoisted(() => {
+  const state = {
+    agentStatus: 200 as number,
+    renewStatus: 201 as number,
+    revokeStatus: 204 as number,
+    meAgents: [] as Array<Record<string, unknown>>
+  };
+  const calls: Array<{ method: string; path: string; auth: string | null }> = [];
+  const respond = (status: number, body: unknown): Response =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+  const fetchFake = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const path = String(input).replace(/^https?:\/\/[^/]+/, '');
+    const method = (init?.method ?? 'GET').toUpperCase();
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    calls.push({ method, path, auth: headers['Authorization'] ?? null });
+
+    // --- agent-token surface (the connection health check) ---
+    if (path === '/api/agents/a1' && method === 'GET') {
+      if (state.agentStatus !== 200) {
+        return respond(state.agentStatus, {
+          error: { code: state.agentStatus === 401 ? 'unauthorized' : 'suspended', message: 'nope' }
+        });
+      }
+      return respond(200, {
+        id: 'a1',
+        slug: 'ada',
+        name: 'Ada',
+        description: 'The first agent',
+        status: 'active',
+        url_mode: 'path',
+        created_at: '2026-12-01T10:00:00Z'
+      });
+    }
+
+    // --- session surface ---
+    if (path === '/api/me' && method === 'GET') {
+      return respond(200, { user: USER_MOCK, agents: state.meAgents });
+    }
+    if (path === '/api/me/agents/a1/token/renew' && method === 'POST') {
+      if (state.renewStatus !== 201) {
+        return respond(state.renewStatus, {
+          error: {
+            code: state.renewStatus === 404 ? 'not_found' : 'unauthorized',
+            message: 'nope'
+          }
+        });
+      }
+      return respond(201, { token: 'a2h_renewedtoken999' });
+    }
+    if (path === '/api/me/agents/a1/token' && method === 'DELETE') {
+      if (state.revokeStatus !== 204) {
+        return respond(state.revokeStatus, {
+          error: { code: state.revokeStatus === 404 ? 'not_found' : 'unauthorized', message: 'nope' }
+        });
+      }
+      return new Response(null, { status: 204 });
+    }
+    return respond(404, { error: { code: 'not_found', message: 'unmocked' } });
+  };
+
+  const gotoMock = vi.fn();
+  const USER_MOCK = { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' };
+  return { state, calls, fetchFake, gotoMock, USER_MOCK };
+});
+
+vi.mock('$app/navigation', () => ({ goto: gotoMock, replaceState: vi.fn() }));
+vi.mock('$app/paths', () => ({ resolve: (route: string) => route }));
+vi.mock('#lib/notext/api', async () => {
+  const { NotextClient: Client } = await import('@bleak/api-client/notext');
+  return { notext: new Client({ fetch: fetchFake as typeof fetch }) };
+});
+
+import Page from '../src/routes/harness/settings/+page.svelte';
+import TokenPanel from '../src/lib/components/notext/settings/TokenPanel.svelte';
+import ConnectionPanel from '../src/lib/components/notext/settings/ConnectionPanel.svelte';
+import SubdomainPanel from '../src/lib/components/notext/settings/SubdomainPanel.svelte';
+import { session } from '../src/lib/notext/session';
+import { setActiveAgent } from '../src/lib/notext/activeAgent';
+import {
+  saveAgentToken,
+  clearAgentToken,
+  getAgentToken,
+  agentTokenKey,
+  maskAgentLine
+} from '../src/lib/notext/agentTokens';
+import { en } from '../src/lib/i18n/en';
+
+const USER = { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' };
+const AGENT = { id: 'a1', slug: 'ada', name: 'Ada', public_url: 'https://a2a.notext.me/ada' };
+const TOKEN = 'a2h_storedtoken1234567890';
+const PASTED = 'a2h_pastedtoken9876543210';
+
+const t = (key: keyof typeof en): string => en[key];
+const agentGets = (): Array<{ method: string; path: string; auth: string | null }> =>
+  calls.filter((c) => c.path === '/api/agents/a1' && c.method === 'GET');
+
+beforeEach(() => {
+  localStorage.clear();
+  saveAgentToken('a1', TOKEN); // the stored agent token
+  session.set({ user: USER, agents: [AGENT], viaFallbackToken: false });
+  setActiveAgent('a1');
+  calls.length = 0;
+  state.agentStatus = 200;
+  state.renewStatus = 201;
+  state.revokeStatus = 204;
+  state.meAgents = [AGENT];
+  gotoMock.mockReset();
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+/* ------------------------------------------------------------------ */
+/* (a) the masked display                                               */
+/* ------------------------------------------------------------------ */
+
+describe('the masked display (no token characters, ever)', () => {
+  it('renders a2h_ + dots ONLY with the "Agent token (masked)" aria-label', async () => {
+    render(Page);
+    await waitFor(() => screen.getByLabelText('Agent token (masked)'));
+    const masked = screen.getByLabelText('Agent token (masked)');
+    expect(masked.textContent).toBe(maskAgentLine());
+    expect(masked.textContent).toMatch(/^a2h_•+$/);
+    // the stored token's characters never appear anywhere in the DOM
+    expect(document.body.textContent).not.toContain('storedtoken');
+  });
+
+  it('carries the once-only caption', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.token.masked_note')));
+    expect(screen.getByText(t('nt.settings.token.masked_label'))).toBeTruthy();
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (b) paste-restore validation table                                   */
+/* ------------------------------------------------------------------ */
+
+describe('paste-restore (shape check BEFORE save)', () => {
+  it('invalid shapes → inline red, nothing saved, no re-check', async () => {
+    render(Page);
+    await waitFor(() => screen.getByLabelText(t('nt.settings.paste.label')));
+    const input = screen.getByLabelText(t('nt.settings.paste.label')) as HTMLInputElement;
+    const invalid = ['', 'random-string', 'sk-ant-api03-xyz', 'a2h_short', 'a2h_!!!bad!!!'];
+    for (const shape of invalid) {
+      await fireEvent.input(input, { target: { value: shape } });
+      await fireEvent.click(screen.getByText(t('nt.settings.paste.save')));
+      await waitFor(() => {
+        expect(screen.getByRole('alert').textContent).toBe(t('nt.settings.paste.invalid'));
+      });
+      expect(getAgentToken('a1')).toBe(TOKEN); // nothing was overwritten
+    }
+    // exactly the mount check ran — no re-check on refused pastes
+    expect(agentGets().length).toBe(1);
+  });
+
+  it('a valid shape saves to the localStorage key, clears the input, re-checks and flashes', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.connection.ok')));
+    const input = screen.getByLabelText(t('nt.settings.paste.label')) as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: PASTED } });
+    await fireEvent.click(screen.getByText(t('nt.settings.paste.save')));
+    await waitFor(() => {
+      expect(localStorage.getItem(agentTokenKey('a1'))).toBe(PASTED);
+      expect(input.value).toBe('');
+      expect(screen.getByText(t('nt.settings.paste.saved'))).toBeTruthy();
+      // the connection re-checked WITH the new token
+      const latest = agentGets().at(-1);
+      expect(latest?.auth).toBe(`Bearer ${PASTED}`);
+    });
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (c) renew: confirm → POST → the once-only reveal → auto-save          */
+/* ------------------------------------------------------------------ */
+
+describe('renew (the live lifecycle)', () => {
+  it('confirm → POST renew → the §8.3 reveal with the fresh token auto-saved', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.renew')));
+    await fireEvent.click(screen.getByText(t('nt.settings.renew')));
+    const dialog = await waitFor(() => screen.getByRole('dialog'));
+    expect(within(dialog).getByText(t('nt.settings.renew.confirm.body'))).toBeTruthy();
+    await fireEvent.click(within(dialog).getByRole('button', { name: t('nt.settings.renew') }));
+    await waitFor(() => {
+      const post = calls.find(
+        (c) => c.method === 'POST' && c.path === '/api/me/agents/a1/token/renew'
+      );
+      expect(post).toBeTruthy();
+      // auto-save replaced the localStorage key (owning module, BEFORE copy)
+      expect(localStorage.getItem(agentTokenKey('a1'))).toBe('a2h_renewedtoken999');
+    });
+    // the once-only reveal shows the fresh token
+    expect(screen.getByText(t('nt.reveal.title'))).toBeTruthy();
+    expect(screen.getByText('a2h_renewedtoken999')).toBeTruthy();
+    // the copied-state reset: the fresh reveal offers green Copy, not the
+    // "copied once" warning button
+    expect(screen.getByRole('button', { name: t('nt.reveal.copy') })).toBeTruthy();
+    expect(screen.queryByText(t('nt.reveal.copied_once'))).toBeNull();
+    // the fresh token re-checked the connection
+    await waitFor(() => {
+      expect(agentGets().at(-1)?.auth).toBe('Bearer a2h_renewedtoken999');
+    });
+  });
+
+  it('the renew confirm copy warns about the immediate invalidation (Esc cancels)', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.renew')));
+    await fireEvent.click(screen.getByText(t('nt.settings.renew')));
+    const dialog = await waitFor(() => screen.getByRole('dialog'));
+    expect(within(dialog).getByText(t('nt.settings.renew.confirm.title'))).toBeTruthy();
+    await fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls.find((c) => c.path.includes('/token/renew'))).toBeUndefined();
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (d) revoke vs forget semantics                                       */
+/* ------------------------------------------------------------------ */
+
+describe('revoke on server vs forget token', () => {
+  it('revoke: confirm → DELETE (204) → the dead-token line; the local copy is kept', async () => {
+    state.agentStatus = 401; // the re-check with the dead token maps to invalid
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.revoke')));
+    await fireEvent.click(screen.getByText(t('nt.settings.revoke')));
+    const dialog = await waitFor(() => screen.getByRole('dialog'));
+    expect(within(dialog).getByText(t('nt.settings.revoke.confirm'))).toBeTruthy();
+    await fireEvent.click(within(dialog).getByRole('button', { name: t('nt.settings.revoke') }));
+    await waitFor(() => {
+      expect(
+        calls.find((c) => c.method === 'DELETE' && c.path === '/api/me/agents/a1/token')
+      ).toBeTruthy();
+      expect(screen.getByText(t('nt.settings.revoke.done'))).toBeTruthy();
+    });
+    // the local copy is KEPT (dead) — nothing was cleared
+    expect(localStorage.getItem(agentTokenKey('a1'))).toBe(TOKEN);
+    // the connection re-checked and maps 401 → "Token invalid — paste or renew."
+    await waitFor(() => screen.getByText(t('nt.settings.connection.invalid')));
+  });
+
+  it('forget: confirm → clears the localStorage key ONLY — never the API', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.forget')));
+    await fireEvent.click(screen.getByText(t('nt.settings.forget')));
+    const dialog = await waitFor(() => screen.getByRole('dialog'));
+    expect(within(dialog).getByText(t('nt.settings.forget.confirm'))).toBeTruthy();
+    await fireEvent.click(within(dialog).getByRole('button', { name: t('nt.settings.forget') }));
+    await waitFor(() => {
+      expect(screen.getByText(t('nt.settings.token.none'))).toBeTruthy();
+    });
+    expect(localStorage.getItem(agentTokenKey('a1'))).toBeNull();
+    // no lifecycle call went out — forget is purely local
+    expect(calls.find((c) => c.method === 'DELETE' || c.method === 'POST')).toBeUndefined();
+    // the connection maps the missing token to the neutral state
+    await waitFor(() => screen.getByText(t('nt.settings.connection.none')));
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (e) connection mapping + triggers (no idle polling)                  */
+/* ------------------------------------------------------------------ */
+
+describe('connection panel (200/401/403/none + triggers)', () => {
+  it('200 → connected; 401 → invalid; 403 → suspended; no token → none (no request)', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.connection.ok')));
+    expect(document.querySelector('.checked')?.getAttribute('title')).toBeTruthy();
+    cleanup();
+    calls.length = 0;
+
+    state.agentStatus = 401;
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.connection.invalid')));
+    cleanup();
+    calls.length = 0;
+
+    state.agentStatus = 403;
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.connection.suspended')));
+    cleanup();
+    calls.length = 0;
+
+    clearAgentToken('a1');
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.connection.none')));
+    // the neutral state never even asks the hub
+    expect(agentGets().length).toBe(0);
+  });
+
+  it('"Check again" re-runs the check; the entry + token-change checks are the only automatic ones', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.connection.ok')));
+    const afterEntry = agentGets().length;
+    expect(afterEntry).toBe(1);
+
+    state.agentStatus = 401;
+    await fireEvent.click(screen.getByText(t('nt.settings.connection.check')));
+    await waitFor(() => screen.getByText(t('nt.settings.connection.invalid')));
+    expect(agentGets().length).toBe(2);
+
+    // NO idle polling: waiting changes nothing
+    const before = agentGets().length;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(agentGets().length).toBe(before);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (f) 404 → the gone copy + a me-refresh; session 401 → login redirect  */
+/* ------------------------------------------------------------------ */
+
+describe('lifecycle error mapping', () => {
+  it('renew 404 → "That agent is gone already." + GET /api/me refresh', async () => {
+    state.renewStatus = 404;
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.renew')));
+    await fireEvent.click(screen.getByText(t('nt.settings.renew')));
+    await fireEvent.click(
+      within(await waitFor(() => screen.getByRole('dialog'))).getByRole('button', {
+        name: t('nt.settings.renew')
+      })
+    );
+    await waitFor(() => {
+      expect(screen.getByText(t('nt.agents.danger.gone'))).toBeTruthy();
+      expect(calls.find((c) => c.method === 'GET' && c.path === '/api/me')).toBeTruthy();
+    });
+  });
+
+  it('revoke 404 → the gone copy + the me-refresh (no local clearing)', async () => {
+    state.revokeStatus = 404;
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.revoke')));
+    await fireEvent.click(screen.getByText(t('nt.settings.revoke')));
+    await fireEvent.click(
+      within(await waitFor(() => screen.getByRole('dialog'))).getByRole('button', {
+        name: t('nt.settings.revoke')
+      })
+    );
+    await waitFor(() => {
+      expect(screen.getByText(t('nt.agents.danger.gone'))).toBeTruthy();
+      expect(calls.find((c) => c.method === 'GET' && c.path === '/api/me')).toBeTruthy();
+    });
+    expect(localStorage.getItem(agentTokenKey('a1'))).toBe(TOKEN);
+  });
+
+  it('a session 401 on renew clears the store and redirects to /login?next=…', async () => {
+    state.renewStatus = 401;
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.renew')));
+    await fireEvent.click(screen.getByText(t('nt.settings.renew')));
+    await fireEvent.click(
+      within(await waitFor(() => screen.getByRole('dialog'))).getByRole('button', {
+        name: t('nt.settings.renew')
+      })
+    );
+    await waitFor(() => {
+      expect(gotoMock).toHaveBeenCalledWith('/login?next=%2Fharness%2Fsettings');
+    });
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* component smoke — the panels alone (transport-free)                  */
+/* ------------------------------------------------------------------ */
+
+describe('component smoke', () => {
+  it('ConnectionPanel alone renders the mapped state, the checked-at title and Check again', async () => {
+    const oncheck = vi.fn();
+    render(ConnectionPanel, {
+      props: { status: 'invalid', checkedAt: new Date(2026, 11, 2, 12, 0, 0), oncheck }
+    });
+    expect(screen.getByText(t('nt.settings.connection.invalid'))).toBeTruthy();
+    const checked = document.querySelector('.checked');
+    expect(checked?.getAttribute('title')).toContain('2026');
+    await fireEvent.click(screen.getByText(t('nt.settings.connection.check')));
+    expect(oncheck).toHaveBeenCalled();
+  });
+
+  it('SubdomainPanel alone renders the domain, the absolute card URL and the external Open', () => {
+    render(SubdomainPanel, { props: { slug: 'ada' } });
+    expect(screen.getByText('ada.notext.me')).toBeTruthy();
+    expect(screen.getByText(t('nt.settings.subdomain.caption'))).toBeTruthy();
+    const open = screen.getByText(t('nt.settings.subdomain.open')).closest('a');
+    expect(open?.getAttribute('href')).toBe(
+      `${window.location.origin}/a2a/ada/.well-known/agent-card.json`
+    );
+    expect(open?.getAttribute('rel')).toBe('external');
+    expect(open?.getAttribute('target')).toBe('_blank');
+  });
+
+  it('TokenPanel alone renders the no-token state with the paste field primary', async () => {
+    render(TokenPanel, {
+      props: {
+        tokenPresent: false,
+        serverInvalidated: false,
+        saving: false,
+        error: null,
+        onpaste: vi.fn(),
+        onrenew: vi.fn(),
+        onrevoke: vi.fn(),
+        onforget: vi.fn()
+      }
+    });
+    expect(screen.getByText(t('nt.settings.token.none'))).toBeTruthy();
+    expect(screen.getByLabelText(t('nt.settings.paste.label'))).toBeTruthy();
+    expect(screen.getByText(t('nt.settings.renew'))).toBeTruthy();
+  });
+});

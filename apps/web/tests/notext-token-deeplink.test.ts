@@ -1,0 +1,139 @@
+/**
+ * The /harness/token deep-link (TZ §8.5, DESIGN §4.6 — the RENDER
+ * decision): the token URL mounts the SAME SettingsView as
+ * /harness/settings (no redirect, the URL preserved), scrolls #token
+ * into view and focuses the paste field once; the in-page anchors
+ * #token/#connection/#subdomain exist; the sidebar highlights Settings
+ * for both URLs.
+ */
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+
+const { fetchFake, pageMock, gotoMock, replaceStateMock } = vi.hoisted(() => {
+  const respond = (status: number, body: unknown): Response =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  const fetchFake = async (input: RequestInfo | URL): Promise<Response> => {
+    const path = String(input).replace(/^https?:\/\/[^/]+/, '');
+    if (path === '/api/agents/a1') {
+      return respond(200, { id: 'a1', slug: 'ada', name: 'Ada', status: 'active' });
+    }
+    if (path === '/api/me') {
+      return respond(200, { user: { id: 'u1', login: 'octo' }, agents: [AGENT_MOCK] });
+    }
+    return respond(404, { error: { code: 'not_found', message: 'unmocked' } });
+  };
+  const AGENT_MOCK = { id: 'a1', slug: 'ada', name: 'Ada' };
+  const pageMock = { url: new URL('http://localhost/harness/token') };
+  const gotoMock = vi.fn();
+  const replaceStateMock = vi.fn();
+  return { fetchFake, pageMock, gotoMock, replaceStateMock, AGENT_MOCK };
+});
+
+vi.mock('$app/state', () => ({ page: pageMock }));
+vi.mock('$app/navigation', () => ({ goto: gotoMock, replaceState: replaceStateMock }));
+vi.mock('$app/paths', () => ({ resolve: (route: string) => route }));
+vi.mock('#lib/notext/api', async () => {
+  const { NotextClient: Client } = await import('@bleak/api-client/notext');
+  return { notext: new Client({ fetch: fetchFake as typeof fetch }) };
+});
+
+import TokenPage from '../src/routes/harness/token/+page.svelte';
+import SettingsPage from '../src/routes/harness/settings/+page.svelte';
+import HarnessSidebar from '../src/lib/components/notext/shell/HarnessSidebar.svelte';
+import { session } from '../src/lib/notext/session';
+import { setActiveAgent } from '../src/lib/notext/activeAgent';
+import { saveAgentToken } from '../src/lib/notext/agentTokens';
+import { en } from '../src/lib/i18n/en';
+
+const USER = { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' };
+const AGENT = { id: 'a1', slug: 'ada', name: 'Ada', public_url: 'https://a2a.notext.me/ada' };
+const t = (key: keyof typeof en): string => en[key];
+
+beforeEach(() => {
+  localStorage.clear();
+  saveAgentToken('a1', 'a2h_storedtoken1234567890');
+  session.set({ user: USER, agents: [AGENT], viaFallbackToken: false });
+  setActiveAgent('a1');
+  gotoMock.mockReset();
+  replaceStateMock.mockReset();
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('/harness/token renders Settings (RENDER, not redirect)', () => {
+  it('mounts the SAME SettingsView content, keeps the URL, focuses the paste field', async () => {
+    pageMock.url = new URL('http://localhost/harness/token');
+    render(TokenPage);
+    // the same shared view: the token panel (and the other panels) render
+    await waitFor(() => screen.getByText(t('nt.settings.token.title')));
+    expect(screen.getByText(t('nt.settings.connection.title'))).toBeTruthy();
+    expect(screen.getByText(t('nt.settings.subdomain.title'))).toBeTruthy();
+    // the token section is anchored on the page
+    expect(document.getElementById('token')).toBeTruthy();
+    // RENDER: no redirect machinery fired — the URL stays /harness/token
+    expect(pageMock.url.pathname).toBe('/harness/token');
+    expect(gotoMock).not.toHaveBeenCalled();
+    expect(replaceStateMock).not.toHaveBeenCalled();
+    // the deep-link moves focus to the paste field (once)
+    await waitFor(() => {
+      expect(document.activeElement?.id).toBe('nt-settings-paste');
+    });
+  });
+
+  it('the in-page anchors #token / #connection / #subdomain all exist', async () => {
+    pageMock.url = new URL('http://localhost/harness/token');
+    render(TokenPage);
+    await waitFor(() => screen.getByText(t('nt.settings.token.title')));
+    for (const id of ['token', 'connection', 'subdomain']) {
+      expect(document.getElementById(id)).toBeTruthy();
+    }
+  });
+});
+
+describe('/harness/settings mounts the same view without the deep-link focus', () => {
+  it('renders the identical panels; the paste field is NOT auto-focused', async () => {
+    pageMock.url = new URL('http://localhost/harness/settings');
+    render(SettingsPage);
+    await waitFor(() => screen.getByText(t('nt.settings.token.title')));
+    expect(document.getElementById('token')).toBeTruthy();
+    expect(gotoMock).not.toHaveBeenCalled();
+    // no deep-link focus on the plain settings URL
+    expect(document.activeElement?.id).not.toBe('nt-settings-paste');
+  });
+});
+
+describe('the sidebar highlights Settings for both URLs', () => {
+  const shellProps = {
+    user: USER,
+    hasAgent: true,
+    chats: [],
+    chatsStatus: 'ready' as const,
+    activeChatId: null,
+    onselect: vi.fn(),
+    ondelete: vi.fn(),
+    onlogout: vi.fn(),
+    onsettings: vi.fn()
+  };
+
+  it('/harness/token → Settings carries aria-current="page"', async () => {
+    pageMock.url = new URL('http://localhost/harness/token');
+    render(HarnessSidebar, { props: shellProps });
+    await waitFor(() => {
+      expect(
+        screen.getByRole('link', { name: t('nt.shell.nav.settings') }).getAttribute('aria-current')
+      ).toBe('page');
+    });
+  });
+
+  it('/harness/settings → Settings carries aria-current="page"', async () => {
+    pageMock.url = new URL('http://localhost/harness/settings');
+    render(HarnessSidebar, { props: shellProps });
+    await waitFor(() => {
+      expect(
+        screen.getByRole('link', { name: t('nt.shell.nav.settings') }).getAttribute('aria-current')
+      ).toBe('page');
+    });
+  });
+});

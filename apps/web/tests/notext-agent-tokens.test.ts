@@ -8,6 +8,7 @@ import {
   clearAgentToken,
   clearSessionToken,
   getAgentToken,
+  maskAgentLine,
   readStoredSessionToken,
   saveAgentToken,
   storeSessionToken
@@ -53,6 +54,20 @@ describe('agent token storage', () => {
   it('the token regex matches the server shape a2h_ + base64url', () => {
     expect(AGENT_TOKEN_RE.test('a2h_abcdefghijklmnopqrstuvwxyzABCDEFGH0123456789-_')).toBe(true);
     expect(AGENT_TOKEN_RE.test('a2u_abcdefghijklmnopqrstuvwxyzABCDEF')).toBe(false);
+  });
+});
+
+describe('the masked display line (DESIGN §4.6, TZ §8.5)', () => {
+  it('is a2h_ + fixed dots ONLY — no token characters, no real length', () => {
+    const masked = maskAgentLine();
+    expect(masked).toBe(`a2h_${'•'.repeat(16)}`);
+    expect(masked).toMatch(/^a2h_•+$/);
+    // token-independent: a stored value (even a different length) cannot
+    // influence the display
+    saveAgentToken('m1', 'a2h_oneLENGTHtoken');
+    saveAgentToken('m2', 'a2h_aVeryVeryVeryLongTokenValue1234567890');
+    expect(maskAgentLine()).toBe(masked);
+    expect(getAgentToken('m1')).not.toBeNull();
   });
 });
 

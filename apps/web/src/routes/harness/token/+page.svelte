@@ -1,27 +1,13 @@
 <script lang="ts">
   /**
-   * /harness/token (owner-named deep-link, Concept §3.6): routes to the
-   * token section of Settings (`#token` anchor). Kept as its own route so
-   * the URL is stable and documented.
+   * /harness/token (owner-named deep-link, DESIGN §4.6, TZ §8.5): RENDER,
+   * NOT redirect — the SAME SettingsView as /harness/settings mounts
+   * here with the token section scrolled into view and its paste field
+   * focused; the URL stays /harness/token (honest URL, no redirect
+   * flash, no double-history entry). The sidebar highlights Settings for
+   * both URLs (HarnessSidebar).
    */
-  import { onMount } from 'svelte';
-  import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
-
-  onMount(() => {
-    // Deep-link into Settings; the #token anchor highlights the token
-    // section (Kit's resolve() cannot carry a hash — scroll after route).
-    void goto(resolve('/harness/settings'), { replaceState: true }).then(() => {
-      document.getElementById('token')?.scrollIntoView({ block: 'start' });
-    });
-  });
+  import SettingsView from '#lib/components/notext/settings/SettingsView.svelte';
 </script>
 
-<p class="redirecting">Opening the token settings…</p>
-
-<style>
-  .redirecting {
-    color: var(--text-secondary);
-    padding: var(--nt-space-6);
-  }
-</style>
+<SettingsView focusToken />
