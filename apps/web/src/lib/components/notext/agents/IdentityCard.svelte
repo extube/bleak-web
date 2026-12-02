@@ -8,6 +8,9 @@
    * its caption; the links row: Agent Card (external) + "View JSON" (the
    * card fetched through the page's loadCard → kit JsonModal, focus-trapped
    * per §2.9). No fetch, no storage (TZ §I3) — all I/O arrives as props.
+   * §8.7 sweep: the post-JsonModal-refactor dead scope styles (.scrim/
+   * .dialog/.card-note/.json/.dialog-actions/.dialog-close) are removed —
+   * the modal renders through kit/JsonModal.svelte now.
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import type { AgentCard, NotextAgent } from '@bleak/api-client/notext';
@@ -478,76 +481,6 @@
     filter: brightness(1.1);
   }
   .view-json:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: 2px;
-    box-shadow: var(--nt-focus-ring);
-  }
-  .scrim {
-    position: fixed;
-    inset: 0;
-    background: color-mix(in srgb, var(--bg-canvas) 65%, transparent);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: var(--nt-space-5);
-    z-index: 40;
-  }
-  .dialog {
-    background: var(--bg-overlay);
-    border: 1px solid var(--border-default);
-    border-radius: var(--nt-radius-panel);
-    box-shadow: var(--nt-shadow-modal);
-    padding: var(--nt-space-5);
-    max-width: 560px;
-    width: 100%;
-    display: grid;
-    gap: var(--nt-space-4);
-  }
-  .dialog h2 {
-    font-family: var(--nt-font-sans);
-    font-size: 20px;
-    margin: 0;
-    color: var(--text-primary);
-  }
-  .card-note {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-    color: var(--text-secondary);
-  }
-  .json {
-    font-family: var(--nt-font-mono);
-    font-size: 13px;
-    color: var(--text-secondary);
-    background: var(--bg-canvas);
-    border: 1px solid var(--border-muted);
-    border-radius: var(--nt-radius-card);
-    padding: var(--nt-space-3);
-    margin: 0;
-    max-height: 50vh;
-    overflow: auto;
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-  .dialog-actions {
-    display: flex;
-    justify-content: flex-end;
-  }
-  .dialog-close {
-    min-height: var(--nt-control-h);
-    padding: 0 var(--nt-space-4);
-    border-radius: var(--nt-radius-input);
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-    cursor: pointer;
-    background: var(--bg-overlay);
-    border: 1px solid var(--border-default);
-    color: var(--text-primary);
-  }
-  .dialog-close:hover {
-    background: color-mix(in srgb, var(--text-primary) 6%, var(--bg-overlay));
-  }
-  .dialog-close:focus-visible {
     outline: 2px solid var(--accent-blue);
     outline-offset: 2px;
     box-shadow: var(--nt-focus-ring);

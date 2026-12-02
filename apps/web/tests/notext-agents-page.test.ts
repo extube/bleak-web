@@ -217,6 +217,12 @@ import { activeAgent as activeAgentStore, setActiveAgent } from '../src/lib/note
 import { saveAgentToken, clearAgentToken, agentTokenKey } from '../src/lib/notext/agentTokens';
 import { assembleBundle } from '../src/lib/notext/bundle';
 import { en } from '../src/lib/i18n/en';
+import { setLocale } from '#lib/i18n/locale';
+
+// TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
+// gone) — these suites pin the EN locale explicitly (they assert the
+// DESIGN §6.2 EN copy verbatim); the RU values are audited in i18n.test.ts.
+setLocale('en');
 
 const USER = { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' };
 const AGENT = { id: 'a1', slug: 'ada', name: 'Ada', public_url: 'https://a2a.notext.me/ada' };

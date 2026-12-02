@@ -8,6 +8,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent } from '@testing-library/svelte';
 import Composer from '../src/lib/components/notext/sessions/Composer.svelte';
+import { setLocale } from '#lib/i18n/locale';
+
+// TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
+// gone) — these suites pin the EN locale explicitly (they assert the
+// DESIGN §6.2 EN copy verbatim); the RU values are audited in i18n.test.ts.
+setLocale('en');
 
 afterEach(() => {
   cleanup();

@@ -309,6 +309,12 @@ vi.mock('#lib/notext/api', () => ({
 
 import Page from '../src/routes/login/+page.svelte';
 import { session } from '../src/lib/notext/session';
+import { setLocale } from '#lib/i18n/locale';
+
+// TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
+// gone) — these suites pin the EN locale explicitly (they assert the
+// DESIGN §6.2 EN copy verbatim); the RU values are audited in i18n.test.ts.
+setLocale('en');
 
 const idleUser = { id: 1, login: 'octo', name: 'Octo', avatar_url: null };
 

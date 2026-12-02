@@ -492,6 +492,14 @@
     font-size: 14px;
     color: var(--accent-blue);
   }
+  /* §7 focus discipline: the links show the focus ring */
+  .register-link:focus-visible,
+  .settings-link:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
+    border-radius: var(--nt-radius-input);
+  }
   .degraded {
     display: grid;
     gap: var(--nt-space-2);

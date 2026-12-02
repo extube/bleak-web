@@ -259,3 +259,152 @@ describe('sweep: token discipline (DESIGN §2.4 — no hardcoded hex in componen
     expect(tokens).toMatch(/--color-qr-frame:\s*#F0F0F0/i);
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* TZ §8.7 verification sweep — the notext pivot's own invariants      */
+/* (TZ §I7 + §8.7; task 177). Verification-only: these audits gate the */
+/* notext sources, they add no features.                               */
+/* ------------------------------------------------------------------ */
+describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, transcript honesty)', () => {
+  const API_NOTEXT_ROOT = join(WEB_ROOT, '..', '..', 'packages', 'api-client', 'src', 'notext');
+  const API_NOTEXT_ABS = collectFiles(API_NOTEXT_ROOT, ['.ts']);
+  const API_NOTEXT_FILES = API_NOTEXT_ABS.map(rel);
+
+  /** notext sources = the lib/notext modules + the notext components + the
+   * harness routes (the tree the pivot owns inside apps/web). */
+  const NOTEXT_WEB = ALL_SOURCE.filter(
+    (f) =>
+      f.includes(`${sep}lib${sep}notext${sep}`) ||
+      f.includes(`${sep}components${sep}notext${sep}`) ||
+      f.includes(`${sep}routes${sep}harness${sep}`)
+  );
+
+  /** Prose lines are allowed to name the rules — only call sites count. */
+  const withoutComments = (src: string): string =>
+    src
+      .split('\n')
+      .filter((line) => {
+        const t = line.trim();
+        return !t.startsWith('*') && !t.startsWith('//') && !t.startsWith('<!--');
+      })
+      .join('\n');
+
+  it('notext source sets are real (the audits below are not vacuous)', () => {
+    expect(NOTEXT_WEB.length).toBeGreaterThan(10);
+    expect(API_NOTEXT_FILES.length).toBeGreaterThan(3);
+    expect(NOTEXT_WEB.some((f) => rel(f).includes('routes/harness/'))).toBe(true);
+    expect(NOTEXT_WEB.some((f) => rel(f).includes('components/notext/'))).toBe(true);
+    expect(NOTEXT_WEB.some((f) => rel(f).includes('lib/notext/'))).toBe(true);
+  });
+
+  it('no console.* call anywhere in apps/web/src or packages/api-client/src (token material is never logged, Concept §5/§2.3)', () => {
+    const offenders = [...ALL_SOURCE, ...API_NOTEXT_ABS]
+      .map((f) => ({ f, src: readFileSync(f, 'utf8') }))
+      .filter(({ src }) => /console\.(log|debug|info|warn|error|trace|dir)\(/.test(withoutComments(src)))
+      .map(({ f }) => rel(f));
+    expect(offenders, `console.* in: ${offenders.join(', ')}`).toEqual([]);
+  });
+
+  it('the notext storage writers are EXACTLY agentTokens.ts + activeAgent.ts — the family is notext.session / notext.agentToken.* / notext.activeAgent (TZ §I4)', () => {
+    // no notext component or harness route touches storage directly
+    const storageTouchers = NOTEXT_WEB.filter((f) => !f.includes(`${sep}lib${sep}notext${sep}`))
+      .filter((f) => /localStorage|sessionStorage/.test(withoutComments(readFileSync(f, 'utf8'))))
+      .map(rel);
+    expect(storageTouchers, `storage touched outside lib/notext: ${storageTouchers.join(', ')}`).toEqual([]);
+    // inside lib/notext, the only writer files are the two owning modules
+    const writers = NOTEXT_WEB.filter((f) =>
+      /localStorage\.setItem\(/.test(withoutComments(readFileSync(f, 'utf8')))
+    ).map(rel);
+    expect(writers.sort()).toEqual(['src/lib/notext/activeAgent.ts', 'src/lib/notext/agentTokens.ts']);
+    // and the family literals live in exactly those modules
+    const tokens = readFileSync(join(WEB_ROOT, 'src/lib/notext/agentTokens.ts'), 'utf8');
+    expect(tokens).toContain("'notext.agentToken.'");
+    expect(tokens).toContain("'notext.session'");
+    const active = readFileSync(join(WEB_ROOT, 'src/lib/notext/activeAgent.ts'), 'utf8');
+    expect(active).toContain("'notext.activeAgent'");
+  });
+
+  it('no raw hex in the notext .svelte components either (the §2.4 audit above covers all of src/ — pinned non-vacuously for notext)', () => {
+    const notextSvelte = SVELTE_FILES.filter((f) => f.includes(`${sep}notext${sep}`));
+    expect(notextSvelte.length).toBeGreaterThan(20);
+    const offenders = notextSvelte
+      .filter((f) => /#[0-9a-fA-F]{3,8}\b/.test(withoutComments(readFileSync(f, 'utf8'))))
+      .map(rel);
+    expect(offenders, `hardcoded hex in notext components: ${offenders.join(', ')}`).toEqual([]);
+  });
+
+  it('the only notext Poller is the harness layout route poller (route-files-only, TZ §I7)', () => {
+    const notextPollers = NOTEXT_WEB.filter((f) => /new\s+Poller\b/.test(readFileSync(f, 'utf8'))).map(rel);
+    expect(notextPollers).toEqual(['src/routes/harness/+layout.svelte']);
+  });
+
+  it('internal harness navigation is resolve()-ed — no literal internal-route href in notext sources', () => {
+    const offenders = NOTEXT_WEB
+      .filter((f) => /href\s*=\s*["'{]\s*["']\/(harness|login)/.test(readFileSync(f, 'utf8')))
+      .map(rel);
+    expect(offenders, `literal internal hrefs in: ${offenders.join(', ')}`).toEqual([]);
+    // and the resolve()-based navigation is real (not vacuous)
+    const resolvers = NOTEXT_WEB.filter((f) =>
+      /\bresolve\(\s*['"]\/harness/.test(readFileSync(f, 'utf8'))
+    ).map(rel);
+    expect(resolvers.length).toBeGreaterThan(2);
+  });
+
+  it('backend (A2A / Agent Card) links are computed strings on rel="external" — never resolved client routes', () => {
+    // the surfaces that link out to the hub, pinned by name: IdentityCard
+    // (the Agent Card link), SubdomainPanel (the card URL), AgentHeader
+    // (the canonical interaction URL) and TaskRow (the counterparty card)
+    const BACKEND_LINK_SURFACES = [
+      'agents/IdentityCard.svelte',
+      'settings/SubdomainPanel.svelte',
+      'sessions/AgentHeader.svelte',
+      'agents/TaskRow.svelte'
+    ];
+    for (const suffix of BACKEND_LINK_SURFACES) {
+      const file = NOTEXT_WEB.find((f) => rel(f).endsWith(`components/notext/${suffix}`));
+      expect(file, `expected a backend-link surface: ${suffix}`).toBeTruthy();
+      const src = readFileSync(file ?? '', 'utf8');
+      expect(src, `${suffix} missing rel="external"`).toMatch(/rel\s*=\s*"external"/);
+      // the href is a computed/prop value — never a string literal route
+      for (const line of src.split('\n').filter((l) => /<a\b/.test(l) && /href=/.test(l))) {
+        expect(line, `string-literal href in ${suffix}: ${line}`).not.toMatch(
+          /href\s*=\s*"(?!#)[^"{]/
+        );
+      }
+    }
+  });
+
+  it('the sendMessage token is absent from the notext client too (packages/api-client/src/notext — the method is postChatMessage)', () => {
+    const offenders = API_NOTEXT_ABS.filter((f) =>
+      /\bsendMessage\b/.test(withoutComments(readFileSync(f, 'utf8')))
+    ).map(rel);
+    expect(offenders, `sendMessage in: ${offenders.join(', ')}`).toEqual([]);
+    const client = readFileSync(join(API_NOTEXT_ROOT, 'client.ts'), 'utf8');
+    expect(client).toMatch(/async\s+postChatMessage\s*\(/);
+  });
+
+  it('transcript honesty (amended DESIGN §4.3, architect consult on task 173): no /harness turn renders a derived or fabricated per-turn timestamp', () => {
+    // MessageTurn is instantiated ONLY by the transcript renderer…
+    const turnUsers = ALL_SOURCE.filter((f) => /<MessageTurn\b/.test(readFileSync(f, 'utf8'))).map(rel);
+    expect(turnUsers).toEqual(['src/lib/components/notext/sessions/Transcript.svelte']);
+    // …and never with a timestamp prop (title-only prop stays optional for
+    // a future created_at in the chat-message schema — no code path maps
+    // the chat-level timestamps onto turns)
+    const transcript = readFileSync(join(WEB_ROOT, 'src/lib/components/notext/sessions/Transcript.svelte'), 'utf8');
+    for (const line of transcript.split('\n').filter((l) => /<MessageTurn\b/.test(l))) {
+      expect(line, `timestamp prop on a MessageTurn: ${line}`).not.toMatch(/timestamp\s*=/);
+    }
+    // no /harness route and no sessions-pane component reads the chat-level
+    // created_at/updated_at (chatState.ts sorts the session list by them —
+    // legitimate, chat-level; the TURN surface carries none). The agents
+    // surface's own dates (IdentityCard's agent created date, FileRow's
+    // file updated_at) are not chat turns.
+    const chatTimeTouchers = NOTEXT_WEB.filter(
+      (f) =>
+        (f.includes(`${sep}routes${sep}harness${sep}`) ||
+          f.includes(`${sep}sessions${sep}`)) &&
+        /created_at|updated_at/.test(withoutComments(readFileSync(f, 'utf8')))
+    ).map(rel);
+    expect(chatTimeTouchers, `chat timestamps mapped in: ${chatTimeTouchers.join(', ')}`).toEqual([]);
+  });
+});

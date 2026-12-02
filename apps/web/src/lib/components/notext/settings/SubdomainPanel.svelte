@@ -130,4 +130,11 @@
     font-size: 14px;
     color: var(--accent-blue);
   }
+  /* §7 focus discipline: the external Open link shows the focus ring too */
+  .open:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
+    border-radius: var(--nt-radius-input);
+  }
 </style>

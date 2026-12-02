@@ -982,3 +982,72 @@ describe('placeholder interpolation', () => {
   });
 });
 
+/**
+ * TZ §8.7 sweep — the RU translation audit for the harness `nt.*`
+ * namespace (the owner decision: RU delivered in the same release).
+ * Features 0–6 shipped RU values as EN mirrors; the sweep replaces every
+ * mirror with the proper RU translation. The audit enforces it forever:
+ * no nt.* RU value may equal its EN value, except the intentionally
+ * locale-neutral names (the persona file names are protocol identifiers).
+ */
+const RU_AS_RECORD = ru as Record<string, string>;
+const EN_AS_RECORD = en as Record<string, string>;
+const NT_KEYS = Object.keys(en).filter((key) => key.startsWith('nt.'));
+/** Locale-neutral nt.* values: file names/identifiers, not copy. */
+const NT_LOCALE_NEUTRAL = new Set([
+  'nt.register.files.slot.soul', // SOUL.md
+  'nt.register.files.slot.skill', // SKILL.md
+  'nt.register.files.slot.identity' // IDENTITY.md
+]);
+
+const placeholdersOf = (value: string): string[] =>
+  [...value.matchAll(/\{(\w+)\}/g)].map((m) => m[1] ?? '').sort();
+
+describe('nt.* RU translation audit (TZ §8.7 — no EN-mirror strings left)', () => {
+  it('the full nt.* table exists in BOTH dictionaries (key-set parity)', () => {
+    expect(NT_KEYS.length).toBeGreaterThanOrEqual(180); // the full harness copy
+    for (const key of NT_KEYS) {
+      expect(RU_AS_RECORD[key]?.trim().length, `ru missing "${key}"`).toBeGreaterThan(0);
+      expect(EN_AS_RECORD[key]?.trim().length, `en missing "${key}"`).toBeGreaterThan(0);
+    }
+  });
+
+  it('no nt.* RU value is an EN mirror (except the intentional locale-neutral names)', () => {
+    const mirrors = NT_KEYS.filter((key) => !NT_LOCALE_NEUTRAL.has(key)).filter(
+      (key) => RU_AS_RECORD[key] === EN_AS_RECORD[key]
+    );
+    expect(mirrors, `RU still mirrors EN for: ${mirrors.join(', ')}`).toEqual([]);
+    // the neutral exception is exactly the three file names (non-vacuous)
+    for (const key of NT_LOCALE_NEUTRAL) {
+      expect(RU_AS_RECORD[key]).toBe(EN_AS_RECORD[key]);
+    }
+  });
+
+  it('every nt.* RU value carries the same {placeholders} as its EN value', () => {
+    for (const key of NT_KEYS) {
+      expect(placeholdersOf(RU_AS_RECORD[key] ?? ''), `placeholders of "${key}"`).toEqual(
+        placeholdersOf(EN_AS_RECORD[key] ?? '')
+      );
+    }
+  });
+
+  it('spot-checks the RU translation (verbatim §8.7 sweep strings)', () => {
+    expect(ru['nt.shell.nav.sessions']).toBe('Сессии');
+    expect(ru['nt.login.button']).toBe('Войти через GitHub');
+    expect(ru['nt.chat.send']).toBe('Отправить');
+    expect(ru['nt.chat.thinking']).toBe('думает…');
+    expect(ru['nt.register.submit']).toBe('Создать агента');
+    expect(ru['nt.reveal.title']).toBe('Это единственный раз, когда ваш токен показан');
+    expect(ru['nt.settings.renew']).toBe('Продлить');
+    expect(ru['nt.agents.status.suspended']).toBe('Приостановлен');
+    expect(ru['nt.gate.title']).toBe('Этот продукт изменился.');
+    expect(translate('ru', 'nt.chat.placeholder', { name: 'ada' })).toBe('Сообщение ada…');
+    expect(translate('ru', 'nt.errors.conflict', { slug: 'ada' })).toBe(
+      'ada только что заняли. Выберите другое имя.'
+    );
+    expect(translate('ru', 'nt.register.slug.available', { slug: 'ada' })).toBe(
+      'ada свободно'
+    );
+  });
+});
+

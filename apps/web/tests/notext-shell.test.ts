@@ -79,6 +79,12 @@ import { saveAgentToken } from '../src/lib/notext/agentTokens';
 import { setActiveAgent, activeAgent } from '../src/lib/notext/activeAgent';
 import { en } from '../src/lib/i18n/en';
 import { ru } from '../src/lib/i18n/ru';
+import { setLocale } from '#lib/i18n/locale';
+
+// TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
+// gone) — these suites pin the EN locale explicitly (they assert the
+// DESIGN §6.2 EN copy verbatim); the RU values are audited in i18n.test.ts.
+setLocale('en');
 
 const WEB_ROOT = process.cwd().endsWith(`${'apps'.concat('/web')}`) ? process.cwd() : process.cwd();
 const SIDEBAR_SRC = readFileSync(

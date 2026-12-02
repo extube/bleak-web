@@ -159,4 +159,11 @@
       transform: rotate(360deg);
     }
   }
+  /* §7 reduced motion: the checking spinner stills — the "checking…"
+   * text carries the state (announce-once via the polite live region). */
+  @media (prefers-reduced-motion: reduce) {
+    .spinner {
+      animation: none;
+    }
+  }
 </style>

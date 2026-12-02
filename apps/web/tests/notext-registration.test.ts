@@ -33,6 +33,12 @@ import Page from '../src/routes/harness/register/+page.svelte';
 import { session } from '../src/lib/notext/session';
 import { NotextApiError, NotextNetworkError } from '@bleak/api-client/notext';
 import { en } from '../src/lib/i18n/en';
+import { setLocale } from '#lib/i18n/locale';
+
+// TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
+// gone) — these suites pin the EN locale explicitly (they assert the
+// DESIGN §6.2 EN copy verbatim); the RU values are audited in i18n.test.ts.
+setLocale('en');
 
 const USER = { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' };
 const ISSUED_TOKEN = 'a2h_fresh_token_123';

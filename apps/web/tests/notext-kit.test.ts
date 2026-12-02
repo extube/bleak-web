@@ -16,7 +16,7 @@ import ConfirmDialog from '../src/lib/components/notext/kit/ConfirmDialog.svelte
 import JsonModal from '../src/lib/components/notext/kit/JsonModal.svelte';
 import ErrorCard from '../src/lib/components/notext/kit/ErrorCard.svelte';
 import ProductChangedNotice from '../src/lib/components/notext/ProductChangedNotice.svelte';
-
+import { setLocale } from '#lib/i18n/locale';
 vi.mock('$app/paths', () => ({ resolve: (route: string) => route }));
 
 const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)
@@ -209,7 +209,8 @@ describe('ErrorCard', () => {
 });
 
 describe('ProductChangedNotice (the gate notice, TZ §I2)', () => {
-  it('renders the nt.gate.* copy and links back to the new landing', () => {
+  it('renders the nt.gate.* copy and links back to the new landing (EN locale pinned — the RU dictionary is translated now, §8.7)', () => {
+    setLocale('en');
     render(ProductChangedNotice);
     expect(screen.getByRole('heading', { name: 'This product has changed.' })).toBeTruthy();
     const link = screen.getByRole('link', { name: 'Go to the new notext.' });

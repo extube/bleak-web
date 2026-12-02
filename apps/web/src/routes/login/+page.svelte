@@ -292,6 +292,13 @@
       transform: rotate(360deg);
     }
   }
+  /* §7 reduced motion: the waiting spinner stills — the "Waiting for
+   * GitHub…" copy (role="status") carries the state. */
+  @media (prefers-reduced-motion: reduce) {
+    .spinner {
+      animation: none;
+    }
+  }
   .waiting {
     width: 100%;
     display: grid;

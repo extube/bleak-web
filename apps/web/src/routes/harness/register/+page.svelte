@@ -335,6 +335,13 @@
       transform: rotate(360deg);
     }
   }
+  /* §7 reduced motion: the submit spinner stills — the disabled state
+   * and the button copy carry the wait. */
+  @media (prefers-reduced-motion: reduce) {
+    .spinner {
+      animation: none;
+    }
+  }
   .partial {
     padding: var(--nt-space-3) var(--nt-space-4);
     background: var(--bg-surface);
