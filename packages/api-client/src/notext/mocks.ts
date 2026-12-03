@@ -46,14 +46,51 @@ export interface MockNotextState {
 }
 
 /**
+ * Deterministic avatar placeholder for the mock GitHub identity (§12.p —
+ * the mock authorize screen previews it, the mock transport sets it as
+ * `avatar_url`): an inline SVG data URI keyed by the login — same login →
+ * same avatar (no randomness, tests stay deterministic). Pure function,
+ * no randomness.
+ */
+export function mockAvatarUrl(login: string): string {
+  const hue = parseInt(fakeHash(login).slice(0, 8), 16) % 360;
+  const initial = ((login.trim()[0] ?? '?') || '?').toUpperCase();
+  const escaped = initial
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">` +
+    `<rect width="64" height="64" fill="hsl(${hue} 45% 42%)"/>` +
+    `<text x="32" y="41" font-family="sans-serif" font-size="28" ` +
+    `fill="white" text-anchor="middle">${escaped}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+/** The mock display name derived from the login (deterministic). */
+function mockName(login: string): string {
+  const trimmed = login.trim();
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
+/**
  * Mock login shortcut for `PUBLIC_API_MOCKS=1` — fabricates the session the
  * real OAuth redirect would create (a fetch-mock cannot serve the browser
- * navigation to GitHub). Returns `{token, user}` like the real callback.
+ * navigation to GitHub). `login` is the GitHub login entered on the mock
+ * authorize screen (§12.p; default `mockuser`): the mock transport
+ * synthesizes the user from it (deterministic id/name/avatar). Returns
+ * `{token, user}` like the real callback.
  */
-export function mockGithubLogin(fetchImpl: typeof fetch): Promise<SessionResponse> {
-  return fetchImpl('/api/me/agents/fake-github-login', { method: 'POST' }).then(
-    (r) => r.json() as Promise<SessionResponse>
-  );
+export function mockGithubLogin(
+  fetchImpl: typeof fetch,
+  login?: string
+): Promise<SessionResponse> {
+  return fetchImpl('/api/me/agents/fake-github-login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ login: login?.trim() ? login.trim() : 'mockuser' })
+  }).then((r) => r.json() as Promise<SessionResponse>);
 }
 
 export function createMockNotextFetch(): typeof fetch {
@@ -80,7 +117,25 @@ export function createMockNotextFetch(): typeof fetch {
     // --- session surface (§9 methods) -----------------------------------------
     if (path === '/api/me/agents/fake-github-login' && method === 'POST') {
       // Mock-only login shortcut (the real flow is the OAuth redirect, which
-      // a fetch-mock cannot serve). Fabricates the session.
+      // a fetch-mock cannot serve). Fabricates the session for the GitHub
+      // login the mock authorize screen entered (§12.p — default `mockuser`):
+      // the user is synthesized deterministically from the login (id, name,
+      // avatar), so `GET /api/me` honors the SAME mock data afterwards.
+      let login = 'mockuser';
+      try {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { login?: string };
+        if (typeof body.login === 'string' && body.login.trim() !== '') {
+          login = body.login.trim();
+        }
+      } catch {
+        /* unparsable body → the default mock user */
+      }
+      state.user = {
+        id: `mock-${fakeHash(login)}`,
+        login,
+        name: mockName(login),
+        avatar_url: mockAvatarUrl(login)
+      };
       state.sessionToken = `a2u_mock${fakeHash(String(Date.now()))}`;
       return json({ token: state.sessionToken, user: state.user });
     }

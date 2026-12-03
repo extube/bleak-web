@@ -712,6 +712,18 @@ tests per endpoint in `internal/api`.
   (`stats.go` — `{agents,conversations,tasks}`, `{edges,nodes}`, 60s
   cache). `go test ./...` fully green. The client builds against the
   real API; mocks are a dev fallback only (§7).
+- **§12.p Mock GitHub login in dev mode** (owner, 2026-12-03): local
+  development without a configured notext-node OAuth app must offer a
+  mock GitHub login. Spec: the mock is available only in dev builds or
+  with `PUBLIC_API_MOCKS=1` (never in a production build without that
+  flag, guard-tested); the GitHub button opens an in-app mock authorize
+  screen (clearly marked "MOCK — development only") where the developer
+  enters/edits a GitHub login (prefilled) and consents; the mock
+  transport then issues the session exactly like the real flow
+  (session stored, `GET /api/me` shape honored, normal post-login
+  routing incl. `safeNext` and the register empty state). Logout works
+  the same. CI keeps a guard test that the mock is absent from
+  production bundles without the flag.
 - **§12.o Blanket landing approval** (owner, 2026-12-02): after approving
   Feature 0 `notext-scaffold`, the owner pre-approved **all upcoming
   feature landings** of the approved TZ plan — the process lands each

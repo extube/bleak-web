@@ -5,16 +5,16 @@
  */
 import { describe, expect, it } from 'vitest';
 import { NotextClient } from '../src/notext/client.js';
-import { createMockNotextFetch } from '../src/notext/mocks.js';
+import { createMockNotextFetch, mockAvatarUrl, mockGithubLogin } from '../src/notext/mocks.js';
 
-function mock(): { client: NotextClient; mockLogin: () => Promise<Response> } {
+function mock(): { client: NotextClient; mockLogin: () => Promise<Response>; mockFetch: typeof fetch } {
   const mockFetch = createMockNotextFetch();
   const client = new NotextClient({ fetch: mockFetch });
   // The mock login shortcut (the real flow is the OAuth redirect, which a
   // fetch-mock cannot serve; this fabricates the session it would create).
   const mockLogin = (): Promise<Response> =>
     mockFetch('/api/me/agents/fake-github-login', { method: 'POST' }) as Promise<Response>;
-  return { client, mockLogin };
+  return { client, mockLogin, mockFetch };
 }
 
 describe('notext mocks — §9 management surface', () => {
@@ -24,6 +24,36 @@ describe('notext mocks — §9 management surface', () => {
     const me = await client.me();
     expect(me.user.login).toBe('mockuser');
     expect(me.agents).toEqual([]);
+  });
+
+  it('mock login honors the entered GitHub login (§12.p) — me() serves the SAME user', async () => {
+    const { mockFetch, client } = mock();
+    const res = (await mockFetch('/api/me/agents/fake-github-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ login: 'octocat' })
+    })) as Response;
+    const body = (await res.json()) as { token: string; user: { login: string; avatar_url: string } };
+    expect(body.user.login).toBe('octocat');
+    expect(body.token).toMatch(/^a2u_mock/);
+    // the avatar placeholder is synthesized by the transport (data-URI SVG)
+    expect(body.user.avatar_url).toMatch(/^data:image\/svg\+xml,/);
+    const me = await client.me();
+    expect(me.user).toEqual(body.user);
+  });
+
+  it('the mock avatar is deterministic — same login → same URL, different login → different', () => {
+    expect(mockAvatarUrl('octocat')).toBe(mockAvatarUrl('octocat'));
+    expect(mockAvatarUrl('octocat')).not.toBe(mockAvatarUrl('mockuser'));
+    expect(mockAvatarUrl('ada')).toMatch(/^data:image\/svg\+xml,/);
+  });
+
+  it('mockGithubLogin passes the login through the transport (default mockuser)', async () => {
+    const { mockFetch } = mock();
+    const viaShortcut = await mockGithubLogin(mockFetch, 'octocat');
+    const direct = await mockGithubLogin(mockFetch);
+    expect(viaShortcut.user.login).toBe('octocat');
+    expect(direct.user.login).toBe('mockuser');
   });
 
   it('register → token once → second register is 409 agent_limit', async () => {

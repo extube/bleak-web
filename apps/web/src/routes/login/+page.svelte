@@ -7,6 +7,12 @@
    * branch and the already-authed immediate redirect (the card never
    * renders twice). The green register action lives on the harness — this
    * button is ALWAYS GitHub-blue (the mark is inline SVG, TZ §8.1).
+   *
+   * §12.p: in dev builds / with PUBLIC_API_MOCKS=1 the button opens the
+   * IN-APP mock authorize screen (#lib/notext/mockLogin — the gated
+   * dynamic-import edge keeps the component out of prod bundles without
+   * the flag); the mock transport issues the session exactly like the
+   * real flow (adoptSession → GET /api/me → validated routing).
    */
   import { onMount } from 'svelte';
   import { page } from '$app/state';
@@ -17,8 +23,8 @@
   import GradientLogo from '#lib/components/notext/kit/GradientLogo.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
   import { notext } from '#lib/notext/api';
-  import { API_MOCKS } from '#lib/notext/flags';
   import { mockGithubLogin } from '@bleak/api-client/notext';
+  import { loadMockLoginScreen, type MockAuthScreenComponent } from '#lib/notext/mockLogin';
   import { adoptSession, refreshSession, session } from '#lib/notext/session';
   import {
     LoginMachine,
@@ -95,30 +101,45 @@
   // Unmount: abort the poll timers + close the popup (no stray polls).
   $effect(() => () => machine.destroy());
 
-  /** Click (or the error card's "Try again"). PUBLIC_API_MOCKS=1 (the
-   * dev/offline fallback, §9 mocks) skips the popup entirely and
-   * fabricates the session via the mock login shortcut. */
+  /** Click (or the error card's "Try again"). When the mock surface
+   * exists (dev build / PUBLIC_API_MOCKS=1, Concept §12.p) the GitHub
+   * button opens the IN-APP mock authorize screen instead of the popup;
+   * in a prod build without the flag the loader is statically `null` and
+   * the real popup flow runs, byte-untouched. */
   function start(): void {
-    if (API_MOCKS) {
-      void startMockLogin();
+    if (mockScreenPromise !== null) {
+      mockOpen = true;
       return;
     }
     machine.start(currentTarget());
   }
 
-  async function startMockLogin(): Promise<void> {
+  /** Consent on the mock authorize screen: the mock transport issues the
+   * session exactly like the real flow would — the same session store
+   * write via the owning module (notext.session fallback token, GET
+   * /api/me from the mock data), then the normal validated routing. */
+  async function authorizeMock(login: string): Promise<void> {
     mockWorking = true;
     try {
       // The singleton's transport IS the mock fetch in mocks mode.
       const transport = (notext as unknown as { fetchImpl: typeof fetch }).fetchImpl;
-      const { token } = await mockGithubLogin(transport);
+      const { token } = await mockGithubLogin(transport, login);
       await adoptSession(token);
       // currentTarget() is resolve(safeNext(...)) — the validated route
       // eslint-disable-next-line svelte/no-navigation-without-resolve
       await goto(currentTarget());
+    } catch {
+      // The mock transport is local — a failure lands on the generic card.
+      mockOpen = false;
+      mockError = true;
     } finally {
       mockWorking = false;
     }
+  }
+
+  function cancelMock(): void {
+    mockOpen = false;
+    mockError = false;
   }
 
   // Already-authed arrival → immediate redirect to next//harness; the
@@ -126,6 +147,16 @@
   // own init (the cookie + the sanctioned notext.session fallback).
   let checking = $state(true);
   let mockWorking = $state(false);
+  let mockOpen = $state(false);
+  let mockError = $state(false);
+
+  /** The dev-only mock authorize screen (Concept §12.p): the loader is
+   * `null` in a prod build without PUBLIC_API_MOCKS=1 — the gated
+   * dynamic-import edge folds away in that build, so the MockAuthScreen
+   * chunk is dead-code-eliminated (see #lib/notext/mockLogin). */
+  const mockScreenPromise = loadMockLoginScreen();
+  let MockAuthScreen = $state<MockAuthScreenComponent | null>(null);
+  mockScreenPromise?.then((component) => (MockAuthScreen = component));
   onMount(async () => {
     await refreshSession();
     if (get(session) !== null) {
@@ -151,6 +182,9 @@
     const s = $st;
     return s.kind === 'error' ? translate($locale, LOGIN_ERROR_COPY[s.reason] as MessageKey) : '';
   });
+  /** The mock-consent failure copy (the generic card — the mock transport
+   * is local, any failure is network-shaped). */
+  const mockErrorCopy = $derived(translate($locale, LOGIN_ERROR_COPY.network as MessageKey));
   // Waiting AND done render the busy area — done is momentary (the
   // redirect fires), the button never flashes back.
   const busy = $derived($st.kind === 'waiting' || $st.kind === 'done' || mockWorking);
@@ -168,6 +202,12 @@
 
     {#if checking}
       <!-- the already-authed check is in flight — nothing interactive yet -->
+    {:else if mockOpen && MockAuthScreen}
+      <!-- §12.p: the in-app mock authorize screen (dev / flag builds only).
+           The component itself is never in a prod bundle without the flag. -->
+      <MockAuthScreen working={mockWorking} onauthorize={authorizeMock} oncancel={cancelMock} />
+    {:else if mockError}
+      <ErrorCard message={mockErrorCopy} retryLabel={retryLabel} onretry={start} />
     {:else if $st.kind === 'popup-blocked'}
       <p class="notice">{popupBlocked}</p>
       <button class="default" type="button" onclick={() => machine.openSameWindow()}>
@@ -205,9 +245,6 @@
         {buttonLabel}
       </button>
       <p class="note">{redirectNote}</p>
-      {#if API_MOCKS}
-        <p class="mock-note">Mocks are on (PUBLIC_API_MOCKS=1) — a fake session is created.</p>
-      {/if}
     {/if}
   </div>
 </main>
@@ -364,11 +401,5 @@
     font-family: var(--nt-font-sans);
     font-size: 12px;
     color: var(--text-tertiary);
-  }
-  .mock-note {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 12px;
-    color: var(--text-secondary);
   }
 </style>

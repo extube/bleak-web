@@ -16,6 +16,15 @@ import { get } from 'svelte/store';
 import { join, sep } from 'node:path';
 import { readFileSync } from 'node:fs';
 
+// Concept §12.p: the mock login gate reads import.meta.env at module eval
+// and vitest defaults DEV to true — pin the PROD shape for this whole file
+// BEFORE the static imports, so everything below tests the REAL popup flow
+// (the mock authorize screen is dev-only; its suites live in
+// tests/notext-mock-login.test.ts). The flag=1 variant is loader-tested there.
+vi.hoisted(() => {
+  (import.meta.env as { DEV: boolean }).DEV = false;
+});
+
 const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)
   ? process.cwd()
   : join(process.cwd(), 'apps', 'web');
@@ -463,6 +472,21 @@ describe('/login page (DESIGN §4.2)', () => {
     await vi.advanceTimersByTimeAsync(1600);
     expect(screen.getByRole('button', { name: 'Waiting for GitHub…' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('§12.p prod shape: the mock authorize screen NEVER appears — the click goes straight to the OAuth popup', async () => {
+    vi.useFakeTimers();
+    const { openMock } = fakeGithubWindow();
+    vi.stubGlobal('open', openMock);
+    await renderSettled();
+
+    await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
+    await tick();
+    // the mock surface is dev-only: no badge, no consent screen, no input
+    expect(screen.queryByText('MOCK — development only')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Authorize' })).toBeNull();
+    expect(screen.queryByLabelText('GitHub login')).toBeNull();
+    expect(openMock).toHaveBeenCalledWith('/api/auth/github/start', 'notext-login', 'width=680,height=720');
   });
 
   it('popup blocked: window.open → null renders the inline notice + the "Open GitHub" default button', async () => {

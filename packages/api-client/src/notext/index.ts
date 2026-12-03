@@ -7,5 +7,10 @@
  */
 export { NotextClient, type NotextClientOptions, type SessionToken } from './client.js';
 export { NotextApiError, NotextNetworkError } from './errors.js';
-export { createMockNotextFetch, mockGithubLogin, type MockNotextState } from './mocks.js';
+export {
+  createMockNotextFetch,
+  mockGithubLogin,
+  mockAvatarUrl,
+  type MockNotextState
+} from './mocks.js';
 export * from './types.js';
