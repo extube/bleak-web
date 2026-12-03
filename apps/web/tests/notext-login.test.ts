@@ -16,14 +16,13 @@ import { get } from 'svelte/store';
 import { join, sep } from 'node:path';
 import { readFileSync } from 'node:fs';
 
-// Concept §12.p: the mock login gate reads import.meta.env at module eval
-// and vitest defaults DEV to true — pin the PROD shape for this whole file
-// BEFORE the static imports, so everything below tests the REAL popup flow
-// (the mock authorize screen rides the PUBLIC_API_MOCKS=1 flag; its suites
-// live in tests/notext-mock-login.test.ts). The flag=1 variant is
-// loader-tested there.
+// Owner directive 2026-12-03: the dev login gate reads import.meta.env at
+// module eval — pin the PROD shape for this whole file BEFORE the static
+// imports, so everything below tests the REAL popup flow (the simulated
+// GitHub authorize screen rides the DEV mode; its suites live in
+// tests/notext-dev-login.test.ts).
 vi.hoisted(() => {
-  (import.meta.env as { DEV: boolean }).DEV = false;
+  (import.meta.env as { PUBLIC_NODE_ENV?: string }).PUBLIC_NODE_ENV = 'PROD';
 });
 
 const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)

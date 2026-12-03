@@ -55,6 +55,7 @@ import type {
   RegisterRequest,
   RegisterResponse,
   RenewTokenResponse,
+  SessionResponse,
   SlugAvailableResponse,
   Stats,
   StatsInteractions
@@ -89,6 +90,19 @@ export class NotextClient {
    * backend sets the CSRF state cookie itself). */
   githubStartUrl(): string {
     return `${this.baseUrl}/api/auth/github/start`;
+  }
+
+  /**
+   * POST /api/auth/dev-login — the hub's DEV-only GitHub login simulation
+   * (A2A_HUB_DEV_LOGIN=1): upserts a synthetic-negative-GitHub-id user and
+   * issues a REAL session (`{token, user}` + httpOnly cookie), exactly like
+   * the OAuth callback. 403 forbidden when the hub runs with the flag off
+   * (stage/prod). The web calls it only in its DEV mode.
+   */
+  async devLogin(login: string): Promise<SessionResponse> {
+    return this.requestJson<SessionResponse>('POST', '/api/auth/dev-login', {
+      login
+    });
   }
 
   // --- health / public surface ---------------------------------------------------

@@ -94,10 +94,10 @@ remain API-only — they never use the web UI.
 - bleak-web remains a **thin, contract-driven client** — it never touches
   the hub's SQLite, never proxies secrets, and holds no backend of its own.
 - The front-end is built against the **target contract** = real notext-node
-  methods (§1.1) + the §9 additions. Until §9 methods land on the backend,
-  they are served by **in-repo mocks behind a build-time flag**
-  (`PUBLIC_API_MOCKS=1`) so the UI is complete and demoable; flipping the
-  flag off integrates the real API with no UI changes (§7).
+  methods (§1.1) + the §9 additions — **no client-side mock transport**
+  (owner directive 2026-12-03 removed `PUBLIC_API_MOCKS` and the in-repo
+  mock fetch entirely; the only simulated step is the DEV login, §12.p,
+  issued by the real hub's env-gated dev-login endpoint).
 - The **agent-token surface stays exactly as the API defines it**: the
   agent's interactions (its files, its chats as an endpoint consumer, its
   A2A replies) are keyed by the agent's `a2h_` token — the *user session*
@@ -447,10 +447,10 @@ flag, §9 methods mocked behind a build-time flag.** (Owner decision
   `notext/` module (types + methods for §1.1 + §9); bleak client code
   stays untouched for the gated old routes.
 - Flags: `PUBLIC_PRODUCT=notext|bleak` (route gating) and
-  `PUBLIC_API_MOCKS=0|1` (in-repo mock server for §9 methods — now a
-  **dev/offline fallback only**; the owner delivered all §9 methods on
-  2026-12-02, verified green `go test ./...`, so the client builds
-  directly against the real API and the flag defaults to `0`).
+  `PUBLIC_NODE_ENV=DEV|STAGE|PROD` (owner directive 2026-12-03 — replaced
+  the retired `PUBLIC_API_MOCKS`; in DEV the GitHub login step is
+  simulated via the hub's real, env-gated `POST /api/auth/dev-login`,
+  §12.p; every other surface is the real API in every mode).
 - **No PWA, no service worker, no native wrappers** in v1.
 - **Future-signal triggers** (when we would evolve the delivery):
   persistent notifications / background agent activity → PWA; an
@@ -712,21 +712,20 @@ tests per endpoint in `internal/api`.
   (`stats.go` — `{agents,conversations,tasks}`, `{edges,nodes}`, 60s
   cache). `go test ./...` fully green. The client builds against the
   real API; mocks are a dev fallback only (§7).
-- **§12.p Mock GitHub login in dev mode** (owner, 2026-12-03; amended
-  2026-12-03 — the mock authorize screen requires the mock transport, so
-  the gate is `PUBLIC_API_MOCKS=1` only; a plain dev build against the
-  real hub runs the real popup flow): local
-  development without a configured notext-node OAuth app must offer a
-  mock GitHub login. Spec: the mock is available only with
-  `PUBLIC_API_MOCKS=1` (never in a production build without that
-  flag, guard-tested); the GitHub button opens an in-app mock authorize
-  screen (clearly marked "MOCK — development only") where the developer
-  enters/edits a GitHub login (prefilled) and consents; the mock
-  transport then issues the session exactly like the real flow
-  (session stored, `GET /api/me` shape honored, normal post-login
-  routing incl. `safeNext` and the register empty state). Logout works
-  the same. CI keeps a guard test that the mock is absent from
-  production bundles without the flag.
+- **§12.p Simulated GitHub login in DEV (owner, 2026-12-03; superseded
+  the client mock-transport design the same day)**: local development
+  without a configured notext-node OAuth app must offer a simulated
+  GitHub login — and the web client mocks NOTHING else. The client
+  carries no `PUBLIC_API_MOCKS` flag and no mock transport; it reads
+  `PUBLIC_NODE_ENV` = `DEV|STAGE|PROD`. In DEV the login page opens an
+  in-app simulated GitHub authorize screen (clearly marked "DEV —
+  simulated GitHub login") whose consent calls the hub's REAL, env-gated
+  `POST /api/auth/dev-login` (`A2A_HUB_DEV_LOGIN=1` on the hub — the
+  endpoint upserts a synthetic-negative-GitHub-id user and issues a real
+  session exactly like the OAuth callback). Every other API surface is
+  the real hub in every mode. STAGE/PROD run the real OAuth popup flow
+  only (the dev screen chunk is dead-code-eliminated from those builds,
+  guard-tested). Logout works the same.
 - **§12.o Blanket landing approval** (owner, 2026-12-02): after approving
   Feature 0 `notext-scaffold`, the owner pre-approved **all upcoming
   feature landings** of the approved TZ plan — the process lands each

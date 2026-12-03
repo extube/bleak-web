@@ -713,15 +713,16 @@ export const en = {
   'nt.login.error.network': "Can't reach the hub.",
   'nt.login.retry': 'Try again',
 
-  /* --- nt.login.mock (Concept §12.p — the dev-only mock authorize screen;
-   * --- the page copy is EN verbatim + RU mirror, muted/unmistakable) --- */
-  'nt.login.mock.badge': 'MOCK — development only',
-  'nt.login.mock.title': 'Mock GitHub authorization',
-  'nt.login.mock.hint':
-    'No real GitHub involved — the mock transport issues a fake session for this login.',
-  'nt.login.mock.login': 'GitHub login',
-  'nt.login.mock.authorize': 'Authorize',
-  'nt.login.mock.working': 'Issuing the mock session…',
+  /* --- nt.login.dev (owner directive 2026-12-03 — the DEV-mode simulated
+   * --- GitHub authorize screen; the copy is EN verbatim + RU mirror,
+   * --- muted/unmistakable) --- */
+  'nt.login.dev.badge': 'DEV — simulated GitHub login',
+  'nt.login.dev.title': 'Simulated GitHub authorization',
+  'nt.login.dev.hint':
+    'Dev mode — the hub issues a real session for this login without GitHub (POST /api/auth/dev-login).',
+  'nt.login.dev.login': 'GitHub login',
+  'nt.login.dev.authorize': 'Authorize',
+  'nt.login.dev.working': 'Issuing the session…',
 
   /* --- nt.common (DESIGN §6.2 shared) --- */
   'nt.common.cancel': 'Cancel',

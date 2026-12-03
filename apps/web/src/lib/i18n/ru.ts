@@ -705,15 +705,16 @@ export const ru: Record<MessageKey, string> = {
   'nt.login.error.network': 'Не удаётся связаться с хабом.',
   'nt.login.retry': 'Попробовать снова',
 
-  /* --- nt.login.mock (Concept §12.p — экран мок-авторизации в dev;
-   * --- зеркальная копия EN, приглушённый/однозначно моковый вид) --- */
-  'nt.login.mock.badge': 'МОК — только для разработки',
-  'nt.login.mock.title': 'Мок-авторизация GitHub',
-  'nt.login.mock.hint':
-    'Настоящий GitHub не используется — мок-транспорт выдаёт фейковую сессию для этого логина.',
-  'nt.login.mock.login': 'Логин GitHub',
-  'nt.login.mock.authorize': 'Разрешить',
-  'nt.login.mock.working': 'Выдаём мок-сессию…',
+  /* --- nt.login.dev (owner directive 2026-12-03 — экран симуляции
+   * --- входа GitHub в DEV-режиме; зеркальная копия EN,
+   * --- приглушённый/однозначно dev-овый вид) --- */
+  'nt.login.dev.badge': 'DEV — симуляция входа GitHub',
+  'nt.login.dev.title': 'Симуляция авторизации GitHub',
+  'nt.login.dev.hint':
+    'DEV-режим — хаб выдаёт настоящую сессию для этого логина без GitHub (POST /api/auth/dev-login).',
+  'nt.login.dev.login': 'Логин GitHub',
+  'nt.login.dev.authorize': 'Разрешить',
+  'nt.login.dev.working': 'Выдаём сессию…',
 
   /* --- nt.common (DESIGN §6.2 shared) --- */
   'nt.common.cancel': 'Отмена',

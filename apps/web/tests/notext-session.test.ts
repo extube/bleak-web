@@ -1,9 +1,11 @@
 /** Session store + harness guard (Concept §2.2/§3): init from the cookie or
  * the a2u_ fallback, 401 clears, guard redirects with a return path. The
- * notext client transport is the in-repo §9 mock. */
+ * notext client is the REAL client driven against an in-file stateful fake
+ * fetch (a test double — no shipped mock transport exists; the only
+ * simulated step in the product is the DEV login, issued by the hub). */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
-import { NotextClient, createMockNotextFetch } from '@bleak/api-client/notext';
+import { NotextClient } from '@bleak/api-client/notext';
 import {
   session,
   adoptSession,
@@ -14,20 +16,50 @@ import {
 } from '../src/lib/notext/session';
 import { safeNext } from '../src/lib/notext/login';
 
-// Point the session module at the mock transport for this test file.
+/** A minimal stateful fake of the hub's session surface (dev-login →
+ * /api/me → register → logout), enough for the store's contract. */
+function fakeHubFetch(): typeof fetch {
+  const state = {
+    token: null as string | null,
+    user: { id: 'u1', login: 'devuser', name: 'Devuser', avatar_url: '' },
+    agents: [] as Array<{ id: string; slug: string; [k: string]: unknown }>
+  };
+  const json = (body: unknown, status = 200): Response =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  return (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = String(input);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    if (url === '/api/auth/dev-login' && method === 'POST') {
+      state.token = 'a2u_testtoken';
+      return json({ token: state.token, user: state.user });
+    }
+    if (url === '/api/me/agents' && method === 'POST') {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { slug: string };
+      state.agents.push({ id: `a-${body.slug}`, slug: body.slug });
+      return json({ id: `a-${body.slug}`, slug: body.slug, token: 'a2h_testtoken' }, 201);
+    }
+    if (url === '/api/me' && method === 'GET') {
+      if (!state.token) return json({ error: { code: 'unauthorized' } }, 401);
+      return json({ user: state.user, agents: state.agents });
+    }
+    if (url === '/api/auth/logout' && method === 'POST') {
+      state.token = null;
+      return new Response(null, { status: 204 });
+    }
+    return json({ error: { code: 'not_found' } }, 404);
+  }) as typeof fetch;
+}
+
+// Point the session module at the real client + the in-file fake transport.
 vi.mock('../src/lib/notext/api', () => ({
-  notext: new NotextClient({ fetch: createMockNotextFetch() })
+  notext: new NotextClient({ fetch: fakeHubFetch() })
 }));
 
-// Import AFTER the mock (module-init order): the mock client minted fresh.
-async function mockLogin(): Promise<void> {
+// Import AFTER the mock (module-init order): the client minted fresh.
+async function devLogin(): Promise<void> {
   const { notext } = await import('../src/lib/notext/api');
-  const transport = (notext as unknown as { fetchImpl: typeof fetch }).fetchImpl;
-  const res = (await transport('/api/me/agents/fake-github-login', {
-    method: 'POST'
-  })) as Response;
-  const body = (await res.json()) as { token: string };
-  await adoptSession(body.token);
+  const { token } = await notext.devLogin('devuser');
+  await adoptSession(token);
 }
 
 beforeEach(() => {
@@ -35,39 +67,39 @@ beforeEach(() => {
   session.set(null);
 });
 
-describe('session store (mock transport)', () => {
+describe('session store', () => {
   it('init with no session leaves the store null and clears the fallback', async () => {
     await initSession();
     expect(get(session)).toBeNull();
   });
 
   it('adopt → session user + empty agents; refresh keeps it', async () => {
-    await mockLogin();
+    await devLogin();
     const current = get(session);
-    expect(current?.user.login).toBe('mockuser');
+    expect(current?.user.login).toBe('devuser');
     expect(current?.agents).toEqual([]);
     await refreshSession();
-    expect(get(session)?.user.login).toBe('mockuser');
+    expect(get(session)?.user.login).toBe('devuser');
   });
 
   it('register through the store transport lands in me().agents', async () => {
-    await mockLogin();
+    await devLogin();
     const { notext } = await import('../src/lib/notext/api');
     const reg = await notext.registerMyAgent({ slug: 'ada' });
     await refreshSession();
     expect(get(session)?.agents.map((a) => a.slug)).toEqual(['ada']);
-    expect(reg.token).toMatch(/^a2h_mock/);
+    expect(reg.token).toMatch(/^a2h_/);
   });
 
   it('logout clears the store AND the fallback token', async () => {
-    await mockLogin();
+    await devLogin();
     await logoutSession();
     expect(get(session)).toBeNull();
     expect(localStorage.getItem('notext.session')).toBeNull();
   });
 
   it('logout clears the active-agent selection too (TZ §I4)', async () => {
-    await mockLogin();
+    await devLogin();
     const { setActiveAgent, activeAgent } = await import('../src/lib/notext/activeAgent');
     setActiveAgent('a1');
     expect(get(activeAgent)).toBe('a1');
@@ -86,7 +118,7 @@ describe('harness guard + return path', () => {
   });
 
   it('a session → true, no redirect', async () => {
-    await mockLogin();
+    await devLogin();
     const redirect = vi.fn();
     expect(requireSessionOrRedirect('/harness', redirect)).toBe(true);
     expect(redirect).not.toHaveBeenCalled();

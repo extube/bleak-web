@@ -8,10 +8,14 @@
    * renders twice). The green register action lives on the harness — this
    * button is ALWAYS GitHub-blue (the mark is inline SVG, TZ §8.1).
    *
-   * §12.p: with PUBLIC_API_MOCKS=1 (the same flag that activates the mock
-   * transport) the button opens the IN-APP mock authorize screen instead
-   * of the popup; without the flag — including a plain dev build against
-   * the real hub — the real popup flow runs, byte-untouched. */
+   * §12.p→2026-12-03: in DEV mode (PUBLIC_NODE_ENV=DEV) the button opens
+   * the IN-APP simulated GitHub authorize screen (#lib/notext/devLogin —
+   * the gated dynamic-import edge keeps the component out of STAGE/PROD
+   * bundles); the consent calls the hub's REAL, env-gated `POST
+   * /api/auth/dev-login`, which issues a real session exactly like the
+   * OAuth callback (adoptSession → GET /api/me → validated routing).
+   * Without DEV the real popup flow runs, byte-untouched.
+   */
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
@@ -21,8 +25,7 @@
   import GradientLogo from '#lib/components/notext/kit/GradientLogo.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
   import { notext } from '#lib/notext/api';
-  import { mockGithubLogin } from '@bleak/api-client/notext';
-  import { loadMockLoginScreen, type MockAuthScreenComponent } from '#lib/notext/mockLogin';
+  import { loadDevLoginScreen, type DevAuthScreenComponent } from '#lib/notext/devLogin';
   import { adoptSession, refreshSession, session } from '#lib/notext/session';
   import {
     LoginMachine,
@@ -99,62 +102,62 @@
   // Unmount: abort the poll timers + close the popup (no stray polls).
   $effect(() => () => machine.destroy());
 
-  /** Click (or the error card's "Try again"). When the mock surface
-   * exists (PUBLIC_API_MOCKS=1 — the mock transport is active, Concept
-   * §12.p) the GitHub button opens the IN-APP mock authorize screen;
-   * the loader is statically `null` otherwise and the real popup flow
-   * runs, byte-untouched. */
+  /** Click (or the error card's "Try again"). In DEV mode (the simulated
+   * GitHub auth, owner directive 2026-12-03) the GitHub button opens the
+   * IN-APP dev authorize screen; the loader is statically `null` in
+   * STAGE/PROD and the real popup flow runs, byte-untouched. */
   function start(): void {
-    if (mockScreenPromise !== null) {
-      mockOpen = true;
+    if (devScreenPromise !== null) {
+      devOpen = true;
       return;
     }
     machine.start(currentTarget());
   }
 
-  /** Consent on the mock authorize screen: the mock transport issues the
-   * session exactly like the real flow would — the same session store
-   * write via the owning module (notext.session fallback token, GET
-   * /api/me from the mock data), then the normal validated routing. */
-  async function authorizeMock(login: string): Promise<void> {
-    mockWorking = true;
+  /** Consent on the dev authorize screen: the hub's REAL, env-gated
+   * `POST /api/auth/dev-login` issues the session exactly like the real
+   * OAuth callback would — the same session store write via the owning
+   * module (notext.session fallback token), then GET /api/me (real data),
+   * then the normal validated routing. NO client-side mocking: the
+   * simulated step is the GitHub auth only. */
+  async function authorizeDev(login: string): Promise<void> {
+    devWorking = true;
     try {
-      // The singleton's transport IS the mock fetch in mocks mode.
-      const transport = (notext as unknown as { fetchImpl: typeof fetch }).fetchImpl;
-      const { token } = await mockGithubLogin(transport, login);
+      const { token } = await notext.devLogin(login);
       await adoptSession(token);
       // currentTarget() is resolve(safeNext(...)) — the validated route
       // eslint-disable-next-line svelte/no-navigation-without-resolve
       await goto(currentTarget());
     } catch {
-      // The mock transport is local — a failure lands on the generic card.
-      mockOpen = false;
-      mockError = true;
+      // The hub refused the dev login (flag off / rate limit / bad
+      // login): the generic card, with the server code when shaped.
+      devOpen = false;
+      devError = true;
     } finally {
-      mockWorking = false;
+      devWorking = false;
     }
   }
 
-  function cancelMock(): void {
-    mockOpen = false;
-    mockError = false;
+  function cancelDev(): void {
+    devOpen = false;
+    devError = false;
   }
 
   // Already-authed arrival → immediate redirect to next//harness; the
   // card never renders (DESIGN §4.2). The check is the session store's
   // own init (the cookie + the sanctioned notext.session fallback).
   let checking = $state(true);
-  let mockWorking = $state(false);
-  let mockOpen = $state(false);
-  let mockError = $state(false);
+  let devWorking = $state(false);
+  let devOpen = $state(false);
+  let devError = $state(false);
 
-  /** The mock authorize screen (Concept §12.p): the loader is `null`
-   * without PUBLIC_API_MOCKS=1 — the gated dynamic-import edge folds away
-   * in that build, so the MockAuthScreen chunk is dead-code-eliminated
-   * (see #lib/notext/mockLogin). */
-  const mockScreenPromise = loadMockLoginScreen();
-  let MockAuthScreen = $state<MockAuthScreenComponent | null>(null);
-  mockScreenPromise?.then((component) => (MockAuthScreen = component));
+  /** The dev-only simulated GitHub authorize screen (DEV mode only):
+   * the loader is `null` in STAGE/PROD — the gated dynamic-import edge
+   * folds away there, so the DevAuthScreen chunk is dead-code-eliminated
+   * (see #lib/notext/devLogin). */
+  const devScreenPromise = loadDevLoginScreen();
+  let DevAuthScreen = $state<DevAuthScreenComponent | null>(null);
+  devScreenPromise?.then((component) => (DevAuthScreen = component));
   onMount(async () => {
     await refreshSession();
     if (get(session) !== null) {
@@ -180,12 +183,12 @@
     const s = $st;
     return s.kind === 'error' ? translate($locale, LOGIN_ERROR_COPY[s.reason] as MessageKey) : '';
   });
-  /** The mock-consent failure copy (the generic card — the mock transport
-   * is local, any failure is network-shaped). */
-  const mockErrorCopy = $derived(translate($locale, LOGIN_ERROR_COPY.network as MessageKey));
+  /** The dev-consent failure copy (the generic card — the dev login is
+   * refused by the hub when the flag is off / rate-limited / bad login). */
+  const devErrorCopy = $derived(translate($locale, LOGIN_ERROR_COPY.network as MessageKey));
   // Waiting AND done render the busy area — done is momentary (the
   // redirect fires), the button never flashes back.
-  const busy = $derived($st.kind === 'waiting' || $st.kind === 'done' || mockWorking);
+  const busy = $derived($st.kind === 'waiting' || $st.kind === 'done' || devWorking);
 </script>
 
 <svelte:head>
@@ -200,12 +203,12 @@
 
     {#if checking}
       <!-- the already-authed check is in flight — nothing interactive yet -->
-    {:else if mockOpen && MockAuthScreen}
-      <!-- §12.p: the in-app mock authorize screen (dev / flag builds only).
-           The component itself is never in a prod bundle without the flag. -->
-      <MockAuthScreen working={mockWorking} onauthorize={authorizeMock} oncancel={cancelMock} />
-    {:else if mockError}
-      <ErrorCard message={mockErrorCopy} retryLabel={retryLabel} onretry={start} />
+    {:else if devOpen && DevAuthScreen}
+      <!-- DEV mode only: the in-app simulated GitHub authorize screen.
+           The component itself is never in a STAGE/PROD bundle. -->
+      <DevAuthScreen working={devWorking} onauthorize={authorizeDev} oncancel={cancelDev} />
+    {:else if devError}
+      <ErrorCard message={devErrorCopy} retryLabel={retryLabel} onretry={start} />
     {:else if $st.kind === 'popup-blocked'}
       <p class="notice">{popupBlocked}</p>
       <button class="default" type="button" onclick={() => machine.openSameWindow()}>

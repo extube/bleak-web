@@ -1,16 +1,17 @@
 <script lang="ts">
   /**
-   * MockAuthScreen (Concept §12.p): the IN-APP mock authorize screen the
-   * GitHub button opens in dev builds / with PUBLIC_API_MOCKS=1 — clearly
-   * marked "MOCK — development only" (muted badge + muted card border, no
+   * DevAuthScreen (owner directive 2026-12-03): the IN-APP simulated
+   * GitHub authorize screen of the web's DEV mode — clearly marked
+   * "DEV — simulated GitHub login" (muted badge + muted card border, no
    * GitHub-blue, so it can never be confused with the real OAuth page).
    * The developer edits the prefilled GitHub login, previews the
-   * deterministic avatar placeholder (synthesized by the mock transport)
-   * and consents via "Authorize"; the session ISSUANCE itself stays with
-   * the page + the owning modules (this component never fetches, TZ §I3).
+   * deterministic avatar placeholder and consents via "Authorize"; the
+   * consent then calls the hub's REAL, env-gated `POST
+   * /api/auth/dev-login` (a2ahub A2A_HUB_DEV_LOGIN=1), which issues a
+   * REAL session — nothing downstream is mocked. This component never
+   * fetches (TZ §I3); the page owns the round-trip.
    */
   import { locale, translate } from '#lib/i18n/locale';
-  import { mockAvatarUrl } from '@bleak/api-client/notext';
 
   interface Props {
     /** True while the consent round-trip is in flight. */
@@ -21,35 +22,52 @@
 
   let { working = false, onauthorize, oncancel }: Props = $props();
 
-  let login = $state('mockuser');
+  let login = $state('devuser');
 
-  const badge = $derived(translate($locale, 'nt.login.mock.badge'));
-  const title = $derived(translate($locale, 'nt.login.mock.title'));
-  const hint = $derived(translate($locale, 'nt.login.mock.hint'));
-  const loginLabel = $derived(translate($locale, 'nt.login.mock.login'));
-  const authorizeLabel = $derived(translate($locale, 'nt.login.mock.authorize'));
-  const workingLabel = $derived(translate($locale, 'nt.login.mock.working'));
+  const badge = $derived(translate($locale, 'nt.login.dev.badge'));
+  const title = $derived(translate($locale, 'nt.login.dev.title'));
+  const hint = $derived(translate($locale, 'nt.login.dev.hint'));
+  const loginLabel = $derived(translate($locale, 'nt.login.dev.login'));
+  const authorizeLabel = $derived(translate($locale, 'nt.login.dev.authorize'));
+  const workingLabel = $derived(translate($locale, 'nt.login.dev.working'));
   const cancelLabel = $derived(translate($locale, 'nt.login.cancel'));
 
-  const avatar = $derived(mockAvatarUrl(login.trim() === '' ? 'mockuser' : login));
+  /** Deterministic placeholder avatar for the preview (the hub's dev
+   * login answers `https://github.com/<login>.png` as avatar_url — this
+   * inline SVG keeps the PREVIEW local and deterministic). */
+  const avatar = $derived.by(() => {
+    const name = login.trim() === '' ? 'devuser' : login;
+    let h = 0x811c9dc5;
+    for (let i = 0; i < name.length; i += 1) {
+      h = ((h ^ name.charCodeAt(i)) * 0x01000193) >>> 0;
+    }
+    const hue = h % 360;
+    const initial = (name[0] ?? '?').toUpperCase();
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">` +
+      `<rect width="64" height="64" fill="hsl(${hue} 45% 42%)"/>` +
+      `<text x="32" y="41" font-family="sans-serif" font-size="28" ` +
+      `fill="white" text-anchor="middle">${initial}</text></svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  });
 
   function consent(): void {
     if (working) return;
-    onauthorize(login.trim() === '' ? 'mockuser' : login.trim());
+    onauthorize(login.trim() === '' ? 'devuser' : login.trim());
   }
 </script>
 
-<div class="mock-card">
-  <p class="badge" data-testid="mock-badge">{badge}</p>
+<div class="dev-card">
+  <p class="badge" data-testid="dev-badge">{badge}</p>
   <h2 class="title">{title}</h2>
   <p class="hint">{hint}</p>
 
   <div class="field">
     <img class="avatar" src={avatar} alt="" width="40" height="40" />
     <div class="input-wrap">
-      <label class="label" for="nt-login-mock-github">{loginLabel}</label>
+      <label class="label" for="nt-login-dev-github">{loginLabel}</label>
       <input
-        id="nt-login-mock-github"
+        id="nt-login-dev-github"
         class="input"
         type="text"
         autocomplete="off"
@@ -71,8 +89,8 @@
 </div>
 
 <style>
-  /* Muted, unmistakably fake: dashed/dim border + badge, no accent colors. */
-  .mock-card {
+  /* Muted, unmistakably simulated: dashed/dim border + badge, no accents. */
+  .dev-card {
     width: 100%;
     display: grid;
     gap: var(--nt-space-4);
