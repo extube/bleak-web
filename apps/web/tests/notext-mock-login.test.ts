@@ -1,6 +1,8 @@
 /**
- * The mock GitHub login tests (Concept §12.p): the dev/flag GATING (the
- * loader table + the page-level dev branch), the in-app mock authorize
+ * The mock GitHub login tests (Concept §12.p): the PUBLIC_API_MOCKS=1
+ * GATING (the loader table + the page-level mock branch; a plain dev build
+ * without the flag runs the REAL popup flow — the mock screen is usable
+ * only when the mock transport is active), the in-app mock authorize
  * screen (unmistakable badge/muted border, prefilled login input,
  * deterministic avatar placeholder), consent → the mock transport issues
  * the session EXACTLY like the real flow (same session store write via the
@@ -54,11 +56,15 @@ beforeEach(async () => {
   pageMock.url = new URL('http://localhost/login');
   gotoMock.mockClear();
   openMock.mockClear();
+  // the mock surface rides the PUBLIC_API_MOCKS=1 gate (the same flag that
+  // activates the mock transport) — enable it for the component suites
+  (import.meta.env as { PUBLIC_API_MOCKS: string | undefined }).PUBLIC_API_MOCKS = '1';
 });
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  (import.meta.env as { PUBLIC_API_MOCKS: string | undefined }).PUBLIC_API_MOCKS = undefined;
 });
 
 /** Drain the microtask chain of the mock-transport round-trip. */
@@ -68,10 +74,10 @@ async function settle(): Promise<void> {
 }
 
 /* ------------------------------------------------------------------ */
-/* (a) gating — the loader table + the page-level dev branch           */
+/* (a) gating — the loader table + the page-level mock branch          */
 /* ------------------------------------------------------------------ */
 
-describe('mock-login gating (§12.p — dev or PUBLIC_API_MOCKS=1, never prod without the flag)', () => {
+describe('mock-login gating (§12.p — PUBLIC_API_MOCKS=1 only, never without the flag)', () => {
   function setEnv(
     dev: boolean,
     flag: string | undefined
@@ -88,8 +94,17 @@ describe('mock-login gating (§12.p — dev or PUBLIC_API_MOCKS=1, never prod wi
     env.PUBLIC_API_MOCKS = saved.flag;
   }
 
-  it('dev build (import.meta.env.DEV) → the mock screen resolves', async () => {
+  it('dev build without the flag → null — the real popup flow runs against the real hub', () => {
     const saved = setEnv(true, undefined);
+    try {
+      expect(loadMockLoginScreen()).toBeNull();
+    } finally {
+      restoreEnv(saved);
+    }
+  });
+
+  it('dev build with PUBLIC_API_MOCKS=1 → the mock screen resolves', async () => {
+    const saved = setEnv(true, '1');
     try {
       expect(await loadMockLoginScreen()).not.toBeNull();
     } finally {
@@ -233,10 +248,12 @@ describe('prod-bundle guard (§12.p — build-time elimination, not a runtime gu
       /\s+/g,
       ' '
     );
-    const gate = src.match(/if \(([^)]*import\.meta\.env\.DEV[^)]*)\) \{ return import\( ?'/);
+    const gate = src.match(
+      /if \(([^)]*import\.meta\.env\.PUBLIC_API_MOCKS[^)]*)\) \{ return import\( ?'/
+    );
     expect(gate, 'the gate must wrap the dynamic import edge').not.toBeNull();
-    expect(gate?.[1]).toContain('import.meta.env.DEV');
     expect(gate?.[1]).toContain("import.meta.env.PUBLIC_API_MOCKS === '1'");
+    expect(gate?.[1]).not.toContain('import.meta.env.DEV'); // the transport flag is the only gate
     expect(src).toContain('return null;');
   });
 

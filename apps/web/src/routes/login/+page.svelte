@@ -8,12 +8,10 @@
    * renders twice). The green register action lives on the harness — this
    * button is ALWAYS GitHub-blue (the mark is inline SVG, TZ §8.1).
    *
-   * §12.p: in dev builds / with PUBLIC_API_MOCKS=1 the button opens the
-   * IN-APP mock authorize screen (#lib/notext/mockLogin — the gated
-   * dynamic-import edge keeps the component out of prod bundles without
-   * the flag); the mock transport issues the session exactly like the
-   * real flow (adoptSession → GET /api/me → validated routing).
-   */
+   * §12.p: with PUBLIC_API_MOCKS=1 (the same flag that activates the mock
+   * transport) the button opens the IN-APP mock authorize screen instead
+   * of the popup; without the flag — including a plain dev build against
+   * the real hub — the real popup flow runs, byte-untouched. */
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
@@ -102,10 +100,10 @@
   $effect(() => () => machine.destroy());
 
   /** Click (or the error card's "Try again"). When the mock surface
-   * exists (dev build / PUBLIC_API_MOCKS=1, Concept §12.p) the GitHub
-   * button opens the IN-APP mock authorize screen instead of the popup;
-   * in a prod build without the flag the loader is statically `null` and
-   * the real popup flow runs, byte-untouched. */
+   * exists (PUBLIC_API_MOCKS=1 — the mock transport is active, Concept
+   * §12.p) the GitHub button opens the IN-APP mock authorize screen;
+   * the loader is statically `null` otherwise and the real popup flow
+   * runs, byte-untouched. */
   function start(): void {
     if (mockScreenPromise !== null) {
       mockOpen = true;
@@ -150,10 +148,10 @@
   let mockOpen = $state(false);
   let mockError = $state(false);
 
-  /** The dev-only mock authorize screen (Concept §12.p): the loader is
-   * `null` in a prod build without PUBLIC_API_MOCKS=1 — the gated
-   * dynamic-import edge folds away in that build, so the MockAuthScreen
-   * chunk is dead-code-eliminated (see #lib/notext/mockLogin). */
+  /** The mock authorize screen (Concept §12.p): the loader is `null`
+   * without PUBLIC_API_MOCKS=1 — the gated dynamic-import edge folds away
+   * in that build, so the MockAuthScreen chunk is dead-code-eliminated
+   * (see #lib/notext/mockLogin). */
   const mockScreenPromise = loadMockLoginScreen();
   let MockAuthScreen = $state<MockAuthScreenComponent | null>(null);
   mockScreenPromise?.then((component) => (MockAuthScreen = component));

@@ -712,10 +712,13 @@ tests per endpoint in `internal/api`.
   (`stats.go` — `{agents,conversations,tasks}`, `{edges,nodes}`, 60s
   cache). `go test ./...` fully green. The client builds against the
   real API; mocks are a dev fallback only (§7).
-- **§12.p Mock GitHub login in dev mode** (owner, 2026-12-03): local
+- **§12.p Mock GitHub login in dev mode** (owner, 2026-12-03; amended
+  2026-12-03 — the mock authorize screen requires the mock transport, so
+  the gate is `PUBLIC_API_MOCKS=1` only; a plain dev build against the
+  real hub runs the real popup flow): local
   development without a configured notext-node OAuth app must offer a
-  mock GitHub login. Spec: the mock is available only in dev builds or
-  with `PUBLIC_API_MOCKS=1` (never in a production build without that
+  mock GitHub login. Spec: the mock is available only with
+  `PUBLIC_API_MOCKS=1` (never in a production build without that
   flag, guard-tested); the GitHub button opens an in-app mock authorize
   screen (clearly marked "MOCK — development only") where the developer
   enters/edits a GitHub login (prefilled) and consents; the mock

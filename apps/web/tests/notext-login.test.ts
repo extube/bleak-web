@@ -19,8 +19,9 @@ import { readFileSync } from 'node:fs';
 // Concept §12.p: the mock login gate reads import.meta.env at module eval
 // and vitest defaults DEV to true — pin the PROD shape for this whole file
 // BEFORE the static imports, so everything below tests the REAL popup flow
-// (the mock authorize screen is dev-only; its suites live in
-// tests/notext-mock-login.test.ts). The flag=1 variant is loader-tested there.
+// (the mock authorize screen rides the PUBLIC_API_MOCKS=1 flag; its suites
+// live in tests/notext-mock-login.test.ts). The flag=1 variant is
+// loader-tested there.
 vi.hoisted(() => {
   (import.meta.env as { DEV: boolean }).DEV = false;
 });
