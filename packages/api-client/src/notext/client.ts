@@ -290,7 +290,7 @@ export class NotextClient {
       undefined,
       agentToken
     );
-    return body.files;
+    return body.files ?? []; // nil-slice tolerance (see listChats)
   }
 
   /** GET /api/agents/{id}/files/{path} — content included. */
@@ -351,7 +351,7 @@ export class NotextClient {
       undefined,
       agentToken
     );
-    return body.profiles;
+    return body.profiles ?? []; // nil-slice tolerance (see listChats)
   }
 
   /** POST /api/agents/{id}/profiles — upsert (kind is a singleton), 201. */
@@ -368,7 +368,10 @@ export class NotextClient {
     );
   }
 
-  /** GET /api/agents/{id}/chats — sessions with last-message preview. */
+  /** GET /api/agents/{id}/chats — sessions with last-message preview.
+   * The hub serializes an empty list as `null` (nil Go slice → JSON null,
+   * seen live 2026-12-04: fresh agent → {"chats":null}); coalesce so a
+   * brand-new agent gets an empty list, not a thrown unwrap. */
   async listChats(agentId: string, agentToken: string): Promise<ChatSummary[]> {
     const body = await this.requestJson<{ chats: ChatSummary[] }>(
       'GET',
@@ -376,7 +379,7 @@ export class NotextClient {
       undefined,
       agentToken
     );
-    return body.chats;
+    return body.chats ?? [];
   }
 
   /** POST /api/agents/{id}/chats — new session, 201. */

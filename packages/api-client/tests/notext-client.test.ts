@@ -231,6 +231,17 @@ describe('agent surface (a2h_ bearer required)', () => {
     expect(rec.calls.at(-1)?.method).toBe('DELETE');
   });
 
+  it('chats/profiles: hub nil-slice `null` lists coalesce to [] (fresh agent)', async () => {
+    // Regression (2026-12-04): a brand-new agent made GET …/chats answer
+    // {"chats":null}; the raw unwrap returned null and the harness store
+    // crashed on the spread → "Не удалось загрузить сессии". The client
+    // must coalesce `null` to an empty array instead.
+    const rec = recordingFetch(() => ok({ chats: null, profiles: null }));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    await expect(c.listChats('a1', 'a2h_tok')).resolves.toEqual([]);
+    await expect(c.listProfiles('a1', 'a2h_tok')).resolves.toEqual([]);
+  });
+
   it('prompt / profiles / contacts shapes', async () => {
     const rec = recordingFetch((r) => {
       if (r.url.includes('/prompt')) return ok({ agent_id: 'a1', prompt: 'P', tokens: 10 });
