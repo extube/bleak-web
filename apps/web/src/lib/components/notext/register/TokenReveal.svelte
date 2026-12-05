@@ -5,8 +5,10 @@
    * renew §8.5): full-width --bg-overlay card; the red warning line
    * (emoji, no parenthetical — §13.5.3); the token field is an INLINE
    * ROW (§14.3: the monospace text — the flexible item — plus a 16px
-   * icon at the row's right end, vertically centered) capped at 280px
-   * (full width on <480px viewports). The whole field is a
+   * icon at the row's right end, vertically centered) at the FULL
+   * width of the form column — the same width as every other element
+   * in the card (the pass-2 width cap is REVERTED, §17.3). The whole
+   * field is a
    * CLICK-TO-COPY button (§13.5.2 kept: aria-label, Enter/Space, §7
    * focus ring) firing the same machine as the green Copy button; the
    * icon is a copy glyph at rest (the click-to-copy affordance) that
@@ -17,9 +19,11 @@
    * ENABLED — re-copy allowed; the token becomes unviewable ONLY by
    * leaving the form (the machine's destroy() on unmount — the token is
    * memory-only). The "Already saved to this browser" note. Exactly two
-   * CTAs: Copy (green) and "Go to chat" (blue — the screen's forward
-   * action; the settings CTA is REMOVED, §13.5.4). Hrefs are props —
-   * the caller resolves its routes. The machine (#lib/notext/reveal)
+   * CTAs on ONE flex row (§17.3: Copy (green) and "Go to chat" (blue —
+   * the screen's forward action; the settings CTA is REMOVED, §13.5.4);
+   * natural widths ≥480px, an equal-width stack <480px). Hrefs are
+   * props — the caller resolves its routes. The machine
+   * (#lib/notext/reveal)
    * holds the token in MEMORY only — a refresh mid-reveal never
    * re-shows it. The copy button is the first focus target on the view
    * swap; the reveal announces once via role="status".
@@ -121,20 +125,24 @@
     <p class="saved-note">{savedNote}</p>
   </div>
 
-  {#if $st.kind === 'revealed'}
-    <button type="button" class="copy" bind:this={copyBtn} onclick={() => void machine.copy()}>
-      {copyLabel}
-    </button>
-  {:else}
-    <!-- §14.3: the green button reads "Copied" and STAYS ENABLED — a
-         second click re-copies the same value (harmless: memory-only) -->
-    <button type="button" class="copy" bind:this={copyBtn} onclick={() => void machine.copy()}>
-      <span aria-hidden="true">✓</span>
-      {copiedLabel}
-    </button>
-  {/if}
+  <!-- §17.3: both CTAs share ONE flex row (the green Copy button is no
+       longer a direct grid child of .reveal; the old .ctas wrapper is
+       replaced) — "Copy" first in DOM order, so it sits on top in the
+       narrow-screen stack -->
+  <div class="actions">
+    {#if $st.kind === 'revealed'}
+      <button type="button" class="copy" bind:this={copyBtn} onclick={() => void machine.copy()}>
+        {copyLabel}
+      </button>
+    {:else}
+      <!-- §14.3: the green button reads "Copied" and STAYS ENABLED — a
+           second click re-copies the same value (harmless: memory-only) -->
+      <button type="button" class="copy" bind:this={copyBtn} onclick={() => void machine.copy()}>
+        <span aria-hidden="true">✓</span>
+        {copiedLabel}
+      </button>
+    {/if}
 
-  <div class="ctas">
     <!-- the CTA href is pre-resolved by the caller (the component is
          page-agnostic — resolve() lives with the calling page) -->
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
@@ -172,28 +180,24 @@
     gap: var(--nt-space-2);
     justify-items: start;
   }
-  /* §14.3: the token field is an INLINE ROW — the monospace token text
-     (the flexible item) and the 16px icon at the row's right end,
-     vertically centered (the same visual line as the token, never a
-     bottom corner); the field is capped at 280px (full width on <480px
-     viewports). The whole field is the click-to-copy button. */
+  /* §14.3 + §17.3: the token field is an INLINE ROW — the monospace
+     token text (the flexible item) and the 16px icon at the row's right
+     end, vertically centered (the same visual line as the token, never
+     a bottom corner); the field is FULL WIDTH — the same width of the
+     form column as every other element in the reveal card (the pass-2
+     width cap is REVERTED, §17.3). The whole field is the
+     click-to-copy button. */
   .token-field {
     display: inline-flex;
     align-items: center;
     gap: var(--nt-space-2);
     width: 100%;
-    max-width: 280px;
     padding: var(--nt-space-3);
     background: var(--bg-canvas);
     border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-input);
     text-align: left;
     cursor: pointer;
-  }
-  @media (max-width: 479px) {
-    .token-field {
-      max-width: none;
-    }
   }
   button.token-field:focus-visible {
     outline: 2px solid var(--accent-blue);
@@ -253,10 +257,23 @@
     outline-offset: 2px;
     box-shadow: var(--nt-focus-ring);
   }
-  .ctas {
+  /* §17.3: both CTAs on ONE flex row — natural content widths ≥480px
+     (each button sizes to its label, left-aligned); <480px the row
+     stacks one under the other ("Copy" on top, DOM order) and BOTH
+     buttons take width: 100% — EQUAL widths */
+  .actions {
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
     gap: var(--nt-space-3);
+  }
+  @media (max-width: 479px) {
+    .actions {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .actions > * {
+      width: 100%;
+    }
   }
   .cta {
     display: inline-flex;

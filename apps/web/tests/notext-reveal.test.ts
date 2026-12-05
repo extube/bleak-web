@@ -6,9 +6,12 @@
  * leaving the form — destroy() drops the token) and the shared
  * TokenReveal component (inline same-line copy row: the copy glyph at
  * rest swaps to the green check on the SAME LINE as the token, the
- * field capped at 280px, the "Copied" button stays ENABLED, announce-
- * once, the two CTAs Copy / Go to chat, focus moves to the copy button
- * on the view swap). §14.3 (owner §12.r override of the old copy-once/
+ * field at the FULL width of the form column (the pass-2 280px cap is
+ * REVERTED — a sanctioned spec change, DESIGN §17.3), the "Copied"
+ * button stays ENABLED, announce-once, the two CTAs Copy / Go to chat
+ * on ONE flex row (natural widths ≥480px, an equal-width stack
+ * <480px), focus moves to the copy button on the view swap). §14.3
+ * (owner §12.r override of the old copy-once/
  * masked-forever rule) REPLACES the pass-1 §13.5 masking assertions —
  * rewritten to the new rule, not suppressed. The auto-save-before-copy
  * is asserted through the register page flow (the owning module writes
@@ -213,6 +216,62 @@ describe('TokenReveal component (DESIGN §4.4 + §14.3 reveal screen)', () => {
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
+  it('§17.3: both CTAs sit on ONE flex row — the .actions wrapper holds the Copy button and the Go to chat link as its only children (natural widths ≥480px)', () => {
+    injectRevealCss();
+    render(TokenReveal, { props: { token: TOKEN, dialogHref: '/harness' } });
+    const actions = document.querySelector('.actions') as HTMLElement;
+    expect(actions).toBeTruthy();
+    // exactly two children, Copy first (DOM order — Copy stacks on top
+    // on narrow screens)
+    expect(actions.children).toHaveLength(2);
+    const copyBtn = actions.children[0];
+    const ctaLink = actions.children[1];
+    expect(copyBtn).toBeInstanceOf(HTMLButtonElement);
+    expect(copyBtn?.classList.contains('copy')).toBe(true);
+    expect(ctaLink?.classList.contains('cta')).toBe(true);
+    // the Copy button is no longer a direct grid child of .reveal
+    expect(actions.parentElement?.classList.contains('reveal')).toBe(true);
+    // the row geometry with the REAL CSS: flex, centered, one 12px gap
+    // (the old .ctas flex-wrap wrapper is replaced)
+    const cs = getComputedStyle(actions);
+    expect(cs.display).toBe('flex');
+    expect(cs.alignItems).toBe('center');
+    // the old .ctas flex-wrap wrapper is replaced (the row never wraps —
+    // it stacks instead)
+    expect(cs.flexWrap).not.toBe('wrap');
+    // natural widths on desktop: the buttons are inline-flex — they size
+    // to their labels, the row is left-aligned (no stretch, no
+    // justify-content override)
+    expect(getComputedStyle(document.querySelector('.copy') as HTMLElement).display).toBe(
+      'inline-flex'
+    );
+    expect(getComputedStyle(document.querySelector('.cta') as HTMLElement).display).toBe(
+      'inline-flex'
+    );
+    // both keep the control height
+    expect(getComputedStyle(document.querySelector('.copy') as HTMLElement).minHeight).toBe(
+      getComputedStyle(document.querySelector('.cta') as HTMLElement).minHeight
+    );
+  });
+
+  it('§17.3 source pin: <480px the CTA row stacks one under the other with EQUAL widths (both width: 100%, the TokenReveal media convention)', () => {
+    const source = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/register/TokenReveal.svelte'),
+      'utf8'
+    );
+    // the stack lives in the .actions media query (max-width: 479px —
+    // the TokenReveal media-query convention), not on the token field
+    const query = source.match(/@media\s*\(max-width:\s*479px\)\s*\{[\s\S]*?\n {2}\}/);
+    expect(query).toBeTruthy();
+    const block = query?.[0] ?? '';
+    expect(block).toMatch(/\.actions\s*\{\s*\n\s*flex-direction:\s*column;\s*\n\s*align-items:\s*stretch;/);
+    // BOTH buttons take width: 100% — EQUAL widths, one under the other
+    expect(block).toMatch(/\.actions\s*>\s*\*\s*\{\s*\n\s*width:\s*100%;/);
+    // the token field carries NO media override anymore (full width at
+    // every viewport)
+    expect(block).not.toContain('.token-field');
+  });
+
   it('§14.3.4: the field is an INLINE ROW — the icon sits on the SAME LINE as the token, vertically centered at the row end (not a bottom corner)', () => {
     injectRevealCss();
     render(TokenReveal, { props: { token: TOKEN, dialogHref: '/harness' } });
@@ -233,20 +292,40 @@ describe('TokenReveal component (DESIGN §4.4 + §14.3 reveal screen)', () => {
     expect(document.querySelector('.token-field .check')).toBeNull();
   });
 
-  it('§14.3.5: the display field is capped at 280px and the token wraps inside it', () => {
+  it('§17.3 (reverting §14.3.5): the display field is the FULL width of the form column — no 280px cap — and the token wraps inside it', () => {
     injectRevealCss();
     render(TokenReveal, { props: { token: TOKEN, dialogHref: '/harness' } });
     const field = document.querySelector('button.token-field') as HTMLElement;
-    expect(getComputedStyle(field).maxWidth).toBe('280px');
+    const style = injectedCss.at(-1) as HTMLStyleElement;
+    // the 280px cap is GONE: the .token-field rule carries ONLY
+    // width: 100% — the same full width of the form column the title,
+    // the warn line and the CTAs already span (happy-dom cannot resolve
+    // the unset max-width computed value — the rule itself is pinned)
+    const fieldRule = style.textContent?.match(/\.token-field\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(fieldRule).toMatch(/width:\s*100%/);
+    expect(fieldRule).not.toMatch(/max-width/);
+    // the redundant narrow-screen max-width:none query is gone too
+    expect(style.textContent).not.toContain('280px');
     const token = field.querySelector('.token') as HTMLElement;
     expect(getComputedStyle(token).overflowWrap).toBe('anywhere');
     expect(getComputedStyle(token).userSelect).toBe('text');
-    // §14.3: the token text is 12.5px inside the narrower field
+    // the token text is 12.5px inside the full-width field
     // (happy-dom cannot resolve --nt-font-mono — the monospace pin is
     // asserted on the REAL source <style> block instead)
     expect(getComputedStyle(token).fontSize).toBe('12.5px');
-    const style = injectedCss.at(-1) as HTMLStyleElement;
     expect(style.textContent?.includes('var(--nt-font-mono)')).toBe(true);
+  });
+
+  it('§17.3 source pin: no 280px cap remains anywhere in TokenReveal.svelte (the pass-2 cap AND its redundant <479px query are deleted)', () => {
+    const source = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/register/TokenReveal.svelte'),
+      'utf8'
+    );
+    expect(source.includes('280px')).toBe(false);
+    // the ONLY max-width left is the <480px media-query CONDITION of the
+    // CTA stack (the TokenReveal media convention) — no max-width
+    // PROPERTY is declared on any rule
+    expect(source.match(/max-width:\s*\S+/g) ?? []).toEqual(['max-width: 479px)']);
   });
 
   it('§14.3.4: the copy glyph at rest swaps to the green checkmark on the first successful copy and STAYS while the form is open', async () => {
