@@ -189,7 +189,8 @@ canvas → surface → overlay.
 | **Danger (bordered red)** | transparent, 1px `--border-default`, text/border `--danger`; hover fills `rgba(248,81,73,.12)` | delete agent, revoke token, forget token, delete session |
 | **Disabled-with-reason** | opacity .55 + `--warning` tooltip | any control whose backend is absent |
 
-Metrics: height 36px (40px on <768px viewports for touch), padding 0 14px,
+*(2026-12-05: an "Icon (ghost)" variant for compact icon buttons is added
+by §13.0.)* Metrics: height 36px (40px on <768px viewports for touch), padding 0 14px,
 radius `--nt-radius-input`, 14px sans/medium. All buttons are real
 `<button>`s with visible focus (§7).
 
@@ -210,7 +211,8 @@ routes: a **slim left sidebar + a spacious mostly-empty pane**.
 ### 3.1 Sidebar (desktop ≥768px)
 
 - Width **240px**, fixed left, full height, bg `--bg-surface`, right edge
-  1px `--border-default`. Content column: 12px padding, section gaps
+  1px `--border-default`. *(2026-12-05: the fixed-not-scrolling behavior is
+  pinned by §13.3.1.)* Content column: 12px padding, section gaps
   `--nt-space-3`.
 - **Top — three nav items** (always, on every harness route): **Sessions**
   (`/harness`), **Agents** (`/harness/agents`), **Settings**
@@ -240,7 +242,9 @@ routes: a **slim left sidebar + a spacious mostly-empty pane**.
 
 Collapses to a **64px icon rail**: the three nav icons + divider + avatar
 (logout moves into the Sessions pane's header overflow on mobile; the rail
-shows avatar only, tapping it navigates to Settings). The saved-sessions
+shows avatar only, tapping it navigates to Settings). *(2026-12-05: the
+mobile user icon moves to a bottom-centered dock with a log-out icon
+directly above it — §13.3.3 supersedes the rail-bottom avatar.)* The saved-sessions
 list is not on the rail; inside `/harness` (Sessions view) a horizontal
 **session-chip row** above the transcript provides session switching on
 mobile (same data, same active highlight, delete via long-press-visible
@@ -561,7 +565,10 @@ vertically in the pane.
     `aria-live="polite"` announced once. The send is a request/reply call:
     the indicator lives while `POST …/chats/{chat_id}` is in flight; on
     reply the placeholder becomes the agent turn; on error it becomes an
-    inline error bubble with Retry.
+    inline error bubble with Retry. *(2026-12-05: the user's message must
+    render optimistically during the flight, in BOTH the state-B create
+    flow and state C — §13.6.b; empty-session state + first-ever
+    onboarding — §13.6.a/c.)*
 - **Session switching**: via the sidebar list (§3.1) and the mobile chip
   row; `?chat=` syncs (selecting a session replaces the param with
   `replaceState`). Deleting the active session → next newest becomes
@@ -682,6 +689,10 @@ token reveal.
    3 rows) — API fields `name`, `description`; helper "Shown on your
    agent's public Agent Card."
 3. **Address mode (`url_mode`)** — explained choice, two radio rows:
+   *(2026-12-05: REMOVED — no choice is rendered, `subdomain` is always
+   submitted (DEV auto-submits `path` via the pinned `MODE` flag); see
+   §13.4.1. The rows below are the superseded v1 spec, kept for
+   reference.)*
    - **Path — recommended today**: "Your agent lives at
      `a2a.notext.me/{slug}`. Works right now." (default, selected)
    - **Subdomain**: "`{slug}.notext.me` will redirect there. Needs the
@@ -695,6 +706,8 @@ token reveal.
    picking: filename + size + a replace/remove icon. Section note
    (secondary, 13px): "Optional — the hub seeds sensible defaults; your
    files replace them right after registration."
+   *(2026-12-05: the slots are REQUIRED and the note is re-valued —
+   §13.4.2.)*
 5. **Explainer block** (below the file form, owner requirement §3.3.4):
    heading "What these files are" + one-liners: "SOUL — who the agent is.
    IDENTITY — how it presents itself. SKILL — what it can do." + "Generate
@@ -750,6 +763,9 @@ alert):**
   (new token, new reveal).
 - **CTAs**: blue filled "Go to the dialog" → `/harness`; ghost "Go to
   settings" → `/harness/settings`.
+  *(2026-12-05: amended — exactly two buttons "Copy" and "Go to chat",
+  green checkmark in the token field, click-to-copy field, red emoji
+  warning, no parenthesized text — §13.5.)*
 - The reveal is announced once to AT (`role="status"`: "Your agent token is
   shown. Copy it now."), then masked from the tree (Concept §4 a11y).
 
@@ -815,7 +831,9 @@ row → identity → persona files → network → portability → danger zone.
    (blue) / Cancel (ghost) → `PUT /api/agents/{id}`; errors inline).
    Meta rows: **slug** (monospace chip, copy button), **status** (green
    "Active" / warning "Suspended" badge), **created** date (secondary),
-   **url_mode** (neutral chip "path"/"subdomain"). **Domain block** — the
+   **url_mode** (neutral chip "path"/"subdomain"). *(2026-12-05: the slug
+   label reads "Username" and the edit-form labels mirror the register
+   relabels — §13.1.b.)* **Domain block** — the
    prominent element: `{slug}.notext.me` in 18px monospace + copy button;
    caption (secondary, 13px): "Your agent's public home — nginx redirects
    it to the canonical A2A endpoint." Links row: "Agent Card" (external →
@@ -823,7 +841,11 @@ row → identity → persona files → network → portability → danger zone.
    printed card JSON, monospace, copy button, Esc/focus-trap per §2.9).
 3. **Persona files** (agent token): list of `GET /api/agents/{id}/files`
    rows — path (monospace), kind chip (`identity|soul|skill|system|custom`),
-   updated date; click a row → the **markdown editor** expands inline:
+   updated date; *(2026-12-05: rows with kind `system` are excluded from
+   the list — §13.1.a; the "Preview assembled prompt" modal becomes the
+   persona-only prompt with a bottom-right copy icon — §13.1.e; the
+   standalone Portability panel moves into this panel's header as icon
+   buttons — §13.1.f.)* click a row → the **markdown editor** expands inline:
    monospace textarea (autosize to ~20 rows, min 12), fetched via
    `GET /api/agents/{id}/files/{path}`; Save (blue) →
    `PUT /api/agents/{id}/files/{path}` (body `{content, kind}` — kind
@@ -997,6 +1019,9 @@ token → connection → subdomain.
      input cleared, connection state re-checks, success flash
      ("Connected — try the dialog.").
    - **Lifecycle controls** (row of buttons):
+      *(2026-12-05 pointer: §13.2.2 removes the paste field — the
+      `/harness/token` deep-link focus retargets to Renew; the "Revoke on
+      server" label becomes "Revoke".)*
      - **Renew** (green filled → confirm dialog: "Renewing invalidates
        the current token immediately — agents using it stop working until
        you update them." → `POST /api/me/agents/{id}/token/renew`) → the
@@ -1194,7 +1219,8 @@ EN values are the copy below (also embedded in §3–§4 specs); **RU values
 ship as EN mirrors in the scaffold change and are translated in the
 fast-follow pass** (owner may override at review). No locale switcher on
 harness pages in v1; the landing keeps its existing system. Interpolation
-uses the existing `{placeholder}` convention.
+uses the existing `{placeholder}` convention. *(2026-12-05: the UI/UX
+revision amendment's key table — new/re-valued/removed — is §13.8.)*
 
 Key map (namespaces → representative keys; every string named in §3–§4 is
 a key):
@@ -1338,6 +1364,78 @@ always states what the user can still do (Renew path) — never dead ends.
 | `/harness/settings` (+`/harness/token`) | Masked token; paste+`a2h_` validation+save; renew → new once-only reveal + auto-save; revoke (server) + forget (local) with confirms; connection states 200/401/403/none + re-check; subdomain + card URL copies; `/harness/token` renders Settings focused, URL preserved |
 | Cross-cutting | Auth guard redirects with `next`; logout clears everything; no tokens in URLs/logs/console; `nt.*` keys in BOTH dictionaries; AA contrast rules; keyboard-complete; token reveal announced once then a11y-masked; reduced motion honored |
 
+### 8.1 UI/UX revision amendment (owner §13, 2026-12-05 — see §13)
+
+Frontend-only; no backend/API changes. Each item is checkable as written.
+
+1. Agents "Agent files" list shows NO file whose meta `kind === "system"`
+   (a fresh agent lists only IDENTITY/SOUL/SKILL + user custom files;
+   `prompts/system-*.md` rows are never rendered).
+2. No user-visible "slug" label exists anywhere in the harness UI — the
+   identity meta row and the register field read "Username" (RU "Имя
+   пользователя"); the API field stays `slug`.
+3. No "Address mode" control exists in the registration form (production
+   submit always carries `url_mode: "subdomain"`; DEV auto-submits
+   `path` with no visible trace; a test pins the PROD build leaks no
+   url-mode copy).
+4. The "View JSON" modal's monospace block has a copy icon in its
+   bottom-right corner that copies the JSON and gives §13.0 feedback
+   (green check ~1.5s + one "Copied" announce); keyboard-reachable with
+   visible focus.
+5. The prompt-preview modal shows ONLY the persona prompt (IDENTITY →
+   SOUL → SKILL, system prompts and the profiles block excluded), has
+   the same corner copy icon, and no longer calls `GET /api/agents/{id}/prompt`.
+6. Export/import render as icon buttons with tooltips at the top of the
+   "Agent files" panel (not as blue text buttons in a separate panel);
+   export downloads the pinned bundle; import validates/blocked/
+   completes exactly as §4.5.5; the no-agent state still offers import.
+7. The Settings relabel sweep renders "Revoke" (not "Revoke on
+   server"), and no settings copy references pasting a token.
+8. The "Paste another token" field, its Save button and its four helper
+   strings are gone from both dictionaries; `/harness/token` focuses
+   Renew; connection/revoke/agents copy says "renew", never "paste".
+9. A language panel (EN/RU segmented radiogroup) at the bottom of
+   Settings switches the harness UI instantly, persists to
+   `localStorage["bleak.locale"]` via `setLocale`, and syncs `<html lang>`.
+10. A "Log out" button at the bottom of Settings calls
+    `POST /api/auth/logout`, clears the session/active-agent/chats state
+    and lands on `/login` (no confirm).
+11. Desktop ≥768px: the sidebar never scrolls with content (the pane
+    scrolls internally); Agents/Settings/Register content columns carry
+    a 64px left margin and a 32px title-to-content gap.
+12. Mobile <768px: a bottom-centered dock shows the log-out icon
+    directly above the user avatar (avatar → Settings); no page content
+    hides under the dock; the left rail keeps only the three nav icons.
+13. Copy-token reveal: a green checkmark appears inside the token field
+    after the first copy and persists; clicking the token field copies
+    it (copy-once semantics intact); the warning line is red `--danger`
+    with the ⚠️ emoji, exact copy per §13.5.3.
+14. Copy-token reveal has exactly two buttons — "Copy" and "Go to chat"
+    — and zero parenthesized strings on the screen.
+15. Register: "Agent files" is required — submitting with any of the
+    three slots empty shows the inline "Attach all three files…"
+    message and performs no API call; the helper line matches §13.4.2
+    exactly (EN + RU).
+16. Register Bio: hard-capped at 120 chars with a live bottom-right
+    counter — "0/120" muted when empty, secondary normally, warning at
+    ≤20 remaining, danger at 120.
+17. Register labels read Username / Agent name / Bio (the Username
+    helper keeps the lowercase-hyphen rule verbatim).
+18. An empty session shows the centered mascot (56px, idle,
+    aria-hidden) + caption overlay that shifts nothing — header, chips
+    row and composer are pixel-identical with it present or absent.
+19. Sending a message (state B first-message flow AND state C) renders
+    the user's bubble immediately with the thinking indicator below it —
+    never waiting for the reply; on failure the text survives via the
+    existing retry path.
+20. First-ever onboarding (active history empty + no
+    `notext.onboarded.<agentId>` flag): local agent-voice greeting +
+    3 suggested-question chips; the greeting is never POSTed and never
+    persists; a chip click sends its text as the user's own message and
+    sets the flag; the block disappears after the first send.
+21. All §13.8 key changes (9 new / 12 re-valued / 10 removed) are present
+    in BOTH dictionaries in one commit (parity test green).
+
 ---
 
 ## 9. Decisions on ARCHITECTURE §8 open questions
@@ -1409,3 +1507,527 @@ re-content touches only `+page.svelte` content slots + `sectionArt.ts`
    retained as pure decoration under "design unchanged"; if the owner wants
    new notext pixel art there, that is a content-asset task, not a layout
    change.
+
+---
+
+## 13. UI/UX revision amendment (owner §13, 2026-12-05)
+
+> Section number mirrors the owner's Concept §13 (DESIGN has no §12).
+> Source: Concept §13 + §12.q (2026-12-05). **Frontend-only — NO
+> backend/API changes anywhere in this amendment; every endpoint named
+> below already exists in the delivered notext-node contract.** No new
+> heavy dependencies — the only additions are a few inline 16px stroke
+> SVG icons (same style as the sidebar's inline icon set) and the new
+> i18n keys (§13.8). Acceptance criteria for this amendment are the
+> numbered list in §8.1; each §13.x section points at its items.
+> **Scope guards:** the API field stays `slug` everywhere; "slug"
+> disappears as a user-visible label; Path addressing exists only in DEV
+> mode and never leaks into the production UI; the empty-state and
+> onboarding content is purely presentational (it never shifts other
+> elements); the DEV-mode "chat not displayed" regression is passive
+> (existing test suite, Concept §13.7 — no action item).
+
+### 13.0 Cross-cutting: icon buttons, copy feedback, tooltips
+
+**Icon (ghost) button — new §2.4-style variant** (used by export/import,
+the two copy icons; existing §2.4 rows are unchanged):
+
+- 28×28px hit area on a 16×16px inline SVG icon (`stroke="currentColor"`
+  `stroke-width="1.3"`, the sidebar icon set's style); transparent
+  background; hover bg `--bg-overlay`; `:focus-visible` = 2px
+  `--accent-blue` outline + `--nt-focus-ring` (§7); radius
+  `--nt-radius-input`; real `<button>` (Enter/Space activate).
+- **Tooltip mechanism = the existing kit pattern** (Composer's attachment
+  button, `UserChip`, `SessionListItem` delete): native `title` attribute
+  carrying the label + a matching `aria-label`; no JS tooltip library is
+  introduced.
+- **Copy feedback (Concept §6)**: on success the icon swaps to a green
+  checkmark (16px, `--success-text`) for ~1.5 s, plus ONE `role="status"`
+  announce of "Copied" (the `CopyButton` announce pattern — no chattiness).
+  Clipboard write is `navigator.clipboard.writeText`; a blocked clipboard
+  fails silently (existing `CopyButton` behavior).
+
+**New kit component** (replaces per-site copies): `IconCopyButton.svelte`
+(kit, notext-tokened only, no raw hex — §2 guard test applies): props
+`value`, `label` (default `nt.common.copy`), `copiedLabel` (default
+`nt.settings.copied`). Rendered as a 28px ghost icon button (copy →
+checkmark). Used bottom-right inside `JsonModal` (the "View JSON" block)
+and `PromptPreviewModal` (the persona-prompt preview) — see §13.1.4–13.1.5.
+Component-inventory additions for the TZ: `IconCopyButton`,
+`LanguageSetting`, `ChatEmptyState` (mascot + caption + onboarding),
+mobile `UserDock` (§13.3.3). `PortabilityPanel` shrinks into the persona
+panel's header row (§13.1.6).
+
+### 13.1 Agent detail page (`/harness/agents`)
+
+**(a) "Agent files" list excludes system prompts.**
+- **Pinned mechanism (verified against the delivered contract —
+  `/mount/notext-node/internal/swagger/openapi.json` and
+  `packages/api-client/src/notext/types.ts`): a file is a system prompt
+  iff `AgentFileMeta.kind === 'system'`.** A fresh agent is seeded with
+  `IDENTITY.md`, `SOUL.md`, `SKILL.md`, `prompts/system-en.md`,
+  `prompts/system-ru.md` — the last two carry `kind: "system"`. The
+  `PersonaFiles` list filters them out: it renders only kinds
+  `identity | soul | skill | custom`. A defensive secondary check
+  (`path` matching `^prompts/system-.*\.md$`) hides such a row even if a
+  future seed changed its kind. The rows never rendered are NOT editable
+  from this UI (the API still accepts them; no data is touched).
+- Filtering happens in the page's file-meta load (the component keeps
+  receiving an already-filtered array — the list component stays
+  presentational).
+
+**(b) "slug" → "username" label sweep.** Every user-visible "slug"
+label is re-valued (API fields stay `slug`):
+- `nt.agents.identity.slug`: "Slug" → **"Username"** (RU "Слаг" →
+  **"Имя пользователя"**) — the identity card's meta-row label.
+- `nt.register.slug.label`: "Agent name" → **"Username"** (RU "Имя
+  агента" → "Имя пользователя") — the register form (§13.4).
+- Sweep result for Settings: no user-visible "slug" wording exists there
+  (the subdomain card shows the slug as a value, never the word) — no
+  Settings key changes for this sweep. The slug **values** inside
+  `{slug}.notext.me` strings are placeholders, not labels — untouched.
+- For coherence, the identity card's inline edit form mirrors the
+  register relabels: `nt.agents.identity.name` "Display name" →
+  **"Agent name"**; `nt.agents.identity.description` "Description" →
+  **"Bio"** (RU "Отображаемое имя" → "Имя агента"; "Описание" → "О себе").
+
+**(c) "Address mode" form field — removed entirely.** This is the SAME
+removal as §13.4.1 (the register form's `url_mode` choice): one removal,
+specified once in §13.4. The identity card's read-only `url_mode` meta
+chip is informational (not a form field) and **stays**; in STAGE/PROD it
+can only ever read "subdomain" (see §13.4.1), so Path never leaks into
+the production UI through it.
+
+**(d) "View JSON" block — copy icon, bottom-right.** Inside the
+`JsonModal`, the monospace `pre` block gains `IconCopyButton` positioned
+in its bottom-right corner (`position: absolute; right/bottom:
+`--nt-space-2`; the pre is `position: relative` and gains
+`padding-bottom: 40px` so text never sits under the button). It copies
+the pretty-printed JSON. Feedback per §13.0.
+
+**(e) "Selected prompt preview" — persona-only + copy icon, same corner.**
+- The modal shows **ONLY the user's persona prompt — system prompts
+  excluded.** No API change: the modal stops calling
+  `GET /api/agents/{id}/prompt` (whose assembly begins with
+  `prompts/system-<lang>.md` and ends with the profiles block — it cannot
+  show a persona-only view) and assembles client-side instead:
+  `GET /api/agents/{id}/files/{path}` for **IDENTITY.md → SOUL.md →
+  SKILL.md** (the documented assembly order, system + profiles dropped),
+  contents joined with one blank line, rendered in the existing monospace
+  pre (loading/error phases unchanged).
+- The endpoint's `{tokens}` count covers the full assembly including the
+  system prompt — it is **dropped from this modal** (an invented estimate
+  would be dishonest; the token-count line renders only when the data is
+  real).
+- Labels re-valued for honesty: `nt.agents.files.prompt` "Preview
+  assembled prompt" → **"Preview persona prompt"**; 
+  `nt.agents.files.prompt_title` "Assembled prompt" → **"Persona
+  prompt"** (RU mirror in §13.8).
+- `IconCopyButton` in the pre's bottom-right corner (same construction as
+  (d)); it copies the assembled persona text.
+
+**(f) Export / Import → top of the Persona block, as icon buttons.**
+- The standalone "Portability" panel is **removed as a panel**. Its two
+  actions move to the header row of the persona block — the **"Agent
+  files" panel** (`nt.agents.files.title`) — top-right, as two compact
+  icon buttons (§13.0): **export = download-tray icon** (arrow into a
+  tray), **import = upload-tray icon** (arrow out of a tray); tooltips +
+  aria-labels reuse the existing keys `nt.agents.portability.export`
+  ("Export A2A bundle") and `nt.agents.portability.import` ("Import
+  bundle"). The blue text buttons are gone.
+- Semantics unchanged: export assembles the pinned bundle client-side and
+  downloads `{slug}-a2a-bundle.json`; import opens the `.json` file
+  input, validates as pinned (≤2 MB, version/kind/slug/file-path rules),
+  is **blocked with the existing message when the user already owns an
+  agent** (no API call), and on success runs the pinned
+  register→files→profiles sequence into the token reveal.
+- The import/export inline messages (blocked, invalid, partial, export
+  error) now render **inside the persona panel**, under its header row
+  (`role="status"`/`role="alert"` as today). All their keys survive
+  unchanged.
+- **No-agent state**: export is not offered (nothing to export); the
+  import icon button renders at the top-right of the no-agent card (same
+  icon/tooltip) so bundle import stays reachable — the panel removal
+  must not orphan it.
+- New in-flight state: each icon button shows a 16px spinner in place of
+  the icon while its operation runs (both disabled during either
+  operation).
+
+Acceptance: §8.1 items 1–7.
+
+### 13.2 Settings (`/harness/settings` + `/harness/token` deep-link)
+
+1. **"Revoke on server" → "Revoke"** — `nt.settings.revoke` re-valued
+   ("Отозвать на сервере" → "Отозвать"). Same danger-bordered button,
+   same confirm dialog (`nt.settings.revoke.confirm` unchanged), same
+   `DELETE /api/me/agents/{id}/token` semantics.
+2. **"Paste another token" — removed entirely**: the labeled input, its
+   Save button and all four helper keys (`nt.settings.paste.label`,
+   `.save`, `.invalid`, `.saved`) go. The masked display, Renew, Revoke
+   and Forget are untouched. Consequences:
+   - `/harness/token` deep-link focus (was the paste field) moves to the
+     **Renew button** (the panel's primary remaining action; in the
+     no-token state Renew is the primary too).
+   - The copy that references the removed control is re-valued
+     ("paste or renew" → "renew"): `nt.settings.connection.invalid`,
+     `nt.settings.revoke.done`, `nt.agents.token.invalid` (exact values
+     in §13.8). The no-token state renders `nt.settings.token.none` +
+     Renew as the primary action.
+3. **Site-language setting (EN/RU)** — placement: a new compact panel at
+   the bottom of the Settings column (after Subdomain), title
+   `nt.settings.language.title` ("Language" / "Язык интерфейса");
+   control = a **two-option segmented control** ("EN" | "RU" — the
+   literals are the labels, no keys), 36px segments, selected = bg
+   `--bg-overlay` + text primary, unselected = text secondary; keyboard:
+   a radiogroup (`role="radiogroup"`, arrow keys + Enter/Space), focus
+   ring per §7.
+   - **Persistence mechanism (pinned — reuse the existing store, do NOT
+     invent a new one): `setLocale(next)` from `#lib/i18n/locale`** —
+     which persists to **localStorage key `bleak.locale`** (the existing
+     i18n key), updates the `locale` store and syncs
+     `<html lang>` via `applyDocumentLang`. Applied **instantly, no
+     reload** (same behavior as the landing's LocaleControl). It switches
+     the whole harness (`nt.*`) — and, being the shared locale store, the
+     landing too, which is expected.
+   - `initLocale()` already runs from the root layout — no boot change.
+4. **"Log out" button** — placement: at the very bottom of the Settings
+   column (below the language panel), a **default bordered button**
+   (§2.4), label reusing `nt.shell.user.logout` ("Log out" / "Выйти")
+   with the same text as `aria-label`.
+   - Behavior = exactly the sidebar logout flow: `logoutSession()` —
+     `POST /api/auth/logout` → clear the session-token fallback +
+     `notext.activeAgent` → clear the chats store → navigate `/login`.
+     **No confirm dialog** (session-level, non-destructive — consistent
+     with the sidebar's instant logout). Errors: the local state is
+     cleared regardless and the user still lands on `/login` (existing
+     `logoutSession` contract — never trap the user).
+
+Acceptance: §8.1 items 8–11.
+
+### 13.3 Global layout (shell)
+
+1. **Left panel fixed — it must not scroll with content.** **Pinned
+   approach (consistent with the current CSS): the `.pane` becomes the
+   scroll container** — `.pane { overflow-y: auto }` alongside its
+   existing `flex: 1; min-width: 0; display: flex; flex-direction:
+   column`. The sidebar keeps `width: 240px; flex: none; height: 100dvh`
+   — with the pane scrolling internally, the sidebar never scrolls away
+   and no `position: sticky/fixed` is needed. (Equivalent fallback, only
+   if the chat view's internal scroll breaks: `.shell` switches to
+   `min-height: 100dvh` and the sidebar gets `position: sticky; top: 0;
+   align-self: flex-start`.) The sidebar's own sessions area keeps its
+   internal `overflow-y: auto`.
+2. **Main content: left margin + title spacing.**
+   - Content pages (Agents, Settings, Register — NOT the Sessions chat
+     view, which stays edge-to-edge): the page's content column gains
+     `padding-left: var(--nt-space-8)` (64px) at ≥768px; mobile keeps
+     `--nt-space-4` (16px). Pages currently flush against the panel get
+     their breathing room without new tokens.
+   - **Vertical spacing between the page title and the page content**:
+     the `h1.page-title` on Agents / Settings / Register gets
+     `margin: 0 0 var(--nt-space-6)` (32px below) — replacing the
+     current 16px grid-gap adjacency. The chat view has no page title
+     and is unaffected.
+3. **Mobile <768px: user icon bottom-centered + log-out directly above.**
+   - The 64px left rail keeps the three nav icons; its bottom slot is
+     emptied (the `rail-avatar` leaves the rail).
+   - A **bottom-centered dock** (new mobile-only element in the shell):
+     `position: fixed; bottom: var(--nt-space-4); left: 50%; transform:
+     translateX(-50%); z-index: 30` — a vertical stack on a
+     `--bg-surface` pill (radius 20px, 1px `--border-default`, 8px
+     inner padding): **top = log-out icon button** (36px circle, ghost,
+     logout glyph, `aria-label`/`title` "Log out" — instant, no confirm,
+     same logout flow as §13.2.4), **bottom = the user avatar** (36px
+     circle, the GitHub avatar or the initial fallback; tap → Settings,
+     preserving today's rail-avatar behavior).
+   - Overlap guard: scrollable page content and the sessions view's
+     composer get `padding-bottom: calc(var(--nt-space-6) + 96px)` on
+     mobile so the dock never covers content (the chat composer's
+     bottom row keeps 96px clearance; the empty-state/onboarding overlay
+     is exempt — it is presentational and sits above the composer
+     anyway).
+   - The desktop user chip in the sidebar bottom is unchanged.
+
+Acceptance: §8.1 items 12–14 (mobile verified at phone viewport, §13.7).
+
+### 13.4 "Create your agent" (`/harness/register`)
+
+1. **"Address mode" choice — removed** (`UrlModeChoice` component and
+   its five `nt.register.urlmode.*` keys are gone). The form always
+   behaves as follows:
+   - **STAGE/PROD: always Subdomain** — the submit body carries
+     `url_mode: "subdomain"`.
+   - **DEV: Path, automatically** — `url_mode: "path"`.
+   - **Dev-mode detection mechanism (pinned): `MODE` from
+     `#lib/notext/flags.ts`** (`resolveMode(PUBLIC_NODE_ENV |
+     VITE_NODE_ENV, import.meta.env.DEV)` — the same source the DEV
+     login badge uses). Nothing about the mode is rendered in the form:
+     no radio, no hint, no badge (the DEV login screen already marks the
+     environment). **Production-leak guard:** a unit test pins that the
+     PROD build renders no url-mode copy and always submits
+     `subdomain`; the value never appears in the reveal or success copy.
+   - **Bundle-import coherence:** the import flow (§13.1.6) posts the
+     bundle's `agent.url_mode` **overridden by the same MODE rule**
+     (`subdomain` in STAGE/PROD) so a DEV-exported bundle cannot carry
+     Path into production.
+2. **"Agent files" upload becomes required** — all three slots
+   (SOUL.md, SKILL.md, IDENTITY.md) must be filled before the agent can
+   be created. The SoulGen/OpenClaw explainer block stays (§3.3.4).
+   - **Helper line (re-value `nt.register.files.note`) — exact copy:**
+     EN **"Your agent's persona: who it is, what it can do."** /
+     RU **"Персона агента: кто он, что умеет."**
+   - Enforcement: submit stays enabled while the slug is shape-valid
+     (no disabled-with-reason tooltip machinery); on submit with any
+     slot empty → inline `role="alert"` above the submit button, no API
+     call. **New key `nt.register.files.required` — exact copy:**
+     EN **"Attach all three files to create the agent."** /
+     RU **"Прикрепите все три файла, чтобы создать агента."**
+3. **Bio field** (relabeled from "Description"; API field
+   `description` unchanged):
+   - Client-side **max 120 chars**: `maxlength="120"` on the textarea
+     (hard cap — typing cannot exceed it).
+   - **Live character counter in the field's bottom-right corner**: the
+     field wrapper is `position: relative`; the counter is absolutely
+     positioned at its bottom-right (8px inset, 12px sans). Behavior:
+     always visible — **empty field → "0/120"** in `--text-tertiary`
+     (decorative; the counter is `aria-hidden`, the textarea's
+     `aria-describedby` helper line carries the limit); normal state
+     `--text-secondary`; **≤20 remaining → `--warning`**; **at exactly
+     120 → `--danger`**. Updates on every input event (no announce —
+     the helper line states the limit for AT).
+   - **Helper line (new key `nt.register.bio.helper`):** EN **"Optional
+     — up to 120 characters."** / RU **"Необязательно — до 120
+     символов."** Counter key `nt.register.bio.counter` = "{n}/120"
+     (both locales).
+4. **Field relabels** (values in §13.8): "Agent name" → **"Username"**
+   (keeps the lowercase-hyphen helper rule — the existing
+   `nt.register.slug.helper` "lowercase letters, digits and hyphens —
+   this becomes {slug}.notext.me" / RU "строчные буквы, цифры и дефисы —
+   из этого получится {slug}.notext.me" is UNCHANGED); "Display name" →
+   **"Agent name"** (`nt.register.name.label`; its helper "Shown on
+   your agent's public Agent Card." unchanged); "Description" →
+   **"Bio"** (`nt.register.description.label`).
+
+Acceptance: §8.1 items 15–19.
+
+### 13.5 Copy-token screen (the `TokenReveal` view)
+
+**Scope note:** this is the once-only token reveal rendered after
+registration, bundle import and Renew (the shared `TokenReveal`
+component). The `/harness/token` URL itself is the Settings deep-link
+(§4.6) and is NOT this screen — it only gains the focus retarget of
+§13.2.2.
+
+1. **Green checkmark inside the token field once copied** — after the
+   first successful copy a green checkmark (16px inline SVG,
+   `--success-text`, `aria-hidden` decorative) appears in the token
+   field's **bottom-right corner** and **persists** through the masked
+   state (the field already flips to `a2h_••••••••••` + `aria-hidden`;
+   the checkmark sits beside it so the copied state stays visible). The
+   button's existing "Copied" flash (~1.2s) and the disabled
+   "Copied once…" state are unchanged.
+2. **Clicking the token field copies it** — the token block becomes a
+   click-to-copy target: rendered as a `<button>` wrapping the
+   monospace text (`aria-label` = `nt.reveal.copy` "Copy token";
+   focus ring per §7; Enter/Space activate), firing the same
+   copy-once machine as the Copy button. After the first copy the whole
+   field is masked + inert exactly as today (the click-to-copy dies with
+   the reveal — strict copy-once is untouched).
+3. **Red warning line with emoji** — the existing `nt.reveal.warn` is
+   re-valued and rendered in **`--danger`** (14px, on `--bg-overlay`;
+   contrast AA per §7). **Exact copy:** EN **"⚠️ The token is shown only
+   once — copy it now."** / RU **"⚠️ Токен показан только один раз —
+   скопируйте его сейчас."**
+4. **Exactly two buttons: "Copy" and "Go to chat"** —
+   `nt.reveal.copy` re-valued "Copy token" → **"Copy"** ("Скопировать");
+   `nt.reveal.cta.dialog` re-valued "Go to the dialog" → **"Go to
+   chat"** ("Перейти в чат"); **`nt.reveal.cta.settings` is removed**
+   (both dictionaries) and the ghost "Go to settings" CTA disappears.
+   Copy keeps the green filled style; "Go to chat" takes the blue filled
+   style (it becomes the screen's forward action).
+5. **All parenthesized text removed.** The parenthetical copy on this
+   screen was exactly one string — `nt.reveal.warn`'s "(a lost token can
+   be replaced with Renew in Settings)" — dropped with the re-value
+   above (the Renew recovery path remains documented in Settings; the
+   screen itself no longer parenthesizes anything). Verified
+   non-parenthetical and therefore kept: the title `nt.reveal.title`
+   ("This is the only time your token is shown") and the caption
+   `nt.reveal.saved_note` ("Already saved to this browser — Settings
+   shows it masked."). The reveal's once-only announcement
+   (`nt.reveal.aria`, `role="status"`) and the register page's
+   partial-upload note are unchanged.
+
+Acceptance: §8.1 items 20–22.
+
+### 13.6 Sessions (`/harness`) — empty state, optimistic send, onboarding
+
+All three features live in the state-C transcript region (state B keeps
+its designed logo + welcome + composer, untouched). The empty/onboarding
+block is **purely presentational**: absolutely positioned, it never
+shifts or reflows any other element.
+
+**(a) Empty state (brand-new / message-less session).**
+- When the active session's persisted history is empty, the transcript
+  area renders a **centered overlay**: a container
+  `position: absolute; inset: 0; display: grid; place-items: center;
+  pointer-events: none` inside the transcript's relative wrapper — the
+  layout beneath (header, chips row, composer) is pixel-identical with
+  and without it.
+- Content, top → bottom: the **mascot image** + one small caption line.
+  - **Image treatment:** reuse the existing **`BleakMascot`** shared
+    component (the pixel figure from the enter-code form — the owner's
+    suggested reuse) at **56px, `idle` animation, `aria-hidden`
+    decorative**. It is a presentational SVG and carries no theme tokens
+    of its own, so the notext token guard is not violated; it sits on
+    `--bg-canvas` unchanged. (Alternative if the owner prefers product
+    purity: the kit `GradientLogo` at 48px — design default is the
+    mascot per the owner's hint.)
+  - **Caption (new key `nt.chat.empty.caption`):** EN **"No messages yet
+    — say something below."** / RU **"Сообщений пока нет — напишите
+    ниже."** (14px, `--text-secondary`, centered).
+- The overlay hides the moment any turn (persisted or optimistic)
+  exists.
+
+**(b) Optimistic render of the pending user message.**
+- The user's message **appears immediately on Enter**, rendered with the
+  standard user-bubble styling (bg `--bg-overlay`, radius 12px,
+  right-aligned), with the ThinkingIndicator directly beneath it — it
+  must never wait for the agent's reply or the refetch.
+- **Driver change (the chat driver in `harness/+page.svelte`):** a single
+  `pendingUser: string | null` state. On send (both flows) it is set
+  before the POST and rendered as the transcript's last turn whenever
+  the fetched `turns` do not yet contain it (merge at render time: turns
+  + pendingUser). The existing state-C optimistic append is folded into
+  this one mechanism.
+- **The pinned gap this item fixes:** the state-B create-first flow
+  (`createFirst`) currently renders NOTHING while
+  `POST /chats` + `POST /chats/{id}` are in flight — the first message
+  shows only after the flow lands in state C with server truth. With the
+  driver change, the pending bubble shows above the ThinkingIndicator in
+  the state-B view, survives the `goto()` into state C, and is replaced
+  by the refetched history. `pendingUser` clears when the server truth
+  includes the message (after the successful reply + refetch) or on
+  failure (the existing error/retry path — text preserved).
+
+**(c) First-ever session onboarding (frontend-only).**
+- **Detection ("no persisted messages at all"):** the onboarding block
+  renders iff (1) the active session's `GET …/chats/{chat_id}` history
+  is empty, AND (2) the local flag **`localStorage["notext.onboarded.<agentId>"]`**
+  is absent. The flag is written after the user's FIRST successful
+  send (any session). This approximates "the user's very first session"
+  per-browser with zero API change; a user clearing storage sees the
+  greeting once more (acceptable, presentational only).
+- **Content** (rendered inside the (a) overlay, beneath mascot+caption):
+  - **Greeting** — a local, presentational agent-voice message styled
+    like an agent turn (20px gradient-logo avatar with purple ring +
+    text, transparent background — the MessageTurn agent styling). It is
+    **NOT persisted, NOT sent to the API, and NOT part of the
+    transcript's data** — it disappears with the block and never
+    refetches into history. **Greeting copy (new key
+    `nt.chat.onboard.greeting`):** EN **"Hi! I'm {name} — your agent.
+    Ask me anything, or pick a question below."** / RU **"Привет! Я
+    {name} — твой агент. Спроси что угодно или выбери вопрос ниже."**
+  - **Suggested-question chips (3)** — new keys
+    `nt.chat.onboard.chip.1/2/3`:
+    | # | EN | RU |
+    | - | --- | --- |
+    | 1 | What can you do? | Что ты умеешь? |
+    | 2 | Introduce yourself | Расскажи о себе |
+    | 3 | Who lives on the A2A network? | Кто живёт в сети A2A? |
+    **Chip styling (§2 tokens):** pill (radius 999px), height 32px,
+    padding 0 14px, bg `--bg-overlay`, 1px `--border-default`, 14px
+    `--text-primary`; hover bg mix 6% white over `--bg-overlay`;
+    `:focus-visible` ring per §7; wrap in a row with `--nt-space-2`
+    gaps; `pointer-events: auto` (the overlay wrapper is
+    `pointer-events: none` — only the chips re-enable it). Chips are
+    real `<button>`s.
+  - **Chip click = the user's own message:** it goes through the normal
+    send flow exactly as if typed (fills `pendingUser`, POSTs, counts
+    for the onboarding flag); the textarea is NOT pre-filled — the chip
+    sends directly.
+- The whole block (mascot, caption, greeting, chips) is one overlay; AT
+  announcement: the caption is plain text in the overlay (the transcript
+  `role="log"` does not announce it — presentational), the greeting is
+  read in DOM order when focused; chips are normal buttons.
+
+Acceptance: §8.1 items 23–26.
+
+### 13.7 Mobile verification + batch-level notes
+
+- **All shell/layout changes (§13.3) must be verified at a phone
+  viewport (<768px)**: rail intact, dock bottom-centered with the
+  log-out icon directly above the avatar, no content hidden under the
+  dock (composer + scroll content clearances), chat view unaffected on
+  desktop.
+- Regression (passive, no action item): the DEV-mode "chat not
+  displayed" fix must survive (existing tests, Concept §13.7).
+- Every re-valued/new/removed key lands in **both dictionaries in the
+  same commit** (the parity test is CI-enforced).
+
+### 13.8 i18n — the amendment's `nt.*` key table (§6.2 addition)
+
+Status column: **NEW** (added to both dictionaries), **RE-VALUED**
+(existing key, new EN+RU value), **REMOVED** (deleted from both
+dictionaries — dead keys are not left behind).
+
+| Key | Status | EN | RU |
+| --- | --- | --- | --- |
+| `nt.register.slug.label` | RE-VALUED | Username | Имя пользователя |
+| `nt.register.slug.helper` | kept | (unchanged) | (unchanged) |
+| `nt.register.name.label` | RE-VALUED | Agent name | Имя агента |
+| `nt.register.description.label` | RE-VALUED | Bio | О себе |
+| `nt.register.bio.helper` | NEW | Optional — up to 120 characters. | Необязательно — до 120 символов. |
+| `nt.register.bio.counter` | NEW | {n}/120 | {n}/120 |
+| `nt.register.files.note` | RE-VALUED | Your agent's persona: who it is, what it can do. | Персона агента: кто он, что умеет. |
+| `nt.register.files.required` | NEW | Attach all three files to create the agent. | Прикрепите все три файла, чтобы создать агента. |
+| `nt.register.urlmode.label` | REMOVED | — | — |
+| `nt.register.urlmode.path` | REMOVED | — | — |
+| `nt.register.urlmode.path.hint` | REMOVED | — | — |
+| `nt.register.urlmode.subdomain` | REMOVED | — | — |
+| `nt.register.urlmode.subdomain.hint` | REMOVED | — | — |
+| `nt.reveal.warn` | RE-VALUED | ⚠️ The token is shown only once — copy it now. | ⚠️ Токен показан только один раз — скопируйте его сейчас. |
+| `nt.reveal.copy` | RE-VALUED | Copy | Скопировать |
+| `nt.reveal.cta.dialog` | RE-VALUED | Go to chat | Перейти в чат |
+| `nt.reveal.cta.settings` | REMOVED | — | — |
+| `nt.agents.identity.slug` | RE-VALUED | Username | Имя пользователя |
+| `nt.agents.identity.name` | RE-VALUED | Agent name | Имя агента |
+| `nt.agents.identity.description` | RE-VALUED | Bio | О себе |
+| `nt.agents.files.prompt` | RE-VALUED | Preview persona prompt | Предпросмотр персонального промпта |
+| `nt.agents.files.prompt_title` | RE-VALUED | Persona prompt | Персональный промпт |
+| `nt.agents.portability.export` | kept | (unchanged — becomes the export icon's tooltip/aria-label) | (unchanged) |
+| `nt.agents.portability.import` | kept | (unchanged — becomes the import icon's tooltip/aria-label) | (unchanged) |
+| `nt.agents.token.invalid` | RE-VALUED | Token invalid — renew it in Settings. | Токен недействителен — обновите его в настройках. |
+| `nt.settings.revoke` | RE-VALUED | Revoke | Отозвать |
+| `nt.settings.paste.label` | REMOVED | — | — |
+| `nt.settings.paste.save` | REMOVED | — | — |
+| `nt.settings.paste.invalid` | REMOVED | — | — |
+| `nt.settings.paste.saved` | REMOVED | — | — |
+| `nt.settings.revoke.done` | RE-VALUED | Invalidated on the server — renew a token to reconnect. | Отозван на сервере — обновите токен, чтобы восстановить связь. |
+| `nt.settings.connection.invalid` | RE-VALUED | Token invalid — renew it. | Токен недействителен — обновите его. |
+| `nt.settings.language.title` | NEW | Language | Язык интерфейса |
+| `nt.shell.user.logout` | kept | (reused by the Settings log-out button — no new key) | (reused) |
+| `nt.common.copy` / `nt.settings.copied` | kept | (reused by the icon copy buttons — no new keys) | (reused) |
+| `nt.chat.empty.caption` | NEW | No messages yet — say something below. | Сообщений пока нет — напишите ниже. |
+| `nt.chat.onboard.greeting` | NEW | Hi! I'm {name} — your agent. Ask me anything, or pick a question below. | Привет! Я {name} — твой агент. Спроси что угодно или выбери вопрос ниже. |
+| `nt.chat.onboard.chip.1` | NEW | What can you do? | Что ты умеешь? |
+| `nt.chat.onboard.chip.2` | NEW | Introduce yourself | Расскажи о себе |
+| `nt.chat.onboard.chip.3` | NEW | Who lives on the A2A network? | Кто живёт в сети A2A? |
+
+**Count: 9 new · 12 re-valued · 10 removed** (all three groups in both
+dictionaries, one commit; the parity test covers new + re-valued, the
+consumers of removed keys die in the same change).
+
+### 13.9 API endpoints used (unchanged — reference only)
+
+No endpoint is added, changed or removed. The amendment's surfaces call
+exactly the endpoints already pinned in §3–§4; notable re-wirings:
+the persona-prompt preview now uses `GET /api/agents/{id}/files` +
+`GET /api/agents/{id}/files/{path}` (IDENTITY/SOUL/SKILL) instead of
+`GET /api/agents/{id}/prompt` (which stays in the contract, unused by
+this UI); Settings logout reuses `POST /api/auth/logout`; the language
+setting uses no API (localStorage only).
+
+### 13.10 Acceptance criteria
+
+The amendment's numbered, tester-verifiable items are **§8.1** (added
+below the §8 table).

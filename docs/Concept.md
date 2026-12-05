@@ -432,7 +432,19 @@ Palette (CSS custom properties, dark-only v1):
   states and as the product mark; everything around it stays muted.
 - **Empty states** are designed, not defaulted: the green Register screen
   (§3.2), "no sessions yet" (composer-focused), "no A2A traffic yet"
-  (explains the protocol in one sentence).
+  (explains the protocol in one sentence) — plus the new-session empty
+  state (small centered text + image, §13.6: purely presentational, never
+  shifts other elements).
+- **Copy-to-clipboard pattern** (cross-cutting, §13): every copy affordance
+  gives instant visual feedback — the icon swaps to a checkmark
+  (green `--success-text`) for ~1.5s and/or a small "Copied" label; the
+  feedback is announced to screen readers. Copy targets: the View-JSON
+  block (icon bottom-right), the selected-prompt preview (same icon,
+  same corner), the token field (click-to-copy, §13.5).
+- **Icon buttons** (cross-cutting, §13): compact icons replace text buttons
+  where the owner specifies (export/import A2A bundle); each icon button
+  carries a tooltip and is fully keyboard-accessible (real `<button>`,
+  visible focus, `aria-label` + tooltip text, Enter/Space activate).
 
 ---
 
@@ -746,3 +758,114 @@ tests per endpoint in `internal/api`.
   Routes consolidated: Sessions=`/harness`, Agents=`/harness/agents`
   (management + network), Settings=`/harness/settings` with
   `/harness/token` as its deep-link.
+- **§12.q UI/UX revision batch** (owner, 2026-12-05): six areas of UI
+  polish and label cleanup, **no backend/API changes** — recorded in full
+  as §13. Scope notes: UI copy only (the API field stays `slug`; "slug"
+  disappears from the UI as a user-visible label), Path addressing exists
+  only in dev mode and must never leak into the production UI. Routing:
+  through the process agent as usual (design-first: the DESIGN.md
+  amendment precedes any worker run).
+
+---
+
+## 13. Owner UI/UX revision batch (2026-12-05) — six areas
+
+Six areas of UI polish and label cleanup. **No backend/API changes** —
+everything below is frontend-only. Shared acceptance notes are in §13.7.
+This section is self-contained for downstream agents (design writes the
+dated DESIGN.md amendment first; the worker implements after it).
+
+### 13.1 Agent detail page (`/harness/agents`)
+
+1. **"Agent files"**: stop displaying system prompt files (seeded system
+   content, not user-facing files) — the list shows only the user's own
+   persona files.
+2. **Relabel "slug" → "username" everywhere in the UI** (agent identity
+   card, registration, settings subdomain card, any other user-visible
+   label that says "slug"). API fields remain `slug`; display-label sweep
+   only.
+3. **Persona form**: remove the "Address mode" field entirely.
+4. **"View JSON" block**: add a copy-to-clipboard icon in its
+   bottom-right corner (copy feedback per §6).
+5. **"Selected prompt preview"**: add the same copy icon in the same
+   corner; **system prompts must be excluded from the preview** (user
+   persona prompt only).
+6. **"Export A2A bundle" / "Import bundle"**: move both actions to the
+   **top of the Persona block**; replace the blue text buttons with
+   compact export/import **icons** (with tooltips) per the icon-button
+   rule (§6).
+
+### 13.2 Settings page (`/harness/settings`)
+
+1. **"Revoke on server" → "Revoke"** (shorter label, same destructive
+   action + confirm semantics).
+2. **Remove "Paste another token" entirely** (field + helper copy).
+3. **Add a site-language setting** — a UI-language selector (EN / RU;
+   persisted like other UI prefs; switches the harness i18n keys).
+4. **Add a "Log out" button** — ends the GitHub session token
+   (`POST /api/auth/logout` + clear local state, §2.2.5).
+
+### 13.3 Global layout
+
+1. **Left panel fixed/sticky** — it must not scroll with the main content.
+2. **Main-screen content gets a left margin** (currently flush against
+   the panel) and **more vertical spacing between the page title and the
+   page content**.
+3. **Mobile layout**: the user icon moves to the **bottom, centered**;
+   a **log-out icon sits directly above it**.
+
+### 13.4 "Create your agent" (registration, `/harness/register`)
+
+1. **Remove the "Address mode" choice** — always register as
+   **Subdomain**; Path is used only in dev mode, **automatically**
+   (never shown as a choice; must not leak into the production UI).
+2. **"Agent files" upload becomes required**; rewrite its helper text into
+   one very short line explaining the files' purpose (e.g. "Your agent's
+   persona: who it is, what it can do" — exact copy = design's call).
+   The SoulGen/OpenClaw explainer block (§3.3.4) stays.
+3. **"Bio" field** (relabeled from "Description"): client-side max length
+   **120 chars** + a **live character counter** in the form's
+   bottom-right corner.
+4. **Field relabels**: "Agent name" → **"Username"**; "Display name" →
+   **"Agent name"**; "Description" → **"Bio"**. The Username (API
+   `slug`) keeps its lowercase-hyphen rule as helper text.
+
+### 13.5 "Copy token" screen
+
+1. Show a **green checkmark in the token field** once copied.
+2. **Clicking the token field copies it** automatically.
+3. Add a **warning line in red text (with an emoji)** — the token is
+   shown once; copy it now (exact copy = design's call).
+4. **Exactly two buttons: "Copy" and "Go to chat"** — remove all other
+   buttons and **all parenthesized text** on the screen.
+
+### 13.6 Sessions (chat)
+
+1. **Empty-state design**: a brand-new session shows a small text and an
+   image **centered on the screen**; the rest of the layout stays
+   unchanged — the empty-state image and caption are **purely
+   presentational** and must not affect or shift any other element.
+2. **Pending message visibility**: when the user sends their first (or
+   any) message, it **appears in the chat immediately** while the agent
+   is thinking (optimistic render; it currently doesn't render until a
+   response arrives).
+3. **First-ever session onboarding**: the user's very first session opens
+   with an **auto-generated agent greeting message** plus **suggested
+   questions** the user can ask. Frontend-only implementation (no API
+   change): the greeting is a local, presentational agent-voice message
+   (not persisted, not sent to the API); suggested questions are local
+   chips — clicking one sends it as the user's own message. Shown only
+   when the agent has no persisted messages at all.
+
+### 13.7 Acceptance notes (whole batch)
+
+- All copy actions need visual feedback (checkmark / "copied").
+- Icon buttons need tooltips and remain keyboard-accessible.
+- Mobile behavior must be verified at phone viewport.
+- Dev-mode Path fallback must not leak into the production UI.
+- Empty-state / onboarding content must be purely presentational
+  (no layout impact).
+- Regression check (passive, no action item): the DEV-mode "chat not
+  displayed" fix (owner-marked done) must survive this batch — covered by
+  the existing test suite; the owner explicitly excluded it from the
+  action list.
