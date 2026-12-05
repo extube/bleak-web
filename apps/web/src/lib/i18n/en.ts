@@ -814,16 +814,16 @@ export const en = {
 
   /* --- nt.reveal (DESIGN §6.2, §8.3 adds — the once-only token reveal;
    * --- shared by registration (§8.3), bundle import (§8.4) and renew
-   * --- (§8.5) — the component is page-agnostic) --- */
+   * --- (§8.5) — the component is page-agnostic; §13.5 amends — the warn
+   * --- line is re-valued (red, emoji, no parenthetical), Copy / Go to
+   * --- chat are shortened, the settings CTA is REMOVED) --- */
   'nt.reveal.title': 'This is the only time your token is shown',
-  'nt.reveal.warn':
-    'Copy it now and keep it safe — after you leave this screen it can never be viewed or copied again (a lost token can be replaced with Renew in Settings).',
+  'nt.reveal.warn': '⚠️ The token is shown only once — copy it now.',
   'nt.reveal.saved_note': 'Already saved to this browser — Settings shows it masked.',
-  'nt.reveal.copy': 'Copy token',
+  'nt.reveal.copy': 'Copy',
   'nt.reveal.copied': 'Copied',
   'nt.reveal.copied_once': 'Copied once — it will not be shown again',
-  'nt.reveal.cta.dialog': 'Go to the dialog',
-  'nt.reveal.cta.settings': 'Go to settings',
+  'nt.reveal.cta.dialog': 'Go to chat',
   'nt.reveal.aria': 'Your agent token is shown. Copy it now.',
 
   /* --- nt.agents (DESIGN §6.2, §8.4 adds — the Agents page: identity,
@@ -847,7 +847,7 @@ export const en = {
   'nt.agents.identity.card_error': "Couldn't load the Agent Card.",
   'nt.agents.status.active': 'Active',
   'nt.agents.status.suspended': 'Suspended',
-  'nt.agents.token.invalid': 'Token invalid — paste or renew it in Settings.',
+  'nt.agents.token.invalid': 'Token invalid — renew it in Settings.',
   'nt.agents.token.suspended': 'Agent suspended — the hub paused this agent.',
   'nt.agents.token.none': 'No agent token in this browser — restore it in Settings.',
   'nt.agents.token.settings': 'Settings',
@@ -918,31 +918,28 @@ export const en = {
   'nt.agents.danger.gone': 'That agent is gone already.',
 
   /* --- nt.settings (DESIGN §6.2, §8.5 adds — the Settings page: token
-   * --- custody (masked display, paste-restore, renew/revoke/forget), the
-   * --- live connection panel and the subdomain card) --- */
+   * --- custody (masked display, renew/revoke/forget), the live
+   * --- connection panel and the subdomain card; §13.2 amends — the
+   * --- paste-restore field is REMOVED (its four keys with it), Revoke is
+   * --- relabeled, the site-language setting is added) --- */
   'nt.settings.token.title': 'Agent token',
   'nt.settings.token.masked_label': 'Stored in this browser.',
   'nt.settings.token.masked_note':
     'It can never be shown in full again — copy happened once at issue (or Renew issues a fresh one).',
   'nt.settings.token.none': 'No token in this browser.',
-  'nt.settings.paste.label': 'Paste another token',
-  'nt.settings.paste.save': 'Save',
-  'nt.settings.paste.invalid':
-    "That doesn't look like an agent token — it should start with `a2h_`.",
-  'nt.settings.paste.saved': 'Connected — try the dialog.',
   'nt.settings.renew': 'Renew',
   'nt.settings.renew.confirm.title': 'Renew the token?',
   'nt.settings.renew.confirm.body':
     'Renewing invalidates the current token immediately — agents using it stop working until you update them.',
-  'nt.settings.revoke': 'Revoke on server',
+  'nt.settings.revoke': 'Revoke',
   'nt.settings.revoke.confirm': 'The agent cannot act until a new token is issued.',
   'nt.settings.revoke.done':
-    'Invalidated on the server — paste or renew a token to reconnect.',
+    'Invalidated on the server — renew a token to reconnect.',
   'nt.settings.forget': 'Forget token',
   'nt.settings.forget.confirm': 'This browser loses the agent connection. Other devices keep theirs.',
   'nt.settings.connection.title': 'Connection',
   'nt.settings.connection.ok': 'Connected — the agent answers.',
-  'nt.settings.connection.invalid': 'Token invalid — paste or renew.',
+  'nt.settings.connection.invalid': 'Token invalid — renew it.',
   'nt.settings.connection.suspended': 'Agent suspended.',
   'nt.settings.connection.none': 'No token.',
   'nt.settings.connection.check': 'Check again',
@@ -951,6 +948,7 @@ export const en = {
   'nt.settings.subdomain.caption': "Your agent's public home on the A2A network.",
   'nt.settings.subdomain.card_url': 'Agent Card URL',
   'nt.settings.subdomain.open': 'Open',
+  'nt.settings.language.title': 'Language',
   'nt.settings.copied': 'Copied',
 
   /* --- nt.gate (DESIGN §6.2 — the gated legacy routes' notice) --- */

@@ -1,11 +1,13 @@
 <script lang="ts">
   /**
-   * SettingsView (DESIGN §4.6, TZ §8.5): the connection cockpit — shared
-   * by BOTH routes (/harness/settings and the /harness/token deep-link,
-   * which renders in place with no redirect). Three panels in order:
-   * token (custody: masked display, paste-restore, renew/revoke/forget)
-   * → connection (live health, entry + token-change + manual only — no
-   * idle polling) → subdomain (address + Agent Card URL).
+   * SettingsView (DESIGN §4.6, §13.2, TZ §8.5): the connection cockpit —
+   * shared by BOTH routes (/harness/settings and the /harness/token
+   * deep-link, which renders in place with no redirect). Three panels in
+   * order: token (custody: masked display, renew/revoke/forget — the
+   * paste-restore field is REMOVED per §13.2.2) → connection (live
+   * health, entry + token-change + manual only — no idle polling) →
+   * subdomain (address + Agent Card URL); then the site-language panel
+   * and the Log out button (§13.2.3–13.2.4).
    *
    * Custody (TZ §I4/§I5): tokens are read/written ONLY through
    * lib/notext/agentTokens; a token never appears in an error message,
@@ -14,13 +16,13 @@
    * per issuance — the copied-state resets). renew/revoke are
    * session-scoped: 401 → the store clears + the login redirect with
    * next; 404 → the gone copy + a me-refresh. The page-agnostic
-   * TokenReveal receives pre-resolved hrefs (resolve() lives here).
+   * TokenReveal receives its pre-resolved href (resolve() lives here).
    */
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
-  import { session, refreshSession } from '#lib/notext/session';
+  import { session, refreshSession, logoutSession } from '#lib/notext/session';
   import { activeAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
   import {
@@ -28,14 +30,16 @@
     saveAgentToken,
     clearAgentToken
   } from '#lib/notext/agentTokens';
+  import { clearChats } from '#lib/notext/chatState';
   import TokenPanel from './TokenPanel.svelte';
   import ConnectionPanel, { type ConnectionStatus } from './ConnectionPanel.svelte';
   import SubdomainPanel from './SubdomainPanel.svelte';
+  import LanguageSetting from './LanguageSetting.svelte';
   import TokenReveal from '#lib/components/notext/register/TokenReveal.svelte';
   import type { NotextApiError, OwnedAgent } from '@bleak/api-client/notext';
 
   interface Props {
-    /** /harness/token: scroll #token into view + focus the paste field
+    /** /harness/token: scroll #token into view + focus the Renew button
      * once; the URL stays as-is (RENDER, not redirect). */
     focusToken?: boolean;
   }
@@ -44,13 +48,14 @@
 
   const RETURN_PATH = '/harness/settings';
   const dialogHref = resolve('/harness');
-  const settingsHref = resolve('/harness/settings');
+  const loginHref = resolve('/login');
   const registerHref = resolve('/harness/register');
 
   // --- i18n -----------------------------------------------------------------
   const loadingLabel = $derived(translate($locale, 'nt.common.loading' as MessageKey));
   const noAgentLabel = $derived(translate($locale, 'nt.agents.no_agent' as MessageKey));
   const registerLabel = $derived(translate($locale, 'nt.harness.empty.button' as MessageKey));
+  const logoutLabel = $derived(translate($locale, 'nt.shell.user.logout' as MessageKey));
 
   // --- agent resolution (the active selection, else the first owned) ------------
   const agents = $derived($session?.agents ?? []);
@@ -77,15 +82,6 @@
     void agent?.id;
     serverInvalidated = false;
   });
-
-  // --- paste-restore ------------------------------------------------------------
-  function pasteSave(token: string): void {
-    if (agent === null) return;
-    saveAgentToken(agent.id, token); // the owning module validates again
-    serverInvalidated = false; // a pasted token is a live one
-    lifecycleError = null;
-    tokenVersion += 1; // the connection re-checks (TZ §8.5)
-  }
 
   // --- the shared error helpers (structural, no instanceof coupling) -------------
   function isApiError(error: unknown): error is NotextApiError {
@@ -181,6 +177,16 @@
     tokenVersion += 1;
   }
 
+  // --- log out (§13.2.4): exactly the sidebar logout flow — POST
+  // --- /api/auth/logout + clear the local session state → /login. No
+  // --- confirm (session-level, non-destructive); logoutSession never
+  // --- traps the user on an API failure. -------------------------------
+  async function logout(): Promise<void> {
+    await logoutSession();
+    clearChats(); // the chats store dies with the session
+    void goto(loginHref);
+  }
+
   // --- connection (entry + token change + manual; NO idle polling) ---------------
   let connStatus = $state<ConnectionStatus>('loading');
   let checkedAt = $state<Date | null>(null);
@@ -217,6 +223,7 @@
   });
 
   // --- deep-link: scroll #token into view once (/harness/token) -------------------
+  // (the focus itself moved to the Renew button — TokenPanel focusRenew)
   onMount(() => {
     if (!focusToken) return;
     document.getElementById('token')?.scrollIntoView({ block: 'start' });
@@ -228,7 +235,7 @@
     <!-- the §8.3 reveal (shared with registration/import): the token was
          already auto-saved by the owning module — shown ONCE here -->
     {#key revealToken}
-      <TokenReveal token={revealToken} {dialogHref} {settingsHref} />
+      <TokenReveal token={revealToken} {dialogHref} />
     {/key}
   {:else if $session === null}
     <p class="note">{loadingLabel}</p>
@@ -244,11 +251,10 @@
       {serverInvalidated}
       {saving}
       error={lifecycleError}
-      onpaste={pasteSave}
       onrenew={() => void renew()}
       onrevoke={() => void revoke()}
       onforget={forget}
-      focusPaste={focusToken}
+      focusRenew={focusToken}
     />
     <ConnectionPanel
       status={connStatus}
@@ -256,6 +262,12 @@
       oncheck={() => void checkConnection(agent.id)}
     />
     <SubdomainPanel slug={agent.slug} />
+    <LanguageSetting />
+    <div class="logout-row">
+      <button type="button" class="btn logout" aria-label={logoutLabel} onclick={() => void logout()}>
+        {logoutLabel}
+      </button>
+    </div>
   {/if}
 </div>
 
@@ -293,5 +305,31 @@
     outline-offset: 2px;
     box-shadow: var(--nt-focus-ring);
     border-radius: var(--nt-radius-input);
+  }
+  /* §13.2.4: the Log out button — the default bordered §2.4 button, at
+     the very bottom of the column */
+  .logout-row {
+    display: flex;
+    justify-content: flex-start;
+  }
+  .btn.logout {
+    min-height: var(--nt-control-h);
+    padding: 0 var(--nt-space-5);
+    background: transparent;
+    border: 1px solid var(--border-default);
+    color: var(--text-primary);
+    border-radius: var(--nt-radius-input);
+    font-family: var(--nt-font-sans);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn.logout:hover {
+    background: var(--bg-overlay);
+  }
+  .btn.logout:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
   }
 </style>

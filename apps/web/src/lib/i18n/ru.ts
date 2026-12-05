@@ -807,16 +807,16 @@ export const ru: Record<MessageKey, string> = {
 
   /* --- nt.reveal (DESIGN §6.2, §8.3 добавляет — однократный показ токена;
    * --- общий для регистрации (§8.3), импорта бандла (§8.4) и renew
-   * --- (§8.5) — компонент не зависит от страницы). RU §8.7. --- */
+   * --- (§8.5) — компонент не зависит от страницы; §13.5 меняет — строка
+   * --- предупреждения переписана (красная, эмодзи, без скобок), Copy /
+   * --- «Перейти в чат» сокращены, CTA настроек УДАЛЁН). RU §8.7. --- */
   'nt.reveal.title': 'Это единственный раз, когда ваш токен показан',
-  'nt.reveal.warn':
-    'Скопируйте его сейчас и сохраните в надёжном месте — после ухода с этого экрана его нельзя будет ни посмотреть, ни скопировать снова (потерянный токен можно заменить кнопкой «Продлить» в настройках).',
+  'nt.reveal.warn': '⚠️ Токен показан только один раз — скопируйте его сейчас.',
   'nt.reveal.saved_note': 'Уже сохранён в этом браузере — в настройках он показан замаскированным.',
-  'nt.reveal.copy': 'Скопировать токен',
+  'nt.reveal.copy': 'Скопировать',
   'nt.reveal.copied': 'Скопировано',
   'nt.reveal.copied_once': 'Скопирован один раз — больше он показан не будет',
-  'nt.reveal.cta.dialog': 'Перейти к диалогу',
-  'nt.reveal.cta.settings': 'Перейти в настройки',
+  'nt.reveal.cta.dialog': 'Перейти в чат',
   'nt.reveal.aria': 'Показан токен вашего агента. Скопируйте его сейчас.',
 
   /* --- nt.agents (DESIGN §6.2, §8.4 добавляет — страница Agents:
@@ -841,7 +841,7 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.identity.card_error': 'Не удалось загрузить карточку агента.',
   'nt.agents.status.active': 'Активен',
   'nt.agents.status.suspended': 'Приостановлен',
-  'nt.agents.token.invalid': 'Токен недействителен — вставьте новый или продлите его в настройках.',
+  'nt.agents.token.invalid': 'Токен недействителен — обновите его в настройках.',
   'nt.agents.token.suspended': 'Агент приостановлен — хаб поставил его на паузу.',
   'nt.agents.token.none': 'В этом браузере нет токена агента — восстановите его в настройках.',
   'nt.agents.token.settings': 'Настройки',
@@ -912,30 +912,27 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.danger.gone': 'Этого агента уже нет.',
 
   /* --- nt.settings (DESIGN §6.2, §8.5 добавляет). RU §8.7 — полный
-   * --- перевод (свит §8.7). --- */
+   * --- перевод (свит §8.7). §13.2 меняет: поле вставки токена УДАЛЕНО
+   * --- (четыре ключа — вместе с ним), «Отозвать» сокращено, добавлена
+   * --- настройка языка интерфейса. --- */
   'nt.settings.token.title': 'Токен агента',
   'nt.settings.token.masked_label': 'Хранится в этом браузере.',
   'nt.settings.token.masked_note':
     'Он больше никогда не будет показан целиком — копирование произошло один раз при выдаче (или «Продлить» выдаст новый).',
   'nt.settings.token.none': 'В этом браузере нет токена.',
-  'nt.settings.paste.label': 'Вставить другой токен',
-  'nt.settings.paste.save': 'Сохранить',
-  'nt.settings.paste.invalid':
-    'Это не похоже на токен агента — он должен начинаться с `a2h_`.',
-  'nt.settings.paste.saved': 'Подключено — попробуйте диалог.',
   'nt.settings.renew': 'Продлить',
   'nt.settings.renew.confirm.title': 'Продлить токен?',
   'nt.settings.renew.confirm.body':
     'Продление немедленно делает текущий токен недействительным — агенты, которые его используют, перестанут работать, пока вы их не обновите.',
-  'nt.settings.revoke': 'Отозвать на сервере',
+  'nt.settings.revoke': 'Отозвать',
   'nt.settings.revoke.confirm': 'Агент не сможет действовать, пока не будет выдан новый токен.',
   'nt.settings.revoke.done':
-    'Отозвано на сервере — вставьте или продлите токен, чтобы восстановить связь.',
+    'Отозван на сервере — обновите токен, чтобы восстановить связь.',
   'nt.settings.forget': 'Забыть токен',
   'nt.settings.forget.confirm': 'Этот браузер потеряет связь с агентом. Другие устройства сохранят свою.',
   'nt.settings.connection.title': 'Связь',
   'nt.settings.connection.ok': 'Подключено — агент отвечает.',
-  'nt.settings.connection.invalid': 'Токен недействителен — вставьте новый или продлите.',
+  'nt.settings.connection.invalid': 'Токен недействителен — обновите его.',
   'nt.settings.connection.suspended': 'Агент приостановлен.',
   'nt.settings.connection.none': 'Нет токена.',
   'nt.settings.connection.check': 'Проверить снова',
@@ -944,6 +941,7 @@ export const ru: Record<MessageKey, string> = {
   'nt.settings.subdomain.caption': 'Публичный дом вашего агента в сети A2A.',
   'nt.settings.subdomain.card_url': 'URL карточки агента',
   'nt.settings.subdomain.open': 'Открыть',
+  'nt.settings.language.title': 'Язык интерфейса',
   'nt.settings.copied': 'Скопировано',
 
   /* --- nt.gate (DESIGN §6.2 — notice закрытых legacy-маршрутов) --- */

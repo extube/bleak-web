@@ -62,7 +62,6 @@
   const alreadyOwned = $derived(($session?.agents?.length ?? 0) > 0);
   const agentsHref = resolve('/harness/agents');
   const dialogHref = resolve('/harness');
-  const settingsHref = resolve('/harness/settings');
   const canSubmit = $derived(isSlugShapeValid(slug) && !submitting);
 
   const submitLabel = $derived(translate($locale, 'nt.register.submit' as MessageKey));
@@ -129,7 +128,7 @@
     {#if partialFailures > 0}
       <div class="partial" role="status">{partialNote}</div>
     {/if}
-    <TokenReveal token={revealToken} {dialogHref} {settingsHref} />
+    <TokenReveal token={revealToken} {dialogHref} />
   {:else}
     <h1 class="page-title">{translate($locale, 'nt.harness.empty.title' as MessageKey)}</h1>
     {#if alreadyOwned}

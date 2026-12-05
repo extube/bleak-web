@@ -387,7 +387,7 @@
     {#if importFailures.length > 0}
       <div class="partial" role="status">{partialNote}</div>
     {/if}
-    <TokenReveal token={revealToken} dialogHref={harnessHref} settingsHref={settingsAnchor} />
+    <TokenReveal token={revealToken} dialogHref={harnessHref} />
   {:else}
     <h1 class="page-title">{title}</h1>
 

@@ -1119,3 +1119,52 @@ describe('nt.* RU translation audit (TZ §8.7 — no EN-mirror strings left)', (
   });
 });
 
+/**
+ * UI13 §13.8 — the settings + copy-token screens (UI13-02, Concept
+ * §13.2+§13.5): the re-valued keys, the removals and the one new key of
+ * this amendment's areas — pinned verbatim in BOTH dictionaries.
+ */
+describe('UI13 §13.8 — settings + copy-token screens (UI13-02) key table', () => {
+  it('the re-valued §13.2/§13.5 keys carry the verbatim owner copy in BOTH dictionaries', () => {
+    // (§13.2.1) "Revoke on server" → "Revoke" (same destructive action)
+    expect(en['nt.settings.revoke']).toBe('Revoke');
+    expect(ru['nt.settings.revoke']).toBe('Отозвать');
+    // (§13.2.2) the "paste or renew" references re-valued to "renew"
+    expect(en['nt.settings.revoke.done']).toBe(
+      'Invalidated on the server — renew a token to reconnect.'
+    );
+    expect(ru['nt.settings.revoke.done']).toBe('Отозван на сервере — обновите токен, чтобы восстановить связь.');
+    expect(en['nt.settings.connection.invalid']).toBe('Token invalid — renew it.');
+    expect(ru['nt.settings.connection.invalid']).toBe('Токен недействителен — обновите его.');
+    expect(en['nt.agents.token.invalid']).toBe('Token invalid — renew it in Settings.');
+    expect(ru['nt.agents.token.invalid']).toBe('Токен недействителен — обновите его в настройках.');
+    // (§13.5.3) the red warning line — emoji, no parenthetical
+    expect(en['nt.reveal.warn']).toBe('⚠️ The token is shown only once — copy it now.');
+    expect(ru['nt.reveal.warn']).toBe('⚠️ Токен показан только один раз — скопируйте его сейчас.');
+    // (§13.5.4) the two-CTA relabels
+    expect(en['nt.reveal.copy']).toBe('Copy');
+    expect(ru['nt.reveal.copy']).toBe('Скопировать');
+    expect(en['nt.reveal.cta.dialog']).toBe('Go to chat');
+    expect(ru['nt.reveal.cta.dialog']).toBe('Перейти в чат');
+  });
+
+  it('the removed keys are GONE from BOTH dictionaries (the paste field + the settings CTA)', () => {
+    for (const dict of [en, ru]) {
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.paste'))).toEqual([]);
+      expect(dict).not.toHaveProperty('nt.reveal.cta.settings');
+    }
+  });
+
+  it('the new language key exists in BOTH dictionaries (RU/EN parity — and not a mirror)', () => {
+    expect(en['nt.settings.language.title']).toBe('Language');
+    expect(ru['nt.settings.language.title']).toBe('Язык интерфейса');
+  });
+
+  it('the reused keys keep their values (the Settings logout button + the kit copy labels)', () => {
+    expect(en['nt.shell.user.logout']).toBe('Log out');
+    expect(ru['nt.shell.user.logout']).toBe('Выйти');
+    expect(en['nt.common.copy']).toBe('Copy');
+    expect(en['nt.settings.copied']).toBe('Copied');
+  });
+});
+

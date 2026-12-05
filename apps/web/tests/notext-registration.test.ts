@@ -625,20 +625,19 @@ describe('component smoke (TZ §8.3 e)', () => {
     await waitFor(() => {
       expect(screen.getByText(ISSUED_TOKEN)).toBeTruthy();
     });
-    // the reveal is announced once (role=status) and offers Copy token
+    // the reveal is announced once (role=status) and offers Copy (§13.5)
     expect(screen.getByRole('status').textContent).toBe(en['nt.reveal.aria']);
-    expect(screen.getByRole('button', { name: en['nt.reveal.copy'] })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: en['nt.reveal.copy'] })).toHaveLength(2);
     // uploads carried the issued token as the Bearer agent token
     const put = calls.find((c) => c.method === 'PUT');
     expect(put?.auth).toBe(`Bearer ${ISSUED_TOKEN}`);
     expect(state.tokenAtPut).toBe(ISSUED_TOKEN); // saved BEFORE the uploads
-    // CTAs resolve to the dialog + settings
+    // the single forward CTA resolves to the dialog (the settings CTA is
+    // removed per §13.5.4)
+    expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getByRole('link', { name: en['nt.reveal.cta.dialog'] }).getAttribute('href')).toBe(
       '/harness'
     );
-    expect(
-      screen.getByRole('link', { name: en['nt.reveal.cta.settings'] }).getAttribute('href')
-    ).toBe('/harness/settings');
   });
 
   it('the page: no agent yet → no ownership notice; an owned agent → the agent_limit notice above the form', async () => {

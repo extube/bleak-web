@@ -1,17 +1,24 @@
 /**
- * /harness/settings + the shared SettingsView (TZ §8.5, DESIGN §4.6):
- * the masked display never leaks token characters, the paste-restore
- * validation table (shape check BEFORE save → save + clear + connection
- * re-check + success flash), the LIVE renew (confirm → POST → the §8.3
- * once-only reveal with auto-save + fresh copied-state), the revoke-vs-
- * forget semantics (server DELETE + dead-token line vs local-only clear,
- * never the API), the connection mapping 200/401/403/none with the
- * entry/token-change/manual triggers (no idle polling) and the 404 →
- * gone copy + me-refresh. The transport is a controllable fake — no
- * real network, tokens never asserted into logs/URLs.
+ * /harness/settings + the shared SettingsView (TZ §8.5, DESIGN §4.6,
+ * §13.2): the masked display never leaks token characters, the LIVE
+ * renew (confirm → POST → the §8.3 once-only reveal with auto-save +
+ * fresh copied-state), the revoke-vs-forget semantics (server DELETE +
+ * dead-token line vs local-only clear, never the API), the connection
+ * mapping 200/401/403/none with the entry/token-change/manual triggers
+ * (no idle polling) and the 404 → gone copy + me-refresh. §13.2 amends
+ * the page: the paste-restore field is REMOVED (field + helper copy —
+ * and the deep-link focus retargets to the Renew button), "Revoke on
+ * server" is relabeled to "Revoke" (same destructive action + confirm),
+ * a site-language panel (EN/RU radiogroup wired to setLocale →
+ * localStorage bleak.locale, instant switch) sits after Subdomain and
+ * the Log out button (logoutSession → POST /api/auth/logout + clear
+ * local state → /login, no confirm) closes the column. The transport is
+ * a controllable fake — no real network, tokens never asserted into
+ * logs/URLs.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 
 /* --- the controllable fake transport ------------------------------------ */
 
@@ -20,6 +27,7 @@ const { state, calls, fetchFake, gotoMock } = vi.hoisted(() => {
     agentStatus: 200 as number,
     renewStatus: 201 as number,
     revokeStatus: 204 as number,
+    logoutStatus: 204 as number,
     meAgents: [] as Array<Record<string, unknown>>
   };
   const calls: Array<{ method: string; path: string; auth: string | null }> = [];
@@ -53,6 +61,12 @@ const { state, calls, fetchFake, gotoMock } = vi.hoisted(() => {
     // --- session surface ---
     if (path === '/api/me' && method === 'GET') {
       return respond(200, { user: USER_MOCK, agents: state.meAgents });
+    }
+    if (path === '/api/auth/logout' && method === 'POST') {
+      if (state.logoutStatus !== 204) {
+        return respond(state.logoutStatus, { error: { code: 'server_error', message: 'nope' } });
+      }
+      return new Response(null, { status: 204 });
     }
     if (path === '/api/me/agents/a1/token/renew' && method === 'POST') {
       if (state.renewStatus !== 201) {
@@ -92,17 +106,18 @@ import Page from '../src/routes/harness/settings/+page.svelte';
 import TokenPanel from '../src/lib/components/notext/settings/TokenPanel.svelte';
 import ConnectionPanel from '../src/lib/components/notext/settings/ConnectionPanel.svelte';
 import SubdomainPanel from '../src/lib/components/notext/settings/SubdomainPanel.svelte';
+import LanguageSetting from '../src/lib/components/notext/settings/LanguageSetting.svelte';
 import { session } from '../src/lib/notext/session';
+import { chats } from '../src/lib/notext/chatState';
 import { setActiveAgent } from '../src/lib/notext/activeAgent';
 import {
   saveAgentToken,
   clearAgentToken,
-  getAgentToken,
   agentTokenKey,
   maskAgentLine
 } from '../src/lib/notext/agentTokens';
 import { en } from '../src/lib/i18n/en';
-import { setLocale } from '#lib/i18n/locale';
+import { locale, setLocale } from '#lib/i18n/locale';
 
 // TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
 // gone) — these suites pin the EN locale explicitly (they assert the
@@ -112,7 +127,6 @@ setLocale('en');
 const USER = { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' };
 const AGENT = { id: 'a1', slug: 'ada', name: 'Ada', public_url: 'https://a2a.notext.me/ada' };
 const TOKEN = 'a2h_storedtoken1234567890';
-const PASTED = 'a2h_pastedtoken9876543210';
 
 const t = (key: keyof typeof en): string => en[key];
 const agentGets = (): Array<{ method: string; path: string; auth: string | null }> =>
@@ -127,8 +141,10 @@ beforeEach(() => {
   state.agentStatus = 200;
   state.renewStatus = 201;
   state.revokeStatus = 204;
+  state.logoutStatus = 204;
   state.meAgents = [AGENT];
   gotoMock.mockReset();
+  setLocale('en');
 });
 
 afterEach(() => {
@@ -158,41 +174,45 @@ describe('the masked display (no token characters, ever)', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* (b) paste-restore validation table                                   */
+/* (b) §13.2: the paste surface is REMOVED; Revoke is relabeled          */
 /* ------------------------------------------------------------------ */
 
-describe('paste-restore (shape check BEFORE save)', () => {
-  it('invalid shapes → inline red, nothing saved, no re-check', async () => {
+describe('§13.2 removals + relabels', () => {
+  it('the paste field, its Save button and all helper copy are GONE from the page', async () => {
     render(Page);
-    await waitFor(() => screen.getByLabelText(t('nt.settings.paste.label')));
-    const input = screen.getByLabelText(t('nt.settings.paste.label')) as HTMLInputElement;
-    const invalid = ['', 'random-string', 'sk-ant-api03-xyz', 'a2h_short', 'a2h_!!!bad!!!'];
-    for (const shape of invalid) {
-      await fireEvent.input(input, { target: { value: shape } });
-      await fireEvent.click(screen.getByText(t('nt.settings.paste.save')));
-      await waitFor(() => {
-        expect(screen.getByRole('alert').textContent).toBe(t('nt.settings.paste.invalid'));
-      });
-      expect(getAgentToken('a1')).toBe(TOKEN); // nothing was overwritten
-    }
-    // exactly the mount check ran — no re-check on refused pastes
-    expect(agentGets().length).toBe(1);
+    await waitFor(() => screen.getByText(t('nt.settings.token.title')));
+    // no labeled input (the paste field's label is gone from the dictionary)
+    expect(screen.queryByLabelText('Paste another token')).toBeNull();
+    expect(screen.queryByText('Save')).toBeNull();
+    expect(screen.queryByText("That doesn't look like an agent token — it should start with `a2h_`.", { exact: false })).toBeNull();
+    expect(screen.queryByText('Connected — try the dialog.')).toBeNull();
+    // no text-input renders anywhere in the settings column (the only
+    // inputs left are the language radiogroup's radios)
+    expect(document.querySelectorAll('input[type="text"]')).toHaveLength(0);
   });
 
-  it('a valid shape saves to the localStorage key, clears the input, re-checks and flashes', async () => {
+  it('"Revoke on server" is relabeled to "Revoke" — the destructive action + confirm semantics are unchanged', async () => {
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.settings.connection.ok')));
-    const input = screen.getByLabelText(t('nt.settings.paste.label')) as HTMLInputElement;
-    await fireEvent.input(input, { target: { value: PASTED } });
-    await fireEvent.click(screen.getByText(t('nt.settings.paste.save')));
-    await waitFor(() => {
-      expect(localStorage.getItem(agentTokenKey('a1'))).toBe(PASTED);
-      expect(input.value).toBe('');
-      expect(screen.getByText(t('nt.settings.paste.saved'))).toBeTruthy();
-      // the connection re-checked WITH the new token
-      const latest = agentGets().at(-1);
-      expect(latest?.auth).toBe(`Bearer ${PASTED}`);
-    });
+    await waitFor(() => screen.getByRole('button', { name: t('nt.settings.revoke') }));
+    // the old label is gone…
+    expect(screen.queryByText('Revoke on server')).toBeNull();
+    // …the short label is on the danger-bordered button
+    const revoke = screen.getByRole('button', { name: t('nt.settings.revoke') });
+    expect(revoke.className).toContain('danger');
+    // the confirm dialog still guards it (same semantics)
+    await fireEvent.click(revoke);
+    const dialog = await waitFor(() => screen.getByRole('dialog'));
+    expect(within(dialog).getByText(t('nt.settings.revoke.confirm'))).toBeTruthy();
+  });
+
+  it('the re-valued "no paste" copy is served (connection.invalid + revoke.done)', async () => {
+    state.agentStatus = 401;
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.connection.invalid')));
+    expect(t('nt.settings.connection.invalid')).toBe('Token invalid — renew it.');
+    expect(t('nt.settings.revoke.done')).toBe(
+      'Invalidated on the server — renew a token to reconnect.'
+    );
   });
 });
 
@@ -219,9 +239,9 @@ describe('renew (the live lifecycle)', () => {
     // the once-only reveal shows the fresh token
     expect(screen.getByText(t('nt.reveal.title'))).toBeTruthy();
     expect(screen.getByText('a2h_renewedtoken999')).toBeTruthy();
-    // the copied-state reset: the fresh reveal offers green Copy, not the
-    // "copied once" warning button
-    expect(screen.getByRole('button', { name: t('nt.reveal.copy') })).toBeTruthy();
+    // the copied-state reset: the fresh reveal offers green Copy (the
+    // click-to-copy field + the CTA), not the "copied once" warning button
+    expect(screen.getAllByRole('button', { name: t('nt.reveal.copy') })).toHaveLength(2);
     expect(screen.queryByText(t('nt.reveal.copied_once'))).toBeNull();
     // the fresh token re-checked the connection
     await waitFor(() => {
@@ -245,15 +265,17 @@ describe('renew (the live lifecycle)', () => {
 /* (d) revoke vs forget semantics                                       */
 /* ------------------------------------------------------------------ */
 
-describe('revoke on server vs forget token', () => {
+describe('revoke vs forget token', () => {
   it('revoke: confirm → DELETE (204) → the dead-token line; the local copy is kept', async () => {
     state.agentStatus = 401; // the re-check with the dead token maps to invalid
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.settings.revoke')));
-    await fireEvent.click(screen.getByText(t('nt.settings.revoke')));
+    await waitFor(() => screen.getByRole('button', { name: t('nt.settings.revoke') }));
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.revoke') }));
     const dialog = await waitFor(() => screen.getByRole('dialog'));
     expect(within(dialog).getByText(t('nt.settings.revoke.confirm'))).toBeTruthy();
-    await fireEvent.click(within(dialog).getByRole('button', { name: t('nt.settings.revoke') }));
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: t('nt.settings.revoke') })
+    );
     await waitFor(() => {
       expect(
         calls.find((c) => c.method === 'DELETE' && c.path === '/api/me/agents/a1/token')
@@ -262,7 +284,7 @@ describe('revoke on server vs forget token', () => {
     });
     // the local copy is KEPT (dead) — nothing was cleared
     expect(localStorage.getItem(agentTokenKey('a1'))).toBe(TOKEN);
-    // the connection re-checked and maps 401 → "Token invalid — paste or renew."
+    // the connection re-checked and maps 401 → "Token invalid — renew it."
     await waitFor(() => screen.getByText(t('nt.settings.connection.invalid')));
   });
 
@@ -357,8 +379,8 @@ describe('lifecycle error mapping', () => {
   it('revoke 404 → the gone copy + the me-refresh (no local clearing)', async () => {
     state.revokeStatus = 404;
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.settings.revoke')));
-    await fireEvent.click(screen.getByText(t('nt.settings.revoke')));
+    await waitFor(() => screen.getByRole('button', { name: t('nt.settings.revoke') }));
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.revoke') }));
     await fireEvent.click(
       within(await waitFor(() => screen.getByRole('dialog'))).getByRole('button', {
         name: t('nt.settings.revoke')
@@ -383,6 +405,130 @@ describe('lifecycle error mapping', () => {
     );
     await waitFor(() => {
       expect(gotoMock).toHaveBeenCalledWith('/login?next=%2Fharness%2Fsettings');
+    });
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (g) §13.2.3: the site-language panel (EN/RU segmented radiogroup)     */
+/* ------------------------------------------------------------------ */
+
+describe('the site-language setting (§13.2.3)', () => {
+  it('renders a radiogroup of EN/RU after the Subdomain panel (compact panel at the column bottom)', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.language.title')));
+    expect(screen.getByText(t('nt.settings.language.title'))).toBeTruthy();
+    // placement: the language panel comes AFTER the subdomain panel
+    const subdomain = document.getElementById('subdomain');
+    const language = document.getElementById('language');
+    expect(subdomain).toBeTruthy();
+    expect(language).toBeTruthy();
+    expect(subdomain!.compareDocumentPosition(language!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const group = screen.getByRole('radiogroup');
+    const radios = within(group).getAllByRole('radio');
+    expect(radios).toHaveLength(2);
+    // the literals ARE the labels (no keys)
+    expect(within(group).getByText('EN')).toBeTruthy();
+    expect(within(group).getByText('RU')).toBeTruthy();
+    // the pinned EN locale has EN selected
+    const checked = radios.filter((r) => (r as HTMLInputElement).checked);
+    expect(checked).toHaveLength(1);
+    expect((checked[0] as HTMLInputElement).value).toBe('en');
+  });
+
+  it('switching to RU persists to localStorage bleak.locale, updates the store and <html lang> instantly', async () => {
+    render(Page);
+    await waitFor(() => screen.getByRole('radiogroup'));
+    const group = screen.getByRole('radiogroup');
+    const ruRadio = within(group)
+      .getAllByRole('radio')
+      .find((r) => (r as HTMLInputElement).value === 'ru') as HTMLInputElement;
+    await fireEvent.click(ruRadio);
+    await waitFor(() => {
+      expect(localStorage.getItem('bleak.locale')).toBe('ru');
+      expect(get(locale)).toBe('ru');
+      expect(document.documentElement.getAttribute('lang')).toBe('ru');
+    });
+    // the whole harness re-renders in RU instantly (no reload) — the panel
+    // title itself flips to the RU value
+    expect(screen.getByText('Язык интерфейса')).toBeTruthy();
+    // RU is now the selected segment
+    const checked = within(screen.getByRole('radiogroup'))
+      .getAllByRole('radio')
+      .filter((r) => (r as HTMLInputElement).checked);
+    expect((checked[0] as HTMLInputElement).value).toBe('ru');
+
+    // …and back to EN (also restores the pinned locale for later suites)
+    const enRadio = within(screen.getByRole('radiogroup'))
+      .getAllByRole('radio')
+      .find((r) => (r as HTMLInputElement).value === 'en') as HTMLInputElement;
+    await fireEvent.click(enRadio);
+    await waitFor(() => {
+      expect(localStorage.getItem('bleak.locale')).toBe('en');
+      expect(get(locale)).toBe('en');
+      expect(document.documentElement.getAttribute('lang')).toBe('en');
+    });
+  });
+
+  it('LanguageSetting alone renders the labeled radiogroup (transport-free smoke)', () => {
+    render(LanguageSetting);
+    expect(screen.getByText(t('nt.settings.language.title'))).toBeTruthy();
+    expect(screen.getByRole('radiogroup').getAttribute('aria-labelledby')).toBe(
+      'nt-settings-language-title'
+    );
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (h) §13.2.4: the Log out button                                       */
+/* ------------------------------------------------------------------ */
+
+describe('the Log out button (§13.2.4)', () => {
+  it('renders at the bottom of the column (below the language panel) with the nt.shell.user.logout label', async () => {
+    render(Page);
+    const logout = await waitFor(() =>
+      screen.getByRole('button', { name: t('nt.shell.user.logout') })
+    );
+    expect(logout.textContent).toBe('Log out');
+    // placement: below the language panel
+    const language = document.getElementById('language');
+    expect(language!.compareDocumentPosition(logout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('click → POST /api/auth/logout + ALL local state cleared + navigate /login (no confirm)', async () => {
+    chats.set([{ id: 'c1', title: 'Session', agent_id: 'a1' } as never]); // local state to clear
+    render(Page);
+    const logout = await waitFor(() =>
+      screen.getByRole('button', { name: t('nt.shell.user.logout') })
+    );
+    await fireEvent.click(logout);
+    await waitFor(() => {
+      // the API call went out…
+      const post = calls.find((c) => c.method === 'POST' && c.path === '/api/auth/logout');
+      expect(post).toBeTruthy();
+      // …the session store is cleared (the fallback token + activeAgent die
+      // inside logoutSession — the owning module)…
+      expect(get(session)).toBeNull();
+      expect(get(chats)).toEqual([]);
+      // …and the user lands on /login — NO confirm dialog was involved
+      expect(gotoMock).toHaveBeenCalledWith('/login');
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a failed logout API call still clears the local state and navigates (never traps the user)', async () => {
+    state.logoutStatus = 500; // the API errors — logoutSession clears regardless
+    chats.set([{ id: 'c1', title: 'Session', agent_id: 'a1' } as never]);
+    render(Page);
+    const logout = await waitFor(() =>
+      screen.getByRole('button', { name: t('nt.shell.user.logout') })
+    );
+    await fireEvent.click(logout);
+    await waitFor(() => {
+      expect(get(session)).toBeNull();
+      expect(get(chats)).toEqual([]);
+      expect(gotoMock).toHaveBeenCalledWith('/login');
     });
   });
 });
@@ -416,21 +562,39 @@ describe('component smoke', () => {
     expect(open?.getAttribute('target')).toBe('_blank');
   });
 
-  it('TokenPanel alone renders the no-token state with the paste field primary', async () => {
+  it('TokenPanel alone renders the no-token state with Renew as the primary action; no paste field remains', async () => {
     render(TokenPanel, {
       props: {
         tokenPresent: false,
         serverInvalidated: false,
         saving: false,
         error: null,
-        onpaste: vi.fn(),
         onrenew: vi.fn(),
         onrevoke: vi.fn(),
         onforget: vi.fn()
       }
     });
     expect(screen.getByText(t('nt.settings.token.none'))).toBeTruthy();
-    expect(screen.getByLabelText(t('nt.settings.paste.label'))).toBeTruthy();
     expect(screen.getByText(t('nt.settings.renew'))).toBeTruthy();
+    expect(screen.queryByLabelText('Paste another token')).toBeNull();
+    expect(document.querySelectorAll('input[type="text"]')).toHaveLength(0);
+  });
+
+  it('TokenPanel deep-link focus (focusRenew) moves focus to the Renew button', async () => {
+    render(TokenPanel, {
+      props: {
+        tokenPresent: false,
+        serverInvalidated: false,
+        saving: false,
+        error: null,
+        onrenew: vi.fn(),
+        onrevoke: vi.fn(),
+        onforget: vi.fn(),
+        focusRenew: true
+      }
+    });
+    await waitFor(() => {
+      expect(document.activeElement?.id).toBe('nt-settings-renew');
+    });
   });
 });

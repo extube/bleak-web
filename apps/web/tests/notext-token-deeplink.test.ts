@@ -1,10 +1,10 @@
 /**
- * The /harness/token deep-link (TZ §8.5, DESIGN §4.6 — the RENDER
+ * The /harness/token deep-link (TZ §8.5, DESIGN §4.6 + §13.2 — the RENDER
  * decision): the token URL mounts the SAME SettingsView as
  * /harness/settings (no redirect, the URL preserved), scrolls #token
- * into view and focuses the paste field once; the in-page anchors
- * #token/#connection/#subdomain exist; the sidebar highlights Settings
- * for both URLs.
+ * into view and — since §13.2.2 removed the paste field — focuses the
+ * RENEW button once; the in-page anchors #token/#connection/#subdomain
+ * exist; the sidebar highlights Settings for both URLs.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
@@ -69,7 +69,7 @@ afterEach(() => {
 });
 
 describe('/harness/token renders Settings (RENDER, not redirect)', () => {
-  it('mounts the SAME SettingsView content, keeps the URL, focuses the paste field', async () => {
+  it('mounts the SAME SettingsView content, keeps the URL, focuses the Renew button (§13.2.2 retarget)', async () => {
     pageMock.url = new URL('http://localhost/harness/token');
     render(TokenPage);
     // the same shared view: the token panel (and the other panels) render
@@ -82,10 +82,13 @@ describe('/harness/token renders Settings (RENDER, not redirect)', () => {
     expect(pageMock.url.pathname).toBe('/harness/token');
     expect(gotoMock).not.toHaveBeenCalled();
     expect(replaceStateMock).not.toHaveBeenCalled();
-    // the deep-link moves focus to the paste field (once)
+    // the deep-link moves focus to the Renew button (the paste field it
+    // retargets away from is removed entirely — §13.2.2)
     await waitFor(() => {
-      expect(document.activeElement?.id).toBe('nt-settings-paste');
+      expect(document.activeElement?.id).toBe('nt-settings-renew');
     });
+    // the paste field is gone for good
+    expect(screen.queryByLabelText('Paste another token')).toBeNull();
   });
 
   it('the in-page anchors #token / #connection / #subdomain all exist', async () => {
@@ -99,14 +102,14 @@ describe('/harness/token renders Settings (RENDER, not redirect)', () => {
 });
 
 describe('/harness/settings mounts the same view without the deep-link focus', () => {
-  it('renders the identical panels; the paste field is NOT auto-focused', async () => {
+  it('renders the identical panels; the Renew button is NOT auto-focused', async () => {
     pageMock.url = new URL('http://localhost/harness/settings');
     render(SettingsPage);
     await waitFor(() => screen.getByText(t('nt.settings.token.title')));
     expect(document.getElementById('token')).toBeTruthy();
     expect(gotoMock).not.toHaveBeenCalled();
     // no deep-link focus on the plain settings URL
-    expect(document.activeElement?.id).not.toBe('nt-settings-paste');
+    expect(document.activeElement?.id).not.toBe('nt-settings-renew');
   });
 });
 
