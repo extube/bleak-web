@@ -1178,6 +1178,37 @@ describe('nt.* RU translation audit (TZ §8.7 — no EN-mirror strings left)', (
 });
 
 /**
+ * UI16 pass 3 §17.8 (UI16-02, Concept §16.2.2 / DESIGN §17.2b): the
+ * panel's first nav item is relabeled "New chat" via the NEW key
+ * `nt.shell.nav.newchat` — the old `nt.shell.nav.sessions` STAYS (its
+ * remaining consumer is the /harness document title) and the lower
+ * `nt.shell.sessions.label` stays verbatim. One new key, both
+ * dictionaries, pinned verbatim + collision guards.
+ */
+describe('UI16 §17.8 — the New chat nav key (UI16-02) + collision guards', () => {
+  it('nt.shell.nav.newchat exists in BOTH dictionaries with the §17.8 verbatim copy (parity, RU not an EN mirror)', () => {
+    expect(en['nt.shell.nav.newchat']).toBe('New chat');
+    expect(ru['nt.shell.nav.newchat']).toBe('Новый чат');
+    expect(ru['nt.shell.nav.newchat']).not.toBe(en['nt.shell.nav.newchat']);
+  });
+
+  it('nt.shell.nav.sessions STAYS verbatim in BOTH dictionaries (the /harness document title keeps it — no re-value)', () => {
+    expect(en['nt.shell.nav.sessions']).toBe('Sessions');
+    expect(ru['nt.shell.nav.sessions']).toBe('Сессии');
+  });
+
+  it('nt.shell.sessions.label STAYS verbatim (the lower uppercase list label is untouched — no key collision)', () => {
+    expect(en['nt.shell.sessions.label']).toBe('Sessions');
+    expect(ru['nt.shell.sessions.label']).toBe('Сессии');
+  });
+
+  it('the delta is exactly +1 key: only nt.shell.nav.newchat was added to the nt.shell.nav.* group (no other nav key added/removed/re-valued)', () => {
+    const navKeys = NT_KEYS.filter((key) => key.startsWith('nt.shell.nav.')).sort();
+    expect(navKeys).toEqual(['nt.shell.nav.agents', 'nt.shell.nav.newchat', 'nt.shell.nav.sessions', 'nt.shell.nav.settings']);
+  });
+});
+
+/**
  * UI13 §13.8 — the settings + copy-token screens (UI13-02, Concept
  * §13.2+§13.5): the re-valued keys, the removals and the one new key of
  * this amendment's areas — pinned verbatim in BOTH dictionaries.

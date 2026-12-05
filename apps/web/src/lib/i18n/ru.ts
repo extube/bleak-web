@@ -678,6 +678,10 @@ export const ru: Record<MessageKey, string> = {
   /* --- nt.shell (DESIGN §3 + §6.2) — RU §8.7 (полный перевод, owner
    * --- решение: RU в том же релизе, не пост-MVP) --- */
   'nt.shell.nav.sessions': 'Сессии',
+  /* §17.8 pass 3 (UI16-02): новый ключ — первый пункт навигации панели
+   * теперь «Новый чат»; nt.shell.nav.sessions остаётся для заголовка
+   * страницы /harness, nt.shell.sessions.label — для нижней метки. */
+  'nt.shell.nav.newchat': 'Новый чат',
   'nt.shell.nav.agents': 'Агенты',
   'nt.shell.nav.settings': 'Настройки',
   'nt.shell.sessions.label': 'Сессии',

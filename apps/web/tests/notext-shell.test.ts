@@ -195,7 +195,7 @@ describe('the sidebar (desktop ≥768px)', () => {
   it('renders the three nav items with the labels + the user chip', async () => {
     renderShell();
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: en['nt.shell.nav.sessions'] })).toBeTruthy();
+      expect(screen.getByRole('link', { name: en['nt.shell.nav.newchat'] })).toBeTruthy();
       expect(screen.getByRole('link', { name: en['nt.shell.nav.agents'] })).toBeTruthy();
       expect(screen.getByRole('link', { name: en['nt.shell.nav.settings'] })).toBeTruthy();
       expect(screen.getByText('octo')).toBeTruthy();
@@ -211,7 +211,7 @@ describe('the sidebar (desktop ≥768px)', () => {
   it('active states: /harness highlights Sessions; /harness/agents highlights Agents', async () => {
     renderShell();
     await waitFor(() => {
-      const sessions = screen.getByRole('link', { name: en['nt.shell.nav.sessions'] });
+      const sessions = screen.getByRole('link', { name: en['nt.shell.nav.newchat'] });
       expect(sessions.getAttribute('aria-current')).toBe('page');
     });
     cleanup();
@@ -223,7 +223,7 @@ describe('the sidebar (desktop ≥768px)', () => {
         screen.getByRole('link', { name: en['nt.shell.nav.agents'] }).getAttribute('aria-current')
       ).toBe('page');
       expect(
-        screen.getByRole('link', { name: en['nt.shell.nav.sessions'] }).getAttribute('aria-current')
+        screen.getByRole('link', { name: en['nt.shell.nav.newchat'] }).getAttribute('aria-current')
       ).toBeNull();
     });
   });
@@ -253,7 +253,7 @@ describe('the sidebar (desktop ≥768px)', () => {
     });
   });
 
-  it('§14.4.4: pressing the "Sessions" item NEVER creates a session — it is a plain navigate-to-/harness link (the design verdict, kept)', async () => {
+  it('§14.4.4 + §17.2b: pressing the "New chat" item NEVER creates a session — it is a plain navigate-to-/harness link (renamed only, the design verdict kept)', async () => {
     saveAgentToken('a1', 'a2h_testtoken1234');
     setActiveAgent('a1');
     state.chats = [
@@ -265,7 +265,7 @@ describe('the sidebar (desktop ≥768px)', () => {
         true
       );
     });
-    const sessions = screen.getByRole('link', { name: en['nt.shell.nav.sessions'] });
+    const sessions = screen.getByRole('link', { name: en['nt.shell.nav.newchat'] });
     expect(sessions.getAttribute('href')).toBe('/harness'); // navigation, not creation
     const postsBefore = calls.filter((c) => c.method === 'POST').length;
     fireEvent.click(sessions);
@@ -531,7 +531,7 @@ describe('the mobile off-canvas drawer (<768px, §14.2.3 + §14.2.4)', () => {
   it('the full panel content renders on mobile: nav WITH labels, divider, sessions list, close button', async () => {
     renderMobile();
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: en['nt.shell.nav.sessions'] })).toBeTruthy();
+      expect(screen.getByRole('link', { name: en['nt.shell.nav.newchat'] })).toBeTruthy();
       expect(screen.getByRole('button', { name: en['nt.shell.drawer.close'] })).toBeTruthy();
     });
     // the label-hiding rule of the rail is gone
@@ -567,7 +567,7 @@ describe('the mobile off-canvas drawer (<768px, §14.2.3 + §14.2.4)', () => {
     expect(document.activeElement).toBe(last);
   });
 
-  it('the mobile user block lives INSIDE the panel: log-out above the avatar, centered relative to the PANEL (grid justify-items)', async () => {
+  it('the mobile user block is ONE row INSIDE the panel: avatar left, log-out right (mirrors the desktop chip order), centered relative to the PANEL (§17.2a)', async () => {
     renderMobile();
     const blockSelector = 'aside.sidebar .user-block';
     await waitFor(() => {
@@ -576,13 +576,21 @@ describe('the mobile off-canvas drawer (<768px, §14.2.3 + §14.2.4)', () => {
     const block = document.querySelector(blockSelector) as HTMLElement;
     const buttons = within(block).getAllByRole('button');
     expect(buttons).toHaveLength(2);
-    // DOM order: log-out on top, avatar below (§14.2.4)
-    expect(buttons[0]!.getAttribute('aria-label')).toBe(en['nt.shell.user.logout']);
-    expect(buttons[1]!.getAttribute('aria-label')).toBe(en['nt.shell.nav.settings']);
-    // the centering is pinned in source: grid + justify-items: center
+    // DOM order = visual order on the single row: avatar (→ Settings)
+    // LEFT, log-out RIGHT (§17.2a — the desktop UserChip arrangement)
+    expect(buttons[0]!.getAttribute('aria-label')).toBe(en['nt.shell.nav.settings']);
+    expect(buttons[1]!.getAttribute('aria-label')).toBe(en['nt.shell.user.logout']);
+    // the one-row layout is pinned in source: flex row + centered
+    // (justify-content: center keeps the block centered on the PANEL,
+    // §14.2.4 — not stretched to the panel's edges)
     expect(SIDEBAR_SRC).toMatch(
-      /\.user-block\s*\{\s*\n\s*display:\s*none;\s*\n\s*justify-items:\s*center;/
+      /\.user-block\s*\{\s*\n\s*display:\s*none;\s*\n\s*align-items:\s*center;\s*\n\s*justify-content:\s*center;/
     );
+    expect(SIDEBAR_SRC).toMatch(
+      /@media\s*\(max-width:\s*767px\)\s*\{[\s\S]*?\.user-block\s*\{\s*\n\s*display:\s*flex;/
+    );
+    // the vertical pass-1 grid is gone
+    expect(SIDEBAR_SRC).not.toMatch(/justify-items:\s*center/);
     // 36px circle icon buttons
     expect(SIDEBAR_SRC).toMatch(/\.block-logout,\s*\n\s*\.block-avatar\s*\{[\s\S]*?width:\s*36px;\s*\n\s*height:\s*36px/);
   });
@@ -742,5 +750,46 @@ describe('shell key spot-checks (both dictionaries)', () => {
     expect(ru['nt.shell.drawer.open']).toBe('Открыть панель');
     expect(en['nt.shell.drawer.close']).toBe('Close panel');
     expect(ru['nt.shell.drawer.close']).toBe('Закрыть панель');
+  });
+});
+
+/* --- §17.2 (Concept §16.2): the panel user-row + the New chat rename ---- */
+
+describe('§17.2: the panel nav item is "New chat" (UI16-02)', () => {
+  it('the sidebar labels its first nav item from the NEW key nt.shell.nav.newchat — both breakpoints share one component, so the rename applies at both', () => {
+    expect(SIDEBAR_SRC).toMatch(/label:\s*translate\(\$locale,\s*'nt\.shell\.nav\.newchat'\)/);
+  });
+
+  it('the NEW key exists in BOTH dictionaries with the §17.8 verbatim copy (EN "New chat" / RU "Новый чат" — not a mirror)', () => {
+    expect(en['nt.shell.nav.newchat']).toBe('New chat');
+    expect(ru['nt.shell.nav.newchat']).toBe('Новый чат');
+    expect(ru['nt.shell.nav.newchat']).not.toBe(en['nt.shell.nav.newchat']);
+  });
+
+  it('NO key collision: nt.shell.nav.sessions STAYS verbatim and keeps its /harness document-title consumer; the sidebar no longer consumes it', () => {
+    expect(en['nt.shell.nav.sessions']).toBe('Sessions');
+    expect(ru['nt.shell.nav.sessions']).toBe('Сессии');
+    // the second consumer survives untouched (LAYOUT_SRC +layout.svelte)
+    expect(LAYOUT_SRC).toMatch(/translate\(\$locale,\s*'nt\.shell\.nav\.sessions'\)/);
+    // the sidebar switched to the new key — the old key has exactly ONE
+    // remaining consumer (the title), so a rename can never corrupt it
+    expect(SIDEBAR_SRC).not.toMatch(/'nt\.shell\.nav\.sessions'/);
+  });
+
+  it('the lower uppercase list label stays nt.shell.sessions.label ("Sessions" / "Сессии") — untouched, still rendered in the panel', async () => {
+    expect(en['nt.shell.sessions.label']).toBe('Sessions');
+    expect(ru['nt.shell.sessions.label']).toBe('Сессии');
+    expect(SIDEBAR_SRC).toMatch(/'nt\.shell\.sessions\.label'/);
+    renderShell();
+    await waitFor(() => {
+      // the panel's area-label still reads "Sessions" (EN locale pinned)
+      expect(document.querySelector('aside.sidebar .area-label')?.textContent).toBe(
+        en['nt.shell.sessions.label']
+      );
+    });
+  });
+
+  it('the rename is behavior-neutral: the item stays the plain <a href="/harness"> with the aria-current mechanics (§17.2b pin, verified above)', () => {
+    expect(SIDEBAR_SRC).toMatch(/\{\s*href:\s*sessionsHref,\s*label:\s*translate\(\$locale,\s*'nt\.shell\.nav\.newchat'\),\s*icon:\s*'sessions'\s*\}/);
   });
 });

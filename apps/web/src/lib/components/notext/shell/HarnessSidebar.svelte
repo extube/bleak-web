@@ -8,8 +8,10 @@
    * icon rail is SUPERSEDED: the same full panel becomes an off-canvas
    * drawer (fixed, over the layout's scrim, closed by default) and the
    * user controls live INSIDE the panel — a mobile user block centered
-   * on the panel (log-out icon above the avatar → Settings; §14.2.4;
-   * the desktop UserChip is unchanged). Presentational: the layout owns
+   * on the panel (avatar → Settings + the log-out icon on ONE row,
+   * §17.2a; the desktop UserChip is unchanged). The panel's first nav
+   * item reads "New chat" (§17.2b — its own key, no key collision).
+   * Presentational: the layout owns
    * the drawer state, the data, the navigation and the logout.
    */
   import type { ChatSummary, NotextUser } from '@bleak/api-client/notext';
@@ -65,7 +67,7 @@
   }
 
   const nav: NavItem[] = [
-    { href: sessionsHref, label: translate($locale, 'nt.shell.nav.sessions'), icon: 'sessions' },
+    { href: sessionsHref, label: translate($locale, 'nt.shell.nav.newchat'), icon: 'sessions' },
     { href: agentsHref, label: translate($locale, 'nt.shell.nav.agents'), icon: 'agents' },
     { href: settingsHref, label: translate($locale, 'nt.shell.nav.settings'), icon: 'settings' }
   ];
@@ -203,15 +205,29 @@
     {/if}
   </div>
 
-  <!-- §14.2.4: the panel's bottom zone — the desktop UserChip is the
-       desktop user surface (unchanged); the mobile user block (log-out
-       above the avatar → Settings) is centered on the PANEL. -->
+  <!-- §14.2.4 + §17.2a: the panel's bottom zone — the desktop UserChip
+       is the desktop user surface (unchanged); the mobile user block
+       (ONE row: avatar → Settings left, log-out right — mirroring the
+       desktop chip order) is centered on the PANEL. -->
   <div class="bottom">
     {#if user !== null}
       <div class="chip-slot">
         <UserChip {user} {onlogout} />
       </div>
       <div class="user-block">
+        <button
+          type="button"
+          class="block-avatar"
+          aria-label={settingsLabel}
+          title={settingsLabel}
+          onclick={onsettings}
+        >
+          {#if user.avatar_url && user.avatar_url !== ''}
+            <img src={user.avatar_url} alt="" width="36" height="36" />
+          {:else}
+            <span class="block-avatar-fallback" aria-hidden="true">{initial}</span>
+          {/if}
+        </button>
         <button
           type="button"
           class="block-logout"
@@ -229,19 +245,6 @@
               stroke-linejoin="round"
             />
           </svg>
-        </button>
-        <button
-          type="button"
-          class="block-avatar"
-          aria-label={settingsLabel}
-          title={settingsLabel}
-          onclick={onsettings}
-        >
-          {#if user.avatar_url && user.avatar_url !== ''}
-            <img src={user.avatar_url} alt="" width="36" height="36" />
-          {:else}
-            <span class="block-avatar-fallback" aria-hidden="true">{initial}</span>
-          {/if}
         </button>
       </div>
     {/if}
@@ -393,11 +396,14 @@
     display: grid;
     gap: var(--nt-space-2);
   }
-  /* --- the mobile user block (§14.2.4): mobile-only, centered on the
-       panel; the desktop UserChip stays the desktop surface --- */
+  /* --- the mobile user block (§14.2.4 + §17.2a): mobile-only, ONE row
+       (avatar LEFT, log-out RIGHT — mirroring the desktop UserChip
+       order), centered on the PANEL; the desktop UserChip stays the
+       desktop surface --- */
   .user-block {
     display: none;
-    justify-items: center;
+    align-items: center;
+    justify-content: center;
     gap: var(--nt-space-2);
   }
   .block-logout,
@@ -472,7 +478,7 @@
       display: none;
     }
     .user-block {
-      display: grid;
+      display: flex;
     }
   }
   /* reduced motion: the slide is INSTANT (§14.2.2/§14.2.3) — declared

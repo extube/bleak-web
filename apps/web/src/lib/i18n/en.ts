@@ -686,6 +686,11 @@ export const en = {
 
   /* --- nt.shell (DESIGN §3 + §6.2) --- */
   'nt.shell.nav.sessions': 'Sessions',
+  /* §17.8 pass 3 (UI16-02): NEW key — the panel's first nav item is
+   * relabeled "New chat"; nt.shell.nav.sessions STAYS for the /harness
+   * document title (+layout.svelte), nt.shell.sessions.label stays on
+   * the lower list label — no key collision. */
+  'nt.shell.nav.newchat': 'New chat',
   'nt.shell.nav.agents': 'Agents',
   'nt.shell.nav.settings': 'Settings',
   'nt.shell.sessions.label': 'Sessions',
