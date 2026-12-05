@@ -261,12 +261,12 @@
 </div>
 
 <style>
-  /* §13.3.2: the Register content column gains a left margin (64px
-   * --nt-space-8 at ≥768px; 16px on mobile) and the page title gets the
-   * 32px gap below it (the margin replaces the old grid-gap adjacency).
-   * The token reveal rides the same column (its internals are §13.5's). */
+  /* §14.2.1: the Register content column — 16px all round below 768px;
+   * 64px left AND right + 32px top and bottom at ≥768px (right = left
+   * per the owner). The §13.3.2 title gap stays on top of this. The
+   * token reveal rides the same column (its internals are §13.5's). */
   .page {
-    padding-left: var(--nt-space-4);
+    padding: var(--nt-space-4);
   }
   .register {
     max-width: 560px;
@@ -282,13 +282,7 @@
   }
   @media (min-width: 768px) {
     .page {
-      padding-left: var(--nt-space-8);
-    }
-  }
-  /* §13.3.3 overlap guard: scrollable page content clears the mobile dock */
-  @media (max-width: 767px) {
-    .page {
-      padding-bottom: calc(var(--nt-space-6) + 96px);
+      padding: var(--nt-space-6) var(--nt-space-8);
     }
   }
   .owned {

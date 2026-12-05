@@ -693,6 +693,8 @@ export const en = {
   'nt.shell.sessions.empty.nochat': 'No sessions yet',
   'nt.shell.sessions.delete': 'Delete session {title}',
   'nt.shell.user.logout': 'Log out',
+  'nt.shell.drawer.open': 'Open panel',
+  'nt.shell.drawer.close': 'Close panel',
   'nt.shell.aria': 'Harness navigation',
 
   /* --- nt.login (DESIGN §4.2 — the page copy) --- */

@@ -791,12 +791,4 @@
     flex: none;
     padding: var(--nt-space-3) var(--nt-space-4) var(--nt-space-4);
   }
-  /* §13.3.3 overlap guard: the chat composer's bottom row keeps the 96px
-   * mobile-dock clearance (the empty-state overlay is exempt — it sits
-   * above the composer anyway). */
-  @media (max-width: 767px) {
-    .composer-area {
-      padding-bottom: calc(var(--nt-space-6) + 96px);
-    }
-  }
 </style>

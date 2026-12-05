@@ -685,6 +685,8 @@ export const ru: Record<MessageKey, string> = {
   'nt.shell.sessions.empty.nochat': 'Сессий пока нет',
   'nt.shell.sessions.delete': 'Удалить сессию {title}',
   'nt.shell.user.logout': 'Выйти',
+  'nt.shell.drawer.open': 'Открыть панель',
+  'nt.shell.drawer.close': 'Закрыть панель',
   'nt.shell.aria': 'Навигация харнесса',
 
   /* --- nt.login (DESIGN §4.2 — копия страницы) --- */

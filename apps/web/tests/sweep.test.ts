@@ -305,20 +305,21 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     expect(offenders, `console.* in: ${offenders.join(', ')}`).toEqual([]);
   });
 
-  it('the notext storage writers are EXACTLY agentTokens.ts + activeAgent.ts + onboarding.ts — the family is notext.session / notext.agentToken.* / notext.activeAgent / notext.onboarded.* (TZ §I4 + DESIGN §13.6c)', () => {
+  it('the notext storage writers are EXACTLY agentTokens.ts + activeAgent.ts + onboarding.ts + sidebar.ts — the family is notext.session / notext.agentToken.* / notext.activeAgent / notext.onboarded.* / notext.sidebar (TZ §I4 + DESIGN §13.6c + §14.2.2)', () => {
     // no notext component or harness route touches storage directly
     const storageTouchers = NOTEXT_WEB.filter((f) => !f.includes(`${sep}lib${sep}notext${sep}`))
       .filter((f) => /localStorage|sessionStorage/.test(withoutComments(readFileSync(f, 'utf8'))))
       .map(rel);
     expect(storageTouchers, `storage touched outside lib/notext: ${storageTouchers.join(', ')}`).toEqual([]);
-    // inside lib/notext, the only writer files are the three owning modules
+    // inside lib/notext, the only writer files are the owning modules
     const writers = NOTEXT_WEB.filter((f) =>
       /localStorage\.setItem\(/.test(withoutComments(readFileSync(f, 'utf8')))
     ).map(rel);
     expect(writers.sort()).toEqual([
       'src/lib/notext/activeAgent.ts',
       'src/lib/notext/agentTokens.ts',
-      'src/lib/notext/onboarding.ts'
+      'src/lib/notext/onboarding.ts',
+      'src/lib/notext/sidebar.ts'
     ]);
     // and the family literals live in exactly those modules
     const tokens = readFileSync(join(WEB_ROOT, 'src/lib/notext/agentTokens.ts'), 'utf8');
@@ -328,6 +329,9 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     expect(active).toContain("'notext.activeAgent'");
     const onboarding = readFileSync(join(WEB_ROOT, 'src/lib/notext/onboarding.ts'), 'utf8');
     expect(onboarding).toContain("'notext.onboarded.'");
+    // §14.2.2: the drawer preference key is owned by the sidebar module
+    const sidebar = readFileSync(join(WEB_ROOT, 'src/lib/notext/sidebar.ts'), 'utf8');
+    expect(sidebar).toContain("'notext.sidebar'");
   });
 
   it('no raw hex in the notext .svelte components either (the §2.4 audit above covers all of src/ — pinned non-vacuously for notext)', () => {

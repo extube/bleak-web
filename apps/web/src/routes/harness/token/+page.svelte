@@ -16,18 +16,15 @@
 </section>
 
 <style>
+  /* §14.2.1: the Settings content column's margins apply here too (the
+   * deep link is the Settings page) — 16px all round below 768px; 64px
+   * left AND right + 32px top and bottom at ≥768px. */
   .page {
-    padding-left: var(--nt-space-4);
+    padding: var(--nt-space-4);
   }
   @media (min-width: 768px) {
     .page {
-      padding-left: var(--nt-space-8);
-    }
-  }
-  /* §13.3.3 overlap guard: scrollable page content clears the mobile dock */
-  @media (max-width: 767px) {
-    .page {
-      padding-bottom: calc(var(--nt-space-6) + 96px);
+      padding: var(--nt-space-6) var(--nt-space-8);
     }
   }
 </style>

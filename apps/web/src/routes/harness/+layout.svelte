@@ -1,21 +1,27 @@
 <script lang="ts">
   /**
-   * Harness shell (DESIGN §3): slim left sidebar (240px → 64px icon rail
-   * below 768px) + a spacious pane. The layout owns the harness entry
-   * sequence — `initSession()` once per entry + the guard (unauthenticated
-   * /harness/* → /login?next=…), the active-agent resolution, the saved-
-   * sessions list of the active agent, session switching/deleting and the
-   * 15 s session-list Poller (visible-tab only — the Poller lives in the
-   * route file, TZ §I7). The pane content (`children`) is the page's job.
+   * Harness shell (DESIGN §3; reworked §14.2): a collapsible left panel
+   * (240px in-flow drawer at ≥768px — default open, persisted via
+   * `notext.sidebar`; an off-canvas scrim drawer below 768px — always
+   * starts closed) + a spacious pane. The layout owns the harness entry
+   * sequence — `initSession()` once per entry + the guard
+   * (unauthenticated /harness/* → /login?next=…), the active-agent
+   * resolution, the saved-sessions list of the active agent, session
+   * switching/deleting and the 15 s session-list Poller (visible-tab
+   * only — the Poller lives in the route file, TZ §I7). The pane content
+   * (`children`) is the page's job.
    *
    * §13.3.1: the `.pane` is the scroll container (`overflow-y: auto`) —
    * the fixed/sticky left panel never scrolls away with the content (the
    * sidebar keeps 240px / 100dvh and its own internal sessions scroll).
-   * §13.3.3: below 768px the mobile UserDock (log-out above the avatar →
-   * Settings) is bottom-centered over the content; the rail's bottom slot
-   * is empty (the sidebar renders the desktop user chip only).
+   * §14.2.2: the drawer — an open icon button at the pane's top-left
+   * slides the panel open (rendered only while closed); the panel's
+   * close arrow slides it closed; Esc closes while focus is inside the
+   * panel; the closed panel is inert; the mobile drawer traps focus and
+   * closes on scrim click/Esc (§14.2.3). The pass-1 mobile bottom dock is
+   * DELETED (§14.2.5) — the mobile user block lives inside the panel.
    */
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -39,8 +45,8 @@
   import { notext } from '#lib/notext/api';
   import { NotextNetworkError } from '@bleak/api-client/notext';
   import { Poller } from '#lib/polling/poller';
+  import { readSidebarPref, writeSidebarPref } from '#lib/notext/sidebar';
   import HarnessSidebar from '#lib/components/notext/shell/HarnessSidebar.svelte';
-  import UserDock from '#lib/components/notext/shell/UserDock.svelte';
   import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
 
@@ -68,6 +74,99 @@
   const cancelLabel = $derived(translate($locale, 'nt.common.cancel'));
   const retryLabel = $derived(translate($locale, 'nt.common.retry'));
   const bootError = $derived(translate($locale, 'nt.common.error.generic'));
+  const drawerOpenLabel = $derived(translate($locale, 'nt.shell.drawer.open'));
+  const drawerCloseLabel = $derived(translate($locale, 'nt.shell.drawer.close'));
+
+  // --- the collapsible drawer (DESIGN §14.2) ---------------------------------
+
+  const DESKTOP_QUERY = '(min-width: 768px)';
+
+  function isDesktop(): boolean {
+    if (typeof window.matchMedia === 'function') {
+      return window.matchMedia(DESKTOP_QUERY).matches;
+    }
+    return window.innerWidth >= 768;
+  }
+
+  /**
+   * The persisted desktop preference (§14.2.2): default OPEN; the stored
+   * "closed" wins. On mobile the value is IGNORED and the drawer always
+   * starts closed (§14.2.3). Reads once at layout init (SPA — client-only).
+   */
+  let sidebarOpen = $state(isDesktop() && readSidebarPref() !== 'closed');
+
+  /** The open toggle lives at the pane's top-left while the panel is
+   * closed; focus returns here on every close (§14.2.2). */
+  let openToggle: HTMLButtonElement | null = $state(null);
+
+  async function openDrawer(): Promise<void> {
+    sidebarOpen = true;
+    // §14.2.2: written on every toggle — DESKTOP ONLY (mobile never writes)
+    if (isDesktop()) writeSidebarPref('open');
+    // §14.2.2: on open, focus moves to the panel's close button
+    await tick();
+    document.getElementById('nt-sidebar-close')?.focus();
+  }
+
+  async function closeDrawer(): Promise<void> {
+    sidebarOpen = false;
+    if (isDesktop()) writeSidebarPref('closed');
+    // §14.2.2: on close, focus returns to the open toggle
+    await tick();
+    openToggle?.focus();
+  }
+
+  /** §14.2.3: the mobile drawer overlays the content — navigation from
+   * inside it (nav items, avatar → Settings, session select) must close
+   * it so the destination page is visible. Desktop keeps the panel open. */
+  function onShellNavigate(): void {
+    if (!isDesktop() && sidebarOpen) sidebarOpen = false;
+  }
+
+  /** Esc closes the panel while focus is inside it (desktop, §14.2.2) —
+   * and from anywhere on mobile (§14.2.3, the drawer overlays all). */
+  function onShellKeydown(event: KeyboardEvent): void {
+    if (!sidebarOpen) return;
+    if (event.key === 'Escape') {
+      const panel = document.getElementById('nt-sidebar');
+      const focusInPanel = panel !== null && panel.contains(document.activeElement);
+      if (focusInPanel || !isDesktop()) {
+        event.preventDefault();
+        void closeDrawer();
+      }
+      return;
+    }
+    if (event.key === 'Tab') trapTab(event);
+  }
+
+  /** §14.2.3: the mobile drawer TRAPS focus — Tab cycles within the panel. */
+  function trapTab(event: KeyboardEvent): void {
+    if (isDesktop()) return;
+    const panel = document.getElementById('nt-sidebar');
+    if (panel === null) return;
+    const focusables = Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      )
+    );
+    if (focusables.length === 0) return;
+    const first = focusables[0]!;
+    const last = focusables[focusables.length - 1]!;
+    const active = document.activeElement;
+    if (active === null || !panel.contains(active)) {
+      event.preventDefault();
+      first.focus();
+      return;
+    }
+    if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
 
   onMount(() => {
     void boot();
@@ -136,6 +235,7 @@
   // --- session switching / deletion / logout --------------------------------
 
   function selectChat(id: string): void {
+    onShellNavigate();
     // eslint-disable-next-line svelte/no-navigation-without-resolve
     void goto(`${resolve('/harness')}?chat=${encodeURIComponent(id)}`, { replaceState: true });
   }
@@ -171,6 +271,7 @@
   }
 
   function goSettings(): void {
+    onShellNavigate();
     void goto(resolve('/harness/settings'));
   }
 </script>
@@ -178,6 +279,8 @@
 <svelte:head>
   <title>{translate($locale, 'nt.shell.nav.sessions')} · notext</title>
 </svelte:head>
+
+<svelte:window onkeydown={onShellKeydown} />
 
 {#if bootFailed}
   <div class="boot">
@@ -188,8 +291,12 @@
     <span class="spinner" aria-hidden="true"></span>
   </div>
 {:else}
-  <div class="shell">
+  <!-- §14.2.2: the shell carries sidebar-closed so the chat view's header
+       and the mobile chip row can clear the open toggle (their closed
+       clearance lives in this component's styles). -->
+  <div class="shell" class:sidebar-closed={!sidebarOpen}>
     <HarnessSidebar
+      open={sidebarOpen}
       {user}
       {hasAgent}
       chats={$chats}
@@ -198,13 +305,42 @@
       onselect={selectChat}
       ondelete={requestDelete}
       onlogout={logout}
+      onsettings={goSettings}
+      onclose={closeDrawer}
+      onnavigate={onShellNavigate}
     />
     <main class="pane">
+      {#if !sidebarOpen}
+        <!-- §14.2.2: the open control — top-left corner of the main
+             screen, rendered ONLY while the panel is closed. -->
+        <button
+          type="button"
+          class="pane-toggle"
+          aria-controls="nt-sidebar"
+          aria-expanded="false"
+          aria-label={drawerOpenLabel}
+          title={drawerOpenLabel}
+          bind:this={openToggle}
+          onclick={openDrawer}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path
+              d="M2.5 3.5h11v9h-11zM6.5 3.5v9"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      {/if}
       {@render children()}
     </main>
-    {#if user !== null}
-      <!-- §13.3.3: mobile-only (desktop hides it) — log-out above the avatar -->
-      <UserDock {user} onlogout={logout} onsettings={goSettings} />
+    {#if sidebarOpen}
+      <!-- §14.2.3: the mobile scrim (display:none ≥768px in CSS — the
+           desktop drawer is in-flow and needs no scrim). -->
+      <button type="button" class="scrim" aria-label={drawerCloseLabel} onclick={closeDrawer}>
+      </button>
     {/if}
   </div>
   <ConfirmDialog
@@ -235,6 +371,63 @@
     /* §13.3.1: the pane is the scroll container — the sidebar (100dvh,
      * flex: none) never scrolls away with the content. */
     overflow-y: auto;
+    /* §14.2.2: the pane hosts the absolutely-positioned open toggle. */
+    position: relative;
+  }
+  /* §14.2.2: the open toggle — top-left corner of the main screen
+   * (28×28px ghost icon button per §13.0; above page content, below
+   * modals). Rendered only while the panel is closed. */
+  .pane-toggle {
+    position: absolute;
+    top: var(--nt-space-3);
+    left: var(--nt-space-3);
+    z-index: 20;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: var(--nt-radius-input);
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .pane-toggle:hover {
+    background: var(--bg-overlay);
+    color: var(--text-primary);
+  }
+  .pane-toggle:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
+  }
+  /* §14.2.3: the mobile scrim under the off-canvas drawer (the
+   * documented rgba exception, §2.3). Hidden ≥768px — the desktop
+   * drawer is in-flow and needs no scrim. */
+  .scrim {
+    position: fixed;
+    inset: 0;
+    padding: 0;
+    background: rgba(0, 0, 0, 0.5);
+    border: none;
+    z-index: 30;
+    cursor: pointer;
+    display: none;
+  }
+  @media (max-width: 767px) {
+    .scrim {
+      display: block;
+    }
+  }
+  /* §14.2.2 closed-panel clearance: the chat view's AgentHeader and the
+   * mobile chip row shift right of the open toggle ONLY while the panel
+   * is closed (content pages are safe — their titles start at x = 64px,
+   * past the toggle's 40px extent). */
+  .shell.sidebar-closed :global(.dialog .header),
+  .shell.sidebar-closed :global(.dialog .chips) {
+    padding-left: calc(var(--nt-space-4) + 40px);
   }
   .boot {
     min-height: 100dvh;
