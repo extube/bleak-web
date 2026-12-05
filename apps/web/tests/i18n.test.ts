@@ -1224,3 +1224,40 @@ describe('UI13 §13.8 — settings + copy-token screens (UI13-02) key table', ()
   });
 });
 
+/**
+ * UI13 §13.8 — the sessions chat (UI13-05, Concept §13.6): the empty-
+ * state caption, the local onboarding greeting and the three
+ * suggested-question chips of this amendment's area — pinned verbatim in
+ * BOTH dictionaries (all five keys are NEW).
+ */
+describe('UI13 §13.8 — sessions chat (UI13-05) key table', () => {
+  it('the NEW §13.6 keys carry the verbatim owner copy in BOTH dictionaries', () => {
+    // (§13.6a) the empty-state caption
+    expect(en['nt.chat.empty.caption']).toBe('No messages yet — say something below.');
+    expect(ru['nt.chat.empty.caption']).toBe('Сообщений пока нет — напишите ниже.');
+    // (§13.6c) the agent-voice greeting ({name} = the agent name)
+    expect(en['nt.chat.onboard.greeting']).toBe(
+      "Hi! I'm {name} — your agent. Ask me anything, or pick a question below."
+    );
+    expect(ru['nt.chat.onboard.greeting']).toBe(
+      'Привет! Я {name} — твой агент. Спроси что угодно или выбери вопрос ниже.'
+    );
+    // (§13.6c) the three suggested questions
+    expect(en['nt.chat.onboard.chip.1']).toBe('What can you do?');
+    expect(ru['nt.chat.onboard.chip.1']).toBe('Что ты умеешь?');
+    expect(en['nt.chat.onboard.chip.2']).toBe('Introduce yourself');
+    expect(ru['nt.chat.onboard.chip.2']).toBe('Расскажи о себе');
+    expect(en['nt.chat.onboard.chip.3']).toBe('Who lives on the A2A network?');
+    expect(ru['nt.chat.onboard.chip.3']).toBe('Кто живёт в сети A2A?');
+  });
+
+  it('the greeting interpolates {name} in both languages', () => {
+    expect(translate('en', 'nt.chat.onboard.greeting', { name: 'Ada' })).toBe(
+      "Hi! I'm Ada — your agent. Ask me anything, or pick a question below."
+    );
+    expect(translate('ru', 'nt.chat.onboard.greeting', { name: 'Ада' })).toBe(
+      'Привет! Я Ада — твой агент. Спроси что угодно или выбери вопрос ниже.'
+    );
+  });
+});
+

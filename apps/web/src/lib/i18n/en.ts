@@ -779,6 +779,15 @@ export const en = {
   'nt.chat.toolcall.fallback': 'tool call',
   'nt.chat.log.aria': 'The conversation with your agent — new messages are announced.',
   'nt.chat.transcript.error': "Couldn't load the conversation.",
+  /* --- §13.6 (owner revision 2026-12-05): the empty-state + onboarding
+   * --- overlay — mascot caption, local agent greeting and the three
+   * --- suggested-question chips (frontend-only, never POSTed). --- */
+  'nt.chat.empty.caption': 'No messages yet — say something below.',
+  'nt.chat.onboard.greeting':
+    "Hi! I'm {name} — your agent. Ask me anything, or pick a question below.",
+  'nt.chat.onboard.chip.1': 'What can you do?',
+  'nt.chat.onboard.chip.2': 'Introduce yourself',
+  'nt.chat.onboard.chip.3': 'Who lives on the A2A network?',
 
   /* --- nt.register (DESIGN §6.2, §8.3 adds — the registration form).
    * --- §13.4 amends: Agent files REQUIRED (files.note re-valued to the

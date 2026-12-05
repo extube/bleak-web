@@ -14,6 +14,13 @@
    *   recomposed; connection chip 200/401/403/no-token) + transcript
    *   (bubbles / agent blocks / collapsible tool-call rows) + composer.
    *
+   * §13.6 (owner revision 2026-12-05) lives in the state-C transcript
+   * region: the empty-state/onboarding overlay (ChatEmptyState — purely
+   * presentational, absolute) and the optimistic pendingUser driver (the
+   * user's message renders immediately on send — both the state-B
+   * createFirst flow, whose pending bubble survives the goto() into
+   * state C, and ongoing state-C sends; folded into ONE mechanism).
+   *
    * The page owns the transcript + send state; the sidebar list is the
    * layout's (chatState). Session switching happens via ?chat= (the
    * layout navigates, this page auto-selects the newest when the param is
@@ -37,11 +44,13 @@
     newestFirst
   } from '#lib/notext/chatState';
   import { buildTranscript, type TranscriptTurn } from '#lib/notext/toolcalls';
+  import { isOnboarded, markOnboarded } from '#lib/notext/onboarding';
   import AgentHeader from '#lib/components/notext/sessions/AgentHeader.svelte';
   import Transcript from '#lib/components/notext/sessions/Transcript.svelte';
   import Composer from '#lib/components/notext/sessions/Composer.svelte';
   import ThinkingIndicator from '#lib/components/notext/sessions/ThinkingIndicator.svelte';
   import SessionChipRow from '#lib/components/notext/sessions/SessionChipRow.svelte';
+  import ChatEmptyState from '#lib/components/notext/sessions/ChatEmptyState.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
   import GradientLogo from '#lib/components/notext/kit/GradientLogo.svelte';
   import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
@@ -97,6 +106,29 @@
   let transcriptError = $state(false);
   let loadedChatId = $state<string | null>(null);
 
+  // --- the optimistic pendingUser driver (DESIGN §13.6b) -------------
+  // ONE mechanism for both send flows: the user's message renders
+  // immediately on send, merged at render time as the transcript's last
+  // turn whenever the fetched truth does not yet contain it. It clears
+  // when the server truth includes the message (after the reply +
+  // refetch) or on failure (the existing error/retry path — the text
+  // stays in the textarea). `pendingChatId` pins the bubble to the
+  // session it was sent to (null = state B — the session doesn't exist
+  // yet; the createFirst flow re-pins it to the created id so the bubble
+  // survives the goto() into state C and is replaced by the refetch).
+  let pendingUser = $state<string | null>(null);
+  let pendingChatId = $state<string | null>(null);
+
+  const visibleTurns = $derived.by<TranscriptTurn[]>(() => {
+    if (pendingUser === null) return turns;
+    // a pending from another session never renders here (switched away)
+    if (pendingChatId !== null && pendingChatId !== activeChatId) return turns;
+    if (turns.some((turn) => turn.kind === 'user' && turn.content === pendingUser)) {
+      return turns; // the server truth already includes it
+    }
+    return [...turns, { kind: 'user', id: 'pending-user', content: pendingUser }];
+  });
+
   async function loadTranscript(chatId: string): Promise<void> {
     if (agent === null) return;
     const token = getAgentToken(agent.id);
@@ -113,6 +145,17 @@
       if (loadedChatId !== chatId) return; // the user switched away mid-flight
       turns = buildTranscript(detail.messages);
       transcriptStatus = 'ready';
+      // the refetched truth contains the pending message → the driver is
+      // done (this is how the createFirst bubble is replaced by the
+      // refetched history after the goto() into state C)
+      if (
+        pendingUser !== null &&
+        pendingChatId === chatId &&
+        turns.some((turn) => turn.kind === 'user' && turn.content === pendingUser)
+      ) {
+        pendingUser = null;
+        pendingChatId = null;
+      }
     } catch {
       if (loadedChatId !== chatId) return;
       turns = [];
@@ -136,6 +179,24 @@
     loadedChatId = chatId;
     void loadTranscript(chatId);
   });
+
+  // --- the §13.6 empty-state / onboarding overlay ---------------------------------
+  // State C only (state B keeps its designed logo + welcome + composer).
+  // Visible iff the active session's PERSISTED history is empty (loaded,
+  // no error) and no optimistic turn exists — it hides the moment any
+  // turn (persisted or optimistic) does. Onboarding adds the gate:
+  // the notext.onboarded.<agentId> flag absent (the onboarding module).
+  const emptyStateVisible = $derived(
+    stage === 'C' &&
+      activeChatId !== null &&
+      !transcriptError &&
+      transcriptStatus === 'ready' &&
+      turns.length === 0 &&
+      pendingUser === null
+  );
+  const onboardingActive = $derived(
+    emptyStateVisible && agent !== null && !isOnboarded(agent.id)
+  );
 
   // --- connection chip + the pinned header link ------------------------------------
 
@@ -237,16 +298,26 @@
     sendError = null;
     errorDetail = '';
     lastSent = message;
-    // the optimistic user turn — the refetch replaces it with server truth
-    turns = [...turns, { kind: 'user', id: `optimistic-${turns.length}`, content: message }];
+    // §13.6b: the pending user turn — merged into the transcript at
+    // render time (visible immediately, before any response); the
+    // refetch replaces it with server truth
+    pendingUser = message;
+    pendingChatId = chatId;
     try {
       await notext.postChatMessage(agent.id, chatId, message, token);
       await loadTranscript(chatId); // one refetch — tool-turn reconciliation
       await refreshChats();
       composerValue = '';
       lastSent = null;
+      pendingUser = null;
+      pendingChatId = null;
+      markOnboarded(agent.id); // §13.6c: the first successful send writes the flag
     } catch (error) {
       sendError = mapSendError(error);
+      // failure → the driver clears (the error/retry path carries the
+      // text — the textarea is never cleared on failure)
+      pendingUser = null;
+      pendingChatId = null;
       // reconcile with the server truth (the user turn may be persisted)
       await loadTranscript(chatId).catch(() => {});
     } finally {
@@ -260,7 +331,11 @@
   }
 
   /** State B create flow (pinned): create {title: first ~48 chars} → 201 →
-   * POST the message → refetch → state C with the new session active. */
+   * POST the message → refetch → state C with the new session active.
+   * §13.6b: the pending bubble renders in the state-B view from the very
+   * start (the createFirst renders-nothing gap), survives the goto()
+   * into state C (re-pinned to the created chat), and is replaced by the
+   * refetched history. */
   async function createFirst(message: string): Promise<void> {
     if (agent === null || busy) return;
     const token = getAgentToken(agent.id);
@@ -273,9 +348,12 @@
     sendError = null;
     errorDetail = '';
     lastSent = message;
+    pendingUser = message; // the bubble shows immediately (no chat id yet)
+    pendingChatId = null;
     const title = message.trim().slice(0, 48);
     try {
       const created = await createChatSession(agent.id, title);
+      pendingChatId = created.chat_id; // the bubble rides the goto() into state C
       let posted = false;
       try {
         await notext.postChatMessage(agent.id, created.chat_id, message, token);
@@ -284,19 +362,25 @@
         // the session exists (the user turn is persisted) — fall through
         // to state C; the bubble + the preserved text carry the retry
         sendError = mapSendError(error);
+        pendingUser = null; // the failed send clears the driver
+        pendingChatId = null;
       }
       await refreshChats();
       if (posted) {
         composerValue = '';
         lastSent = null;
+        markOnboarded(agent.id); // §13.6c: the first successful send writes the flag
       }
-      // the create flow lands on the new session (dynamic ?chat= param)
+      // the create flow lands on the new session (dynamic ?chat= param);
+      // loadTranscript then clears the driver once the truth includes it
       // eslint-disable-next-line svelte/no-navigation-without-resolve
       await goto(`${resolve('/harness')}?chat=${encodeURIComponent(created.chat_id)}`, {
         replaceState: true
       });
     } catch (error) {
       sendError = mapSendError(error);
+      pendingUser = null;
+      pendingChatId = null;
     } finally {
       busy = false;
     }
@@ -381,6 +465,14 @@
       <p class="welcome-text">{welcome}</p>
       {#if busy}
         <div class="thinking">
+          <!-- §13.6b: the pending user bubble renders immediately in the
+           * state-B view too (above the ThinkingIndicator) — the
+           * createFirst flow never renders nothing anymore. -->
+          {#if pendingUser !== null}
+            <div class="pending-user">
+              <p class="pending-text">{pendingUser}</p>
+            </div>
+          {/if}
           <ThinkingIndicator />
         </div>
       {/if}
@@ -420,17 +512,30 @@
       ondelete={requestChipDelete}
     />
     {#if transcriptError}
-      <div class="transcript-error">
-        <ErrorCard
-          message={transcriptErrorText}
-          retryLabel={translate($locale, 'nt.common.retry')}
-          onretry={() => {
-            if (activeChatId !== null) void loadTranscript(activeChatId);
-          }}
-        />
+      <div class="transcript-area">
+        <div class="transcript-error">
+          <ErrorCard
+            message={transcriptErrorText}
+            retryLabel={translate($locale, 'nt.common.retry')}
+            onretry={() => {
+              if (activeChatId !== null) void loadTranscript(activeChatId);
+            }}
+          />
+        </div>
       </div>
     {:else}
-      <Transcript {turns} loading={transcriptStatus === 'loading'} />
+      <!-- §13.6a: the relative wrapper hosts the purely-presentational
+       * empty-state overlay (absolute, never shifts anything). -->
+      <div class="transcript-area">
+        <Transcript turns={visibleTurns} loading={transcriptStatus === 'loading'} />
+        {#if emptyStateVisible}
+          <ChatEmptyState
+            agentName={agentName}
+            onboarding={onboardingActive}
+            onchip={(question) => void send(question)}
+          />
+        {/if}
+      </div>
     {/if}
     {#if busy}
       <div class="thinking">
@@ -567,9 +672,41 @@
   .thinking {
     padding: var(--nt-space-1) 0;
   }
+  /* §13.6b: the state-B pending bubble — the standard user-bubble
+   * styling, right-aligned above the ThinkingIndicator (rendered inline —
+   * MessageTurn is the transcript renderer's component only). */
+  .pending-user {
+    display: flex;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+  .pending-text {
+    margin: 0;
+    max-width: 70%;
+    background: var(--bg-overlay);
+    border: 1px solid var(--border-default);
+    border-radius: var(--nt-radius-panel);
+    padding: var(--nt-space-2) var(--nt-space-3);
+    font-family: var(--nt-font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--text-primary);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
   .dialog {
     flex: 1;
     min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  /* §13.6a: the transcript region's relative wrapper — the host of the
+   * absolutely-positioned empty-state overlay (purely presentational). */
+  .transcript-area {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
     display: flex;
     flex-direction: column;
   }
@@ -608,8 +745,7 @@
     display: grid;
     place-items: center;
     padding: var(--nt-space-6);
-  }
-  .dialog .thinking {
+  }  .dialog .thinking {
     padding: var(--nt-space-1) var(--nt-space-4);
   }
   .bubble-error {
