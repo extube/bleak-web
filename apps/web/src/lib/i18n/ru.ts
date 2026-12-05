@@ -846,7 +846,6 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.identity.slug': 'Имя пользователя',
   'nt.agents.identity.status': 'Статус',
   'nt.agents.identity.created': 'Создан',
-  'nt.agents.identity.url_mode': 'Режим адреса',
   'nt.agents.domain.caption':
     'Публичный дом вашего агента — nginx перенаправляет его на каноническую точку A2A.',
   'nt.agents.identity.card': 'Карточка агента',

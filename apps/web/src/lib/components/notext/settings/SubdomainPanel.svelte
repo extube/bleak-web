@@ -3,8 +3,8 @@
    * SubdomainPanel (DESIGN §4.6 §3, §10, TZ §8.5): the address card —
    * `{slug}.notext.me` (18px monospace + copy), the Agent Card URL
    * (absolute, 13px monospace + copy + external Open) and the caption.
-   * The url_mode display lives on the Agents identity card — Settings
-   * keeps address actions only. No fetch, no storage (TZ §I3); the copy
+   * Settings keeps address actions only — no url_mode display anywhere
+   * (the identity card's chip is removed by DESIGN §14.1.1). No fetch, no storage (TZ §I3); the copy
    * buttons are the kit CopyButton (role="status" announcement).
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';

@@ -3,7 +3,7 @@
    * IdentityCard (DESIGN §4.5 §2): gradient avatar (48px) + name (20px) +
    * the inline edit (pencil ghost → name/description form → PUT via the
    * page's onSave). Meta rows: slug (monospace chip + copy), status badge
-   * (green Active / warning Suspended), created date, url_mode chip. The
+   * (green Active / warning Suspended), created date. The
    * prominent domain block ({slug}.notext.me, 18px monospace + copy) with
    * its caption; the links row: Agent Card (external) + "View JSON" (the
    * card fetched through the page's loadCard → kit JsonModal, focus-trapped
@@ -42,7 +42,6 @@
   const cancelLabel = $derived(translate($locale, 'nt.common.cancel' as MessageKey));
   const slugLabel = $derived(translate($locale, 'nt.agents.identity.slug' as MessageKey));
   const createdLabel = $derived(translate($locale, 'nt.agents.identity.created' as MessageKey));
-  const urlModeLabel = $derived(translate($locale, 'nt.agents.identity.url_mode' as MessageKey));
   const domainCaption = $derived(translate($locale, 'nt.agents.domain.caption' as MessageKey));
   const cardLabel = $derived(translate($locale, 'nt.agents.identity.card' as MessageKey));
   const viewJsonLabel = $derived(translate($locale, 'nt.agents.identity.view_json' as MessageKey));
@@ -211,10 +210,6 @@
     <div class="meta-row">
       <dt>{createdLabel}</dt>
       <dd>{dateLabel(agent.created_at)}</dd>
-    </div>
-    <div class="meta-row">
-      <dt>{urlModeLabel}</dt>
-      <dd><span class="mono chip-urlmode">{agent.url_mode ?? 'path'}</span></dd>
     </div>
   </dl>
 
@@ -419,14 +414,6 @@
     border-radius: var(--nt-radius-input);
     font-size: 13px;
     color: var(--text-primary);
-  }
-  .chip-urlmode {
-    padding: var(--nt-space-1) var(--nt-space-2);
-    background: var(--bg-overlay);
-    border: 1px solid var(--border-muted);
-    border-radius: var(--nt-radius-input);
-    font-size: 13px;
-    color: var(--text-secondary);
   }
   .domain {
     display: grid;

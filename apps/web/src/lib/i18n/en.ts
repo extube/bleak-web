@@ -854,7 +854,6 @@ export const en = {
   'nt.agents.identity.slug': 'Username',
   'nt.agents.identity.status': 'Status',
   'nt.agents.identity.created': 'Created',
-  'nt.agents.identity.url_mode': 'Address mode',
   'nt.agents.domain.caption':
     "Your agent's public home — nginx redirects it to the canonical A2A endpoint.",
   'nt.agents.identity.card': 'Agent Card',

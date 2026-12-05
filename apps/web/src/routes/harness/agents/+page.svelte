@@ -8,8 +8,9 @@
    * export/import icon buttons in this panel's header row) → network
    * (public A2A JSON-RPC: tasks/list + tasks/get, the counterparty pin)
    * → danger zone (typed-slug delete). The standalone Portability panel
-   * is gone (§13.1.6); in the no-agent state the import icon stays
-   * reachable at the top-right of the no-agent card.
+   * is gone (§13.1.6); in the no-agent state the card carries NO
+   * portability controls at all (§14.1.2 — export/import are meaningless
+   * without an agent; the icons render only with an agent).
    *
    * §13.1.1: the "Agent files" list EXCLUDES system prompt files — the
    * page filters the file-meta load (kind === 'system', plus a defensive
@@ -398,18 +399,6 @@
       <p class="note">{translate($locale, 'nt.common.loading' as MessageKey)}</p>
     {:else if agents.length === 0}
       <div class="no-agent">
-        <div class="no-agent-head">
-          <span></span>
-          <!-- §13.1.6: the import icon stays reachable at the top-right of
-               the no-agent card (export needs an agent — not offered) -->
-          <PortabilityPanel
-            onexport={exportBundle}
-            runImport={runImport}
-            owned={false}
-            exportable={false}
-            onimported={handleImported}
-          />
-        </div>
         <p class="note">{noAgent}</p>
         <a class="register-link" href={registerHref}>{registerLabel}</a>
       </div>
@@ -538,12 +527,6 @@
     background: var(--bg-surface);
     border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-card);
-  }
-  .no-agent-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
   }
   .register-link,
   .settings-link {

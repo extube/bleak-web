@@ -1107,9 +1107,11 @@ describe('UI13 §13.8 — agent detail page (UI13-01) key table', () => {
     expect(ru['nt.agents.portability.import']).toBe('Импортировать бандл');
   });
 
-  it('the read-only url_mode chip label stays (informational, §13.1.3)', () => {
-    expect(en['nt.agents.identity.url_mode']).toBe('Address mode');
-    expect(ru['nt.agents.identity.url_mode']).toBe('Режим адреса');
+  it('the url_mode chip key is GONE from both dictionaries (DESIGN §14.1.1) — no address-mode copy survives as a value either', () => {
+    expect(en).not.toHaveProperty('nt.agents.identity.url_mode');
+    expect(ru).not.toHaveProperty('nt.agents.identity.url_mode');
+    expect(Object.values(en as Record<string, string>)).not.toContain('Address mode');
+    expect(Object.values(ru as Record<string, string>)).not.toContain('Режим адреса');
   });
 });
 
