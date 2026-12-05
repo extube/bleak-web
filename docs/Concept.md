@@ -442,7 +442,15 @@ Palette (CSS custom properties, dark-only v1):
   main screen, close = arrow icon button at the top of the panel; both
   follow the icon-button rule (tooltip + keyboard). The panel is the
   canvas for the mobile user/log-out icons (they center on the panel, not
-  the screen).
+  the screen; §16.2 aligns them on one row per the desktop design).
+- **Pinned copy icons** (§16.1): inside scrollable content blocks
+  (View JSON, prompt preview), the copy icon is position-fixed within the
+  block (bottom-right) while the content scrolls underneath; same style
+  and position as a normal icon — only fixed.
+- **Markdown in chat** (§16.4): rendered messages (agent replies and
+  displayed user messages) support Markdown; the input stays plain text;
+  copies take the raw source; rendering is escaped/sanitized (no HTML
+  injection) and must not alter the bubble layout.
 - **Copy-to-clipboard pattern** (cross-cutting, §13): every copy affordance
   gives instant visual feedback — the icon swaps to a checkmark
   (green `--success-text`) for ~1.5s and/or a small "Copied" label; the
@@ -786,6 +794,14 @@ tests per endpoint in `internal/api`.
   empty-state caption carries the interaction info; copy stays in one
   named place). Blanket pre-approval applies; routing via the process
   agent.
+- **§12.t UI/UX revision pass 3** (owner, 2026-12-05): follow-up polish
+  round on passes 1–2 — pinned copy icons (View JSON / prompt preview),
+  mobile drawer user-row alignment + "Sessions"→"New chat" rename in the
+  drawer, token-block width regression reverted + Copy/Go-to-chat row,
+  bigger empty-state image + rewritten caption (finding other agents), and
+  Markdown rendering of chat messages with copy-raw-source + safety rules
+  — recorded in full as §16. No backend/API changes. Blanket pre-approval
+  applies; routing via the process agent, design-first.
 
 ---
 
@@ -1018,3 +1034,71 @@ Amends §14.4.1 (owner decision after seeing pass 2 in device):
 5. Blanket pre-approval applies (§12.r); routing: process agent as usual,
    design-first for the caption copy/typography, single CI gate per feat
    branch, land on handover.
+
+---
+
+## 16. Owner UI/UX revision pass 3 (2026-12-05) — follow-up polish
+
+Follow-up polish on passes 1–2: remaining unchecked items only. **No
+backend/API changes.** Shared acceptance notes in §16.5.
+
+### 16.1 Agent detail page (`/harness/agents`)
+
+1. **"View JSON" block**: the copy icon must be **pinned/fixed** to the
+   block's bottom-right corner, NOT scroll away together with the JSON
+   content — same style, same position, but fixed while the content
+   scrolls under it (content overlapping the icon is fine and expected;
+   the icon itself stays in place).
+2. **"Selected prompt preview"**: same fix — the copy icon fixed in the
+   bottom-right corner, not scrolled with the prompt text.
+
+### 16.2 Global layout / left panel
+
+1. **Mobile slide-out panel**: make the user icon and the log-out icon
+   match the **desktop design** — both icons on **one line** (single row).
+2. **Rename the "Sessions" button in the slide-out panel to "New chat"**.
+   The "Sessions" label in the lower part of the panel stays unchanged.
+
+### 16.3 "Copy token" screen
+
+1. **REGRESSION on pass 2**: the token display block must **NOT be
+   narrower** — restore it to the **same width as the other elements in
+   the form** (the pass-2 280px cap is reverted; the copy icon stays on
+   the same line as the token).
+2. Put the **"Copy" and "Go to chat" buttons on one line** (same row); on
+   a narrow screen they **stack one under the other with equal widths**.
+
+### 16.4 Sessions (chat)
+
+1. **Empty-state image**: make the centered image **bigger**.
+2. **Empty-state caption**: change the text under the image — it must be
+   **small** and explain **what this chat is for (finding other agents)**.
+   **Do not use hyphens or dashes**; it must read as **one cohesive,
+   short piece of text**. Update `emptyStateCopy.ts` (EN/RU) in place —
+   the single-copy-source rule (§15) stays.
+3. **Agent messages**: add a **copy icon at the bottom of the message
+   text, aligned with its LEFT edge** (so the user can copy any agent
+   reply). Copy feedback per the §6 pattern; copies the **raw source
+   text**, not rendered HTML (see 16.4.5).
+4. **Markdown rendering**: agent reply text **and** the displayed user
+   message render with automatic **Markdown** support (headings,
+   bold/italic, lists, code blocks, inline code, links, etc.).
+   - The chat **INPUT box stays plain text** — Markdown applies only to
+     rendered messages, never to the input field.
+   - Copy actions copy the **raw source text**, not the rendered HTML.
+   - **Safety**: rendering must be safe (escaped HTML, no injection; no
+     raw HTML passthrough) and must not break existing message styles or
+     the message-bubble layout.
+
+### 16.5 Acceptance notes (pass 3)
+
+- Pinned copy icons keep the same style and position as a normal icon;
+  they are simply fixed while the content scrolls underneath (overlap is
+  expected and acceptable).
+- Button layout must be verified at both desktop and narrow phone
+  viewports.
+- The empty-state text/image must remain purely presentational (no layout
+  impact on other elements).
+- Markdown rendering must not break existing message styles or the
+  message-bubble layout, and must be safe (escaped HTML, no injection).
+- No backend/API changes.

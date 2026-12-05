@@ -2380,6 +2380,9 @@ renew) + its machine `lib/notext/reveal.ts`.
    **`max-width: 280px`** (full width on <480px viewports). The token
    wraps to ~2 lines inside it; the copy/check icon stays pinned at the
    row's right end.
+   > Superseded by §17.3 (pass 3, 2026-12-05): the 280px cap is REVERTED
+   — the token field is full width again, the same width as the other
+   form elements; the §14.3.4 inline icon row is preserved.
 6. **Unchanged:** the title, the red `--danger` warning line with the
    ⚠️ emoji (`nt.reveal.warn`), the saved-note ("Already saved to this
    browser — Settings shows it masked."), exactly two CTAs ("Copy"
@@ -2686,6 +2689,9 @@ greeting module performs NO fetch in this pass.
     (inline row, right end, vertically centered — not a bottom
     corner); the field is capped at 280px and the token wraps inside
     it; the whole field remains click-to-copy with the §7 focus ring.
+    > Supersession (pass 3, 2026-12-05): the 280px cap in this item is
+    REVERTED by §17.3 — the field is full width at every viewport; the
+    rest of item 10 stands.
 11. The token becomes unviewable only by leaving the reveal (CTA /
     route change / view swap); a refresh mid-reveal never re-shows it;
     the localStorage auto-save at issuance is unchanged; the
@@ -2823,6 +2829,11 @@ greeting module performs NO fetch in this pass.
 
 ### 15.2 Caption copy + typography
 
+> Superseded by §17.4 (pass 3, 2026-12-05): the three-line structure,
+> the mid-dot example line and the copy below are REPLACED — the caption
+> is ONE short cohesive piece with NO hyphens or dashes anywhere, and
+> the mascot grows 56px → 96px.
+
 The caption is now the **only onboarding surface**: short, friendly,
 explains how to interact with the agent — what the user can ask (the
 former suggested-question details as plain text) and how the
@@ -2928,6 +2939,9 @@ convention — §15 adds no §8.1 items):
    lines (14px, `--text-secondary`, line-height 1.6, `pre-line`),
    ~16px below the 56px mascot, inside the pointer-events-none overlay;
    it is readable by screen readers (not `aria-hidden`).
+   > Superseded by §17.4 (pass 3, 2026-12-05): ONE short cohesive
+   caption (no hyphens or dashes, no three-line structure) under a
+   96px mascot — the §17.4 copy verbatim replaces the §15.2 copy.
 5. The caption copy lives in ONE module (`lib/notext/emptyStateCopy.ts`
    — `CAPTION_EN`/`CAPTION_RU`/`emptyStateCaption`) whose only consumer
    is the backdrop's `caption` prop; replacing the constants' source
@@ -2983,3 +2997,632 @@ convention — §15 adds no §8.1 items):
 - **Unchanged:** the backdrop gate/z-order and `knownEmpty` mechanism,
   the skeleton gate, the pendingUser first-message driver, the
   create-first flow, all API endpoints, no new dependencies.
+
+---
+
+## 17. UI/UX revision amendment pass 3 (owner §16, 2026-12-05)
+
+> Source: Concept §16 (2026-12-05) — follow-up polish on passes 1–2,
+> remaining unchecked items only; **§16 supersedes pass-2 §13–§15 where
+> the two conflict** (superseded points carry one-line notes in place —
+> the §14.3.5/§14.8.10 280px cap and the §15.2 caption structure are the
+> two reversals). **Frontend-only — NO backend/API changes anywhere in
+> this amendment.** Exactly ONE new runtime dependency is authorized:
+> **markdown-it ^14** for the chat markdown (§17.6) — **authorized by
+> the process (architect consult 71a7dbe1, press-start-2p precedent);
+> NO sanitizer package.** Every §17.0 finding was verified against the
+> live dev tip (10ead89) by this design pass. Acceptance criteria: §17.9
+> (tester-verifiable, inline per the §14.8 convention). i18n delta:
+> §17.8. Design instance `bfb5bd00`, 2026-12-05.
+
+### 17.0 Verification record (what the live surfaces look like at dev tip 10ead89)
+
+Evidence-based starting points — the worker starts from these, not from
+assumptions:
+
+1. **The copy icons that scroll away (§17.1).** Both modals use the
+   SAME construction. `JsonModal.svelte:73`:
+   `<pre class="json">{json}<span class="copy-slot"><IconCopyButton value={json} /></span></pre>`
+   with `.json { position: relative; …; max-height: 50vh; overflow:
+   auto; padding-bottom: 40px }` and `.copy-slot { position: absolute;
+   right: var(--nt-space-2); bottom: var(--nt-space-2) }`.
+   `PromptPreviewModal.svelte:106/152–174` is byte-equivalent
+   (`pre.prompt`, same styles, same slot). **Why it scrolls: the `pre`
+   is BOTH the scroll container AND the positioning ancestor — an
+   absolutely positioned child of a scrollable element is placed
+   against its content box and travels with the scrolled content (the
+   slot also lives inside the pre, at the end of the content).** The
+   pass-1 `padding-bottom: 40px` reservation only keeps the last line
+   clear at rest; it does not pin anything. The kit
+   `IconCopyButton.svelte` (28px ghost button, 16px stroke glyph,
+   native `title` + `aria-label`, green check ~1.5 s + one
+   `role="status"` announce) is correct and is REUSED unchanged.
+2. **The mobile user block (§17.2a).** `HarnessSidebar.svelte:214–246`:
+   `.user-block` renders two 36px circle buttons STACKED VERTICALLY
+   (`display: grid; justify-items: center; gap: var(--nt-space-2)` —
+   log-out icon on top, avatar below), shown only ≤767px
+   (`.chip-slot` — the desktop `UserChip` — is hidden on mobile and the
+   block hidden on desktop). Desktop reference arrangement:
+   `UserChip.svelte:21–48` — ONE flex row, avatar (24px) → login →
+   28px ghost log-out at the right end.
+3. **The "Sessions" button and its keys (§17.2b).** The panel's nav
+   item is `<a href="/harness">` labeled by **`nt.shell.nav.sessions`**
+   (EN "Sessions" / RU "Сессии", `en.ts:688`, `ru.ts:680`) — this is
+   the button the owner means. The LOWER label is a DIFFERENT key:
+   **`nt.shell.sessions.label`** (EN "Sessions" / RU "Сессии",
+   `en.ts:691`, `ru.ts:683`) — the uppercase 12px area-label above the
+   saved-sessions list (`<p class="area-label">`). **No key collision
+   exists today** (two separate keys already), BUT `nt.shell.nav.sessions`
+   has a SECOND consumer: the `/harness` document title
+   (`routes/harness/+layout.svelte:280` — "Sessions · notext"). So the
+   fix is a **NEW key for the button**, not a re-value (§17.2b) — the
+   old key stays on the title (and the lower label keeps its own key
+   untouched).
+4. **TokenReveal current state (§17.3).** `TokenReveal.svelte`:
+   the token field is the click-to-copy `<button class="token-field">`
+   — `display: inline-flex; align-items: center; gap: var(--nt-space-2);
+   width: 100%; max-width: 280px` with
+   `@media (max-width: 479px) { .token-field { max-width: none } }`
+   (lines 180–197) — the pass-2 §14.3.5 cap, the regression the owner
+   reports. The inline row carries the monospace token (12.5px, the
+   flexible item) and the 16px row-end icon (copy glyph at rest → green
+   checkmark persisting after the first copy). The two CTAs NEVER share
+   a row today: the green "Copy" `<button class="copy">` is a direct
+   grid child of `.reveal` (its own row), and the blue "Go to chat"
+   `<a class="cta primary">` sits alone inside
+   `.ctas { display: flex; flex-wrap: wrap; gap: var(--nt-space-3) }`
+   (lines 137–142, 256–260). The machine state
+   (`revealed → copied-flash → copied`; no in-view masking; re-copy
+   allowed; mask only on unmount) is the pass-2 §14.3 behavior and is
+   NOT touched by this pass. `tests/notext-reveal.test.ts:236` pins the
+   280px cap ("§14.3.5: the display field is capped at 280px") — a
+   sanctioned rewrite in this pass.
+5. **ChatEmptyState current state (§17.4).**
+   `ChatEmptyState.svelte:31–36`: `<BleakMascot size={56} idle />` +
+   `<p class="empty-caption">{caption}</p>`; `.empty-inner` grid, gap
+   `--nt-space-4` (16px), `max-width: 480px`; `.empty-caption` 14px /
+   400 / line-height 1.6 / `--text-secondary` / centered /
+   `white-space: pre-line`. Caption source:
+   `lib/notext/emptyStateCopy.ts` — `CAPTION_EN` / `CAPTION_RU` (the
+   §15.2 three-line strings with mid-dots and em dashes) +
+   `emptyStateCaption(agentName, locale)` ({name} once); wired at
+   `routes/harness/+page.svelte:551`
+   (`caption={emptyStateCaption(agentName, $locale)}`). The backdrop
+   gate (`emptyStateVisible`, §14.4.2/§15), the z-order (backdrop at
+   `z-index: 0` UNDER the transcript's `z-index: 1`) and the
+   pointer-events-none overlay are unchanged in this pass.
+   `tests/notext-empty-state-copy.test.ts` pins the §15.2 copy
+   verbatim (three `\n` lines, the mid-dot example line) — a sanctioned
+   rewrite in this pass.
+6. **MessageTurn current state (§17.5–§17.6).**
+   `MessageTurn.svelte:20–31`: user branch
+   `<div class="user" title={timestamp}><p class="text">{content}</p></div>`;
+   agent branch `<div class="agent" title={timestamp}><span
+   class="avatar"><GradientLogo size={20} /></span><p
+   class="text">{content}</p></div>`. `.text` (both): 15px sans,
+   line-height 1.5, `white-space: pre-wrap; word-break: break-word`;
+   the user text is a bubble (`--bg-overlay`, 1px border, radius 12px,
+   `max-width: 70%` — 85% mobile); agent text is a full-width
+   left-anchored block beside the avatar (20px gradient logo, purple
+   ring). The `content` prop is the RAW turn string rendered by plain
+   text interpolation (no rendering path today). `Transcript.svelte`
+   maps every persisted/optimistic turn to `MessageTurn
+   kind/content`; **no copy affordance exists on any turn.** The
+   Composer is plain text and stays untouched.
+
+### 17.1 Agents — pinned copy icons (View JSON + prompt preview)
+
+**Mechanism (pinned): restructure so the icon anchors to a
+NON-scrolling wrapper; the scroll container becomes an INNER element.**
+`position: sticky` was considered and rejected: a sticky slot inside
+the pre participates in the text flow (it would reserve a line at the
+content end and behaves inconsistently for the horizontal axis); the
+wrapper restructure is deterministic in both axes.
+
+New structure (both modals, identical):
+
+```html
+<div class="code-wrap">   <!-- position: relative — NEVER a scroll container -->
+  <pre class="code">…the JSON / prompt text…</pre>
+  <!-- the pre: unchanged styles EXCEPT it loses position:relative and
+       padding-bottom:40px — it keeps max-height: 50vh; overflow: auto;
+       padding: var(--nt-space-3) -->
+  <span class="copy-slot"><IconCopyButton value={…} /></span>
+  <!-- position: absolute; right: var(--nt-space-2);
+       bottom: var(--nt-space-2); z-index: 1 -->
+</div>
+```
+
+- `.copy-slot` moves OUT of the `pre` into the wrapper. Because the
+  wrapper never scrolls, the icon is pinned to the block's bottom-right
+  corner permanently — the content scrolls UNDER it (overlap is
+  expected and acceptable per owner §16.5; no backdrop, no scrim, no
+  reserved padding is added back).
+- **The pass-1 `padding-bottom: 40px` reservation is REMOVED** from
+  both pres (it existed only to keep text clear of an icon that used to
+  sit in the scrolled flow; the full `max-height: 50vh` is restored to
+  content).
+- **Everything about the icon itself is UNCHANGED (§13.0 carries
+  over):** the kit `IconCopyButton` is reused as-is — 28px ghost, 16px
+  glyph, native `title` + `aria-label` (default `nt.common.copy`),
+  green check ~1.5 s + one `role="status"` announce, blocked clipboard
+  fails silently. Same position (bottom-right corner of the block,
+  `--nt-space-2` insets). `z-index: 1` pinned on the slot (above the
+  scrolled text; cosmetic — the text is inside the pre's stacking
+  context — but pinned so no future z-fiddling regresses it).
+- **JsonModal:** copies the pretty-printed JSON (`value={json}`,
+  unchanged). **PromptPreviewModal:** copies the assembled persona text
+  (`value={prompt}`); its loading/error phases render the note `<p>` as
+  today (no pre, no icon when not `ready`).
+- Keyboard: the icon stays in tab order after the pre (DOM order: pre →
+  slot); scrolling the pre never moves or hides it. Focus ring per §7.
+
+### 17.2 Panel user-row + New chat
+
+**(a) Mobile slide-out panel — the user icons on ONE row.**
+
+- `.user-block` (the ≤767px-only block at the panel's bottom) changes
+  from the vertical grid to a single horizontal row that mirrors the
+  desktop design's arrangement (`UserChip`: avatar first, log-out at
+  the row's right end):
+  `display: flex; align-items: center; justify-content: center; gap:
+  var(--nt-space-2)` — **avatar (36px circle) LEFT, log-out icon (36px
+  circle) RIGHT**, one line.
+- **Still centered relative to the PANEL** (the §14.2.4 rule — the
+  block is centered within the panel's width, not the screen; on mobile
+  it remains at the bottom of the drawer).
+- Everything else unchanged: 36px circles, ghost hover
+  (`--bg-overlay`), §7 focus rings, `title`/`aria-label` =
+  `nt.shell.user.logout` / `nt.shell.nav.settings`, instant logout
+  (`logoutSession()`, no confirm), avatar → Settings. The desktop
+  `UserChip` and the `.chip-slot`/`.user-block` breakpoint visibility
+  are untouched.
+
+**(b) The panel's "Sessions" button → "New chat".**
+
+- **Key resolution (no blind re-value):** the button's label key
+  `nt.shell.nav.sessions` is ALSO the `/harness` document title
+  (§17.0.3). Re-valuing it would rename the page title to "New chat ·
+  notext" — wrong. **Fix pinned: a NEW key `nt.shell.nav.newchat`**
+  (EN **"New chat"** / RU **"Новый чат"**) consumed by
+  `HarnessSidebar`'s nav item; **`nt.shell.nav.sessions` STAYS** on the
+  document title; **`nt.shell.sessions.label` STAYS verbatim**
+  ("Sessions" / "Сессии") on the lower list label — exactly the owner's
+  split (§16.2.2).
+- Behavior UNCHANGED: the item is still the plain `<a href="/harness">`
+  (navigate; auto-select the newest session, or render the empty thread
+  + composer when none — the composer's first Enter runs the
+  create-first flow, which IS the new-chat action). Icon, active state,
+  `aria-current` mechanics unchanged. The rename applies at BOTH
+  breakpoints (one shared panel component — consistent surfaces by
+  construction).
+
+### 17.3 Token revert + button row
+
+**(a) REVERT the 280px cap (owner §16.3.1 — supersedes §14.3.5).**
+
+- Delete `max-width: 280px` from `.token-field` AND delete the now
+  redundant `@media (max-width: 479px) { .token-field { max-width:
+  none } }` block. The field keeps `width: 100%` — **the same full
+  width of the form column as every other element in the reveal card**
+  (the title, the warning line and the buttons already span the card's
+  content width; the token field now matches them at every viewport).
+- The **inline copy icon on the token line STAYS exactly as §14.3.4
+  pinned**: the 16px glyph at the row's right end, vertically centered
+  (copy glyph at rest → green checkmark persisting while the form is
+  open), the whole field remains the click-to-copy `<button>`
+  (`aria-label` = `nt.reveal.copy`, Enter/Space, §7 ring). The token
+  may render on one line or wrap (`overflow-wrap: anywhere` stays).
+- Pass-2 unmask behavior PRESERVED (§14.3): the token stays visible and
+  selectable after a copy, "Copy" reads "Copied" and stays enabled
+  (re-copy allowed), no in-view masking, the token becomes unviewable
+  only by leaving the form (memory-only, `destroy()` on unmount).
+
+**(b) "Copy" + "Go to chat" on ONE row (owner §16.3.2).**
+
+- New wrapper `.actions { display: flex; align-items: center; gap:
+  var(--nt-space-3) }` containing BOTH the green "Copy" button and the
+  blue "Go to chat" link (the old `.ctas` wrapper is replaced; the
+  Copy button stops being a direct grid child of `.reveal`).
+- **Desktop ≥480px: NATURAL content widths** — each button sizes to
+  its label, left-aligned row. (Pinned choice: natural widths keep the
+  GitHub hierarchy honest on a roomy desktop form; equal widths are
+  mandated only where the owner specified them.)
+- **Narrow <480px (`@media (max-width: 479px)` — the TokenReveal
+  media-query convention already in this file): the row stacks
+  (`flex-direction: column`) and BOTH buttons take `width: 100%` —
+  EQUAL widths**, one under the other ("Copy" on top, "Go to chat"
+  below, DOM order).
+- Both keep `min-height: var(--nt-control-h)`, the §2.4 filled styles
+  (green / blue), hover states and §7 focus rings.
+
+### 17.4 Empty-state — bigger mascot, rewritten caption
+
+- **Mascot 56px → 96px** (`<BleakMascot size={96} idle />`).
+  Justification: the owner asks only "bigger"; 96px (≈1.7×) reads as a
+  deliberate centerpiece on the canvas without approaching the
+  transcript's content scale — and stays a purely presentational
+  decorative element (`aria-hidden`, no theme tokens of its own). The
+  overlay mechanics are UNCHANGED: absolute `inset: 0`,
+  `pointer-events: none`, `z-index: 0` under the transcript, grid
+  centered; `.empty-inner` keeps gap `--nt-space-4` and
+  `max-width: 480px`.
+- **Caption REWRITE — reverses §15.2** (the three-line structure, the
+  mid-dot example line and the §15.2 copy are retired). Owner rules
+  (§16.4.2): the caption must be **small**, explain **what this chat is
+  for (finding other agents on the network)**, use **NO hyphens or
+  dashes** (no `-`, `–`, `—`, and no mid-dot `·` separators), and read
+  as **ONE cohesive short piece** (single line or two — pinned here as
+  ONE flowing paragraph with NO `\n` in the constants; the
+  `white-space: pre-line` property is kept but is inert without
+  breaks).
+- **Exact EN copy (one string):**
+  `This is where you talk with {name}. Your agent listens here and can
+  help you find other agents on the A2A network. Write below to begin.`
+- **Exact RU copy (one string):**
+  `Здесь вы говорите с {name}. Ваш агент слушает здесь и поможет найти
+  других агентов в сети A2A. Напишите ниже, чтобы начать.`
+  (Both verified character-by-character: no hyphen, en/em dash or
+  mid-dot anywhere; `{name}` interpolated once.)
+- **Typography carries over from §15.2 except the line structure:**
+  `.empty-caption` stays 14px / weight 400 / line-height 1.6 /
+  `--text-secondary` / centered ("small" = the established 14px body-
+  small scale). Real readable text (NOT `aria-hidden`).
+- **Update `CAPTION_EN` / `CAPTION_RU` in place** in
+  `lib/notext/emptyStateCopy.ts` (header comment re-pointed to §17.4);
+  the `emptyStateCaption(agentName, locale)` seam and its single
+  consumer (the page → `ChatEmptyState`'s `caption` prop) stay; the
+  single-copy-source rule stays; the module stays OUTSIDE the `nt.*`
+  table with the documented parity-test exemption (§15.3 rule). The
+  caption is NOT persisted, NOT POSTed.
+
+### 17.5 Agent-message copy icon
+
+- **Placement (pinned):** a copy icon at the BOTTOM of the message
+  text, aligned with the text's LEFT edge — inside the agent turn,
+  below the text (agent turns are full-width left-anchored text blocks,
+  not boxed bubbles; "inside the bubble" = inside the turn's text
+  column). Structure: the agent branch wraps text + icon in a text
+  column so the icon left-aligns with the TEXT edge (not the avatar):
+  `<div class="text-col"><div class="text md">…</div><span
+  class="copy-row"><IconCopyButton value={content} /></span></div>`;
+  `.copy-row { margin-top: var(--nt-space-1) }` (4px — the button's own
+  hit area supplies the visual padding).
+- **Style: REUSE the kit `IconCopyButton` unchanged** (28px ghost,
+  16px glyph, §13.0) — no smaller variant is invented; consistency with
+  the block copy icons beats novelty, and the component already carries
+  the full feedback/announce/keyboard contract.
+- **Copy source (pinned): `value` = the turn's RAW SOURCE string**
+  (`turn.content`, passed down through `Transcript` as a prop) — never
+  a DOM read-back, never the rendered HTML (§17.6). Pasting shows the
+  original markdown source.
+- **Agent messages ONLY** (owner §16.4.3); user turns get NO copy icon
+  (pinned: the user's own text is still in the composer — an icon there
+  adds noise with no need; the owner's text names agent messages only).
+- **Feedback per the §6/§13.0 pattern:** green check ~1.5 s + one
+  `role="status"` announce; **tooltip label = NEW key
+  `nt.chat.copy_message`** (EN "Copy message" / RU "Скопировать
+  сообщение" — a whole-reply copy deserves the specific label,
+  `nt.common.copy`'s bare "Copy" would not say what is copied);
+  keyboard accessible (real `<button>`, Enter/Space, §7 ring). Purely
+  additive: the icon participates in the turn's flow (no overlay, no
+  geometry change to the text or neighboring turns).
+
+### 17.6 Markdown rendering in chat
+
+**Authorization (recorded verbatim from the consult record):**
+*markdown-it ^14 authorized by the process (architect consult 71a7dbe1,
+press-start-2p precedent)* — the ONLY new runtime dependency (apps/web);
+**NO sanitizer package.** Consult rationale: `html: false` gives
+escape-by-construction with a decade of parser auditing behind Markdown
+edge cases; a hand-rolled subset would be bespoke bug rounds; DOMPurify
+adds ~22KB + a second audit surface without being required.
+
+- **Module (pinned): `lib/notext/markdown.ts`, exporting
+  `renderMarkdown(src: string): string`** — a module-level singleton
+  `MarkdownIt` instance configured once; imported ONLY by `MessageTurn`
+  (stays inside the `/harness` chunk).
+- **Config EXACTLY:** `new MarkdownIt({ html: false, linkify: true,
+  breaks: true, typographer: false })` plus:
+  - **`validateLink` override:** allow ONLY `http:`, `https:`,
+    `mailto:` and relative URLs. `javascript:` / `vbscript:` /
+    `file:` / `data:` are blocked — markdown-it normalizes schemes
+    (case, entities, whitespace/control chars) before the check, so
+    obfuscated schemes are covered by the override running on the
+    normalized value.
+  - **Image renderer override:** image markdown renders as ALT TEXT
+    (plain text; rendered as a link when the URL is meaningful) — **no
+    `<img>` element, no remote fetch, ever**.
+  - **No `target="_blank"` anywhere** (links open same-tab; no rel
+    machinery).
+- **Integration:** in `MessageTurn`, BOTH branches' `.text` becomes
+  `<div class="text md">{@html html}</div>` with
+  `html = $derived(renderMarkdown(content))`. **Bubble geometry
+  untouched:** the user bubble keeps `max-width: 70%` (85% mobile),
+  its bg/border/radius/padding; the agent block keeps its avatar row
+  and measure.
+- **Scoped `.md` styles** (Svelte-scoped, notext tokens only — the §2
+  guard applies):
+  - margin normalization: `.md > :first-child { margin-top: 0 }`,
+    `.md > :last-child { margin-bottom: 0 }`; paragraph spacing
+    `--nt-space-2` (8px);
+  - **headings h1–h6 ALL capped at 15px / weight 600** — at or below
+    the 15px bubble scale, so a heading can never blow up the bubble
+    (semibold distinguishes it from the 400 body);
+  - inline `code`: `--nt-font-mono` 13px on `--bg-canvas`, 1px
+    `--border-muted`, radius 4px, padding 0 4px; fenced blocks `pre`:
+    mono 12.5px on `--bg-canvas`, 1px `--border-muted`, radius, padding,
+    **`overflow-x: auto`** (long lines scroll inside the block — they
+    can never widen the bubble);
+  - blockquote: 1px left border `--border-default`, `--text-secondary`,
+    padding-left 12px;
+  - links: `--accent-blue`, underlined; lists keep native markers with
+    `padding-left: 20px`;
+  - `overflow-wrap: break-word` retained on the container.
+- **`white-space: pre-wrap` is REMOVED from the markdown container**
+  (`white-space: normal`) — `breaks: true` replaces it: a single `\n`
+  renders as a line break, a blank line starts a new paragraph.
+  Deliberate style delta vs the old pre-wrap (recorded): previously
+  EVERY newline was a hard break of raw text; now single newlines still
+  break (breaks: true) while markdown block syntax (lists, fences,
+  headings, blockquotes) controls the structure.
+- **The chat INPUT box stays plain text (owner §16.4.4):** the Composer
+  is untouched — no markdown preview, no rendering in the field; typed
+  `**x**` stays literal in the input and only renders once displayed.
+- **Copy actions take the RAW SOURCE (owner §16.4.4):** §17.5's icon
+  copies `turn.content` directly; no copy path ever reads the rendered
+  DOM.
+- **Safety is a HARD acceptance criterion.** The consult's mandatory
+  test list (recorded verbatim): *"script/img/iframe/svg/style escaped;
+  javascript:/vbscript:/file:/data: blocked incl. obfuscated schemes;
+  no on\* attributes; quote-injection titles escaped; no <img>; allowed
+  schemes render; code containing HTML escaped; escapes/unbalanced
+  markers literal; breaks:true newline behavior; copy parity = raw
+  source; bubble layout regression; 100KB smoke"* — itemized as the
+  following **13 mandatory tests** (all must be green):
+
+  1. A `<script>` payload in a message renders ESCAPED (visible text,
+     never executes).
+  2. An `<img>` tag in a message renders ESCAPED (visible text).
+  3. An `<iframe>` tag renders ESCAPED (visible text).
+  4. An `<svg>` payload renders ESCAPED (visible text).
+  5. A `<style>` tag renders ESCAPED (visible text).
+  6. `javascript:` / `vbscript:` / `file:` / `data:` hrefs are BLOCKED,
+     including obfuscated schemes (mixed case, HTML entities, control-
+     character padding) — no link is emitted with a disallowed scheme.
+  7. No `on*` event-handler attribute ever reaches the output HTML.
+  8. Quote-injection link titles are escaped (attribute-breaking `"`
+     payloads cannot escape the href/title attribute).
+  9. NO `<img>` element ever reaches the output — image markdown
+     renders alt text as plain text (the image renderer override).
+  10. Allowed schemes (`http`, `https`, `mailto`, relative) render as
+      working links.
+  11. Code blocks and inline code containing HTML render the HTML
+      ESCAPED (literal source visible inside the code styling).
+  12. Markdown backslash escapes AND unbalanced/broken markers (unclosed
+      fences, stray `*`, dangling `[`) render LITERAL without throwing.
+  13. `breaks: true` newline behavior: a single `\n` → line break, a
+      blank line → a new paragraph.
+  14. *(integration, from the same consult list)* **Copy parity** — the
+      copy affordance yields the turn's RAW SOURCE string, never the
+      rendered HTML (pairs with §17.9 item 16).
+  15. *(integration)* **Bubble layout regression** — rendered elements
+      never break the bubble geometry (desktop + phone viewports).
+  16. *(integration)* **100KB smoke** — a ~100KB mixed-Markdown
+      document renders with bounded cost (no hang, no unbounded node
+      growth).
+
+  (Items 1–13 are the consult's thirteen; 14–16 are the consult's three
+  integration clauses, kept adjacent so the list is executed as one
+  suite in `tests/notext-markdown.test.ts`.)
+
+### 17.7 Cross-cutting pattern codification (Concept §6 additions)
+
+The three new cross-cutting patterns the owner introduced in §16 are
+codified as §1.2/Concept-§6-style pattern entries (later passes and
+workers read them HERE, with pointers into this amendment):
+
+- **Pinned copy icons (§17.1):** inside a scrollable content block
+  (View JSON, prompt preview), the copy icon is anchored to the
+  block's NON-scrolling wrapper at its bottom-right corner while the
+  content scrolls underneath; overlap of content under the icon is
+  expected and acceptable; style, position, tooltip, keyboard and copy
+  feedback are the normal §13.0 icon-button contract. Never anchor a
+  pinned icon inside the scroll container itself.
+- **Markdown in chat (§17.6):** rendered messages — agent replies AND
+  the displayed user message — render Markdown; the chat input stays
+  plain text; copy actions take the raw source, never the rendered
+  HTML; rendering is escape-by-construction (`html: false` +
+  `validateLink` + image override) and must not alter the bubble
+  layout or message styles. The renderer is the one authorized
+  dependency (markdown-it ^14; no sanitizer package).
+- **Drawer user-row (§17.2a):** the mobile drawer's bottom user block
+  places the avatar and the log-out icon on ONE horizontal row —
+  mirroring the desktop chip's left-to-right arrangement — centered
+  relative to the PANEL, not the screen.
+
+### 17.8 i18n delta table (§6.2 addition)
+
+Status: NEW / RE-VALUED / REMOVED (both dictionaries, one commit — the
+parity test covers new + re-valued).
+
+| Key | Status | EN | RU |
+| --- | --- | --- | --- |
+| `nt.shell.nav.newchat` | NEW | New chat | Новый чат |
+| `nt.chat.copy_message` | NEW | Copy message | Скопировать сообщение |
+| `nt.shell.nav.sessions` | kept | (unchanged — stays ONLY on the `/harness` document title; the nav button switches to `nt.shell.nav.newchat`) | (unchanged) |
+| `nt.shell.sessions.label` | kept | (unchanged — the lower list label stays "Sessions") | (unchanged) |
+| `nt.common.copy` / `nt.settings.copied` | kept | (reused by the pinned + turn copy icons — no new keys) | (reused) |
+
+- **The empty-state caption is NOT an `nt.*` key** — it is re-valued in
+  place inside `lib/notext/emptyStateCopy.ts` (`CAPTION_EN` /
+  `CAPTION_RU`, §17.4), which inherits the documented parity-test
+  exemption (the §15.3 rule; the module stays the single copy source).
+- **Count: 2 new · 0 re-valued · 0 removed** (in `nt.*`). Consumers of
+  no key die; `nt.shell.nav.sessions` keeps its remaining consumer
+  (the document title).
+
+### 17.9 Acceptance criteria (pass 3 — tester-verifiable)
+
+**Pinned copy icons (§17.1):**
+1. In BOTH the "View JSON" modal and the "Selected prompt preview"
+   modal, the copy icon sits at the block's bottom-right corner and
+   does NOT move when the JSON/prompt content is scrolled to its end
+   (and back) — the content scrolls under it (overlap visible and
+   accepted).
+2. The icon keeps the §13.0 contract exactly: same 28px ghost style,
+   same position/size, native tooltip + `aria-label`, Enter/Space
+   activation, §7 focus ring, green check ~1.5 s + one "Copied"
+   announce; the copied value is still the full pretty-printed JSON /
+   assembled persona text.
+3. No reserved bottom padding remains on the blocks (the full
+   `max-height: 50vh` serves content); keyboard focus reaching the pre
+   then Tab reaches the icon.
+
+**Panel user-row + New chat (§17.2):**
+4. Below 768px the drawer's bottom user block renders the avatar and
+   the log-out icon on ONE horizontal row (avatar left, log-out
+   right), centered relative to the PANEL; logout and avatar→Settings
+   work as before; the desktop UserChip is unchanged.
+5. The panel nav button reads "New chat" (RU "Новый чат") at BOTH
+   breakpoints; the lower uppercase list label still reads "Sessions"
+   (RU "Сессии"); the `/harness` document title still reads
+   "Sessions · notext" (the old key untouched on the title).
+6. `nt.shell.nav.newchat` and `nt.chat.copy_message` exist in BOTH
+   dictionaries with the §17.8 values (parity test green); no other
+   key added/removed/re-valued.
+7. Pressing the renamed button still only navigates to `/harness` (no
+   session is created by the press; the composer's first Enter runs
+   the unchanged create-first flow).
+
+**Token revert + button row (§17.3):**
+8. The token display block is the FULL width of the form column at
+   every viewport — no 280px cap at any width (the
+   `tests/notext-reveal.test.ts` 280px assertions are rewritten to
+   full-width assertions; a sanctioned spec change).
+9. The inline copy icon stays ON the token line (16px, row's right
+   end, copy glyph → green checkmark persisting); the whole field
+   remains click-to-copy with the §7 ring.
+10. Desktop: "Copy" (green) and "Go to chat" (blue) sit on ONE row,
+    gap 12px, natural widths, left-aligned. Below 480px they stack one
+    under the other with EQUAL widths (both `width: 100%`), "Copy" on
+    top. Verified at both desktop and narrow phone viewports.
+11. The unmask behavior is unchanged: after a copy the token stays
+    visible/selectable, "Copy" reads "Copied" and stays enabled
+    (re-copy allowed), no masked render while mounted, and the token
+    becomes unviewable only by leaving the form.
+
+**Empty state (§17.4):**
+12. The mascot renders at 96px (was 56px), idle animation,
+    `aria-hidden` decorative; the overlay stays purely presentational
+    (absolute, pointer-events none, under the transcript) — header,
+    chip row and composer pixel-identical with it present or absent.
+13. The caption renders the §17.4 copy VERBATIM for the active locale
+    with `{name}` replaced by the agent's name — as ONE cohesive
+    paragraph (no forced line breaks), 14px `--text-secondary`,
+    centered; the RENDERED string (with the name interpolated)
+    contains NO hyphen `-`, en dash, em dash or mid-dot `·` character
+    in either locale.
+14. The copy lives ONLY in `lib/notext/emptyStateCopy.ts`
+    (`CAPTION_EN`/`CAPTION_RU` updated in place; the §15.2 strings are
+    gone); the `emptyStateCaption` seam and single consumer are
+    unchanged; `tests/notext-empty-state-copy.test.ts` is rewritten to
+    the §17.4 copy (a sanctioned spec change).
+
+**Agent-message copy icon (§17.5):**
+15. EVERY agent message renders a copy icon BELOW its text, aligned
+    with the text's LEFT edge; user messages render NO copy icon; the
+    icon adds no layout change to the text or neighboring turns.
+16. Activating it (mouse, Enter, Space) copies the message's RAW
+    SOURCE text — pasting into a plain editor reproduces the original
+    markdown source, never the rendered HTML; feedback = green check
+    ~1.5 s + one "Copied" announce; tooltip/aria-label =
+    "Copy message" / "Скопировать сообщение".
+
+**Markdown (§17.6):**
+17. Agent replies AND displayed user messages render Markdown
+    (headings, bold/italic, lists, inline/fenced code, links,
+    blockquotes); headings never exceed the 15px bubble scale; long
+    code lines scroll horizontally inside their block (no bubble
+    widening, no page horizontal scroll at desktop or phone widths).
+18. The chat input (Composer) remains plain text — typed markdown
+    syntax stays literal in the field and renders only once the
+    message is displayed.
+19. The §17.6 mandatory test suite is green: the 13 XSS/safety tests
+    (items 1–13) plus copy parity (raw source), bubble-layout
+    regression and the 100KB smoke — XSS safety is a HARD criterion;
+    any red item blocks the merge.
+20. `white-space: pre-wrap` no longer exists on the markdown container
+    (single `\n` breaks, blank line = paragraph); the deliberate style
+    delta is documented in the code comment.
+
+**Cross-cutting (§17.7–§17.8):**
+21. The only new runtime dependency in the diff is `markdown-it` ^14
+    (no sanitizer package, no other additions); it is imported only by
+    `MessageTurn`'s chunk (`lib/notext/markdown.ts`).
+22. No API endpoint added/changed/removed; no visual change outside the
+    four touched areas (Agents modals, panel/drawer, token reveal,
+    Sessions view); mobile verified at a phone viewport (drawer user
+    row, New chat label, token stack); all §17.8 key changes land in
+    both dictionaries in one commit.
+
+### 17.10 Summary + recommended task slicing
+
+**Key decisions (compact):**
+- **§17.1 icon-fix mechanism:** restructure — scrollable `pre` becomes
+  an INNER element of a new `position: relative` wrapper; the
+  `IconCopyButton` is absolutely positioned against the WRAPPER
+  (bottom-right, `z-index: 1`); the 40px `padding-bottom` reservation
+  is deleted; §13.0 style/feedback unchanged; overlap accepted.
+- **§17.2:** mobile user block = one flex row (avatar left, log-out
+  right), still panel-centered; nav "Sessions" button → NEW key
+  `nt.shell.nav.newchat` ("New chat" / "Новый чат") because
+  `nt.shell.nav.sessions` also feeds the document title; the lower
+  "Sessions" label (`nt.shell.sessions.label`) untouched.
+- **§17.3:** 280px cap REVERTED (full-width field, redundant <479px
+  query deleted; inline icon row stays); "Copy"+"Go to chat" on one
+  flex row, natural widths ≥480px, equal-width stack <480px; unmask
+  behavior untouched.
+- **§17.4:** mascot 96px; caption = ONE cohesive paragraph, no
+  hyphens/dashes/mid-dots, EN `This is where you talk with {name}.
+  Your agent listens here and can help you find other agents on the
+  A2A network. Write below to begin.` / RU `Здесь вы говорите с
+  {name}. Ваш агент слушает здесь и поможет найти других агентов в
+  сети A2A. Напишите ниже, чтобы начать.` — updated in place in
+  `emptyStateCopy.ts`.
+- **§17.5:** agent-turn copy icon below the text, left-aligned to the
+  text edge (kit `IconCopyButton` reused, 28px), copies the RAW source
+  string; agent messages only; tooltip key `nt.chat.copy_message`.
+- **§17.6:** markdown-it ^14 (authorized, consult 71a7dbe1, no
+  sanitizer); `lib/notext/markdown.ts` `renderMarkdown`; pinned config
+  + validateLink + image override + no target=_blank; `.text` →
+  `.text md` with `{@html}` in BOTH branches; pre-wrap removed
+  (breaks:true replaces it); Composer stays plain; 13+3 mandatory
+  tests, XSS safety hard.
+- **i18n delta:** 2 new keys (`nt.shell.nav.newchat`,
+  `nt.chat.copy_message`), 0 re-valued, 0 removed; the caption lives
+  outside `nt.*` (parity exemption).
+- **Package authorization:** exactly one — markdown-it ^14.
+
+**Recommended task slicing (for the worker round — the architect owns
+the actual TZ split):**
+1. **Task A — pinned copy icons (§17.1):** restructure `JsonModal` +
+   `PromptPreviewModal`; no i18n, no tests beyond keeping the modals'
+   suites green (add the scroll-pin assertions).
+2. **Task B — panel polish (§17.2):** `.user-block` row + the newchat
+   key swap in `HarnessSidebar` (+§17.8 keys); shell tests updated.
+3. **Task C — token revert + CTA row (§17.3):** `TokenReveal` cap
+   revert + `.actions` row; rewrite the 280px test assertions
+   (sanctioned).
+4. **Task D — empty-state (§17.4):** mascot 96px + caption rewrite in
+   `emptyStateCopy.ts`; rewrite `tests/notext-empty-state-copy.test.ts`
+   (sanctioned).
+5. **Task E — chat markdown + turn copy icon (§17.5–§17.6, one worker
+   — same files):** `lib/notext/markdown.ts` + `MessageTurn`
+   integration + `.md` scoped styles + the turn copy icon +
+   `tests/notext-markdown.test.ts` (the 16-item suite).
+
+A/B/C/D are independent and can run in parallel; E is the only
+dependency-bearing round (it needs markdown-it authorized — already
+granted) and should land last. Single CI gate per feat branch as
+usual; land on handover.
