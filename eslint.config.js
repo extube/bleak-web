@@ -63,5 +63,16 @@ export default tseslint.config(
     rules: {
       'svelte/no-at-html-tags': 'off'
     }
+  },
+  {
+    // MessageTurn renders the chat markdown through the ONE authorized
+    // renderer (DESIGN §17.6 — lib/notext/markdown.ts, markdown-it ^14):
+    // escape-by-construction (html: false) + the validateLink override +
+    // the image renderer override — never raw HTML passthrough — so the
+    // generic no-at-html-tags warning is disabled for this file only.
+    files: ['apps/web/src/lib/components/notext/sessions/MessageTurn.svelte'],
+    rules: {
+      'svelte/no-at-html-tags': 'off'
+    }
   }
 );

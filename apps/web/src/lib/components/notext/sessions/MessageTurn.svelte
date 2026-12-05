@@ -1,12 +1,32 @@
 <script lang="ts">
   /**
-   * MessageTurn (DESIGN §10, §4.3): user turns render as right-aligned
-   * bubbles (bg overlay, border, radius 12px, max-width 70% — 85% on
-   * mobile); agent turns render as full-width left-anchored blocks with a
-   * 20px gradient-logo avatar (purple ring) at the left of the first line.
-   * A `timestamp` (full date-time) rides on the `title` attribute only.
+   * MessageTurn (DESIGN §10, §4.3; §17.5–§17.6): user turns render as
+   * right-aligned bubbles (bg overlay, border, radius 12px, max-width
+   * 70% — 85% on mobile); agent turns render as full-width left-anchored
+   * blocks with a 20px gradient-logo avatar (purple ring) at the left of
+   * the first line. A `timestamp` (full date-time) rides on the `title`
+   * attribute only.
+   *
+   * §17.5 (pass 3): the agent branch wraps text + copy icon in a
+   * `.text-col` so the icon sits BELOW the text aligned with its LEFT
+   * edge (the kit IconCopyButton, unchanged — 28px ghost, 16px glyph,
+   * green check + one announce). `value` = the turn's RAW SOURCE string
+   * (`content`, never a DOM read-back, never the rendered HTML). Agent
+   * messages ONLY — user turns get no copy icon.
+   *
+   * §17.6 (pass 3): BOTH branches' text renders Markdown via
+   * renderMarkdown() (lib/notext/markdown.ts — the ONE authorized
+   * dependency, markdown-it ^14, escape-by-construction) into
+   * `.text.md` with {@html}. Bubble geometry untouched. The Composer
+   * input stays plain text. The deliberate style delta: the old
+   * pre-wrap is REMOVED on the markdown container — `breaks: true`
+   * replaces it (a single \n breaks, a blank line starts a new
+   * paragraph).
    */
   import GradientLogo from '#lib/components/notext/kit/GradientLogo.svelte';
+  import IconCopyButton from '#lib/components/notext/kit/IconCopyButton.svelte';
+  import { locale, translate, type MessageKey } from '#lib/i18n/locale';
+  import { renderMarkdown } from '#lib/notext/markdown';
 
   interface Props {
     kind: 'user' | 'agent';
@@ -15,18 +35,30 @@
   }
 
   let { kind, content, timestamp = '' }: Props = $props();
+
+  const copyLabel = $derived(translate($locale, 'nt.chat.copy_message' as MessageKey));
+  const html = $derived(renderMarkdown(content));
 </script>
 
 {#if kind === 'user'}
   <div class="user" title={timestamp || undefined}>
-    <p class="text">{content}</p>
+    <!-- the HTML comes from renderMarkdown() — escape-by-construction
+         (html: false + validateLink + image override), §17.6 -->
+    <div class="text md">{@html html}</div>
   </div>
 {:else}
   <div class="agent" title={timestamp || undefined}>
     <span class="avatar">
       <GradientLogo size={20} />
     </span>
-    <p class="text">{content}</p>
+    <div class="text-col">
+      <!-- the HTML comes from renderMarkdown() — escape-by-construction
+           (html: false + validateLink + image override), §17.6 -->
+      <div class="text md">{@html html}</div>
+      <span class="copy-row">
+        <IconCopyButton value={content} label={copyLabel} />
+      </span>
+    </div>
   </div>
 {/if}
 
@@ -36,7 +68,7 @@
     justify-content: flex-end;
     min-width: 0;
   }
-  .user .text {
+  .user .text.md {
     margin: 0;
     max-width: 70%;
     background: var(--bg-overlay);
@@ -47,8 +79,12 @@
     font-size: 15px;
     line-height: 1.5;
     color: var(--text-primary);
-    white-space: pre-wrap;
-    word-break: break-word;
+    /* §17.6: the old pre-wrap is REMOVED — `breaks: true` in the
+     * renderer replaces it (single \n → <br>, blank line → new <p>);
+     * deliberate style delta, recorded in DESIGN §17.6. */
+    white-space: normal;
+    overflow-wrap: break-word;
+    min-width: 0;
   }
   .agent {
     display: flex;
@@ -63,19 +99,144 @@
     border-radius: 50%;
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-purple) 55%, transparent);
   }
-  .agent .text {
+  /* §17.5: the agent turn's text column — the copy icon left-aligns with
+   * the TEXT edge (not the avatar), purely additive (no geometry change
+   * to the text or neighboring turns). */
+  .text-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .agent .text.md {
     margin: 0;
     font-family: var(--nt-font-sans);
     font-size: 15px;
     line-height: 1.5;
     color: var(--text-primary);
-    white-space: pre-wrap;
-    word-break: break-word;
+    white-space: normal; /* §17.6 — pre-wrap removed, breaks:true replaces it */
+    overflow-wrap: break-word;
     min-width: 0;
   }
+  /* §17.5: the icon's own hit area supplies the visual padding. */
+  .copy-row {
+    display: inline-flex;
+    margin-top: var(--nt-space-1);
+  }
   @media (max-width: 767px) {
-    .user .text {
+    .user .text.md {
       max-width: 85%;
     }
+  }
+
+  /* --- §17.6 scoped .md styles (Svelte-scoped container; the rendered
+   * --- elements arrive via {@html} so the inner element selectors go
+   * --- through :global, gated by the scoped .md head — notext tokens
+   * --- only, the §2 guard). --- */
+
+  /* margin normalization + paragraph spacing (--nt-space-2, 8px) */
+  .md :global(p) {
+    margin: 0 0 var(--nt-space-2);
+  }
+  .md :global(p:last-child) {
+    margin-bottom: 0;
+  }
+
+  /* headings h1–h6 ALL capped at 15px / weight 600 — at or below the
+   * 15px bubble scale (semibold distinguishes it from the 400 body) */
+  .md :global(h1),
+  .md :global(h2),
+  .md :global(h3),
+  .md :global(h4),
+  .md :global(h5),
+  .md :global(h6) {
+    margin: 0 0 var(--nt-space-2);
+    font-family: var(--nt-font-sans);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--text-primary);
+  }
+  .md :global(h1:last-child),
+  .md :global(h2:last-child),
+  .md :global(h3:last-child),
+  .md :global(h4:last-child),
+  .md :global(h5:last-child),
+  .md :global(h6:last-child) {
+    margin-bottom: 0;
+  }
+
+  /* inline code: mono 13px on --bg-canvas, 1px --border-muted */
+  .md :global(code) {
+    font-family: var(--nt-font-mono);
+    font-size: 13px;
+    background: var(--bg-canvas);
+    border: 1px solid var(--border-muted);
+    border-radius: 4px;
+    padding: 0 4px;
+  }
+  /* fenced blocks: mono 12.5px, overflow-x auto — long lines scroll
+   * INSIDE the block, they can never widen the bubble */
+  .md :global(pre) {
+    margin: 0 0 var(--nt-space-2);
+    font-family: var(--nt-font-mono);
+    font-size: 12.5px;
+    background: var(--bg-canvas);
+    border: 1px solid var(--border-muted);
+    border-radius: 4px;
+    padding: var(--nt-space-2);
+    overflow-x: auto;
+  }
+  .md :global(pre:last-child) {
+    margin-bottom: 0;
+  }
+  .md :global(pre code) {
+    font-size: inherit;
+    background: none;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+  }
+
+  /* blockquote: 1px left border, secondary text */
+  .md :global(blockquote) {
+    margin: 0 0 var(--nt-space-2);
+    border-left: 1px solid var(--border-default);
+    color: var(--text-secondary);
+    padding-left: 12px;
+  }
+  .md :global(blockquote:last-child) {
+    margin-bottom: 0;
+  }
+  .md :global(blockquote p) {
+    margin: 0;
+  }
+
+  /* links: accent blue, underlined */
+  .md :global(a) {
+    color: var(--accent-blue);
+    text-decoration: underline;
+  }
+
+  /* lists: native markers, pinned 20px padding-left */
+  .md :global(ul),
+  .md :global(ol) {
+    margin: 0 0 var(--nt-space-2);
+    padding-left: 20px;
+  }
+  .md :global(ul:last-child),
+  .md :global(ol:last-child) {
+    margin-bottom: 0;
+  }
+
+  /* a horizontal rule gets the muted hairline treatment */
+  .md :global(hr) {
+    border: none;
+    border-top: 1px solid var(--border-muted);
+    margin: 0 0 var(--nt-space-2);
+  }
+  .md :global(hr:last-child) {
+    margin-bottom: 0;
   }
 </style>

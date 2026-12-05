@@ -12,6 +12,8 @@
  * render in both send flows; the first message's bubble is never swapped for the skeleton). §15 (owner follow-up,
  * 2026-12-05): the in-thread greeting is RETIRED — new sessions start with an EMPTY thread (zero turns); the only
  * onboarding content is the backdrop's caption from lib/notext/emptyStateCopy.ts via the required caption prop.
+ * Pass 3 (§17.4–§17.6, 2026-12-05): the mascot is 96px, the caption is the dash-free §17.4 copy; agent turns carry a
+ * copy icon (raw-source copy) and BOTH branches render Markdown through the safe §17.6 renderer.
  * The transport is a controllable fake NotextClient — no real network.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
@@ -197,11 +199,11 @@ const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)
   ? process.cwd()
   : join(process.cwd(), 'apps', 'web');
 
-/* The §15.2 caption is a MULTI-line string (explicit \n breaks) — the
- * testing-library getByText text matcher cannot match it (verified), so
- * the caption is pinned through its .empty-caption element's
- * textContent — a single-text-node VERBATIM comparison, stricter than a
- * normalized matcher anyway. */
+/* The §17.4 caption is a single flowing paragraph — the testing-library
+ * getByText text matcher cannot match multi-sentence strings with
+ * special chars, so the caption is pinned through its .empty-caption
+ * element's textContent — a single-text-node VERBATIM comparison,
+ * stricter than a normalized matcher anyway. */
 const queryCaption = (): HTMLElement | null => document.querySelector('.empty-caption');
 const captionText = emptyStateCaption('Ada', 'en');
 
@@ -370,8 +372,35 @@ describe('state C — sessions exist', () => {
     expect(log?.getAttribute('aria-live')).toBe('polite');
   });
 
-  it('the transcript scroll region exists and is pinned to the bottom', async () => {
+  it('§17.5: agent turns render a copy icon (Copy message) BELOW their text; user turns render none; the icon copies the RAW source', async () => {
     seedChats();
+    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText('It is 21°C in Prague.')).toBeTruthy();
+    });
+    const copyButtons = screen.getAllByRole('button', { name: 'Copy message' });
+    // the fixed transcript renders ONE agent MessageTurn (m4; the m2
+    // tool-call turn renders as a collapsible tool row, not a MessageTurn)
+    // — every agent turn gets one
+    expect(copyButtons).toHaveLength(1);
+    // user turns (the first bubble) render no copy affordance at all
+    const userBubble = screen.getByText('what is the weather?').closest('.user');
+    expect(userBubble?.querySelector('button')).toBeNull();
+    // the copy is the RAW turn source (the content string, §17.5) —
+    // exercised end-to-end on the page's own rendered transcript
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeText },
+      configurable: true
+    });
+    fireEvent.click(copyButtons[0] as HTMLElement);
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith('It is 21°C in Prague.');
+    });
+  });
+
+  it('the transcript scroll region exists and is pinned to the bottom', async () => {    seedChats();
     pageMock.url = new URL('http://localhost/harness?chat=c1');
     render(Page);
     await waitFor(() => {
@@ -597,7 +626,7 @@ describe('the shared chats store stays the layout/list source of truth', () => {
 /* ------------------------------------------------------------------ */
 
 describe('§14.4.2 — the empty-state backdrop (mascot + caption under the transcript)', () => {
-  it('renders the centered backdrop — mascot (56px decorative) + caption — BEFORE the transcript, purely presentational', async () => {
+  it('renders the centered backdrop — mascot (96px decorative) + caption — BEFORE the transcript, purely presentational', async () => {
     chats.set([chat('c-empty', '2026-12-02T12:00:00Z', 'Empty')]);
     state.detailByChat['c-empty'] = [];
     pageMock.url = new URL('http://localhost/harness?chat=c-empty');
@@ -632,14 +661,15 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     );
     expect(transcriptSrc).toMatch(/\.transcript\s*\{[^}]*position:\s*relative/);
     expect(transcriptSrc).toMatch(/\.transcript\s*\{[^}]*z-index:\s*1/);
-    // content: the mascot figure at 56px (decorative) + the §15 caption;
-    // the §13.6c onboarding block (inline greeting + chips) is DISSOLVED
+    // content: the mascot figure at 96px (decorative; §17.4 — 56px → 96px)
+    // + the §17.4 caption; the §13.6c onboarding block is DISSOLVED
     const mascot = overlay.querySelector('svg');
-    expect(mascot?.getAttribute('width')).toBe('56');
+    expect(mascot?.getAttribute('width')).toBe('96');
+    expect(mascot?.getAttribute('height')).toBe('96');
     expect(mascot?.getAttribute('aria-hidden')).toBe('true');
     expect(overlay.querySelector('.onboard-greeting')).toBeNull();
     expect(overlay.querySelector('button')).toBeNull();
-    // the §15.2 caption renders verbatim (EN) under the mascot; the
+    // the §17.4 caption renders verbatim (EN) under the mascot; the
     // thread is empty (no in-turn greeting anymore) and the composer
     // renders normally with the backdrop present (purely presentational)
     expect(queryCaption()?.textContent).toBe(captionText);

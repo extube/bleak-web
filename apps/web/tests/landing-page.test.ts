@@ -1238,12 +1238,17 @@ describe('/ — the §4.22.F black page background (scoped to /)', () => {
 
   it('no new dependencies, no canvas element, no animation library', () => {
     const pkg = JSON.parse(source('package.json')) as { dependencies: Record<string, string> };
+    // §17.6 (pass 3, 2026-12-05): markdown-it ^14 is the ONE authorized
+    // new runtime dependency — the chat markdown renderer (DESIGN §17.6,
+    // architect consult 71a7dbe1); it lives in lib/notext/markdown.ts,
+    // far from the landing chunk.
     expect(Object.keys(pkg.dependencies).sort()).toEqual([
       '@bleak/api-client',
       '@fontsource-variable/handjet',
       '@fontsource-variable/inter',
       '@fontsource/press-start-2p',
       'jsqr',
+      'markdown-it',
       'uqr'
     ]);
     for (const file of LANDING_SOURCES) {

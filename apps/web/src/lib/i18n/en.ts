@@ -784,6 +784,11 @@ export const en = {
   'nt.chat.toolcall.fallback': 'tool call',
   'nt.chat.log.aria': 'The conversation with your agent — new messages are announced.',
   'nt.chat.transcript.error': "Couldn't load the conversation.",
+  /* --- §17.8 (pass 3, 2026-12-05): NEW — the agent-message copy icon's
+   * --- tooltip/aria-label (DESIGN §17.5; a whole-reply copy deserves the
+   * --- specific label — nt.common.copy's bare "Copy" would not say what
+   * --- is copied). --- */
+  'nt.chat.copy_message': 'Copy message',
   /* --- §14.4 (owner revision pass 2, 2026-12-05): the empty-state
    * --- backdrop keeps only the mascot caption; §15 (owner follow-up,
    * --- 2026-12-05) REMOVED `nt.chat.empty.caption` — the caption copy

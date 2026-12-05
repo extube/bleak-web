@@ -34,6 +34,7 @@ const ALL_SOURCE = [...SVELTE_FILES, ...TS_FILES];
 
 const rel = (file: string): string => relative(WEB_ROOT, file).split(sep).join('/');
 const ROUTE_FILES = ALL_SOURCE.filter((f) => f.includes(`${sep}routes${sep}`));
+const mdModuleFile = ALL_SOURCE.find((f) => rel(f) === 'src/lib/notext/markdown.ts');
 
 describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
   it('new Poller appears ONLY in route files — never in lib/components or lib modules', () => {
@@ -388,6 +389,21 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     expect(offenders, `sendMessage in: ${offenders.join(', ')}`).toEqual([]);
     const client = readFileSync(join(API_NOTEXT_ROOT, 'client.ts'), 'utf8');
     expect(client).toMatch(/async\s+postChatMessage\s*\(/);
+  });
+
+  /* -------------------------------------------------------------- */
+  /* §17.6 (pass 3): the chat markdown module — the ONE authorized    */
+  /* dependency, wired only through lib/notext/markdown.ts.           */
+  /* -------------------------------------------------------------- */
+  it('markdown-it is imported ONLY by lib/notext/markdown.ts, which is consumed ONLY by MessageTurn (the renderer stays inside the /harness chunk; §17.6, §17.9 item 21)', () => {
+    const mdImporters = ALL_SOURCE.filter((f) =>
+      /from\s+['"]markdown-it['"]/.test(withoutComments(readFileSync(f, 'utf8')))
+    ).map(rel);
+    expect(mdImporters).toEqual(['src/lib/notext/markdown.ts']);
+    const mdModuleUsers = ALL_SOURCE.filter((f) => f !== mdModuleFile)
+      .filter((f) => /lib\/notext\/markdown/.test(withoutComments(readFileSync(f, 'utf8'))))
+      .map(rel);
+    expect(mdModuleUsers).toEqual(['src/lib/components/notext/sessions/MessageTurn.svelte']);
   });
 
   it('transcript honesty (amended DESIGN §4.3, architect consult on task 173): no /harness turn renders a derived or fabricated per-turn timestamp', () => {

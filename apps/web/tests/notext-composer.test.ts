@@ -7,8 +7,14 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent } from '@testing-library/svelte';
+import { readFileSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import Composer from '../src/lib/components/notext/sessions/Composer.svelte';
 import { setLocale } from '#lib/i18n/locale';
+
+const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)
+  ? process.cwd()
+  : join(process.cwd(), 'apps', 'web');
 
 // TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
 // gone) — these suites pin the EN locale explicitly (they assert the
@@ -99,5 +105,33 @@ describe('Composer', () => {
     // $bindable and only the page clears it after a successful one
     const { textarea } = setup({ value: 'message that fails' });
     expect(textarea.value).toBe('message that fails');
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* §17.6: the chat INPUT box stays PLAIN TEXT (owner §16.4.4) — no      */
+/* markdown preview, no rendering in the field; typed markdown syntax   */
+/* stays literal in the field and renders only once displayed.          */
+/* ------------------------------------------------------------------ */
+
+describe('§17.6 — the Composer stays plain text (owner §16.4.4)', () => {
+  it('typed markdown syntax stays LITERAL in the textarea (no preview, no rendering in the field)', () => {
+    const { textarea } = setup();
+    fireEvent.input(textarea, { target: { value: '**bold** and `code` and # heading' } });
+    // the value (and its rendered text content) keeps every markdown
+    // character verbatim — the field renders plain text only
+    expect((textarea as HTMLTextAreaElement).value).toBe('**bold** and `code` and # heading');
+    expect((textarea as HTMLTextAreaElement).textContent).toBe('');
+    expect(screen.queryByText('bold')).toBeNull();
+  });
+
+  it('the Composer imports NOTHING from the markdown module — the renderer is display-only (source pin)', () => {
+    const src = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/Composer.svelte'),
+      'utf8'
+    );
+    expect(src).not.toMatch(/markdown/i);
+    expect(src).toMatch(/<textarea\b/);
+    expect(src).not.toMatch(/\{@html/);
   });
 });
