@@ -1,12 +1,23 @@
 <script lang="ts">
   /**
-   * /harness/agents (DESIGN §4.5, TZ §8.4): everything about the agent
-   * except the conversation. Panels in order: selector row (v1 = one
+   * /harness/agents (DESIGN §4.5, TZ §8.4, §13.1): everything about the
+   * agent except the conversation. Panels in order: selector row (v1 = one
    * chip) → identity (inline edit → PUT /api/agents/{id}) → agent files
    * (inline editor; save PUT, custom-only DELETE, path-validated "New
-   * file", prompt preview) → network (public A2A JSON-RPC: tasks/list +
-   * tasks/get, the counterparty pin) → portability (export/import, the
-   * PINNED bundle schema) → danger zone (typed-slug delete).
+   * file", the persona-only prompt preview; §13.1.6 puts the portability
+   * export/import icon buttons in this panel's header row) → network
+   * (public A2A JSON-RPC: tasks/list + tasks/get, the counterparty pin)
+   * → danger zone (typed-slug delete). The standalone Portability panel
+   * is gone (§13.1.6); in the no-agent state the import icon stays
+   * reachable at the top-right of the no-agent card.
+   *
+   * §13.1.1: the "Agent files" list EXCLUDES system prompt files — the
+   * page filters the file-meta load (kind === 'system', plus a defensive
+   * `prompts/system-*.md` path backstop); the list component stays
+   * presentational. §13.1.5: the prompt preview assembles the user's
+   * persona prompt client-side (IDENTITY → SOUL → SKILL via
+   * GET …/files/{path}); GET /api/agents/{id}/prompt is dropped from
+   * this UI.
    *
    * Custody & degradation (TZ §I5): the agent-token surface (identity /
    * files / prompt / export) degrades to the token-invalid state with a
@@ -42,9 +53,9 @@
     AgentFileMeta,
     FileKind,
     NotextAgent,
-    NotextApiError,
-    PromptPreview
+    NotextApiError
   } from '@bleak/api-client/notext';
+  import { MODE } from '#lib/notext/flags';
 
   const RETURN_PATH = '/harness/agents';
   const agentsHref = resolve('/harness/agents');
@@ -108,6 +119,19 @@
   let filesStatus = $state<FilesStatus>('loading');
   let filesError = $state<{ message: string; code: string } | null>(null);
 
+  /**
+   * §13.1.1 (pinned): a file is a system prompt iff kind === 'system'.
+   * The list renders only identity | soul | skill | custom rows; the
+   * defensive secondary check hides a `prompts/system-*.md` row even if
+   * a future seed changed its kind. The page filters the meta load —
+   * PersonaFiles receives an already-filtered array.
+   */
+  const SYSTEM_PATH_RE = /^prompts\/system-.*\.md$/;
+
+  function userFileMetas(listing: AgentFileMeta[]): AgentFileMeta[] {
+    return listing.filter((meta) => meta.kind !== 'system' && !SYSTEM_PATH_RE.test(meta.path));
+  }
+
   async function loadDetail(agentId: string, agentToken: string | null): Promise<void> {
     if (agentToken === null) {
       tokenState = 'none';
@@ -131,7 +155,7 @@
     }
     try {
       const listing = await notext.listFiles(agentId, agentToken);
-      files = listing;
+      files = userFileMetas(listing);
       filesStatus = 'ready';
     } catch (error) {
       markTokenFailure(error);
@@ -216,11 +240,8 @@
     }
   }
 
-  function filesLoadPrompt(lang?: string): Promise<PromptPreview> {
-    const agentToken = tokenToken();
-    if (agent === null || agentToken === null) return Promise.reject(new Error('no-token'));
-    return notext.getPrompt(agent.id, agentToken, lang);
-  }
+  // §13.1.5: the GET …/prompt endpoint is dropped from this UI — the
+  // persona preview assembles client-side through filesLoadFile above.
 
   // --- network (public A2A, no auth) -------------------------------------------------
   async function networkListTasks(params: {
@@ -278,7 +299,10 @@
             { kind, text, ...(tags !== undefined ? { tags } : {}) },
             agentToken
           );
-        }
+        },
+        // §13.4.1: the bundle's url_mode is OVERRIDDEN by the MODE rule —
+        // Path only in DEV; STAGE/PROD always Subdomain.
+        urlMode: () => (MODE === 'DEV' ? 'path' : 'subdomain')
       },
       bundle
     );
@@ -371,17 +395,21 @@
       <p class="note">{translate($locale, 'nt.common.loading' as MessageKey)}</p>
     {:else if agents.length === 0}
       <div class="no-agent">
+        <div class="no-agent-head">
+          <span></span>
+          <!-- §13.1.6: the import icon stays reachable at the top-right of
+               the no-agent card (export needs an agent — not offered) -->
+          <PortabilityPanel
+            onexport={exportBundle}
+            runImport={runImport}
+            owned={false}
+            exportable={false}
+            onimported={handleImported}
+          />
+        </div>
         <p class="note">{noAgent}</p>
         <a class="register-link" href={registerHref}>{registerLabel}</a>
       </div>
-      <!-- import stays reachable in the no-agent state (export needs an agent) -->
-      <PortabilityPanel
-        onexport={exportBundle}
-        runImport={runImport}
-        owned={false}
-        exportable={false}
-        onimported={handleImported}
-      />
     {:else if agent !== null}
       <AgentSelector agents={agents} selectedId={agent.id} onselect={setActiveAgent} />
 
@@ -414,12 +442,23 @@
           loadFile={filesLoadFile}
           saveFile={filesSaveFile}
           deleteFile={filesDeleteFile}
-          loadPrompt={filesLoadPrompt}
           onChanged={() => {
             const agentToken = tokenToken();
             if (agent !== null) void loadDetail(agent.id, agentToken);
           }}
-        />
+        >
+          {#snippet actions()}
+            <!-- §13.1.6: export/import icon buttons at the top of the
+                 persona block (the standalone panel is gone) -->
+            <PortabilityPanel
+              onexport={exportBundle}
+              runImport={runImport}
+              {owned}
+              exportable={agent !== null}
+              onimported={handleImported}
+            />
+          {/snippet}
+        </PersonaFiles>
       {:else if tokenState !== 'ok'}
         <div class="degraded" role="status">
           <p class="note">{tokenNote}</p>
@@ -436,14 +475,6 @@
       {/if}
 
       <NetworkPanel listTasks={networkListTasks} getTask={networkGetTask} />
-
-      <PortabilityPanel
-        onexport={exportBundle}
-        runImport={runImport}
-        {owned}
-        exportable={agent !== null}
-        onimported={handleImported}
-      />
 
       {#if agent !== null}
         <DangerZone
@@ -485,6 +516,12 @@
     background: var(--bg-surface);
     border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-card);
+  }
+  .no-agent-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
   }
   .register-link,
   .settings-link {

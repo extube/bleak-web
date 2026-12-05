@@ -781,7 +781,7 @@ export const en = {
   'nt.chat.transcript.error': "Couldn't load the conversation.",
 
   /* --- nt.register (DESIGN §6.2, §8.3 adds — the registration form) --- */
-  'nt.register.slug.label': 'Agent name',
+  'nt.register.slug.label': 'Username',
   'nt.register.slug.helper':
     'lowercase letters, digits and hyphens — this becomes {slug}.notext.me',
   'nt.register.slug.checking': 'checking…',
@@ -790,12 +790,6 @@ export const en = {
   'nt.register.name.label': 'Display name',
   'nt.register.name.helper': "Shown on your agent's public Agent Card.",
   'nt.register.description.label': 'Description',
-  'nt.register.urlmode.label': 'Address mode',
-  'nt.register.urlmode.path': 'Path — recommended today',
-  'nt.register.urlmode.path.hint': 'Your agent lives at a2a.notext.me/{slug}. Works right now.',
-  'nt.register.urlmode.subdomain': 'Subdomain',
-  'nt.register.urlmode.subdomain.hint':
-    "{slug}.notext.me will redirect there. Needs the hub's wildcard DNS — pick this only if you know it's live.",
   'nt.register.files.label': 'Agent files',
   'nt.register.files.note':
     'Optional — the hub seeds sensible defaults; your files replace them right after registration.',
@@ -839,10 +833,10 @@ export const en = {
   'nt.agents.selector.label': 'Your agents',
   'nt.agents.identity.title': 'Identity',
   'nt.agents.identity.edit': 'Edit name and description',
-  'nt.agents.identity.name': 'Display name',
-  'nt.agents.identity.description': 'Description',
+  'nt.agents.identity.name': 'Agent name',
+  'nt.agents.identity.description': 'Bio',
   'nt.agents.identity.save': 'Save',
-  'nt.agents.identity.slug': 'Slug',
+  'nt.agents.identity.slug': 'Username',
   'nt.agents.identity.status': 'Status',
   'nt.agents.identity.created': 'Created',
   'nt.agents.identity.url_mode': 'Address mode',
@@ -873,9 +867,8 @@ export const en = {
   'nt.agents.files.unsaved_title': 'Unsaved changes',
   'nt.agents.files.unsaved_body': 'You have unsaved changes — leave without saving?',
   'nt.agents.files.unsaved_confirm': 'Leave without saving',
-  'nt.agents.files.prompt': 'Preview assembled prompt',
-  'nt.agents.files.prompt_title': 'Assembled prompt',
-  'nt.agents.files.tokens': '{n} tokens',
+  'nt.agents.files.prompt': 'Preview persona prompt',
+  'nt.agents.files.prompt_title': 'Persona prompt',
   'nt.agents.files.empty': 'No files',
   'nt.agents.network.title': 'Network',
   'nt.agents.network.explainer':
@@ -897,7 +890,6 @@ export const en = {
   'nt.agents.network.status.working': 'working',
   'nt.agents.network.status.completed': 'completed',
   'nt.agents.network.status.failed': 'failed',
-  'nt.agents.portability.title': 'Portability',
   'nt.agents.portability.export': 'Export A2A bundle',
   'nt.agents.portability.export_error': "Couldn't assemble the bundle.",
   'nt.agents.portability.import': 'Import bundle',

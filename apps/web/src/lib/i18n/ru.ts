@@ -774,7 +774,7 @@ export const ru: Record<MessageKey, string> = {
 
   /* --- nt.register (DESIGN §6.2, §8.3 добавляет — форма регистрации).
    * --- RU §8.7 — полный перевод. --- */
-  'nt.register.slug.label': 'Имя агента',
+  'nt.register.slug.label': 'Имя пользователя',
   'nt.register.slug.helper':
     'строчные буквы, цифры и дефисы — из этого получится {slug}.notext.me',
   'nt.register.slug.checking': 'проверяем…',
@@ -783,12 +783,6 @@ export const ru: Record<MessageKey, string> = {
   'nt.register.name.label': 'Отображаемое имя',
   'nt.register.name.helper': 'Показывается в публичной карточке агента (Agent Card).',
   'nt.register.description.label': 'Описание',
-  'nt.register.urlmode.label': 'Режим адреса',
-  'nt.register.urlmode.path': 'Путь — рекомендуемый сейчас вариант',
-  'nt.register.urlmode.path.hint': 'Ваш агент живёт на a2a.notext.me/{slug}. Работает прямо сейчас.',
-  'nt.register.urlmode.subdomain': 'Поддомен',
-  'nt.register.urlmode.subdomain.hint':
-    '{slug}.notext.me будет перенаправлять туда. Нужна wildcard-DNS хаба — выбирайте, только если уверены, что она уже включена.',
   'nt.register.files.label': 'Файлы агента',
   'nt.register.files.note':
     'Необязательно — хаб заполнит разумные значения по умолчанию; ваши файлы заменят их сразу после регистрации.',
@@ -833,10 +827,10 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.selector.label': 'Ваши агенты',
   'nt.agents.identity.title': 'Личность',
   'nt.agents.identity.edit': 'Изменить имя и описание',
-  'nt.agents.identity.name': 'Отображаемое имя',
-  'nt.agents.identity.description': 'Описание',
+  'nt.agents.identity.name': 'Имя агента',
+  'nt.agents.identity.description': 'О себе',
   'nt.agents.identity.save': 'Сохранить',
-  'nt.agents.identity.slug': 'Слаг',
+  'nt.agents.identity.slug': 'Имя пользователя',
   'nt.agents.identity.status': 'Статус',
   'nt.agents.identity.created': 'Создан',
   'nt.agents.identity.url_mode': 'Режим адреса',
@@ -867,9 +861,8 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.files.unsaved_title': 'Несохранённые изменения',
   'nt.agents.files.unsaved_body': 'Есть несохранённые изменения — уйти без сохранения?',
   'nt.agents.files.unsaved_confirm': 'Уйти без сохранения',
-  'nt.agents.files.prompt': 'Предпросмотр собранного промпта',
-  'nt.agents.files.prompt_title': 'Собранный промпт',
-  'nt.agents.files.tokens': '{n} токенов',
+  'nt.agents.files.prompt': 'Предпросмотр персонального промпта',
+  'nt.agents.files.prompt_title': 'Персональный промпт',
   'nt.agents.files.empty': 'Файлов нет',
   'nt.agents.network.title': 'Сеть',
   'nt.agents.network.explainer':
@@ -891,7 +884,6 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.network.status.working': 'в работе',
   'nt.agents.network.status.completed': 'завершено',
   'nt.agents.network.status.failed': 'с ошибкой',
-  'nt.agents.portability.title': 'Переносимость',
   'nt.agents.portability.export': 'Экспортировать A2A-бандл',
   'nt.agents.portability.export_error': 'Не удалось собрать бандл.',
   'nt.agents.portability.import': 'Импортировать бандл',

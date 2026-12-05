@@ -1,11 +1,14 @@
 <script lang="ts">
   /**
-   * /harness/register (DESIGN §4.4, TZ §8.3): the one-agent registration —
-   * slug (live check, never gating), display name, description, the
-   * explained url_mode choice (default `path`), three optional .md slots,
-   * the SoulGen/OpenClaw explainer → the PINNED submit sequence
-   * (POST /api/me/agents → auto-save the token BEFORE any copy →
-   * sequential persona-file PUTs with the issued token → the reveal view).
+   * /harness/register (DESIGN §4.4, TZ §8.3, §13.4.1): the one-agent
+   * registration — slug (live check, never gating), display name,
+   * description, three optional .md slots, the SoulGen/OpenClaw
+   * explainer → the PINNED submit sequence (POST /api/me/agents →
+   * auto-save the token BEFORE any copy → sequential persona-file PUTs
+   * with the issued token → the reveal view). §13.4.1: the "Address
+   * mode" choice is REMOVED — the submitted url_mode follows the
+   * deployment MODE (Path in DEV, Subdomain in STAGE/PROD; nothing about
+   * the mode is rendered in the form).
    * NO backend_url, NO primary_language (DESIGN §11.4). The 409/400 map is
    * nt.errors.* (role=alert above submit); a 401 redirects to
    * /login?next=%2Fharness%2Fregister. The reveal is memory-only — a
@@ -18,15 +21,16 @@
   import { setActiveAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
   import { saveAgentToken } from '#lib/notext/agentTokens';
+  import { MODE } from '#lib/notext/flags';
   import {
     FILE_SLOTS,
     isSlugShapeValid,
     mapRegisterError,
+    modeUrlMode,
     submitRegistration,
     type PickedPersonaFile
   } from '#lib/notext/registration';
   import SlugField from '#lib/components/notext/register/SlugField.svelte';
-  import UrlModeChoice from '#lib/components/notext/register/UrlModeChoice.svelte';
   import FileDropSlot from '#lib/components/notext/register/FileDropSlot.svelte';
   import PersonaExplainer from '#lib/components/notext/register/PersonaExplainer.svelte';
   import TokenReveal from '#lib/components/notext/register/TokenReveal.svelte';
@@ -38,7 +42,7 @@
   let slug = $state('');
   let displayName = $state('');
   let description = $state('');
-  let urlMode = $state<'path' | 'subdomain'>('path');
+  // §13.4.1: no url-mode state — the MODE rule decides at submit time.
   let picked: Record<string, PickedPersonaFile | null> = $state({
     'SOUL.md': null,
     'SKILL.md': null,
@@ -93,7 +97,7 @@
           await notext.putFile(agentId, path, { content, kind }, token);
         }
       },
-      { slug, name: displayName, description, urlMode, files }
+      { slug, name: displayName, description, urlMode: modeUrlMode(MODE), files }
     );
     submitting = false;
     if (result.kind === 'created') {
@@ -166,8 +170,6 @@
           ></textarea>
         </div>
       </div>
-
-      <UrlModeChoice bind:value={urlMode} {slug} disabled={submitting} />
 
       <div class="files">
         <span class="label">{filesLabel}</span>

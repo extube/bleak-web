@@ -1,14 +1,19 @@
 <script lang="ts">
   /**
-   * PersonaFiles (DESIGN §4.5 §3): the list of persona-file rows with the
-   * inline editor, the "New file" path-validated flow (kind fixed
-   * `custom`), the custom-only Delete confirm (kit ConfirmDialog), the
-   * unsaved-changes guard (confirm on switching rows; beforeunload on
-   * leaving), and the "Preview assembled prompt" footer (the kit-styled
-   * modal fed by the page's loadPrompt). No fetch (TZ §I3) — all I/O
-   * arrives as props from the page (which owns the token + degradation).
+   * PersonaFiles (DESIGN §4.5 §3, §13.1): the list of persona-file rows
+   * (the PAGE filters out system prompt files — this component receives
+   * an already-filtered array and stays presentational) with the inline
+   * editor, the "New file" path-validated flow (kind fixed `custom`), the
+   * custom-only Delete confirm (kit ConfirmDialog), the unsaved-changes
+   * guard (confirm on switching rows; beforeunload on leaving), the
+   * "Preview persona prompt" footer (the persona-only modal fed by the
+   * page's per-file loader), and the portability icon buttons in the
+   * header row (§13.1.6 — the snippet comes from the page, which owns
+   * the token + degradation). No fetch (TZ §I3) — all I/O arrives as
+   * props from the page.
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
+  import type { Snippet } from 'svelte';
   import type { AgentFile, AgentFileMeta } from '@bleak/api-client/notext';
   import { isBundlePathValid } from '#lib/notext/bundle';
   import FileRow from './FileRow.svelte';
@@ -24,13 +29,13 @@
     saveFile: (path: string, content: string, kind: string, language?: string) => Promise<void>;
     /** DELETE …/files/{path} — custom-kind only (server-enforced). */
     deleteFile: (path: string) => Promise<void>;
-    /** GET …/prompt — the assembled prompt preview. */
-    loadPrompt: (lang?: string) => Promise<{ prompt?: string; tokens?: number }>;
     /** The list changed — the parent refetches the meta. */
     onChanged: () => void;
+    /** The portability icon buttons (§13.1.6) — page-wired, header row. */
+    actions?: Snippet;
   }
 
-  let { files, loadFile, saveFile, deleteFile, loadPrompt, onChanged }: Props = $props();
+  let { files, loadFile, saveFile, deleteFile, onChanged, actions }: Props = $props();
 
   // --- i18n ------------------------------------------------------------------
   const title = $derived(translate($locale, 'nt.agents.files.title' as MessageKey));
@@ -271,7 +276,12 @@
 </script>
 
 <section class="files" aria-labelledby="nt-agents-files-title">
-  <h2 class="panel-title" id="nt-agents-files-title">{title}</h2>
+  <header class="panel-head">
+    <h2 class="panel-title" id="nt-agents-files-title">{title}</h2>
+    {#if actions}
+      <div class="head-actions">{@render actions()}</div>
+    {/if}
+  </header>
 
   {#if files.length === 0}
     <p class="empty">{emptyLabel}</p>
@@ -380,7 +390,7 @@
   oncancel={confirmStay}
 />
 
-<PromptPreviewModal bind:open={promptOpen} load={loadPrompt} />
+<PromptPreviewModal bind:open={promptOpen} load={loadFile} />
 
 <style>
   .files {
@@ -390,6 +400,15 @@
     background: var(--bg-surface);
     border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-card);
+  }
+  .panel-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--nt-space-3);
+  }
+  .head-actions {
+    flex: none;
   }
   .panel-title {
     margin: 0;

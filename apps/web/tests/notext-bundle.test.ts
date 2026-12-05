@@ -176,7 +176,8 @@ describe('round-trip — export → import yields the same agent', () => {
       },
       upsertProfile: async (agentId, kind, text, tags) => {
         calls.push(`profile:${agentId}:${kind}:${text}:${tags?.join('|') ?? ''}`);
-      }
+      },
+      urlMode: () => 'subdomain'
     };
     return { deps, calls };
   }
@@ -196,14 +197,15 @@ describe('round-trip — export → import yields the same agent', () => {
     expect(result.tokenSaved).toBe(true);
     expect(result.failedFiles).toEqual([]);
     expect(result.failedProfiles).toEqual([]);
-    // register body carries the same slug/name/description (+url_mode)
+    // register body carries the same slug/name/description — and the
+    // §13.4.1 MODE-ruled url_mode (the bundle's own url_mode overridden)
     expect(calls[0]).toBe(
       `register:${JSON.stringify({
         slug: 'ada',
         name: 'Ada',
         description: 'A thinking agent',
         primary_language: 'en',
-        url_mode: 'path'
+        url_mode: 'subdomain'
       })}`
     );
     // the token is auto-saved BEFORE the uploads
@@ -215,6 +217,23 @@ describe('round-trip — export → import yields the same agent', () => {
     // every profile POST carries kind/text/tags
     expect(calls[5]).toBe('profile:a-new:about:I am Ada.:ai|helper');
     expect(calls[6]).toBe('profile:a-new:offers:I offer help.:');
+  });
+
+  it('§13.4.1: a DEV-exported bundle (url_mode path) cannot carry Path into production — the dep-ruled value wins', async () => {
+    const exported = assembleBundle(
+      { agent: { ...AGENT, url_mode: 'path' }, files: [], profiles: [] },
+      FIXED_NOW
+    );
+    const parsed = parseBundle(JSON.stringify(exported));
+    if (!parsed.ok) throw new Error('expected valid');
+    const { deps, calls } = depsOver(); // urlMode: () => 'subdomain' (STAGE/PROD rule)
+    const result = await importBundle(deps, parsed.bundle);
+    expect(result.kind).toBe('imported');
+    const registerBody = JSON.parse((calls[0] ?? '').replace('register:', '')) as Record<
+      string,
+      unknown
+    >;
+    expect(registerBody.url_mode).toBe('subdomain');
   });
 
   it('empty files/profiles produce no upload calls', async () => {
@@ -239,7 +258,8 @@ describe('round-trip — export → import yields the same agent', () => {
       },
       upsertProfile: async (_id, kind) => {
         if (kind === 'offers') throw new Error('boom');
-      }
+      },
+      urlMode: () => 'subdomain'
     };
     const result = await importBundle(deps, exported);
     expect(result.kind).toBe('imported');
@@ -258,7 +278,8 @@ describe('round-trip — export → import yields the same agent', () => {
       },
       saveToken: vi.fn(),
       putFile: vi.fn(),
-      upsertProfile: vi.fn()
+      upsertProfile: vi.fn(),
+      urlMode: () => 'subdomain'
     };
     const result = await importBundle(deps, exported);
     expect(result.kind).toBe('http');
@@ -284,7 +305,8 @@ describe('blocked-if-owned (one-per-person, DESIGN §4.5 §5)', () => {
       register,
       saveToken,
       putFile,
-      upsertProfile
+      upsertProfile,
+      urlMode: () => 'subdomain'
     };
     const bundle = assembleBundle({ agent: AGENT, files: FILES, profiles: PROFILES }, FIXED_NOW);
     const result = await importBundle(deps, bundle);

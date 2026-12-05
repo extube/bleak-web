@@ -1,22 +1,34 @@
 <script lang="ts">
   /**
-   * PromptPreviewModal (DESIGN §4.5 §3): the "Preview assembled prompt"
-   * modal — the assembled prompt in a monospace pre + the token count
-   * (secondary). Kit-styled dialog: focus trap, Esc closes, focus returns
-   * to the opener (§2.9). The load happens on open through the page's
-   * injected loader (components never fetch, TZ §I3).
+   * PromptPreviewModal (DESIGN §4.5 §3, §13.1.5): the "Preview persona
+   * prompt" modal — the USER's persona prompt only (system prompts
+   * excluded). No API change: the modal assembles client-side from
+   * IDENTITY.md → SOUL.md → SKILL.md (the documented order; the seeded
+   * prompts/system-<lang>.md files and the profiles block are dropped),
+   * joined with one blank line, in the monospace pre. The endpoint's
+   * {tokens} count covers the full assembly — it is dropped here (an
+   * invented estimate would be dishonest). IconCopyButton bottom-right
+   * (§13.0). Kit-styled dialog: focus trap, Esc closes, focus returns to
+   * the opener (§2.9). The load happens on open through the page's
+   * injected per-file loader (components never fetch, TZ §I3).
    */
   import { tick } from 'svelte';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import { focusFirst, cycleTab } from '#lib/components/notext/kit/modal';
+  import IconCopyButton from '#lib/components/notext/kit/IconCopyButton.svelte';
+  import type { AgentFile } from '@bleak/api-client/notext';
 
   interface Props {
     open?: boolean;
-    load: (lang?: string) => Promise<{ prompt?: string; tokens?: number }>;
+    /** GET …/files/{path} (content included) — the page wires the token. */
+    load: (path: string) => Promise<AgentFile>;
     onclose?: () => void;
   }
 
   let { open = $bindable(false), load, onclose }: Props = $props();
+
+  /** The pinned persona assembly order (DESIGN §13.1.5): IDENTITY → SOUL → SKILL. */
+  const PROMPT_PATHS: readonly string[] = ['IDENTITY.md', 'SOUL.md', 'SKILL.md'];
 
   const title = $derived(translate($locale, 'nt.agents.files.prompt_title' as MessageKey));
   const loadingLabel = $derived(translate($locale, 'nt.common.loading' as MessageKey));
@@ -27,11 +39,6 @@
   let previouslyFocused: HTMLElement | null = $state(null);
   let phase: 'loading' | 'ready' | 'error' = $state('loading');
   let prompt = $state('');
-  let tokens: number | null = $state(null);
-
-  const tokensText = $derived(
-    tokens === null ? '' : translate($locale, 'nt.agents.files.tokens' as MessageKey, { n: String(tokens) })
-  );
 
   $effect(() => {
     if (!open) return;
@@ -39,23 +46,30 @@
     void tick().then(() => {
       if (dialogEl) focusFirst(dialogEl);
     });
-    void load()
-      .then((preview) => {
-        prompt = preview.prompt ?? '';
-        tokens = typeof preview.tokens === 'number' ? preview.tokens : null;
-        phase = 'ready';
-      })
-      .catch(() => {
-        phase = 'error';
-      });
+    void loadPersona();
     return () => {
       previouslyFocused?.focus?.();
       previouslyFocused = null;
       phase = 'loading';
       prompt = '';
-      tokens = null;
     };
   });
+
+  /** The persona-only assembly: the three files in the pinned order,
+   * joined with one blank line. Any failure → the error phase. */
+  async function loadPersona(): Promise<void> {
+    try {
+      const parts: string[] = [];
+      for (const path of PROMPT_PATHS) {
+        const file = await load(path);
+        parts.push(file.content);
+      }
+      prompt = parts.join('\n\n');
+      phase = 'ready';
+    } catch {
+      phase = 'error';
+    }
+  }
 
   function close(): void {
     open = false;
@@ -89,10 +103,7 @@
       {:else if phase === 'error'}
         <p class="note error" role="alert">{errorLabel}</p>
       {:else}
-        <pre class="prompt">{prompt}</pre>
-        {#if tokensText !== ''}
-          <p class="tokens">{tokensText}</p>
-        {/if}
+        <pre class="prompt">{prompt}<span class="copy-slot"><IconCopyButton value={prompt} /></span></pre>
       {/if}
       <div class="actions">
         <button type="button" class="close" onclick={close}>{closeLabel}</button>
@@ -139,6 +150,7 @@
     color: var(--danger);
   }
   .prompt {
+    position: relative;
     font-family: var(--nt-font-mono);
     font-size: 13px;
     color: var(--text-secondary);
@@ -146,17 +158,19 @@
     border: 1px solid var(--border-muted);
     border-radius: var(--nt-radius-card);
     padding: var(--nt-space-3);
+    /* §13.1.5: the bottom-right copy button never sits under text */
+    padding-bottom: 40px;
     margin: 0;
     max-height: 50vh;
     overflow: auto;
     white-space: pre-wrap;
     word-break: break-word;
   }
-  .tokens {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 13px;
-    color: var(--text-secondary);
+  .copy-slot {
+    position: absolute;
+    right: var(--nt-space-2);
+    bottom: var(--nt-space-2);
+    display: inline-flex;
   }
   .actions {
     display: flex;

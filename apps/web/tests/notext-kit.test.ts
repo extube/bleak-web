@@ -11,6 +11,7 @@ import { join, relative, sep } from 'node:path';
 import GradientLogo from '../src/lib/components/notext/kit/GradientLogo.svelte';
 import StatusChip from '../src/lib/components/notext/kit/StatusChip.svelte';
 import CopyButton from '../src/lib/components/notext/kit/CopyButton.svelte';
+import IconCopyButton from '../src/lib/components/notext/kit/IconCopyButton.svelte';
 import MaskedToken from '../src/lib/components/notext/kit/MaskedToken.svelte';
 import ConfirmDialog from '../src/lib/components/notext/kit/ConfirmDialog.svelte';
 import JsonModal from '../src/lib/components/notext/kit/JsonModal.svelte';
@@ -177,8 +178,14 @@ describe('JsonModal', () => {
     opener.focus();
     const onclose = vi.fn();
     render(JsonModal, { props: { open: true, title: 'JSON', value: {}, closeLabel: 'Close', onclose } });
+    const dialog = screen.getByRole('dialog');
+    // §13.1.4: the dialog now also carries the bottom-right copy icon —
+    // focus moves into the dialog (its first focusable button), then Esc
+    // closes and focus returns to the opener
     await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+      const buttons = Array.from(dialog.querySelectorAll('button'));
+      expect(buttons.length).toBeGreaterThan(0);
+      expect(buttons.includes(document.activeElement as HTMLButtonElement)).toBe(true);
     });
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     await tick();
@@ -186,6 +193,86 @@ describe('JsonModal', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(opener);
     opener.remove();
+  });
+
+  it('§13.1.4: the copy icon copies the pretty-printed JSON (bottom-right of the pre)', async () => {
+    setLocale('en'); // the modal derives its labels from the locale store
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+      writable: true
+    });
+    render(JsonModal, {
+      props: { open: true, title: 'Agent Card', value: { slug: 'ada' }, closeLabel: 'Close' }
+    });
+    const dialog = screen.getByRole('dialog');
+    const pre = dialog.querySelector('pre');
+    expect(pre?.classList.contains('json')).toBe(true);
+    // the button sits inside the pre (positioned bottom-right via CSS)
+    expect(pre?.querySelector('button')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(writeText).toHaveBeenCalledWith('{\n  "slug": "ada"\n}');
+  });
+});
+
+describe('IconCopyButton (DESIGN §13.0)', () => {
+  it('copies the value and announces via role=status; the title carries the tooltip label', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+      writable: true
+    });
+    render(IconCopyButton, { props: { value: 'a2h_secret', label: 'Copy', copiedLabel: 'Copied' } });
+    const button = screen.getByRole('button', { name: 'Copy' });
+    expect(button.getAttribute('title')).toBe('Copy');
+    expect(button.getAttribute('aria-label')).toBe('Copy');
+    await button.click();
+    expect(writeText).toHaveBeenCalledWith('a2h_secret');
+    await waitFor(() => {
+      const status = document.querySelector('[role="status"]');
+      expect(status?.textContent).toBe('Copied');
+    });
+    // the icon swapped to the green check state while copied
+    expect(button.classList.contains('copied')).toBe(true);
+  });
+
+  it('the flash empties after ~1.5 s (announces once per copy, §7)', async () => {
+    vi.useFakeTimers();
+    try {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: vi.fn().mockResolvedValue(undefined) },
+        configurable: true,
+        writable: true
+      });
+      render(IconCopyButton, { props: { value: 'x', label: 'Copy', copiedLabel: 'Copied' } });
+      await screen.getByRole('button', { name: 'Copy' }).click();
+      await tick();
+      vi.advanceTimersByTime(1600);
+      await tick();
+      expect(document.querySelector('[role="status"]')?.textContent).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a blocked clipboard fails silently (no announce)', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+      configurable: true,
+      writable: true
+    });
+    render(IconCopyButton, { props: { value: 'x', label: 'Copy', copiedLabel: 'Copied' } });
+    await screen.getByRole('button', { name: 'Copy' }).click();
+    await tick();
+    expect(document.querySelector('[role="status"]')?.textContent).toBe('');
+  });
+
+  it('defaults the labels to the nt.common.copy / nt.settings.copied keys', () => {
+    setLocale('en');
+    render(IconCopyButton, { props: { value: 'x' } });
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
   });
 });
 
@@ -226,13 +313,14 @@ describe('ProductChangedNotice (the gate notice, TZ §I2)', () => {
 describe('kit invariants', () => {
   const KIT_FILES = readdirSync(KIT_DIR).map((f) => join(KIT_DIR, f));
 
-  it('the §10 inventory is complete (7 components + the shared modal helper)', () => {
+  it('the §10 inventory + the §13.0 addition is complete (8 components + the shared modal helper)', () => {
     const names = readdirSync(KIT_DIR).sort();
     expect(names).toEqual([
       'ConfirmDialog.svelte',
       'CopyButton.svelte',
       'ErrorCard.svelte',
       'GradientLogo.svelte',
+      'IconCopyButton.svelte',
       'JsonModal.svelte',
       'MaskedToken.svelte',
       'StatusChip.svelte',

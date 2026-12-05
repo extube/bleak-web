@@ -869,14 +869,28 @@ describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
     // the owner-approved §6.1 verbatim string — the notext product DOES
     // have persona files (SOUL / SKILL / IDENTITY), so the bleak-era word
     // ban applies to everything EXCEPT that one landing value.
+    // §13.1.5 (2026-12-05 owner revision): the persona-prompt preview's
+    // labels are ALSO owner-verbatim ("Preview persona prompt" /
+    // "Persona prompt", DESIGN §13.8) — sanctioned like the pill.
+    const sanctioned = new Set([
+      'landing.steps.chat.pill',
+      'nt.agents.files.prompt',
+      'nt.agents.files.prompt_title'
+    ]);
     const enHits = Object.entries(en)
-      .filter(([key, value]) => key !== 'landing.steps.chat.pill' && /\bpersonas?\b/i.test(value))
+      .filter(([key, value]) => !sanctioned.has(key) && /\bpersonas?\b/i.test(value))
       .map(([, value]) => value);
-    const ruHits = Object.values(ru).filter((v) => /персона/i.test(v));
+    const ruHits = Object.entries(ru)
+      .filter(([key, value]) => !sanctioned.has(key) && /персона/i.test(value))
+      .map(([, value]) => value);
     expect(enHits, `EN values still say persona: ${enHits.join(' | ')}`).toEqual([]);
     expect(ruHits, `RU values still say персона: ${ruHits.join(' | ')}`).toEqual([]);
-    // the sanctioned exception is exactly the §6.1 verbatim pill
+    // the sanctioned exceptions are exactly the §6.1 pill + the §13.1.5 pair
     expect(en['landing.steps.chat.pill']).toBe('PERSONA FILES • LIVE SLUG CHECK');
+    expect(en['nt.agents.files.prompt']).toBe('Preview persona prompt');
+    expect(en['nt.agents.files.prompt_title']).toBe('Persona prompt');
+    expect(ru['nt.agents.files.prompt']).toBe('Предпросмотр персонального промпта');
+    expect(ru['nt.agents.files.prompt_title']).toBe('Персональный промпт');
   });
 });
 
@@ -990,6 +1004,60 @@ describe('placeholder interpolation', () => {
  * no nt.* RU value may equal its EN value, except the intentionally
  * locale-neutral names (the persona file names are protocol identifiers).
  */
+describe('UI13 §13.8 — agent detail page (UI13-01) key table', () => {
+  it('the re-valued §13.1 keys carry the verbatim owner copy in BOTH dictionaries', () => {
+    // (b) the slug → Username sweep (API field stays `slug`)
+    expect(en['nt.agents.identity.slug']).toBe('Username');
+    expect(ru['nt.agents.identity.slug']).toBe('Имя пользователя');
+    expect(en['nt.register.slug.label']).toBe('Username');
+    expect(ru['nt.register.slug.label']).toBe('Имя пользователя');
+    // (b) the identity-card edit form mirrors the register relabels
+    expect(en['nt.agents.identity.name']).toBe('Agent name');
+    expect(ru['nt.agents.identity.name']).toBe('Имя агента');
+    expect(en['nt.agents.identity.description']).toBe('Bio');
+    expect(ru['nt.agents.identity.description']).toBe('О себе');
+    // (e) honest persona-prompt labels
+    expect(en['nt.agents.files.prompt']).toBe('Preview persona prompt');
+    expect(ru['nt.agents.files.prompt']).toBe('Предпросмотр персонального промпта');
+    expect(en['nt.agents.files.prompt_title']).toBe('Persona prompt');
+    expect(ru['nt.agents.files.prompt_title']).toBe('Персональный промпт');
+  });
+
+  it('no user-visible "slug" wording remains in the agents identity labels', () => {
+    // word-boundary: "slug" must not appear as a label word in any
+    // nt.agents.* value — {slug} placeholders (values, not labels) stay
+    const offenders = Object.entries(en)
+      .filter(([key, value]) => key.startsWith('nt.agents.identity') && /\bslug\b/i.test(value))
+      .map(([key]) => key);
+    expect(offenders).toEqual([]);
+  });
+
+  it('the §13.4.1 shared removal: the five nt.register.urlmode.* keys are GONE from BOTH dictionaries', () => {
+    for (const dict of [en, ru]) {
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.register.urlmode'))).toEqual([]);
+    }
+  });
+
+  it('the dead keys of the removed surfaces are GONE (the portability panel title + the token-count line)', () => {
+    for (const key of ['nt.agents.portability.title', 'nt.agents.files.tokens'] as const) {
+      expect(en).not.toHaveProperty(key);
+      expect(ru).not.toHaveProperty(key);
+    }
+  });
+
+  it('the kept portability keys survive as the icon tooltips (values unchanged)', () => {
+    expect(en['nt.agents.portability.export']).toBe('Export A2A bundle');
+    expect(ru['nt.agents.portability.export']).toBe('Экспортировать A2A-бандл');
+    expect(en['nt.agents.portability.import']).toBe('Import bundle');
+    expect(ru['nt.agents.portability.import']).toBe('Импортировать бандл');
+  });
+
+  it('the read-only url_mode chip label stays (informational, §13.1.3)', () => {
+    expect(en['nt.agents.identity.url_mode']).toBe('Address mode');
+    expect(ru['nt.agents.identity.url_mode']).toBe('Режим адреса');
+  });
+});
+
 const RU_AS_RECORD = ru as Record<string, string>;
 const EN_AS_RECORD = en as Record<string, string>;
 const NT_KEYS = Object.keys(en).filter((key) => key.startsWith('nt.'));

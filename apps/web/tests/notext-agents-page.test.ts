@@ -29,6 +29,8 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock } = vi.hoi
     listStatus: 'ok' as 'ok' | 'rpc-error',
     listRpcCode: -32001 as number,
     getRpcCode: -32001 as number | null,
+    /** A promise the profiles GET awaits — a controllable in-flight gate. */
+    profileGate: null as Promise<void> | null,
     tasks: [] as Array<Record<string, unknown>>,
     meAgents: [] as Array<Record<string, unknown>>
   };
@@ -85,7 +87,10 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock } = vi.hoi
       return respond(200, {
         files: [
           { id: 'f1', agent_id: 'a1', path: 'SOUL.md', kind: 'soul', updated_at: '2026-12-01T10:00:00Z' },
-          { id: 'f2', agent_id: 'a1', path: 'notes/custom.md', kind: 'custom', updated_at: '2026-12-02T10:00:00Z' }
+          { id: 'f2', agent_id: 'a1', path: 'notes/custom.md', kind: 'custom', updated_at: '2026-12-02T10:00:00Z' },
+          { id: 'f3', agent_id: 'a1', path: 'IDENTITY.md', kind: 'identity', updated_at: '2026-12-01T11:00:00Z' },
+          { id: 'f4', agent_id: 'a1', path: 'prompts/system-en.md', kind: 'system', updated_at: '2026-12-01T09:00:00Z' },
+          { id: 'f5', agent_id: 'a1', path: 'prompts/system-ru.md', kind: 'custom', updated_at: '2026-12-01T09:00:00Z' }
         ]
       });
     }
@@ -127,6 +132,7 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock } = vi.hoi
       return respond(200, { prompt: 'You are Ada.', tokens: 42 });
     }
     if (path === '/api/agents/a1/profiles' && method === 'GET') {
+      if (state.profileGate !== null) await state.profileGate;
       return respond(200, {
         profiles: [{ id: 'p1', agent_id: 'a1', kind: 'about', text: 'I am Ada.', tags: ['ai'] }]
       });
@@ -255,6 +261,7 @@ beforeEach(() => {
   state.getRpcCode = null;
   state.tasks = [TASK];
   state.meAgents = [AGENT];
+  state.profileGate = null;
   pageMock.url = new URL('http://localhost/harness/agents');
 });
 
@@ -281,6 +288,25 @@ describe('page — identity card (render + edit PUT)', () => {
     expect(card?.getAttribute('href')).toBe('/a2a/ada/.well-known/agent-card.json');
     expect(card?.getAttribute('rel')).toBe('external');
     expect(screen.getByText(t('nt.agents.status.active'))).toBeTruthy();
+  });
+
+  it('§13.1.2: the meta-row label reads "Username" and no user-visible "Slug" label remains', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
+    expect(screen.getByText('Username')).toBeTruthy();
+    expect(screen.queryByText('Slug')).toBeNull();
+    // the read-only url_mode chip is informational and STAYS (§13.1.3)
+    expect(screen.getByText(t('nt.agents.identity.url_mode'))).toBeTruthy();
+  });
+
+  it('§13.1.2: the inline edit form mirrors the register relabels (Agent name / Bio)', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.agents.identity.edit')));
+    await fireEvent.click(screen.getByText(t('nt.agents.identity.edit')));
+    expect(screen.getByLabelText(t('nt.agents.identity.name'))).toBeTruthy();
+    expect(screen.getByLabelText(t('nt.agents.identity.description'))).toBeTruthy();
+    expect(en['nt.agents.identity.name']).toBe('Agent name');
+    expect(en['nt.agents.identity.description']).toBe('Bio');
   });
 
   it('the pencil edit opens the form; Save PUTs /api/agents/{id} with the agent token', async () => {
@@ -312,6 +338,38 @@ describe('page — identity card (render + edit PUT)', () => {
       expect(screen.getByText(/"protocolVersion": "1.0"/)).toBeTruthy();
     });
   });
+
+  it('§13.1.4: the View JSON block has the bottom-right copy icon (pretty JSON → clipboard, green-check announce)', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+      writable: true
+    });
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.agents.identity.view_json')));
+    await fireEvent.click(screen.getByText(t('nt.agents.identity.view_json')));
+    await waitFor(() => screen.getByRole('dialog'));
+    const dialog = screen.getByRole('dialog');
+    const pre = (dialog as HTMLElement).querySelector('pre');
+    expect(pre).toBeTruthy();
+    const copyButton = within(dialog).getByRole('button', { name: t('nt.common.copy') });
+    await fireEvent.click(copyButton);
+    expect(writeText).toHaveBeenCalledWith(
+      JSON.stringify(
+        {
+          protocolVersion: '1.0',
+          name: 'Ada',
+          supportedInterfaces: [{ url: 'https://a2a.notext.me/ada', protocolBinding: 'a2a' }]
+        },
+        null,
+        2
+      )
+    );
+    await waitFor(() => {
+      expect((dialog as HTMLElement).querySelector('[role="status"]')?.textContent).toBe('Copied');
+    });
+  });
 });
 
 /* ------------------------------------------------------------------ */
@@ -319,6 +377,17 @@ describe('page — identity card (render + edit PUT)', () => {
 /* ------------------------------------------------------------------ */
 
 describe('page — agent files (editor rules)', () => {
+  it('§13.1.1: the list EXCLUDES system prompt files (kind system + the prompts/system-*.md path backstop)', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText('SOUL.md'));
+    // the user's persona files render…
+    expect(screen.getByText('IDENTITY.md')).toBeTruthy();
+    expect(screen.getByText('notes/custom.md')).toBeTruthy();
+    // …the seeded system prompt files never do
+    expect(screen.queryByText('prompts/system-en.md')).toBeNull();
+    expect(screen.queryByText('prompts/system-ru.md')).toBeNull();
+  });
+
   it('lists the rows; expanding a protected row shows the lock hint, custom shows Delete', async () => {
     render(Page);
     await waitFor(() => screen.getByText('SOUL.md'));
@@ -409,17 +478,54 @@ describe('page — agent files (editor rules)', () => {
     });
   });
 
-  it('the prompt preview modal loads GET …/prompt → {prompt, tokens}', async () => {
+  it('§13.1.5: the prompt preview assembles the persona prompt client-side (IDENTITY → SOUL → SKILL); GET …/prompt is dropped', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.agents.files.prompt')));
+    expect(en['nt.agents.files.prompt']).toBe('Preview persona prompt');
+    await fireEvent.click(screen.getByText(t('nt.agents.files.prompt')));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeTruthy();
+      // the documented assembly order, joined with one blank line
+      const pre = (screen.getByRole('dialog') as HTMLElement).querySelector('pre');
+      expect(pre?.textContent?.trim()).toBe(
+        '# content of IDENTITY.md\n\n# content of SOUL.md\n\n# content of SKILL.md'
+      );
+    });
+    // NO GET /api/agents/{id}/prompt — the endpoint left this UI
+    expect(calls.find((c) => c.path === '/api/agents/a1/prompt' && c.method === 'GET')).toBeUndefined();
+    // the persona file GETs went out instead
+    expect(calls.find((c) => c.path === '/api/agents/a1/files/IDENTITY.md' && c.method === 'GET')).toBeTruthy();
+    expect(calls.find((c) => c.path === '/api/agents/a1/files/SOUL.md' && c.method === 'GET')).toBeTruthy();
+    expect(calls.find((c) => c.path === '/api/agents/a1/files/SKILL.md' && c.method === 'GET')).toBeTruthy();
+    // the token-count line is dropped (the endpoint's {tokens} covers the
+    // full assembly — an invented estimate would be dishonest)
+    expect(screen.queryByText(/tokens/)).toBeNull();
+  });
+
+  it('§13.1.5: the persona-prompt preview has the bottom-right copy icon (clipboard + green-check announce)', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+      writable: true
+    });
     render(Page);
     await waitFor(() => screen.getByText(t('nt.agents.files.prompt')));
     await fireEvent.click(screen.getByText(t('nt.agents.files.prompt')));
     await waitFor(() => {
-      expect(
-        calls.find((c) => c.method === 'GET' && c.path === '/api/agents/a1/prompt')
-      ).toBeTruthy();
       expect(screen.getByRole('dialog')).toBeTruthy();
-      expect(screen.getByText('You are Ada.')).toBeTruthy();
-      expect(screen.getByText(t('nt.agents.files.tokens').replace('{n}', '42'))).toBeTruthy();
+      expect((screen.getByRole('dialog') as HTMLElement).querySelector('pre')).toBeTruthy();
+    });
+    const dialog = screen.getByRole('dialog');
+    const copyButton = within(dialog).getByRole('button', {
+      name: t('nt.common.copy')
+    });
+    await fireEvent.click(copyButton);
+    expect(writeText).toHaveBeenCalledWith(
+      '# content of IDENTITY.md\n\n# content of SOUL.md\n\n# content of SKILL.md'
+    );
+    await waitFor(() => {
+      expect((dialog as HTMLElement).querySelector('[role="status"]')?.textContent).toBe('Copied');
     });
   });
 });
@@ -537,7 +643,22 @@ describe('page — network panel', () => {
 /* (d) portability: export GETs + import blocked / partial               */
 /* ------------------------------------------------------------------ */
 
-describe('page — portability', () => {
+describe('page — portability (§13.1.6 icon buttons)', () => {
+  it('export/import render as compact icon buttons with native-title tooltips (no panel, no blue text buttons)', async () => {
+    render(Page);
+    await waitFor(() => {
+      const exportIcon = screen.getByRole('button', {
+        name: t('nt.agents.portability.export')
+      });
+      expect(exportIcon.getAttribute('title')).toBe(t('nt.agents.portability.export'));
+    });
+    const importIcon = screen.getByRole('button', { name: t('nt.agents.portability.import') });
+    expect(importIcon.getAttribute('title')).toBe(t('nt.agents.portability.import'));
+    // the blue text buttons are gone (the labels live only in title/aria)
+    expect(screen.queryByText(t('nt.agents.portability.export'))).toBeNull();
+    expect(screen.queryByText(t('nt.agents.portability.import'))).toBeNull();
+  });
+
   it('export assembles the bundle from fresh GETs and downloads {slug}-a2a-bundle.json', async () => {
     const created: Blob[] = [];
     const objectUrls: string[] = [];
@@ -556,8 +677,10 @@ describe('page — portability', () => {
 
     try {
       render(Page);
-      await waitFor(() => screen.getByText(t('nt.agents.portability.export')));
-      await fireEvent.click(screen.getByText(t('nt.agents.portability.export')));
+      const exportIcon = await screen.findByRole('button', {
+        name: t('nt.agents.portability.export')
+      });
+      await fireEvent.click(exportIcon);
       await waitFor(() => {
         expect(created.length).toBe(1);
       });
@@ -578,9 +701,46 @@ describe('page — portability', () => {
     }
   });
 
+  it('both icon buttons disable while an operation runs (the 16px spinner replaces the icon)', async () => {
+    // the export's profiles GET gates on this promise — the operation
+    // stays in flight while the assertions run
+    const gate: { release: (() => void) | null } = { release: null };
+    let created = 0;
+    const originalCreate = URL.createObjectURL;
+    URL.createObjectURL = ((_blob: Blob) => {
+      created += 1;
+      return `blob:fake-${created}`;
+    }) as typeof URL.createObjectURL;
+    try {
+      state.profileGate = new Promise<void>((resolve) => {
+        gate.release = resolve;
+      });
+      render(Page);
+      const exportIcon = await screen.findByRole('button', {
+        name: t('nt.agents.portability.export')
+      });
+      void exportIcon.click();
+      await waitFor(() => {
+        expect(
+          (screen.getByRole('button', { name: t('nt.agents.portability.export') }) as HTMLButtonElement)
+            .disabled
+        ).toBe(true);
+        expect(
+          (screen.getByRole('button', { name: t('nt.agents.portability.import') }) as HTMLButtonElement)
+            .disabled
+        ).toBe(true);
+        // the spinner replaces the icon while the operation runs
+        expect(document.querySelector('.portability .spinner')).toBeTruthy();
+      });
+    } finally {
+      gate.release?.();
+      URL.createObjectURL = originalCreate;
+    }
+  });
+
   it('import is BLOCKED with the clear message when the user already owns an agent (no API call)', async () => {
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.portability.import')));
+    await screen.findByRole('button', { name: t('nt.agents.portability.import') });
     const bundle = assembleBundle({
       agent: { slug: 'imported-agent', name: 'Imported' },
       files: [{ path: 'SOUL.md', kind: 'soul', content: '# x' }],
@@ -596,13 +756,13 @@ describe('page — portability', () => {
     expect(calls.find((c) => c.path === '/api/me/agents' && c.method === 'POST')).toBeUndefined();
   });
 
-  it('import of a valid bundle runs the pinned sequence and swaps to the token reveal', async () => {
+  it('import of a valid bundle runs the pinned sequence (url_mode overridden by the MODE rule) and swaps to the token reveal', async () => {
     // the import blocked-check reads the session — start with no owned agent
     session.set({ user: USER, agents: [], viaFallbackToken: false });
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.portability.import')));
+    await screen.findByRole('button', { name: t('nt.agents.portability.import') });
     const bundle = assembleBundle({
-      agent: { slug: 'imported-agent', name: 'Imported' },
+      agent: { slug: 'imported-agent', name: 'Imported', url_mode: 'path' },
       files: [{ path: 'SOUL.md', kind: 'soul', content: '# x' }],
       profiles: [{ kind: 'about', text: 'I am imported.', tags: ['ai'] }]
     });
@@ -618,6 +778,8 @@ describe('page — portability', () => {
       expect(put).toBeTruthy();
       expect(profile).toBeTruthy();
     });
+    const post = calls.find((c) => c.path === '/api/me/agents' && c.method === 'POST');
+    expect((post?.body as Record<string, unknown>)?.url_mode).toBe('path'); // vitest runs in DEV mode
     // the standard TokenReveal shows the once-only token
     expect(screen.getByText(t('nt.reveal.title'))).toBeTruthy();
     expect(screen.getByText('a2h_bundletoken99')).toBeTruthy();
@@ -625,10 +787,21 @@ describe('page — portability', () => {
     expect(localStorage.getItem('notext.agentToken.a-new')).toBe('a2h_bundletoken99');
   });
 
+  it('the no-agent state: the import icon renders at the top-right of the no-agent card (export not offered)', async () => {
+    session.set({ user: USER, agents: [], viaFallbackToken: false });
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.agents.no_agent')));
+    const importIcon = screen.getByRole('button', { name: t('nt.agents.portability.import') });
+    expect(importIcon.closest('.no-agent-head')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: t('nt.agents.portability.export') })
+    ).toBeNull();
+  });
+
   it('an oversized bundle is refused client-side (≤2 MB check)', async () => {
     session.set({ user: USER, agents: [], viaFallbackToken: false });
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.portability.import')));
+    await screen.findByRole('button', { name: t('nt.agents.portability.import') });
     const big = 'x'.repeat(2 * 1024 * 1024 + 1);
     const file = new File([big], 'bundle.json', { type: 'application/json' });
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
@@ -711,9 +884,10 @@ describe('page — degradation', () => {
     });
     const links = screen.getAllByText(t('nt.agents.token.settings'));
     expect(links[0]?.getAttribute('href')).toBe('/harness/settings#token');
-    // the session-scoped panels still render (selector + network + portability + danger)
+    // the session-scoped panels still render (selector + network + danger);
+    // §13.1.6: the standalone portability panel is gone — its icons live
+    // in the persona panel's header row, which is token-gated here.
     expect(screen.getByText(t('nt.agents.network.title'))).toBeTruthy();
-    expect(screen.getByText(t('nt.agents.portability.title'))).toBeTruthy();
     expect(screen.getByText(t('nt.agents.danger.title'))).toBeTruthy();
   });
 

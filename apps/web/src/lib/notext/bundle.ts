@@ -275,6 +275,13 @@ export interface BundleImportDeps {
     tags: string[] | undefined,
     agentToken: string
   ): Promise<void>;
+  /**
+   * §13.4.1: the register body's `url_mode` is OVERRIDDEN by the MODE
+   * rule (Path only in DEV; STAGE/PROD always Subdomain) so a
+   * DEV-exported bundle cannot carry Path into production. The page
+   * wires `() => modeUrlMode(MODE)` — injected to keep this module pure.
+   */
+  urlMode(): 'path' | 'subdomain';
 }
 
 export type BundleImportResult =
@@ -316,7 +323,8 @@ export async function importBundle(
       ...(agent.primary_language !== undefined
         ? { primary_language: agent.primary_language }
         : {}),
-      ...(agent.url_mode !== undefined ? { url_mode: agent.url_mode } : {})
+      // §13.4.1: the MODE rule overrides the bundle's own url_mode.
+      url_mode: deps.urlMode()
     });
   } catch (error) {
     return importFailure(error);

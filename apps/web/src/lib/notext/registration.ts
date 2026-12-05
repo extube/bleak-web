@@ -21,6 +21,7 @@ import type {
   RegisterRequest,
   RegisterResponse
 } from '@bleak/api-client/notext';
+import type { Mode } from '#lib/notext/flags';
 
 /** The API slug rule, rendered as human text in the slug field's helper. */
 export const SLUG_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -31,6 +32,17 @@ export function isSlugShapeValid(slug: string): boolean {
 
 /** The live-check debounce (DESIGN §4.4): 400 ms after a shape-valid value. */
 export const SLUG_CHECK_DEBOUNCE_MS = 400;
+
+/**
+ * §13.4.1 (pinned, one removal with the register form's Address-mode
+ * choice): the submitted `url_mode` follows the deployment MODE, never a
+ * user choice — Path exists in DEV mode only; STAGE/PROD always
+ * Subdomain. Pure (unit-tested); the pages pass `MODE` from
+ * #lib/notext/flags.ts.
+ */
+export function modeUrlMode(mode: Mode): 'path' | 'subdomain' {
+  return mode === 'DEV' ? 'path' : 'subdomain';
+}
 
 // --- the three persona-file slots (DESIGN §4.4 §4) ----------------------------
 

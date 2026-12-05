@@ -20,13 +20,13 @@ import {
   isSlugShapeValid,
   isMarkdownFileName,
   mapRegisterError,
+  modeUrlMode,
   submitRegistration,
   type PersonaSlot,
   type RegistrationDeps,
   type RegistrationResult
 } from '../src/lib/notext/registration';
 import SlugField from '../src/lib/components/notext/register/SlugField.svelte';
-import UrlModeChoice from '../src/lib/components/notext/register/UrlModeChoice.svelte';
 import FileDropSlot from '../src/lib/components/notext/register/FileDropSlot.svelte';
 import PersonaExplainer from '../src/lib/components/notext/register/PersonaExplainer.svelte';
 import Page from '../src/routes/harness/register/+page.svelte';
@@ -527,24 +527,20 @@ describe('partial-upload accounting (TZ §8.3 d)', () => {
 /* ------------------------------------------------------------------ */
 
 describe('component smoke (TZ §8.3 e)', () => {
-  it('UrlModeChoice: two explained options, path selected by default, hints interpolate the slug', () => {
-    render(UrlModeChoice, { props: { slug: 'ada' } });
-    // the input sits inside its row label — the accessible name carries the
-    // label + hint text; match on the row's leading copy
-    const path = screen.getByRole('radio', {
-      name: new RegExp(`^${en['nt.register.urlmode.path']}`)
-    }) as HTMLInputElement;
-    const sub = screen.getByRole('radio', {
-      name: new RegExp(`^${en['nt.register.urlmode.subdomain']}`)
-    }) as HTMLInputElement;
-    expect(path.checked).toBe(true);
-    expect(sub.checked).toBe(false);
-    expect(
-      screen.getByText(en['nt.register.urlmode.path.hint'].replace('{slug}', 'ada'))
-    ).toBeTruthy();
-    expect(
-      screen.getByText(en['nt.register.urlmode.subdomain.hint'].replace('{slug}', 'ada'))
-    ).toBeTruthy();
+  it('§13.4.1: the "Address mode" choice is REMOVED — no radio, no hint, no urlmode copy in the form', () => {
+    // the UrlModeChoice component is deleted; the form carries no radios
+    // and the five nt.register.urlmode.* keys are gone (i18n.test.ts pins
+    // the dictionary side)
+    render(Page);
+    expect(document.querySelector('input[type="radio"]')).toBeNull();
+    expect(screen.queryByText('Address mode')).toBeNull();
+    expect(screen.queryByText(/Path — recommended today/)).toBeNull();
+  });
+
+  it('modeUrlMode: the MODE rule — Path in DEV only, Subdomain in STAGE/PROD', () => {
+    expect(modeUrlMode('DEV')).toBe('path');
+    expect(modeUrlMode('STAGE')).toBe('subdomain');
+    expect(modeUrlMode('PROD')).toBe('subdomain');
   });
 
   it('PersonaExplainer renders the four EXACT links, external + rel noopener', () => {
@@ -580,20 +576,20 @@ describe('component smoke (TZ §8.3 e)', () => {
     expect(screen.queryByText(en['nt.register.slug.taken'])).toBeNull(); // not yet known
   });
 
-  it('the page: url_mode body follows the chosen radio (subdomain)', async () => {
+  it('the page: the submitted url_mode follows the MODE rule (no radio choice exists — §13.4.1)', async () => {
     render(Page);
     fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
       target: { value: 'ada' }
     });
     await tick();
-    fireEvent.click(
-      screen.getByRole('radio', { name: new RegExp(`^${en['nt.register.urlmode.subdomain']}`) })
-    );
     fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
     await waitFor(() => {
-      expect(
-        calls.find((c) => c.method === 'POST' && c.path === '/api/me/agents')?.body
-      ).toEqual({ slug: 'ada', url_mode: 'subdomain' });
+      const body = calls.find((c) => c.method === 'POST' && c.path === '/api/me/agents')?.body as
+        | Record<string, unknown>
+        | undefined;
+      expect(body?.slug).toBe('ada');
+      // vitest runs on the dev server semantics (MODE = DEV) → Path
+      expect(body?.url_mode).toBe('path');
     });
   });
 
