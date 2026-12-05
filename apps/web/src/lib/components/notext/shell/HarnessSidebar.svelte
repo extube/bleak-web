@@ -3,10 +3,11 @@
    * HarnessSidebar (DESIGN §10, §3.1/§3.2): the harness shell's sidebar —
    * desktop ≥768px: 240px column (three nav items with the active 2px
    * accent edge, divider, saved-sessions list of the active agent, bottom
-   * user chip). Below 768px it collapses to a 64px icon rail (nav icons +
-   * avatar → Settings; the sessions list is not on the rail — the Sessions
-   * pane's chip row is the mobile switcher). Presentational: the layout
-   * owns the data, the navigation and the logout.
+   * user chip). Below 768px it collapses to a 64px icon rail (nav icons
+   * only — §13.3.3 empties the rail's bottom slot: the avatar + log-out
+   * moved to the mobile UserDock; the sessions list is not on the rail —
+   * the Sessions pane's chip row is the mobile switcher). Presentational:
+   * the layout owns the data, the navigation and the logout.
    */
   import type { ChatSummary, NotextUser } from '@bleak/api-client/notext';
   import { page } from '$app/state';
@@ -24,7 +25,6 @@
     onselect: (id: string) => void;
     ondelete: (id: string) => void;
     onlogout: () => void;
-    onsettings: () => void;
   }
 
   let {
@@ -35,8 +35,7 @@
     activeChatId,
     onselect,
     ondelete,
-    onlogout,
-    onsettings
+    onlogout
   }: Props = $props();
 
   const sessionsHref = resolve('/harness');
@@ -154,13 +153,6 @@
       <div class="chip-slot">
         <UserChip {user} {onlogout} />
       </div>
-      <button type="button" class="rail-avatar" aria-label={translate($locale, 'nt.shell.nav.settings')} onclick={onsettings}>
-        {#if user.avatar_url && user.avatar_url !== ''}
-          <img src={user.avatar_url} alt="" width="28" height="28" />
-        {:else}
-          <span class="rail-avatar-fallback" aria-hidden="true">{user.login.slice(0, 1).toUpperCase()}</span>
-        {/if}
-      </button>
     {/if}
   </div>
 </aside>
@@ -253,10 +245,7 @@
   .bottom {
     flex: none;
   }
-  .rail-avatar {
-    display: none;
-  }
-  /* --- mobile: the 64px icon rail (DESIGN §3.2) --- */
+  /* --- mobile: the 64px icon rail (DESIGN §3.2 + §13.3.3) --- */
   @media (max-width: 767px) {
     .sidebar {
       width: 64px;
@@ -270,48 +259,9 @@
       padding: 0;
     }
     .sessions-area,
-    .chip-slot {
+    .chip-slot,
+    .bottom {
       display: none;
-    }
-    .rail-avatar {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 36px;
-      height: 36px;
-      margin: 0 auto;
-      padding: 0;
-      background: transparent;
-      border: none;
-      border-radius: 6px;
-      cursor: pointer;
-    }
-    .rail-avatar:hover {
-      background: var(--bg-overlay);
-    }
-    .rail-avatar:focus-visible {
-      outline: 2px solid var(--accent-blue);
-      outline-offset: 2px;
-      box-shadow: var(--nt-focus-ring);
-    }
-    .rail-avatar img {
-      width: 28px;
-      height: 28px;
-      border-radius: 6px;
-      object-fit: cover;
-    }
-    .rail-avatar-fallback {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 28px;
-      height: 28px;
-      font-family: var(--nt-font-sans);
-      font-size: 12px;
-      color: var(--text-secondary);
-      background: var(--bg-overlay);
-      border: 1px solid var(--border-default);
-      border-radius: 6px;
     }
   }
 </style>

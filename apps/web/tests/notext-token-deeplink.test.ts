@@ -122,8 +122,7 @@ describe('the sidebar highlights Settings for both URLs', () => {
     activeChatId: null,
     onselect: vi.fn(),
     ondelete: vi.fn(),
-    onlogout: vi.fn(),
-    onsettings: vi.fn()
+    onlogout: vi.fn()
   };
 
   it('/harness/token → Settings carries aria-current="page"', async () => {

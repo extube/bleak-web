@@ -7,6 +7,13 @@
    * sessions list of the active agent, session switching/deleting and the
    * 15 s session-list Poller (visible-tab only — the Poller lives in the
    * route file, TZ §I7). The pane content (`children`) is the page's job.
+   *
+   * §13.3.1: the `.pane` is the scroll container (`overflow-y: auto`) —
+   * the fixed/sticky left panel never scrolls away with the content (the
+   * sidebar keeps 240px / 100dvh and its own internal sessions scroll).
+   * §13.3.3: below 768px the mobile UserDock (log-out above the avatar →
+   * Settings) is bottom-centered over the content; the rail's bottom slot
+   * is empty (the sidebar renders the desktop user chip only).
    */
   import { onMount, onDestroy } from 'svelte';
   import { page } from '$app/state';
@@ -33,6 +40,7 @@
   import { NotextNetworkError } from '@bleak/api-client/notext';
   import { Poller } from '#lib/polling/poller';
   import HarnessSidebar from '#lib/components/notext/shell/HarnessSidebar.svelte';
+  import UserDock from '#lib/components/notext/shell/UserDock.svelte';
   import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
 
@@ -190,11 +198,14 @@
       onselect={selectChat}
       ondelete={requestDelete}
       onlogout={logout}
-      onsettings={goSettings}
     />
     <main class="pane">
       {@render children()}
     </main>
+    {#if user !== null}
+      <!-- §13.3.3: mobile-only (desktop hides it) — log-out above the avatar -->
+      <UserDock {user} onlogout={logout} onsettings={goSettings} />
+    {/if}
   </div>
   <ConfirmDialog
     open={pendingDelete !== null}
@@ -221,6 +232,9 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
+    /* §13.3.1: the pane is the scroll container — the sidebar (100dvh,
+     * flex: none) never scrolls away with the content. */
+    overflow-y: auto;
   }
   .boot {
     min-height: 100dvh;

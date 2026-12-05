@@ -8,7 +8,7 @@
  * The notext transport is a controllable fake client.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/svelte';
+import { cleanup, render, screen, waitFor, fireEvent, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { readFileSync } from 'node:fs';
@@ -91,6 +91,20 @@ const SIDEBAR_SRC = readFileSync(
   join(WEB_ROOT, 'src/lib/components/notext/shell/HarnessSidebar.svelte'),
   'utf8'
 );
+const LAYOUT_SRC = readFileSync(join(WEB_ROOT, 'src/routes/harness/+layout.svelte'), 'utf8');
+const DOCK_SRC = readFileSync(
+  join(WEB_ROOT, 'src/lib/components/notext/shell/UserDock.svelte'),
+  'utf8'
+);
+const AGENTS_PAGE_SRC = readFileSync(join(WEB_ROOT, 'src/routes/harness/agents/+page.svelte'), 'utf8');
+const SETTINGS_PAGE_SRC = readFileSync(
+  join(WEB_ROOT, 'src/routes/harness/settings/+page.svelte'),
+  'utf8'
+);
+const REGISTER_PAGE_SRC = readFileSync(
+  join(WEB_ROOT, 'src/routes/harness/register/+page.svelte'),
+  'utf8'
+);
 
 const AGENT = { id: 'a1', slug: 'ada', name: 'Ada' };
 
@@ -163,7 +177,12 @@ describe('the sidebar (desktop ≥768px)', () => {
       expect(screen.getByRole('link', { name: en['nt.shell.nav.agents'] })).toBeTruthy();
       expect(screen.getByRole('link', { name: en['nt.shell.nav.settings'] })).toBeTruthy();
       expect(screen.getByText('octo')).toBeTruthy();
-      expect(screen.getByRole('button', { name: en['nt.shell.user.logout'] })).toBeTruthy();
+      // the desktop chip logout (scoped — the mobile dock carries a second,
+      // mobile-only logout button; §13.3.3)
+      const sidebar = document.querySelector('aside.sidebar') as HTMLElement;
+      expect(
+        within(sidebar).getAllByRole('button', { name: en['nt.shell.user.logout'] })
+      ).toHaveLength(1);
     });
   });
 
@@ -290,7 +309,10 @@ describe('the user chip logout', () => {
     await waitFor(() => {
       expect(screen.getByText('octo')).toBeTruthy();
     });
-    fireEvent.click(screen.getByRole('button', { name: en['nt.shell.user.logout'] }));
+    const sidebar = document.querySelector('aside.sidebar') as HTMLElement;
+    fireEvent.click(
+      within(sidebar).getAllByRole('button', { name: en['nt.shell.user.logout'] })[0]!
+    );
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'POST' && c.path === '/api/auth/logout')).toBe(true);
       expect(get(activeAgent)).toBeNull();
@@ -302,14 +324,15 @@ describe('the user chip logout', () => {
   });
 });
 
-/* --- mobile invariants (DESIGN §3.2) ------------------------------------ */
+/* --- mobile invariants (DESIGN §3.2 + §13.3) ----------------------------- */
 
-describe('mobile invariants', () => {
-  it('the sidebar collapses to a 64px icon rail below 768px (labels + list hidden, avatar → Settings)', () => {
+describe('mobile invariants (rail + §13.3.3 dock)', () => {
+  it('the sidebar collapses to a 64px icon rail below 768px; the bottom slot is emptied (the rail-avatar left the rail, §13.3.3)', () => {
     expect(SIDEBAR_SRC).toMatch(/max-width:\s*767px/);
     expect(SIDEBAR_SRC).toMatch(/width:\s*64px/);
-    expect(SIDEBAR_SRC).toMatch(/\.rail-avatar/); // the avatar-only bottom (taps → Settings)
-    expect(SIDEBAR_SRC).toMatch(/\.sessions-area,\s*\n\s*\.chip-slot\s*\{\s*\n\s*display:\s*none/);
+    // §13.3.3: the rail's bottom slot is empty — the avatar moved to the dock
+    expect(SIDEBAR_SRC).not.toMatch(/rail-avatar/);
+    expect(SIDEBAR_SRC).toMatch(/\.sessions-area,\s*\n\s*\.chip-slot,\s*\n\s*\.bottom\s*\{\s*\n\s*display:\s*none/);
   });
 
   it('the mobile chip row exists for the Sessions pane (rendered inside the page, mobile-only)', async () => {
@@ -325,6 +348,116 @@ describe('mobile invariants', () => {
     expect(document.querySelector('.chips .chip.active')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'First' }));
     expect(onselect).toHaveBeenCalledWith('c1');
+  });
+});
+
+/* --- §13.3.1/§13.3.2: sticky left panel, content margins, title gaps ---- */
+
+describe('global layout (§13.3.1 pane scroll container + §13.3.2 margins/title gaps)', () => {
+  it('the pane is the scroll container — the fixed/sticky sidebar never scrolls with the content', () => {
+    // the pinned approach: .pane { overflow-y: auto } alongside flex:1;
+    // the sidebar keeps 240px / 100dvh / flex:none and no sticky/fixed.
+    expect(LAYOUT_SRC).toMatch(
+      /\.pane\s*\{[^}]*overflow-y:\s*auto;[\s\S]*?\}/
+    );
+    expect(LAYOUT_SRC).toMatch(/\/\* §13\.3\.1[\s\S]*?overflow-y:\s*auto;/);
+    expect(SIDEBAR_SRC).toMatch(/width:\s*240px;\s*\n\s*flex:\s*none;\s*\n\s*height:\s*100dvh/);
+    expect(SIDEBAR_SRC).not.toMatch(/position:\s*(sticky|fixed)/);
+  });
+
+  it.each([
+    ['Agents', AGENTS_PAGE_SRC],
+    ['Settings', SETTINGS_PAGE_SRC],
+    ['Register', REGISTER_PAGE_SRC]
+  ])('the %s page content column gains the 64px left margin at ≥768px (16px on mobile)', (_name, src) => {
+    expect(src).toMatch(/\.page\s*\{\s*\n\s*padding-left:\s*var\(--nt-space-4\);/);
+    expect(src).toMatch(
+      /@media\s*\(min-width:\s*768px\)\s*\{\s*\.page\s*\{\s*\n\s*padding-left:\s*var\(--nt-space-8\);/
+    );
+  });
+
+  it.each([
+    ['Agents', AGENTS_PAGE_SRC],
+    ['Settings', SETTINGS_PAGE_SRC],
+    ['Register', REGISTER_PAGE_SRC]
+  ])('the %s page title gets the 32px gap below it (replacing the 16px adjacency)', (_name, src) => {
+    expect(src).toMatch(
+      /\.page-title\s*\{\s*\n\s*margin:\s*0 0 var\(--nt-space-6\);/
+    );
+  });
+
+  it('the Sessions chat view has no page title and no content-column margin (edge-to-edge, §13.3.2)', () => {
+    expect(LAYOUT_SRC).not.toMatch(/padding-left/); // the pane itself is not padded
+    // the chat view (harness/+page) only gains the mobile composer clearance
+    const sessionsSrc = readFileSync(join(WEB_ROOT, 'src/routes/harness/+page.svelte'), 'utf8');
+    expect(sessionsSrc).not.toMatch(/page-title/);
+    expect(sessionsSrc).not.toMatch(/padding-left:\s*var\(--nt-space-8\)/);
+  });
+
+  it('the sessions page does not regress: the shell-level changes leave the transcript internals untouched', () => {
+    const sessionsSrc = readFileSync(join(WEB_ROOT, 'src/routes/harness/+page.svelte'), 'utf8');
+    // §13.3.3 overlap guard is the ONLY layout rule added to the sessions view
+    expect(sessionsSrc).toMatch(
+      /@media\s*\(max-width:\s*767px\)\s*\{\s*\n\s*\.composer-area\s*\{\s*\n\s*padding-bottom:\s*calc\(var\(--nt-space-6\)\s*\+\s*96px\);/
+    );
+  });
+});
+
+/* --- §13.3.3: the mobile bottom-centered dock --------------------------- */
+
+describe('the mobile UserDock (§13.3.3)', () => {
+  it('the layout renders the dock with the session user', async () => {
+    renderShell();
+    await waitFor(() => {
+      expect(document.querySelector('.dock')).not.toBeNull();
+    });
+  });
+
+  it('the dock renders the log-out icon directly above the user avatar (DOM order, pinned pill styles)', () => {
+    const dockButtons = DOCK_SRC.match(/class="dock-(logout|avatar)"/g) ?? [];
+    expect(dockButtons).toEqual(['class="dock-logout"', 'class="dock-avatar"']);
+    // the pinned §13.3.3 geometry: fixed bottom-centered pill, 36px icons
+    expect(DOCK_SRC).toMatch(/position:\s*fixed;\s*\n\s*bottom:\s*var\(--nt-space-4\);\s*\n\s*left:\s*50%;\s*\n\s*transform:\s*translateX\(-50%\);\s*\n\s*z-index:\s*30;/);
+    expect(DOCK_SRC).toMatch(/border-radius:\s*20px/);
+    expect(DOCK_SRC).toMatch(/padding:\s*var\(--nt-space-2\);/);
+    expect(DOCK_SRC).toMatch(/width:\s*36px;\s*\n\s*height:\s*36px/);
+    // mobile-only: hidden on desktop ≥768px
+    expect(DOCK_SRC).toMatch(/@media\s*\(min-width:\s*768px\)\s*\{\s*\n\s*\.dock\s*\{\s*\n\s*display:\s*none;/);
+  });
+
+  it('the dock log-out reuses nt.shell.user.logout and runs the SAME logout flow (instant, no confirm)', async () => {
+    saveAgentToken('a1', 'a2h_testtoken1234');
+    setActiveAgent('a1');
+    renderShell();
+    await waitFor(() => {
+      expect(document.querySelector('.dock')).not.toBeNull();
+    });
+    const dock = document.querySelector('.dock') as HTMLElement;
+    fireEvent.click(within(dock).getByRole('button', { name: en['nt.shell.user.logout'] }));
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'POST' && c.path === '/api/auth/logout')).toBe(true);
+      expect(gotoMock).toHaveBeenCalledWith('/login');
+    });
+  });
+
+  it('the dock avatar navigates to Settings (the rail-avatar behavior it replaces)', async () => {
+    renderShell();
+    await waitFor(() => {
+      expect(document.querySelector('.dock')).not.toBeNull();
+    });
+    const dock = document.querySelector('.dock') as HTMLElement;
+    fireEvent.click(within(dock).getByRole('button', { name: en['nt.shell.nav.settings'] }));
+    await waitFor(() => {
+      expect(gotoMock).toHaveBeenCalledWith('/harness/settings');
+    });
+  });
+
+  it('the §13.3.3 overlap guard: page content clears the dock with the 96px + 32px mobile padding', () => {
+    const clearance = /padding-bottom:\s*calc\(var\(--nt-space-6\)\s*\+\s*96px\)/;
+    expect(AGENTS_PAGE_SRC).toMatch(clearance);
+    expect(SETTINGS_PAGE_SRC).toMatch(clearance);
+    expect(REGISTER_PAGE_SRC).toMatch(clearance);
+    // the chat composer's clearance lives in the sessions view (checked above)
   });
 });
 

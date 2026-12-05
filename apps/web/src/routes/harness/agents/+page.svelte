@@ -382,15 +382,18 @@
   );
 </script>
 
-<section class="agents">
+<div class="page">
   {#if revealToken !== null}
     {#if importFailures.length > 0}
       <div class="partial" role="status">{partialNote}</div>
     {/if}
-    <TokenReveal token={revealToken} dialogHref={harnessHref} />
+    <section class="agents">
+      <TokenReveal token={revealToken} dialogHref={harnessHref} />
+    </section>
   {:else}
     <h1 class="page-title">{title}</h1>
 
+    <section class="agents">
     {#if $session === null}
       <p class="note">{translate($locale, 'nt.common.loading' as MessageKey)}</p>
     {:else if agents.length === 0}
@@ -485,10 +488,18 @@
         />
       {/if}
     {/if}
+    </section>
   {/if}
-</section>
+</div>
 
 <style>
+  /* §13.3.2: the Agents content column gains a left margin (64px
+   * --nt-space-8 at ≥768px; 16px on mobile) and the page title gets the
+   * 32px gap below it (the margin replaces the old grid-gap adjacency).
+   * The token reveal rides the same column (its internals are §13.5's). */
+  .page {
+    padding-left: var(--nt-space-4);
+  }
   .agents {
     max-width: 760px;
     width: 100%;
@@ -496,10 +507,21 @@
     gap: 16px;
   }
   .page-title {
-    margin: 0;
+    margin: 0 0 var(--nt-space-6);
     font-family: var(--nt-font-sans);
     font-size: 20px;
     color: var(--text-primary);
+  }
+  @media (min-width: 768px) {
+    .page {
+      padding-left: var(--nt-space-8);
+    }
+  }
+  /* §13.3.3 overlap guard: scrollable page content clears the mobile dock */
+  @media (max-width: 767px) {
+    .page {
+      padding-bottom: calc(var(--nt-space-6) + 96px);
+    }
   }
   .note {
     margin: 0;

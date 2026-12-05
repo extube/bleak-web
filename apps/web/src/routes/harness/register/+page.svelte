@@ -123,14 +123,17 @@
   }
 </script>
 
-<section class="register">
+<div class="page">
   {#if revealToken !== null}
     {#if partialFailures > 0}
       <div class="partial" role="status">{partialNote}</div>
     {/if}
-    <TokenReveal token={revealToken} {dialogHref} />
+    <section class="register">
+      <TokenReveal token={revealToken} {dialogHref} />
+    </section>
   {:else}
     <h1 class="page-title">{translate($locale, 'nt.harness.empty.title' as MessageKey)}</h1>
+    <section class="register">
     {#if alreadyOwned}
       <div class="owned" role="status">
         <p class="owned-note">{ownedNote}</p>
@@ -196,10 +199,18 @@
         {submitLabel}
       </button>
     </form>
+  </section>
   {/if}
-</section>
+</div>
 
 <style>
+  /* §13.3.2: the Register content column gains a left margin (64px
+   * --nt-space-8 at ≥768px; 16px on mobile) and the page title gets the
+   * 32px gap below it (the margin replaces the old grid-gap adjacency).
+   * The token reveal rides the same column (its internals are §13.5's). */
+  .page {
+    padding-left: var(--nt-space-4);
+  }
   .register {
     max-width: 560px;
     width: 100%;
@@ -207,10 +218,21 @@
     gap: var(--nt-space-4);
   }
   .page-title {
-    margin: 0;
+    margin: 0 0 var(--nt-space-6);
     font-family: var(--nt-font-sans);
     font-size: 20px;
     color: var(--text-primary);
+  }
+  @media (min-width: 768px) {
+    .page {
+      padding-left: var(--nt-space-8);
+    }
+  }
+  /* §13.3.3 overlap guard: scrollable page content clears the mobile dock */
+  @media (max-width: 767px) {
+    .page {
+      padding-bottom: calc(var(--nt-space-6) + 96px);
+    }
   }
   .owned {
     display: grid;
