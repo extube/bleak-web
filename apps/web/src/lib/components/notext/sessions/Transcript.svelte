@@ -17,9 +17,15 @@
     turns: TranscriptTurn[];
     /** Loading state → three ghost turns (≤ one frame of emptiness). */
     loading?: boolean;
+    /** §14.4.2: the active session's emptiness is KNOWN (just-created or
+     * fetched-empty) — the skeleton renders ONLY for unknown emptiness;
+     * whenever the emptiness is known (or turns exist) the turn list
+     * renders during loading, so the skeleton never replaces the
+     * §14.4.1 greeting or the pending first bubble. */
+    knownEmpty?: boolean;
   }
 
-  let { turns, loading = false }: Props = $props();
+  let { turns, loading = false, knownEmpty = false }: Props = $props();
 
   let scroller: HTMLDivElement | null = $state(null);
   const ariaLabel = $derived(translate($locale, 'nt.chat.log.aria'));
@@ -35,7 +41,7 @@
 
 <div class="transcript" role="log" aria-live="polite" aria-label={ariaLabel}>
   <div class="scroller" bind:this={scroller}>
-    {#if loading}
+    {#if loading && turns.length === 0 && !knownEmpty}
       <div class="skeleton" aria-hidden="true">
         <span class="ghost user"></span>
         <span class="ghost agent"></span>
@@ -74,6 +80,11 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
+    /* §14.4.2: the transcript paints ABOVE the empty-state backdrop
+     * (which sits at z-index 0 under it) — the greeting and every turn
+     * are never covered. */
+    position: relative;
+    z-index: 1;
   }
   .scroller {
     flex: 1;

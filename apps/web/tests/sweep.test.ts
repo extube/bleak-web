@@ -305,7 +305,7 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     expect(offenders, `console.* in: ${offenders.join(', ')}`).toEqual([]);
   });
 
-  it('the notext storage writers are EXACTLY agentTokens.ts + activeAgent.ts + onboarding.ts + sidebar.ts — the family is notext.session / notext.agentToken.* / notext.activeAgent / notext.onboarded.* / notext.sidebar (TZ §I4 + DESIGN §13.6c + §14.2.2)', () => {
+  it('the notext storage writers are EXACTLY agentTokens.ts + activeAgent.ts + sidebar.ts — the family is notext.session / notext.agentToken.* / notext.activeAgent / notext.sidebar (TZ §I4 + DESIGN §14.2.2; §14.4.1 retired the onboarding module and its notext.onboarded.* key)', () => {
     // no notext component or harness route touches storage directly
     const storageTouchers = NOTEXT_WEB.filter((f) => !f.includes(`${sep}lib${sep}notext${sep}`))
       .filter((f) => /localStorage|sessionStorage/.test(withoutComments(readFileSync(f, 'utf8'))))
@@ -318,7 +318,6 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     expect(writers.sort()).toEqual([
       'src/lib/notext/activeAgent.ts',
       'src/lib/notext/agentTokens.ts',
-      'src/lib/notext/onboarding.ts',
       'src/lib/notext/sidebar.ts'
     ]);
     // and the family literals live in exactly those modules
@@ -327,8 +326,6 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     expect(tokens).toContain("'notext.session'");
     const active = readFileSync(join(WEB_ROOT, 'src/lib/notext/activeAgent.ts'), 'utf8');
     expect(active).toContain("'notext.activeAgent'");
-    const onboarding = readFileSync(join(WEB_ROOT, 'src/lib/notext/onboarding.ts'), 'utf8');
-    expect(onboarding).toContain("'notext.onboarded.'");
     // §14.2.2: the drawer preference key is owned by the sidebar module
     const sidebar = readFileSync(join(WEB_ROOT, 'src/lib/notext/sidebar.ts'), 'utf8');
     expect(sidebar).toContain("'notext.sidebar'");

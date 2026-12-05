@@ -1227,39 +1227,37 @@ describe('UI13 §13.8 — settings + copy-token screens (UI13-02) key table', ()
 });
 
 /**
- * UI13 §13.8 — the sessions chat (UI13-05, Concept §13.6): the empty-
- * state caption, the local onboarding greeting and the three
- * suggested-question chips of this amendment's area — pinned verbatim in
- * BOTH dictionaries (all five keys are NEW).
+ * UI14 §14.5 — the sessions chat key delta (UI14-04, Concept §14.4): the
+ * empty-state caption is KEPT; the §13.6c onboarding keys (greeting +
+ * three chips) and the state-B welcome line are REMOVED — the greeting
+ * became the hardcoded lib/notext/greeting.ts constants (NOT nt.* keys,
+ * the parity exemption of §14.4.1/§14.5). Pinned in BOTH dictionaries.
  */
-describe('UI13 §13.8 — sessions chat (UI13-05) key table', () => {
-  it('the NEW §13.6 keys carry the verbatim owner copy in BOTH dictionaries', () => {
-    // (§13.6a) the empty-state caption
+describe('UI14 §14.5 — sessions chat (UI14-04) key table', () => {
+  it('the kept empty-state caption carries the verbatim owner copy in BOTH dictionaries', () => {
     expect(en['nt.chat.empty.caption']).toBe('No messages yet — say something below.');
     expect(ru['nt.chat.empty.caption']).toBe('Сообщений пока нет — напишите ниже.');
-    // (§13.6c) the agent-voice greeting ({name} = the agent name)
-    expect(en['nt.chat.onboard.greeting']).toBe(
-      "Hi! I'm {name} — your agent. Ask me anything, or pick a question below."
-    );
-    expect(ru['nt.chat.onboard.greeting']).toBe(
-      'Привет! Я {name} — твой агент. Спроси что угодно или выбери вопрос ниже.'
-    );
-    // (§13.6c) the three suggested questions
-    expect(en['nt.chat.onboard.chip.1']).toBe('What can you do?');
-    expect(ru['nt.chat.onboard.chip.1']).toBe('Что ты умеешь?');
-    expect(en['nt.chat.onboard.chip.2']).toBe('Introduce yourself');
-    expect(ru['nt.chat.onboard.chip.2']).toBe('Расскажи о себе');
-    expect(en['nt.chat.onboard.chip.3']).toBe('Who lives on the A2A network?');
-    expect(ru['nt.chat.onboard.chip.3']).toBe('Кто живёт в сети A2A?');
   });
 
-  it('the greeting interpolates {name} in both languages', () => {
-    expect(translate('en', 'nt.chat.onboard.greeting', { name: 'Ada' })).toBe(
-      "Hi! I'm Ada — your agent. Ask me anything, or pick a question below."
-    );
-    expect(translate('ru', 'nt.chat.onboard.greeting', { name: 'Ада' })).toBe(
-      'Привет! Я Ада — твой агент. Спроси что угодно или выбери вопрос ниже.'
-    );
+  it('the §14.5 REMOVED keys are GONE from BOTH dictionaries (onboarding + the state-B welcome line)', () => {
+    for (const dict of [en, ru]) {
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.chat.onboard'))).toEqual([]);
+      expect(dict).not.toHaveProperty('nt.chat.onboard.greeting');
+      expect(dict).not.toHaveProperty('nt.chat.onboard.chip.1');
+      expect(dict).not.toHaveProperty('nt.chat.onboard.chip.2');
+      expect(dict).not.toHaveProperty('nt.chat.onboard.chip.3');
+      expect(dict).not.toHaveProperty('nt.harness.welcome');
+    }
+  });
+
+  it('the greeting is NOT an nt.* key — it lives in lib/notext/greeting.ts (the §14.4.1 hardcode, the parity-table exemption)', () => {
+    // no nt.* entry carries the greeting copy (the constants live outside
+    // the i18n tables; replacing their source never touches the tables)
+    const greetingEn = en['nt.chat.empty.caption']; // sanity: the table itself is reachable
+    expect(greetingEn).toBeTruthy();
+    for (const key of Object.keys(en).filter((k) => k.startsWith('nt.'))) {
+      expect((en as Record<string, string>)[key]).not.toContain("I'm {name} — your agent");
+    }
   });
 });
 

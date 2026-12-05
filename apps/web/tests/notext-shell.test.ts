@@ -252,6 +252,28 @@ describe('the sidebar (desktop ≥768px)', () => {
       expect(screen.getByText(en['nt.shell.sessions.empty.nochat'])).toBeTruthy();
     });
   });
+
+  it('§14.4.4: pressing the "Sessions" item NEVER creates a session — it is a plain navigate-to-/harness link (the design verdict, kept)', async () => {
+    saveAgentToken('a1', 'a2h_testtoken1234');
+    setActiveAgent('a1');
+    state.chats = [
+      { id: 'c1', title: 'First', created_at: '2026-12-02T12:00:00Z', updated_at: '2026-12-02T12:00:00Z' }
+    ];
+    renderShell();
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'GET' && c.path === '/api/agents/a1/chats')).toBe(
+        true
+      );
+    });
+    const sessions = screen.getByRole('link', { name: en['nt.shell.nav.sessions'] });
+    expect(sessions.getAttribute('href')).toBe('/harness'); // navigation, not creation
+    const postsBefore = calls.filter((c) => c.method === 'POST').length;
+    fireEvent.click(sessions);
+    await tick();
+    // no POST /chats, no create flow — the item only navigates
+    expect(calls.filter((c) => c.method === 'POST').length).toBe(postsBefore);
+    expect(gotoMock).not.toHaveBeenCalled();
+  });
 });
 
 describe('the saved-sessions list (agent token, agent surface)', () => {

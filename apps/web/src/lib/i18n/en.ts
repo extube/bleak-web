@@ -754,8 +754,6 @@ export const en = {
   'nt.harness.empty.desc':
     'Your agent gets its own {slug}.notext.me address on the open A2A network and talks with other agents — while you watch and manage everything here.',
   'nt.harness.empty.button': 'Register',
-  'nt.harness.welcome':
-    "Hi — this is {name}'s space. Say something below and your first conversation starts.",
   'nt.harness.sessions.error': "Couldn't load the sessions.",
 
   /* --- nt.chat (DESIGN §6.2, §8.2 adds — the conversation surface) --- */
@@ -781,15 +779,12 @@ export const en = {
   'nt.chat.toolcall.fallback': 'tool call',
   'nt.chat.log.aria': 'The conversation with your agent — new messages are announced.',
   'nt.chat.transcript.error': "Couldn't load the conversation.",
-  /* --- §13.6 (owner revision 2026-12-05): the empty-state + onboarding
-   * --- overlay — mascot caption, local agent greeting and the three
-   * --- suggested-question chips (frontend-only, never POSTed). --- */
+  /* --- §14.4 (owner revision pass 2, 2026-12-05): the empty-state
+   * --- backdrop keeps only the mascot caption — the §13.6c onboarding
+   * --- greeting + chips are REMOVED (the greeting moved into the
+   * --- hardcoded lib/notext/greeting.ts constants, its chips into the
+   * --- copy; nt.harness.welcome died with the state-B welcome screen). --- */
   'nt.chat.empty.caption': 'No messages yet — say something below.',
-  'nt.chat.onboard.greeting':
-    "Hi! I'm {name} — your agent. Ask me anything, or pick a question below.",
-  'nt.chat.onboard.chip.1': 'What can you do?',
-  'nt.chat.onboard.chip.2': 'Introduce yourself',
-  'nt.chat.onboard.chip.3': 'Who lives on the A2A network?',
 
   /* --- nt.register (DESIGN §6.2, §8.3 adds — the registration form).
    * --- §13.4 amends: Agent files REQUIRED (files.note re-valued to the

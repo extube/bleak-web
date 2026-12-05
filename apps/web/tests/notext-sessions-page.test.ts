@@ -1,16 +1,20 @@
 /**
  * /harness Sessions page tests (TZ §8.2, DESIGN §4.3): the three states
- * (A no-agent / B welcome+composer / C header+transcript+composer), the
- * pinned state-B create flow, transcript rendering (bubbles / agent
- * blocks / collapsible tool-call rows), the `?chat=` sync (auto-select +
- * deep link), chip-row switch + delete-active fallback, the connection
- * chip mapping (200/401/403/no-token), the pinned header link, the 502
- * retry bubble with preserved text, and the agent-401 banner. DESIGN
- * §13.6 (owner revision 2026-12-05): the empty-state/onboarding overlay
- * (mascot + caption, gated greeting + chips), the optimistic pendingUser
- * driver (immediate render in both send flows) and the notext.onboarded.*
- * flag write on the first successful send. The transport is a
- * controllable fake NotextClient — no real network.
+ * (A no-agent / C the normal dialog view — the pass-1 state-B welcome
+ * screen is dissolved, §14.4.1), the pinned create-first flow,
+ * transcript rendering (bubbles / agent blocks / collapsible tool-call
+ * rows), the `?chat=` sync (auto-select + deep link), chip-row switch +
+ * delete-active fallback, the connection chip mapping (200/401/403/
+ * no-token), the pinned header link, the 502 retry bubble with preserved
+ * text, and the agent-401 banner. DESIGN §14.4 (owner revision pass 2,
+ * 2026-12-05): the every-session greeting through the regular
+ * Transcript → MessageTurn agent path (not persisted, not POSTed, chips
+ * dissolved into its copy), the empty-state BACKDROP (mascot + caption,
+ * rendered before/under the transcript, gated by the knownEmpty
+ * mechanism; the skeleton only for unknown emptiness) and the optimistic
+ * pendingUser driver (immediate render in both send flows; the first
+ * message's bubble is never swapped for the skeleton). The transport is
+ * a controllable fake NotextClient — no real network.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/svelte';
@@ -19,6 +23,7 @@ import { get } from 'svelte/store';
 import { readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import type { ChatSummary } from '@bleak/api-client/notext';
+import { agentGreeting } from '../src/lib/notext/greeting';
 
 /* --- the controllable fake transport ------------------------------------ */
 
@@ -38,8 +43,9 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock, releaseHe
     posted: {} as Record<string, string[]>,
     /** §13.6b: hold a POST in flight ('create' = POST /chats, 'post' =
      * POST /chats/{id}) until releaseHeld() — asserts the optimistic
-     * render before any response. */
-    hold: null as 'create' | 'post' | null
+     * render before any response. §14.4.2: 'get' holds the transcript
+     * GET (the loading window of an active session). */
+    hold: null as 'create' | 'post' | 'get' | null
   };
   const FIXED_MESSAGES = [
     { id: 'm1', seq: 1, role: 'user', content: 'what is the weather?' },
@@ -110,15 +116,19 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock, releaseHe
     }
     if (/^\/api\/agents\/a1\/chats\/[^/]+$/.test(path) && method === 'GET') {
       const chatId = path.split('/').pop() ?? '';
-      const base = (state.detailByChat[chatId] ??
-        FIXED_MESSAGES) as Array<{ id: string; seq: number; role: string; content: string }>;
-      const posted = (state.posted[chatId] ?? []).map((content, i) => ({
-        id: `p-${chatId}-${i}`,
-        seq: base.length + i + 1,
-        role: 'user',
-        content
-      }));
-      return respond(200, { id: chatId, title: 'First', messages: [...base, ...posted] });
+      const make = (): Response => {
+        const base = (state.detailByChat[chatId] ??
+          FIXED_MESSAGES) as Array<{ id: string; seq: number; role: string; content: string }>;
+        const posted = (state.posted[chatId] ?? []).map((content, i) => ({
+          id: `p-${chatId}-${i}`,
+          seq: base.length + i + 1,
+          role: 'user',
+          content
+        }));
+        return respond(200, { id: chatId, title: 'First', messages: [...base, ...posted] });
+      };
+      if (state.hold === 'get') return holdOpen(make);
+      return make();
     }
     if (/^\/api\/agents\/a1\/chats\/[^/]+$/.test(path) && method === 'POST') {
       const chatId = path.split('/').pop() ?? '';
@@ -248,11 +258,21 @@ describe('state A — no agent', () => {
   });
 });
 
-describe('state B — agent, no sessions', () => {
-  it('renders the gradient logo + welcome + composer; Enter runs the pinned create flow', async () => {
+describe('the dissolved state-B view — agent, zero sessions (§14.4.1)', () => {
+  it('renders the NORMAL dialog view: no welcome screen/logo, the greeting is the first message; Enter runs the pinned create flow', async () => {
     render(Page);
-    expect(document.querySelector('svg.logo')).not.toBeNull();
-    expect(screen.getByText(en['nt.harness.welcome'].replace('{name}', 'Ada'))).toBeTruthy();
+    // the state-B welcome screen is GONE: no `nt.harness.welcome` copy,
+    // no standalone 64px welcome block
+    expect(
+      screen.queryByText("Hi — this is Ada's space. Say something below and your first conversation starts.")
+    ).toBeNull();
+    // the §14.4.1 greeting is the transcript's first message (every new
+    // session — zero sessions included)
+    await waitFor(() => {
+      expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
+    });
+    // the normal dialog chrome is present (header + composer)
+    expect(document.querySelector('a.agent')).not.toBeNull();
     const textarea = screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement;
     expect(textarea).toBeTruthy();
 
@@ -290,7 +310,7 @@ describe('state B — agent, no sessions', () => {
       expect(screen.getByRole('button', { name: en['nt.chat.error.retry'] })).toBeTruthy();
     });
     // the text is preserved in the textarea (never lost), and the bubble
-    // navigated to state C (the created session is now active)
+    // navigated into the created session (the normal dialog view)
     await waitFor(() => {
       expect(gotoMock).toHaveBeenCalledWith('/harness?chat=c-new', { replaceState: true });
     });
@@ -511,7 +531,7 @@ describe('session switching + delete-active fallback (mobile chip row)', () => {
     });
   });
 
-  it('deleting the ACTIVE session asks for confirmation, DELETEs, and falls back to /harness (next-newest auto-select or state B)', async () => {
+  it('deleting the ACTIVE session asks for confirmation, DELETEs, and falls back to /harness (next-newest auto-select or the greeting view)', async () => {
     render(Page);
     const deleteChip = screen.getByRole('button', {
       name: en['nt.shell.sessions.delete'].replace('{title}', 'First')
@@ -561,25 +581,33 @@ describe('the shared chats store stays the layout/list source of truth', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* DESIGN §13.6 (owner revision 2026-12-05): the empty-state/onboarding */
-/* overlay, the optimistic pendingUser driver, the onboarding flag.     */
+/* DESIGN §14.4.2 (owner revision pass 2, 2026-12-05): the empty-state  */
+/* BACKDROP — before/under the transcript, the knownEmpty gate, and the */
+/* skeleton only for unknown emptiness.                                 */
 /* ------------------------------------------------------------------ */
 
-describe('§13.6a — the empty-state overlay (a message-less active session)', () => {
-  it('renders the centered overlay — mascot (56px decorative) + caption, absolutely positioned, purely presentational', async () => {
+describe('§14.4.2 — the empty-state backdrop (mascot + caption under the transcript)', () => {
+  it('renders the centered backdrop — mascot (56px decorative) + caption — BEFORE the transcript, purely presentational', async () => {
     chats.set([chat('c-empty', '2026-12-02T12:00:00Z', 'Empty')]);
     state.detailByChat['c-empty'] = [];
-    localStorage.setItem('notext.onboarded.a1', '1'); // the onboarding gate OFF
     pageMock.url = new URL('http://localhost/harness?chat=c-empty');
     render(Page);
     await waitFor(() => {
       expect(screen.getByText(en['nt.chat.empty.caption'])).toBeTruthy();
     });
+    const area = document.querySelector('.transcript-area') as HTMLElement;
     const overlay = document.querySelector('.transcript-area > .empty-overlay') as HTMLElement;
+    const transcript = document.querySelector('.transcript-area > .transcript') as HTMLElement;
     expect(overlay).not.toBeNull();
-    // absolute/overlay: the overlay is out of flow — it never shifts or
-    // reflows any other element (the CSS contract, source-pinned: happy-
-    // dom does not compute Svelte scoped styles)
+    expect(transcript).not.toBeNull();
+    // DOM order: the backdrop is rendered BEFORE the transcript (§14.4.2
+    // — it paints under the conversation)
+    expect(Array.prototype.indexOf.call(area.children, overlay)).toBeLessThan(
+      Array.prototype.indexOf.call(area.children, transcript)
+    );
+    // z-order pinned at source level (happy-dom does not compute Svelte
+    // scoped styles): the backdrop sits at z-index 0, the transcript at
+    // relative z-index 1 — the greeting and every turn paint ABOVE it
     const emptyStateSrc = readFileSync(
       join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
       'utf8'
@@ -587,20 +615,54 @@ describe('§13.6a — the empty-state overlay (a message-less active session)', 
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*position:\s*absolute/);
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*inset:\s*0/);
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*pointer-events:\s*none/);
-    // content: the mascot figure at 56px (decorative) + the caption
+    expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*z-index:\s*0/);
+    const transcriptSrc = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/Transcript.svelte'),
+      'utf8'
+    );
+    expect(transcriptSrc).toMatch(/\.transcript\s*\{[^}]*position:\s*relative/);
+    expect(transcriptSrc).toMatch(/\.transcript\s*\{[^}]*z-index:\s*1/);
+    // content: the mascot figure at 56px (decorative) + the caption; the
+    // §13.6c onboarding block (inline greeting + chips) is DISSOLVED
     const mascot = overlay.querySelector('svg');
     expect(mascot?.getAttribute('width')).toBe('56');
     expect(mascot?.getAttribute('aria-hidden')).toBe('true');
-    // no onboarding block (the flag is present)
     expect(overlay.querySelector('.onboard-greeting')).toBeNull();
     expect(overlay.querySelector('button')).toBeNull();
-    // purely presentational: the layout beneath is intact — the composer
-    // still renders
+    // purely presentational: nothing shifts — the greeting (§14.4.1) and
+    // the composer render normally with the backdrop present
+    expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
     expect(screen.getByLabelText(/Message Ada/)).toBeTruthy();
   });
 
-  it('the overlay hides the moment any turn exists — persisted or optimistic', async () => {
-    // persisted turns (the fixed transcript) → no overlay
+  it('the knownEmpty gate: the backdrop is hidden on a NEW (unknown-emptiness) session while loading, and shows once the empty fetch resolves', async () => {
+    chats.set([chat('c-empty', '2026-12-02T12:00:00Z', 'Empty')]);
+    state.detailByChat['c-empty'] = [];
+    state.hold = 'get';
+    pageMock.url = new URL('http://localhost/harness?chat=c-empty');
+    render(Page);
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'GET' && c.path === '/api/agents/a1/chats/c-empty')).toBe(
+        true
+      );
+    });
+    // the GET is held: the emptiness is UNKNOWN — the skeleton shows and
+    // the backdrop is withheld (the §14.0 root cause, inverted)
+    expect(document.querySelector('.skeleton')).not.toBeNull();
+    expect(document.querySelector('.empty-overlay')).toBeNull();
+    expect(screen.queryByText(en['nt.chat.empty.caption'])).toBeNull();
+    releaseHeld();
+    // the fetch resolves EMPTY → known-empty → the backdrop + the
+    // §14.4.1 greeting render (no skeleton anymore)
+    await waitFor(() => {
+      expect(screen.getByText(en['nt.chat.empty.caption'])).toBeTruthy();
+    });
+    expect(document.querySelector('.skeleton')).toBeNull();
+    expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
+  });
+
+  it('the backdrop hides the moment any turn exists — persisted or optimistic', async () => {
+    // persisted turns (the fixed transcript) → no backdrop
     chats.set([chat('c1', '2026-12-02T12:00:00Z')]);
     pageMock.url = new URL('http://localhost/harness?chat=c1');
     render(Page);
@@ -610,7 +672,7 @@ describe('§13.6a — the empty-state overlay (a message-less active session)', 
     expect(document.querySelector('.empty-overlay')).toBeNull();
   });
 
-  it('the overlay hides while an optimistic pending turn exists (the driver runs first)', async () => {
+  it('the backdrop hides while an optimistic pending turn exists (the driver runs first)', async () => {
     chats.set([chat('c-empty', '2026-12-02T12:00:00Z')]);
     state.detailByChat['c-empty'] = [];
     state.hold = 'post';
@@ -627,7 +689,7 @@ describe('§13.6a — the empty-state overlay (a message-less active session)', 
         true
       );
     });
-    // the pending turn exists → the overlay is gone, the bubble is shown
+    // the pending turn exists → the backdrop is gone, the bubble is shown
     expect(document.querySelector('.empty-overlay')).toBeNull();
     expect(screen.getByText('first ever')).toBeTruthy();
     releaseHeld();
@@ -637,7 +699,13 @@ describe('§13.6a — the empty-state overlay (a message-less active session)', 
   });
 });
 
-describe('§13.6b — the optimistic pendingUser driver (renders before any response)', () => {
+/* ------------------------------------------------------------------ */
+/* DESIGN §14.4.3 (owner revision pass 2): the optimistic pendingUser   */
+/* driver — the first message renders immediately, in its final place,  */
+/* and the skeleton never replaces it during the createFirst flight.    */
+/* ------------------------------------------------------------------ */
+
+describe('§14.4.3 — the optimistic pendingUser driver (renders before any response)', () => {
   it('state C: the user bubble appears on send while the POST is in flight, with the ThinkingIndicator beneath', async () => {
     chats.set([chat('c1', '2026-12-02T12:00:00Z')]);
     state.chats = [];
@@ -666,10 +734,9 @@ describe('§13.6b — the optimistic pendingUser driver (renders before any resp
       expect((screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement).value).toBe('');
     });
     expect(screen.getByText('hi again')).toBeTruthy();
-    expect(document.querySelector('.pending-user')).toBeNull();
   });
 
-  it('state B createFirst: the pending bubble shows above the ThinkingIndicator (the pinned renders-nothing gap) and the flag is written on success', async () => {
+  it('the FIRST message (create-first flight): the bubble renders immediately in the SAME dialog view — below the greeting, no skeleton swap, no layout jump', async () => {
     state.hold = 'create';
     render(Page);
     const textarea = screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement;
@@ -680,18 +747,34 @@ describe('§13.6b — the optimistic pendingUser driver (renders before any resp
         true
       );
     });
-    // the create POST is still held: the bubble + thinking are ALREADY up
+    // the create POST is still held: the §14.4.1 greeting + the pending
+    // user bubble are ALREADY up in the normal dialog view (no welcome
+    // screen, no skeleton, the ThinkingIndicator beneath)
+    expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
     expect(screen.getByText('Hello there, first message')).toBeTruthy();
     expect(screen.getByText(en['nt.chat.thinking'])).toBeTruthy();
+    expect(document.querySelector('.skeleton')).toBeNull();
     expect(screen.queryByText(en['nt.chat.error.llm'])).toBeNull();
     releaseHeld();
-    // the flow completes: the composer cleared, the onboarding flag
-    // written (the first successful send, §13.6c)
+    // the flow completes: the composer cleared; the §14.4.2
+    // markKnownEmpty(created id) + the skeleton gate keep the turn list
+    // rendering through the whole flight (source-pinned)
     await waitFor(() => {
       expect((screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement).value).toBe('');
     });
     expect(gotoMock).toHaveBeenCalledWith('/harness?chat=c-new', { replaceState: true });
-    expect(localStorage.getItem('notext.onboarded.a1')).toBe('1');
+    const pageSrc = readFileSync(
+      join(WEB_ROOT, 'src/routes/harness/+page.svelte'),
+      'utf8'
+    );
+    expect(pageSrc).toMatch(/markKnownEmpty\(created\.chat_id\)/);
+    const transcriptSrc = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/Transcript.svelte'),
+      'utf8'
+    );
+    expect(transcriptSrc).toMatch(
+      /loading\s*&&\s*turns\.length\s*===\s*0\s*&&\s*!knownEmpty/
+    );
   });
 
   it('a failed send clears the pending driver (the error/retry path carries the text)', async () => {
@@ -705,88 +788,105 @@ describe('§13.6b — the optimistic pendingUser driver (renders before any resp
     });
     // the driver cleared — the error bubble + the preserved textarea
     // carry the retry; no pending bubble lingers
-    expect(document.querySelector('.pending-text')).toBeNull();
+    expect(document.querySelector('.skeleton')).toBeNull();
     expect((screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement).value).toBe(
       'the failing first message'
     );
   });
 });
 
-describe('§13.6c — first-ever session onboarding (local, frontend-only)', () => {
+/* ------------------------------------------------------------------ */
+/* DESIGN §14.4.1 (owner revision pass 2): the EVERY-session greeting — */
+/* an ordinary agent message through the regular transcript path; the   */
+/* pass-1 onboarding (flag + chips + keys) is retired.                  */
+/* ------------------------------------------------------------------ */
+
+describe('§14.4.1 — the every-session greeting (regular agent message, not persisted)', () => {
   beforeEach(() => {
     chats.set([chat('c-empty', '2026-12-02T12:00:00Z', 'Empty')]);
     state.detailByChat['c-empty'] = [];
     pageMock.url = new URL('http://localhost/harness?chat=c-empty');
   });
 
-  it('the greeting + 3 chips render on the gate (empty history + no onboarded flag); the greeting is NOT POSTed', async () => {
+  it('the greeting renders as an ordinary AGENT turn through the regular transcript path (mascot caption stays behind it); no chips anywhere', async () => {
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
+    });
+    // the EXACT regular path: the greeting lives inside the transcript's
+    // role="log" region, wrapped as a MessageTurn agent turn (the same
+    // gradient-avatar + text block as every other agent reply)
+    const log = document.querySelector('[role="log"]') as HTMLElement;
+    expect(log).not.toBeNull();
+    const turn = Array.from(log.querySelectorAll('.turn')).find((entry) =>
+      entry.textContent?.includes(agentGreeting('Ada', 'en'))
+    );
+    expect(turn).not.toBeUndefined();
+    expect(turn?.querySelector('.agent')).not.toBeNull();
+    expect(turn?.querySelector('.agent .avatar svg')).not.toBeNull();
+    // NOT a special element: no banner/onboarding block around it, no
+    // chips, no buttons in the whole view's empty state
+    expect(document.querySelector('.onboard-greeting')).toBeNull();
+    expect(document.querySelector('.onboard-chip')).toBeNull();
+    // the backdrop stays BEHIND the greeting (mascot + caption render too)
+    expect(screen.getByText(en['nt.chat.empty.caption'])).toBeTruthy();
+  });
+
+  it('the greeting is NOT persisted and NOT POSTed; the notext.onboarded.* flag is never written (the pass-1 module is retired)', async () => {
     expect(localStorage.getItem('notext.onboarded.a1')).toBeNull();
     render(Page);
     await waitFor(() => {
-      expect(
-        screen.getByText(en['nt.chat.onboard.greeting'].replace('{name}', 'Ada'))
-      ).toBeTruthy();
+      expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
     });
-    const overlay = document.querySelector('.empty-overlay') as HTMLElement;
-    // pointer-events: the wrapper none, the chips re-enable it (the CSS
-    // contract, source-pinned — happy-dom does not compute scoped styles)
-    const emptyStateSrc = readFileSync(
-      join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
-      'utf8'
-    );
-    expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*pointer-events:\s*none/);
-    expect(emptyStateSrc).toMatch(/\.onboard-chips\s*\{[^}]*pointer-events:\s*auto/);
-    const chips = Array.from(overlay.querySelectorAll('button.onboard-chip'));
-    expect(chips).toHaveLength(3);
-    expect(chips.map((chip) => chip.textContent)).toEqual([
-      en['nt.chat.onboard.chip.1'],
-      en['nt.chat.onboard.chip.2'],
-      en['nt.chat.onboard.chip.3']
-    ]);
-    for (const chip of chips) {
-      expect(chip.tagName).toBe('BUTTON');
-      expect(chip.getAttribute('type')).toBe('button');
-    }
-    // local-only: the greeting block issued NO POST (not sent to the API)
+    // local-only: the greeting issued NO POST (not sent to the API)
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
     expect(localStorage.getItem('notext.onboarded.a1')).toBeNull();
   });
 
-  it('the gate: the onboarded flag present → the greeting + chips stay away (the caption alone remains)', async () => {
-    localStorage.setItem('notext.onboarded.a1', '1');
+  it('the greeting disappears the moment the session\'s first persisted turn arrives (the refetch replaces the view)', async () => {
     render(Page);
     await waitFor(() => {
-      expect(screen.getByText(en['nt.chat.empty.caption'])).toBeTruthy();
+      expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
     });
-    expect(screen.queryByText(en['nt.chat.onboard.greeting'].replace('{name}', 'Ada'))).toBeNull();
-    expect(document.querySelector('.onboard-chip')).toBeNull();
+    const textarea = screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement;
+    fireEvent.input(textarea, { target: { value: 'first ever' } });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    // the refetch brings the persisted truth (the POST is committed by
+    // the fake) → the greeting is gone, the real thread renders (the
+    // fake's truth for this session is the posted user message itself)
+    await waitFor(() => {
+      expect(screen.queryByText(agentGreeting('Ada', 'en'))).toBeNull();
+    });
+    expect(screen.getByText('first ever')).toBeTruthy();
+    await waitFor(() => {
+      expect((screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement).value).toBe('');
+    });
+    expect(document.querySelector('.empty-overlay')).toBeNull();
   });
 
-  it('clicking a chip sends its text as the user\'s own message through the normal flow (the textarea is NOT pre-filled)', async () => {
+  it('the pass-1 onboarding is GONE: the module file is deleted, no chip/button renders, and the page never touches the notext.onboarded.* flag', async () => {
     render(Page);
     await waitFor(() => {
-      expect(
-        screen.getByText(en['nt.chat.onboard.greeting'].replace('{name}', 'Ada'))
-      ).toBeTruthy();
+      expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
     });
-    fireEvent.click(screen.getByRole('button', { name: en['nt.chat.onboard.chip.1'] }));
-    // sent directly — the composer was never pre-filled
-    expect((screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement).value).toBe('');
-    await waitFor(() => {
-      const post = calls.find(
-        (c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c-empty'
-      );
-      expect(post).toBeTruthy();
-      expect((post?.body as { message?: string })?.message).toBe(en['nt.chat.onboard.chip.1']);
-    });
-    // the chip send counts for the flag (the first successful send)
-    await waitFor(() => {
-      expect(localStorage.getItem('notext.onboarded.a1')).toBe('1');
-    });
-    // the block is gone — the transcript now carries the turn
-    await waitFor(() => {
-      expect(document.querySelector('.empty-overlay')).toBeNull();
-    });
-    expect(screen.getByText(en['nt.chat.onboard.chip.1'])).toBeTruthy();
+    expect(() =>
+      readFileSync(join(WEB_ROOT, 'src/lib/notext/onboarding.ts'), 'utf8')
+    ).toThrow();
+    const pageSrc = readFileSync(
+      join(WEB_ROOT, 'src/routes/harness/+page.svelte'),
+      'utf8'
+    );
+    expect(pageSrc).not.toMatch(/onboard/i);
+    expect(pageSrc).not.toMatch(/notext\.onboarded/);
+    const emptyStateSrc = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
+      'utf8'
+    );
+    expect(emptyStateSrc).not.toMatch(/onboard|onchip/i);
+    // the suggested-question chips render nowhere (the backdrop carries
+    // no buttons at all)
+    const overlayAgain = document.querySelector('.empty-overlay') as HTMLElement | null;
+    expect(overlayAgain).not.toBeNull();
+    expect(overlayAgain?.querySelectorAll('button')).toHaveLength(0);
   });
 });
