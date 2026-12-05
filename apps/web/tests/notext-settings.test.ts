@@ -240,9 +240,10 @@ describe('renew (the live lifecycle)', () => {
     expect(screen.getByText(t('nt.reveal.title'))).toBeTruthy();
     expect(screen.getByText('a2h_renewedtoken999')).toBeTruthy();
     // the copied-state reset: the fresh reveal offers green Copy (the
-    // click-to-copy field + the CTA), not the "copied once" warning button
+    // click-to-copy field + the CTA); §14.3 REMOVED the "copied once"
+    // warning — the key is gone from the dictionary and nothing renders it
     expect(screen.getAllByRole('button', { name: t('nt.reveal.copy') })).toHaveLength(2);
-    expect(screen.queryByText(t('nt.reveal.copied_once'))).toBeNull();
+    expect(Object.hasOwn(en, 'nt.reveal.copied_once')).toBe(false);
     // the fresh token re-checked the connection
     await waitFor(() => {
       expect(agentGets().at(-1)?.auth).toBe('Bearer a2h_renewedtoken999');

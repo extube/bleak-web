@@ -1,22 +1,26 @@
 /**
- * The copy-once token reveal tests (TZ §8.3 d, DESIGN §4.4 + §13.5): the
- * pure machine (copy → flash → mask, memory-only, clipboard failure
- * tolerated) and the shared TokenReveal component (masked + a11y-removed
- * + disabled, announce-once, the two CTAs Copy / Go to chat, focus moves
- * to the copy button on the view swap). §13.5 amends the screen: the
- * token field is a CLICK-TO-COPY button firing the same machine, a green
- * checkmark appears in the field once copied and PERSISTS through the
- * masked state, the warn line is red + emoji + parenthetical-free, and
- * exactly two CTAs remain (the settings CTA is removed). The
- * auto-save-before-copy is asserted through the register page flow (the
- * owning module writes the key before the reveal offers any copy).
+ * The token reveal tests (TZ §8.3 d, DESIGN §4.4 + §14.3): the pure
+ * machine (copy → flash → the RESTING `copied` state — NO in-view
+ * masking, the token stays visible/selectable and re-copy is allowed;
+ * memory-only; clipboard failure tolerated; masking happens ONLY by
+ * leaving the form — destroy() drops the token) and the shared
+ * TokenReveal component (inline same-line copy row: the copy glyph at
+ * rest swaps to the green check on the SAME LINE as the token, the
+ * field capped at 280px, the "Copied" button stays ENABLED, announce-
+ * once, the two CTAs Copy / Go to chat, focus moves to the copy button
+ * on the view swap). §14.3 (owner §12.r override of the old copy-once/
+ * masked-forever rule) REPLACES the pass-1 §13.5 masking assertions —
+ * rewritten to the new rule, not suppressed. The auto-save-before-copy
+ * is asserted through the register page flow (the owning module writes
+ * the key before the reveal offers any copy).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import { readFileSync } from 'node:fs';
+import { join, sep } from 'node:path';
 
 import {
-  MASKED_TOKEN_TEXT,
   REVEAL_COPIED_FLASH_MS,
   TokenRevealMachine,
   type RevealDeps
@@ -63,14 +67,45 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  for (const style of injectedCss) style.remove();
+  injectedCss.length = 0;
 });
+
+/* ------------------------------------------------------------------ */
+/* geometry: the REAL-CSS cascade pattern (the documented happy-dom    */
+/* caveat: no auto-injected component CSS — the component's REAL       */
+/* <style> block is read from source and injected unscoped, then the   */
+/* computed cascade of the rendered DOM is asserted).                  */
+/* ------------------------------------------------------------------ */
+
+const WEB_ROOT = process.cwd().endsWith(sep + 'apps' + sep + 'web')
+  ? process.cwd()
+  : join(process.cwd(), 'apps', 'web');
+const injectedCss: HTMLStyleElement[] = [];
+
+/** The TokenReveal.svelte REAL <style> block, injected unscoped (raw
+ * class selectors match the rendered DOM — svelte-hash class names are
+ * extra, not different). */
+function injectRevealCss(): void {
+  const source = readFileSync(
+    join(WEB_ROOT, 'src/lib/components/notext/register/TokenReveal.svelte'),
+    'utf8'
+  );
+  const match = source.match(/<style[^>]*>([\s\S]*)<\/style>/);
+  expect(match, 'the <style> block not found in TokenReveal.svelte').toBeTruthy();
+  const style = document.createElement('style');
+  style.setAttribute('data-reveal-css-contract', 'true');
+  style.textContent = match?.[1] ?? '';
+  document.head.appendChild(style);
+  injectedCss.push(style);
+}
 
 /* ------------------------------------------------------------------ */
 /* the machine                                                         */
 /* ------------------------------------------------------------------ */
 
-describe('TokenRevealMachine (TZ §8.3 d)', () => {
-  it('copy → clipboard write → copied-flash (~1.2 s) → masked; token dropped from memory', async () => {
+describe('TokenRevealMachine (TZ §8.3 d, DESIGN §14.3)', () => {
+  it('copy → clipboard write → copied-flash (~1.2 s) → the RESTING copied state; the token STAYS in memory', async () => {
     const { deps, copy, timers } = depsWith();
     const machine = new TokenRevealMachine(deps, TOKEN);
     const states: string[] = [];
@@ -81,20 +116,33 @@ describe('TokenRevealMachine (TZ §8.3 d)', () => {
     expect(copy).toHaveBeenCalledTimes(1);
     expect(copy.mock.calls[0]?.[0]).toBe(TOKEN);
     expect(states.at(-1)).toBe('copied-flash');
-    // exactly one ~1.2 s flash timer is armed
+    // exactly one ~1.2 s flash timer is armed — it schedules ONLY the
+    // flash → copied transition (the pass-1 timer-mask is deleted)
     expect(timers).toHaveLength(1);
     expect(timers[0]?.ms).toBe(REVEAL_COPIED_FLASH_MS);
 
     timers[0]?.fn();
-    expect(states.at(-1)).toBe('masked');
-    expect(machine.tokenValue()).toBeNull(); // memory-only — gone
-    // a second copy attempt is a no-op
-    await machine.copy();
-    expect(copy).toHaveBeenCalledTimes(1);
+    expect(states.at(-1)).toBe('copied');
+    // NO masking: the token is still fully in memory — the ONLY way it
+    // leaves is leaving the form (destroy()); no timer ever drops it
+    expect(machine.tokenValue()).toBe(TOKEN);
     stop();
   });
 
-  it('a clipboard failure keeps the token shown (copy-once is not violated — nothing was masked)', async () => {
+  it('§12.r override: re-copy is allowed in the resting copied state (the machine never blocks a second copy)', async () => {
+    const { deps, copy, timers } = depsWith();
+    const machine = new TokenRevealMachine(deps, TOKEN);
+    await machine.copy();
+    timers[0]?.fn(); // copied-flash → copied
+    await machine.copy(); // a second click re-copies the same value
+    expect(copy).toHaveBeenCalledTimes(2);
+    expect(copy.mock.calls[1]?.[0]).toBe(TOKEN);
+    // the flash re-arms once for the second copy
+    expect(timers).toHaveLength(2);
+    expect(timers[1]?.ms).toBe(REVEAL_COPIED_FLASH_MS);
+  });
+
+  it('a clipboard failure keeps the token shown and selectable (state stays revealed)', async () => {
     const { deps } = depsWith(vi.fn().mockRejectedValue(new Error('denied')));
     const machine = new TokenRevealMachine(deps, TOKEN);
     const states: string[] = [];
@@ -105,21 +153,24 @@ describe('TokenRevealMachine (TZ §8.3 d)', () => {
     stop();
   });
 
-  it('destroy() drops the token from memory — a fresh mount can never re-show (memory-only)', async () => {
+  it('LEAVING the form (destroy()) is the only masking — the pending timer is cancelled and the token is dropped from memory', async () => {
     const { deps, timers } = depsWith();
     const machine = new TokenRevealMachine(deps, TOKEN);
     void machine.copy(); // the flash is pending…
-    machine.destroy(); // …unmount mid-flash
+    machine.destroy(); // …unmount mid-flash (CTA / route change / view swap)
     expect(timers).toHaveLength(0); // the pending timer was cancelled
     expect(machine.tokenValue()).toBeNull();
-    const states: string[] = [];
-    const stop = machine.state.subscribe((s) => states.push(s.kind));
-    expect(states.at(-1)).toBe('masked');
-    await machine.copy(); // no-op after destroy
-    expect(states.at(-1)).toBe('masked');
+    await machine.copy(); // no-op after destroy (nothing left to copy)
+    expect(machine.tokenValue()).toBeNull();
     // and the machine never persists anything (memory only)
     expect(localStorage.getItem('notext.agentToken.a1')).toBeNull();
-    stop();
+  });
+
+  it('memory-only by construction: destroy() with no copy pending still drops the token (a fresh mount has no token — a refresh mid-reveal never re-shows)', () => {
+    const { deps } = depsWith();
+    const machine = new TokenRevealMachine(deps, TOKEN);
+    machine.destroy();
+    expect(machine.tokenValue()).toBeNull();
   });
 });
 
@@ -127,7 +178,7 @@ describe('TokenRevealMachine (TZ §8.3 d)', () => {
 /* the shared component                                                */
 /* ------------------------------------------------------------------ */
 
-describe('TokenReveal component (DESIGN §4.4 + §13.5 reveal screen)', () => {
+describe('TokenReveal component (DESIGN §4.4 + §14.3 reveal screen)', () => {
   it('renders the title, the red emoji warn line, the selectable token, announce-once, and moves focus to the Copy CTA', () => {
     render(TokenReveal, { props: { token: TOKEN, dialogHref: '/harness' } });
     expect(screen.getByRole('heading', { name: en['nt.reveal.title'] })).toBeTruthy();
@@ -162,57 +213,72 @@ describe('TokenReveal component (DESIGN §4.4 + §13.5 reveal screen)', () => {
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
-  it('§13.5.2: clicking the token field copies it (the same copy-once machine as the Copy button)', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-      writable: true
-    });
-    vi.useFakeTimers();
+  it('§14.3.4: the field is an INLINE ROW — the icon sits on the SAME LINE as the token, vertically centered at the row end (not a bottom corner)', () => {
+    injectRevealCss();
     render(TokenReveal, { props: { token: TOKEN, dialogHref: '/harness' } });
-    const field = document.querySelector('button.token-field') as HTMLButtonElement;
-    expect(field.getAttribute('aria-label')).toBe(en['nt.reveal.copy']);
-    await field.click();
-    await tick(); // the async copy continuation
-    expect(writeText).toHaveBeenCalledWith(TOKEN);
-    // one click-to-copy is enough to trigger the mask machine
-    vi.advanceTimersByTime(1200);
-    await tick();
-    expect(screen.getByText(MASKED_TOKEN_TEXT)).toBeTruthy();
-    vi.useRealTimers();
+    const field = document.querySelector('button.token-field') as HTMLElement;
+    const cs = getComputedStyle(field);
+    expect(cs.display).toBe('inline-flex');
+    expect(cs.alignItems).toBe('center');
+    // the token is the flexible item; the icon follows it in the same row
+    const token = field.querySelector('.token') as HTMLElement;
+    expect(token).toBeTruthy();
+    expect(token.previousElementSibling).toBeNull();
+    const icon = field.querySelector('.copy-icon');
+    expect(icon).toBeTruthy();
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(icon?.getAttribute('width')).toBe('16');
+    // the pass-1 bottom-corner absolute check placement is deleted
+    expect(cs.position).not.toBe('relative');
+    expect(document.querySelector('.token-field .check')).toBeNull();
   });
 
-  it('§13.5.1: the green checkmark appears in the field once copied and PERSISTS through the masked state', async () => {
+  it('§14.3.5: the display field is capped at 280px and the token wraps inside it', () => {
+    injectRevealCss();
+    render(TokenReveal, { props: { token: TOKEN, dialogHref: '/harness' } });
+    const field = document.querySelector('button.token-field') as HTMLElement;
+    expect(getComputedStyle(field).maxWidth).toBe('280px');
+    const token = field.querySelector('.token') as HTMLElement;
+    expect(getComputedStyle(token).overflowWrap).toBe('anywhere');
+    expect(getComputedStyle(token).userSelect).toBe('text');
+    // §14.3: the token text is 12.5px inside the narrower field
+    // (happy-dom cannot resolve --nt-font-mono — the monospace pin is
+    // asserted on the REAL source <style> block instead)
+    expect(getComputedStyle(token).fontSize).toBe('12.5px');
+    const style = injectedCss.at(-1) as HTMLStyleElement;
+    expect(style.textContent?.includes('var(--nt-font-mono)')).toBe(true);
+  });
+
+  it('§14.3.4: the copy glyph at rest swaps to the green checkmark on the first successful copy and STAYS while the form is open', async () => {
+    vi.useFakeTimers();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText },
       configurable: true,
       writable: true
     });
-    vi.useFakeTimers();
     render(TokenReveal, { props: { token: TOKEN, dialogHref: '/harness' } });
-    // no checkmark before the first copy
+    // no checkmark before the first copy — the copy glyph signals the affordance
     expect(document.querySelector('.token-field .check')).toBeNull();
+    expect(document.querySelector('.token-field .copy-icon')).toBeTruthy();
     await (document.querySelector('button.token-field') as HTMLButtonElement).click();
     await tick();
     expect(writeText).toHaveBeenCalledWith(TOKEN);
-    // the checkmark appeared with the copied state
+    // the checkmark appeared with the copied state (decorative, same line)
     expect(document.querySelector('.token-field .check')).toBeTruthy();
-    // the flash timer → masked: the checkmark is STILL there, beside the
-    // masked placeholder (aria-hidden decorative, --success-text classed)
-    vi.advanceTimersByTime(1200);
+    expect(document.querySelector('.token-field .copy-icon')).toBeNull();
+    // the flash timer → the resting copied state: the checkmark is STILL
+    // there (it stays for as long as the form is open)
+    vi.advanceTimersByTime(REVEAL_COPIED_FLASH_MS);
     await tick();
     const check = document.querySelector('.token-field .check');
     expect(check).toBeTruthy();
     expect(check?.getAttribute('aria-hidden')).toBe('true');
-    const maskedField = document.querySelector('span.token-field.masked');
-    expect(maskedField).toBeTruthy();
-    expect(maskedField?.getAttribute('aria-hidden')).toBe('true');
     vi.useRealTimers();
   });
 
-  it('§13.5.4: copy → "Copied" flash → masked placeholder (aria-hidden) + disabled warning-styled button; the raw token leaves the DOM', async () => {
+  it('§12.r override: NO in-view masking — the token stays visible, selectable and screen-reader-readable after copy; re-copy allowed; no "Copied once" button', async () => {
+    injectRevealCss();
     vi.useFakeTimers();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
@@ -225,20 +291,51 @@ describe('TokenReveal component (DESIGN §4.4 + §13.5 reveal screen)', () => {
     await tick(); // the async copy continuation applied the flash state
     expect(writeText).toHaveBeenCalledWith(TOKEN);
     expect(screen.getByText(en['nt.reveal.copied'])).toBeTruthy();
-    vi.advanceTimersByTime(1200);
+    vi.advanceTimersByTime(REVEAL_COPIED_FLASH_MS);
     await tick();
-    // the token text is REPLACED by the masked placeholder…
-    expect(screen.getByText(MASKED_TOKEN_TEXT)).toBeTruthy();
-    const masked = screen.getByText(MASKED_TOKEN_TEXT);
-    expect(masked.closest('.token-field')?.getAttribute('aria-hidden')).toBe('true');
-    // …and the raw token is gone from the DOM entirely
-    expect(document.body.textContent).not.toContain(TOKEN);
-    // the button is disabled with the copied-once label (warning-styled)
-    const button = screen.getByRole('button', { name: en['nt.reveal.copied_once'] }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    expect(button.className).toContain('copied-once');
+    // the token text is STILL in the DOM — fully visible and selectable
+    expect(screen.getByText(TOKEN)).toBeTruthy();
+    expect(getComputedStyle(screen.getByText(TOKEN)).userSelect).toBe('text');
+    // no masked dots render at any point while the view is mounted
+    expect(document.body.textContent).not.toContain('••••');
+    // the Copy button reads "Copied" and STAYS ENABLED (re-copy allowed)
+    const button = screen.getByRole('button', { name: en['nt.reveal.copied'] }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    expect(button.className).toContain('copy');
+    await button.click();
+    await tick();
+    expect(writeText).toHaveBeenCalledTimes(2); // the re-copy went through
+    // the disabled "Copied once" button no longer exists anywhere
+    expect(screen.queryByRole('button', { name: 'Copied once — it will not be shown again' })).toBeNull();
     // the forward CTA resolves to the caller's target
     expect(screen.getByRole('link', { name: en['nt.reveal.cta.dialog'] }).getAttribute('href')).toBe('/harness');
+    vi.useRealTimers();
+  });
+
+  it('§14.5: the nt.reveal.copied_once key is REMOVED from both dictionaries (no dead key left behind)', () => {
+    expect(Object.hasOwn(en, 'nt.reveal.copied_once')).toBe(false);
+    render(TokenReveal, { props: { token: TOKEN, dialogHref: '/harness' } });
+    // nothing in the rendered view references the removed label either
+    expect(document.body.textContent).not.toContain('will not be shown again');
+  });
+
+  it('§14.3.2: masking happens ONLY by leaving the form — no timer-driven change removes the token from the view', async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+      writable: true
+    });
+    render(TokenReveal, { props: { token: TOKEN, dialogHref: '/harness' } });
+    await (document.querySelector('button.copy') as HTMLButtonElement).click();
+    await tick();
+    // let every timer the component ever armed run to completion
+    vi.advanceTimersByTime(REVEAL_COPIED_FLASH_MS * 3);
+    await tick();
+    // the token is still rendered — only unmount (destroy()) removes it
+    expect(screen.getByText(TOKEN)).toBeTruthy();
+    expect(document.body.textContent).not.toContain('••••');
     vi.useRealTimers();
   });
 
@@ -326,7 +423,7 @@ describe('auto-save BEFORE any copy (register page flow, TZ §8.3)', () => {
     });
     // the token was auto-saved BEFORE the copy button was even offered
     expect(localStorage.getItem('notext.agentToken.a1')).toBe(TOKEN);
-    // the reveal shows the token once; copying writes it to the clipboard
+    // the reveal shows the token; copying writes it to the clipboard
     expect(screen.getByText(TOKEN)).toBeTruthy();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {

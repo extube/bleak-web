@@ -831,13 +831,13 @@ export const en = {
    * --- shared by registration (§8.3), bundle import (§8.4) and renew
    * --- (§8.5) — the component is page-agnostic; §13.5 amends — the warn
    * --- line is re-valued (red, emoji, no parenthetical), Copy / Go to
-   * --- chat are shortened, the settings CTA is REMOVED) --- */
+   * --- chat are shortened, the settings CTA is REMOVED; §14.3 REMOVES
+   * --- nt.reveal.copied_once (no in-view masking, re-copy allowed)) --- */
   'nt.reveal.title': 'This is the only time your token is shown',
   'nt.reveal.warn': '⚠️ The token is shown only once — copy it now.',
   'nt.reveal.saved_note': 'Already saved to this browser — Settings shows it masked.',
   'nt.reveal.copy': 'Copy',
   'nt.reveal.copied': 'Copied',
-  'nt.reveal.copied_once': 'Copied once — it will not be shown again',
   'nt.reveal.cta.dialog': 'Go to chat',
   'nt.reveal.aria': 'Your agent token is shown. Copy it now.',
 
