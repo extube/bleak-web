@@ -779,6 +779,13 @@ tests per endpoint in `internal/api`.
   §2.3/§3.6 copy-once masking rule per §14.3). Blanket pre-approval
   applies (owner: *"I pre-approved all steps, so dont ask me anything"*).
   Routing: through the process agent as usual, design-first.
+- **§12.s Greeting removed, info into the empty-state caption** (owner,
+  2026-12-05, follow-up to §14.4.1): *"So remove greeting message, instead
+  compose and move information from greeting into text below image in
+  empty chat."* → recorded in full as §15 (in-thread greeting retired;
+  empty-state caption carries the interaction info; copy stays in one
+  named place). Blanket pre-approval applies; routing via the process
+  agent.
 
 ---
 
@@ -935,6 +942,10 @@ specified in §14.3).
 
 ### 14.4 Sessions (chat) — regressions/unfinished items from pass 1
 
+(Superseded in part by §15: the §14.4.1 in-thread greeting message is
+REMOVED by the owner — its informational content moves into the
+empty-state caption below the image.)
+
 1. **Greeting message in every new session**: each NEW session (including
    the very first) must start with an agent greeting message. Remove the
    special "start a dialogue" form — pressing "Start" opens a normal
@@ -979,3 +990,31 @@ specified in §14.3).
 - The sessions empty-state content must be purely presentational (no
   layout impact on other elements, including the greeting).
 - No backend/API changes.
+
+---
+
+## 15. Owner follow-up (2026-12-05) — greeting removed, info into the empty-state caption
+
+Amends §14.4.1 (owner decision after seeing pass 2 in device):
+
+1. **Remove the greeting message entirely** — new sessions do NOT start
+   with an in-thread agent greeting message. The pass-2 rendering path
+   (greeting as a regular agent reply) is retired.
+2. **Move the greeting's informational content into the empty-state
+   caption** — the text below the empty-state image in a brand-new (empty)
+   session now carries the "how to interact with the agent" information
+   (what the user can ask, how the conversation works — the content that
+   pass 2 folded into the greeting text; suggested-question details
+   included as plain text).
+3. The empty-state backdrop stays as fixed in pass 2 (task 190): small
+   image + this caption, centered, **purely presentational** — no layout
+   impact on any other element; with the greeting gone there is no
+   in-thread content to collide with.
+4. Copy source: keep one place for the caption copy (single named
+   constant/module) so a future API- or persona-provided text can replace
+   it with no rendering-path changes. If pass-2's `greeting` module is
+   repurposed for the caption, retire the agent-message rendering path
+   cleanly (no dead code); EN/RU both updated.
+5. Blanket pre-approval applies (§12.r); routing: process agent as usual,
+   design-first for the caption copy/typography, single CI gate per feat
+   branch, land on handover.

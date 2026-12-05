@@ -2401,6 +2401,11 @@ renew) + its machine `lib/notext/reveal.ts`.
 
 #### 14.4.1 The greeting — an ordinary agent message in EVERY new session
 
+> Supersession (2026-12-05): the in-thread greeting spec below — the
+> rendering path, the module and its copy, and the render rule — is
+> **superseded by §15.1** (the greeting is removed entirely).
+> §14.4.1's state-B dissolution and chip dissolution remain in force.
+
 - **Rendering path (pinned):** the greeting is a **synthetic agent
   turn** merged into the transcript's turn list — the Sessions page
   prepends `{ kind: 'agent', id: 'local-greeting', content }` to
@@ -2575,13 +2580,18 @@ not listed above.
 hardcoded frontend constant: `GREETING_EN` / `GREETING_RU` inside
 `lib/notext/greeting.ts` (§14.4.1), with the parity test exempting that
 module. RU ships at once (both constants in the same change).
+*(Superseded by §15.1/§15.3: the module is renamed and repurposed for
+the empty-state caption — the hardcode-outside-`nt.*` seam rule carries
+over under the new module name.)*
 
 **Count: 2 new · 7 removed.** Consumers of removed keys die in the same
 change (no dead keys left behind).
 
 ### 14.6 Component, storage and inventory changes (for the TZ)
 
-- **Added:** `lib/notext/greeting.ts` (§14.4.1).
+- **Added:** `lib/notext/greeting.ts` (§14.4.1) — *(superseded by
+  §15.1: renamed to `lib/notext/emptyStateCopy.ts` for the caption;
+  the transcript merge it fed is removed).*
 - **Deleted:** `shell/UserDock.svelte` (absorbed into the panel's user
   block, §14.2.5); `lib/notext/onboarding.ts` (retired with the
   onboarding gate, §14.4.1); the `UrlModeChoice` successor — nothing
@@ -2621,6 +2631,10 @@ Conversations Hub API 1.1.0, all delivered): session
 greeting module performs NO fetch in this pass.
 
 ### 14.8 Acceptance criteria (pass 2 — tester-verifiable)
+
+> Supersession (2026-12-05): items 12–13 (the in-thread greeting) are
+> **superseded by §15.4** — the greeting is removed; items 14–20 stand
+> (item 15's "greeting/turns" wording reads "turns" only).
 
 **Agents (§14.1):**
 1. The agents identity card renders NO "Address mode" row: the meta
@@ -2721,3 +2735,251 @@ greeting module performs NO fetch in this pass.
     margins, no dock residue, no horizontal scroll).
 20. No API endpoint added/changed/removed; no new dependency; tokens
     never appear in URLs/logs/console (unchanged custody rules).
+
+---
+
+## 15. UI/UX revision amendment pass 2 follow-up (owner §15, 2026-12-05)
+
+> Source: Concept §15 (2026-12-05) — the owner's follow-up decision after
+> seeing pass 2 on device; **amends pass-2 §14.4.1**. The every-session
+> in-thread greeting is RETIRED; its informational content moves into the
+> empty-state caption (the pass-2 backdrop, task 190). **Frontend-only —
+> no backend/API changes, no new dependencies.** Verified against the
+> live dev tip (6432165) by this design pass. Acceptance criteria: §15.4
+> (inline, per the §14.8 convention — no §8.1 addition). i18n delta:
+> §15.3. Design instance `d3be32d9`, 2026-12-05. Superseded §14 points
+> carry one-line "superseded by §15.x" notes in place.
+
+### 15.0 Verification record (what the greeting retirement touches at 6432165)
+
+- **The greeting merge** lives in `routes/harness/+page.svelte`:
+  the `greetingVisible`/`greeting` deriveds (lines ~145–161) and the
+  base-merge into `visibleTurns` — `{ kind: 'agent', id:
+  'local-greeting', content: greeting }` prepended whenever the active
+  session's history is empty (lines ~163–176). `agentGreeting` has
+  exactly one caller: this merge.
+- **The module** `apps/web/src/lib/notext/greeting.ts` exports
+  `GREETING_EN` / `GREETING_RU` + `agentGreeting(agentName, locale)`
+  ({name} interpolation) — the hardcoded seam, parity-test exempt.
+- **The backdrop** `lib/components/notext/sessions/ChatEmptyState.svelte`
+  renders BleakMascot 56px (idle, aria-hidden) + a caption derived from
+  `translate($locale, 'nt.chat.empty.caption')`; overlay is `position:
+  absolute; inset: 0; pointer-events: none; z-index: 0`.
+- **The skeleton gate** `Transcript.svelte` — `loading && turns.length
+  === 0 && !knownEmpty` — is NOT touched by this amendment (mechanism
+  unchanged; only its §14.4.1 references in comments age out).
+- **The caption key** `nt.chat.empty.caption`: `en.ts:787` ("No messages
+  yet — say something below.") / `ru.ts:779`.
+- **The tests** pinning the in-thread greeting —
+  `tests/notext-greeting.test.ts` (module contract) and the §14.4.1
+  describe block in `tests/notext-sessions-page.test.ts` ("greeting
+  rendered like a regular agent reply") — are rewritten for the new
+  behavior. **Sanctioned spec change** (Concept §15 point 1): the
+  pass-2 greeting behavior is deliberately retired, so its tests are
+  removed/rewritten, not treated as regressions.
+
+### 15.1 Greeting removal — retirement surface + the caption module
+
+- **Retirement surface (pinned):** the in-thread greeting merge in
+  `+page.svelte` is removed — no synthetic agent turn of ANY kind is
+  merged into `visibleTurns`. The deriveds `greetingVisible`/`greeting`
+  and the `local-greeting` base-merge are deleted; `visibleTurns`
+  becomes exactly the server/pending truth (`turns` + the optimistic
+  pending bubble, unchanged merge rules). An empty session's transcript
+  renders **zero turns**; the pass-2 rule "the greeting shows whenever
+  the active session's persisted history is empty" is retired — new
+  sessions start with an EMPTY thread, and the only onboarding content
+  is the empty-state backdrop (§15.2).
+- **Module repurpose (pinned):** `lib/notext/greeting.ts` is **renamed
+  to `lib/notext/emptyStateCopy.ts`** and its agent-message role is
+  deleted. New shape:
+  ```ts
+  export const CAPTION_EN = `…`;   // exact copy §15.2
+  export const CAPTION_RU = `…`;
+  export type EmptyStateLocale = 'en' | 'ru';
+  export function emptyStateCaption(agentName: string, locale: EmptyStateLocale): string
+  ```
+  `emptyStateCaption` keeps the exact `{name}` → `agentName`
+  interpolation; the old `GREETING_EN`/`GREETING_RU`/`agentGreeting`
+  exports are deleted (no dead code). Header comment rewritten
+  (DESIGN §15.1, Concept §15 point 4). **One named place — the owner's
+  seam:** when a future API- or persona-provided caption replaces the
+  constants, ONLY this module's internals change (fetch/config read
+  instead of the constants) — **zero rendering-path changes**. The
+  caption is local-only hardcoded copy, NOT persisted, NOT POSTed.
+- **Consumer wiring:** `ChatEmptyState` gains a required
+  **`caption: string` prop**; the page computes it —
+  `caption={emptyStateCaption(agentName, $locale)}` — the same call-site
+  pattern the greeting merge used, with the page as the module's ONLY
+  consumer. The component stops calling `translate` for the caption
+  (it has no agent name; §15.3). Everything else about the backdrop
+  (positioning, z-order, mascot) is unchanged.
+- **What stays in force from §14.4:** the state-B welcome-screen
+  dissolution (the normal dialog view with zero sessions), the chip
+  dissolution, the onboarding-module/key retirement, the "Sessions"
+  button verdict (§14.4.2), the knownEmpty mechanism and skeleton gate
+  (§14.4.2), and the first-message optimistic render (§14.4.3) — none
+  of it depends on the greeting existing.
+
+### 15.2 Caption copy + typography
+
+The caption is now the **only onboarding surface**: short, friendly,
+explains how to interact with the agent — what the user can ask (the
+former suggested-question details as plain text) and how the
+conversation works. `{name}` interpolation is used once (intro).
+
+- **Exact EN copy** (one string, `\n` = explicit line break):
+  `Hi — I'm {name}, your agent. Write below and press Enter — I'll answer right here.\nAsk me anything: who I am · what I can do · who lives on the A2A network — or whatever else is on your mind.\nShift+Enter adds a new line. Every chat in the Sessions list is a separate conversation with me.`
+- **Exact RU copy:**
+  `Привет! Я {name}, твой агент. Напиши ниже и нажми Enter — я отвечу прямо здесь.\nСпроси что угодно: кто я · что умею · кто живёт в сети A2A — или о чём угодно ещё.\nShift+Enter — новая строка. Каждый чат в списке «Сессии» — отдельный разговор со мной.`
+- **Line treatment (pinned):** THREE logical lines inside ONE string,
+  separated by `\n`; the example-questions line uses mid-dot separators
+  (`·`) — NOT bullet characters — because the block is centered text and
+  bullets fight centering. Rendered with `white-space: pre-line` on the
+  existing single `<p class="empty-caption">` (markup unchanged: one
+  `<p>`, no list markup, no sub-elements).
+- **Typography (per the §2.2 tokens):** `.empty-caption` —
+  `--nt-font-sans`, **14px** (body-small), weight **400**,
+  **line-height 1.6** (multi-line body copy; §2.2 floors body at 1.5),
+  color **`--text-secondary`** (`--text-tertiary` is banned for reading
+  copy per §2.1 AA rule), `text-align: center`, `margin: 0`; no extra
+  margins between the `\n` lines (pre-line renders them at the natural
+  line-height). The block inherits `.empty-inner`'s existing
+  `max-width: 480px` + `padding: var(--nt-space-6)`. Uniform 14px
+  secondary is deliberate: it is a caption, not a heading — the mascot
+  is the visual anchor, the copy is quiet support.
+- **Spacing to the mascot:** `.empty-inner` gap changes
+  `--nt-space-3` (12px) → **`--nt-space-4` (16px)** — the caption is now
+  a multi-line block and needs the extra separation.
+- **Overlay mechanics — unchanged from §14.4.2/task 190:** the caption
+  block stays INSIDE the empty-state overlay — `position: absolute;
+  inset: 0; pointer-events: none; z-index: 0`, centered via grid,
+  painted UNDER the transcript — purely presentational, it never shifts
+  or reflows the header, composer or any turn; on extremely short
+  viewports the §14.4.2 decorative-overlap acceptance applies. The
+  mascot stays BleakMascot **56px, idle, `aria-hidden`**; the caption
+  is REAL readable text (not aria-hidden) inside the overlay.
+
+### 15.3 i18n delta
+
+Decision: **`nt.chat.empty.caption` is REPLACED (removed), not
+re-valued.** The caption copy moves into `lib/notext/emptyStateCopy.ts`
+(`CAPTION_EN`/`CAPTION_RU`) — the owner's single named module (Concept
+§15 point 4). Justification: (a) the caption now carries `{name}`,
+which the `nt.*` table cannot interpolate — the agent name lives at
+page level; (b) a re-valued key would leave the caption's source split
+between the i18n table and any future API/persona override, and the
+owner pinned ONE place.
+
+- **Multi-line inside one constant — pinned choice:** ONE string per
+  locale with explicit `\n` breaks (§15.2), NOT a small key set
+  (`caption.1/2/3` rejected): one string = one copy unit that a future
+  API/persona value can replace wholesale with no assembly, no sub-key
+  rendering logic, and no list markup — `white-space: pre-line` is the
+  only rendering requirement.
+- **Keys removed with the greeting retirement:** NONE beyond
+  `nt.chat.empty.caption` — pass 2 (§14.5) already removed
+  `nt.chat.onboard.*` and `nt.harness.welcome`; no other key references
+  the greeting. No new keys.
+- **Parity-test consequence:** the removal lands in BOTH dictionaries
+  in one commit (parity test green); `lib/notext/emptyStateCopy.ts`
+  inherits `greeting.ts`'s documented parity-test exemption — hardcoded
+  copy deliberately outside `nt.*` (the §14.5 rule carries over
+  verbatim, new module name).
+- **Count: 0 new · 1 removed.** No consumer of the removed key is left
+  behind (the component switches to the prop in the same change).
+
+### 15.4 Regression pins + acceptance criteria
+
+Regression pins (behavior that must NOT change):
+
+- **Sessions with existing messages** render exactly as before — the
+  greeting never appeared in a thread with turns, and now no greeting
+  code exists at all; no turn list is affected by this amendment.
+- **First-message optimistic render** (pass-2 §14.4.3 fix) unaffected —
+  the pendingUser driver, the skeleton gate and the knownEmpty
+  mechanism are untouched; the pending bubble merges the same way.
+- **Empty-state backdrop** (task 190, §14.4.2) unchanged — same gate,
+  same z-order, same mascot, same purely-presentational overlay; only
+  its caption's source and copy change.
+- **No API change** — §14.7's statement stands verbatim; the caption
+  module performs NO fetch in this pass either.
+
+Acceptance (tester-verifiable, numbered inline per the §14.8
+convention — §15 adds no §8.1 items):
+
+1. A session with existing messages renders exactly as before: the
+   strings `local-greeting` and the symbols `GREETING_EN`/`GREETING_RU`
+   /`agentGreeting`/`greetingVisible` appear NOWHERE in `src` (a sweep
+   test pins zero matches), and no transcript with turns contains any
+   synthetic greeting turn.
+2. A fresh empty session — persisted-empty, or a just-created session
+   through its loading window — renders ZERO turns: no in-thread
+   message of any kind; the ONLY onboarding content is the backdrop
+   (mascot + caption) behind the empty thread.
+3. The backdrop mechanics are unchanged from §14.4.2/task 190:
+   `position: absolute; inset: 0; pointer-events: none; z-index: 0`,
+   centered; visible whenever the active session is known-empty
+   (including a just-created session's loading window via `knownEmpty`);
+   hidden the moment any persisted or optimistic turn exists; header,
+   composer and any turns pixel-identical with it present or absent.
+4. The caption renders the §15.2 copy VERBATIM for the active locale
+   with `{name}` replaced by the active agent's name, as three centered
+   lines (14px, `--text-secondary`, line-height 1.6, `pre-line`),
+   ~16px below the 56px mascot, inside the pointer-events-none overlay;
+   it is readable by screen readers (not `aria-hidden`).
+5. The caption copy lives in ONE module (`lib/notext/emptyStateCopy.ts`
+   — `CAPTION_EN`/`CAPTION_RU`/`emptyStateCaption`) whose only consumer
+   is the backdrop's `caption` prop; replacing the constants' source
+   (future API/persona text) requires NO rendering-path change.
+6. The first sent message (state-B create flow included) still renders
+   immediately as the top-right user bubble in its final place — no
+   skeleton ever replaces it during the create/post/refetch flight;
+   "thinking…" sits directly beneath it; on failure the bubble drops
+   and the retry path keeps the text in the composer (§14.8 item 16
+   stands unchanged).
+7. The retirement is dead-code-free: `lib/notext/greeting.ts` no longer
+   exists (renamed); the pass-2 greeting tests are rewritten —
+   `tests/notext-greeting.test.ts` becomes the `emptyStateCopy` module
+   test (constants + `{name}` interpolation + locale selection), and
+   the §14.4.1 describe block in `tests/notext-sessions-page.test.ts`
+   is rewritten to §15 behavior (empty session → no turns + backdrop +
+   caption; non-empty session → no greeting; caption not POSTed).
+8. `nt.chat.empty.caption` is absent from BOTH dictionaries (parity
+   test green, one commit); no other key added/removed/changed; no API
+   endpoint added/changed/removed; no new dependency.
+
+### 15.5 Summary for the worker prompt
+
+- **Copy decisions:** the greeting's informational content becomes the
+  empty-state caption — EN/RU pinned §15.2 (three `\n` lines, mid-dot
+  example line, `{name}` once); one hardcoded string per locale in
+  `lib/notext/emptyStateCopy.ts`; rendering via `white-space: pre-line`.
+- **i18n delta:** remove `nt.chat.empty.caption` from BOTH dictionaries
+  in one commit (0 new · 1 removed; parity test green);
+  `emptyStateCopy.ts` is parity-test exempt (the §14.5 hardcode rule,
+  new module name).
+- **File-level change list:**
+  1. `apps/web/src/lib/notext/greeting.ts` → RENAMED
+     `apps/web/src/lib/notext/emptyStateCopy.ts`: `CAPTION_EN`,
+     `CAPTION_RU`, `EmptyStateLocale`, `emptyStateCaption(agentName,
+     locale)`; old `GREETING_*`/`agentGreeting` exports deleted.
+  2. `routes/harness/+page.svelte` — delete the `greetingVisible` /
+     `greeting` deriveds and the `local-greeting` base-merge in
+     `visibleTurns` (it becomes `turns` + pending only); import
+     `emptyStateCaption`; pass `caption={emptyStateCaption(agentName,
+     $locale)}` to the backdrop.
+  3. `lib/components/notext/sessions/ChatEmptyState.svelte` — add the
+     required `caption: string` prop (drop the `translate` caption);
+     `.empty-inner` gap `--nt-space-3` → `--nt-space-4`;
+     `.empty-caption` gains `white-space: pre-line` + `line-height:
+     1.6` (14px / `--text-secondary` / centered unchanged).
+  4. `Transcript.svelte` — NO logic change (comment wording only).
+  5. `lib/i18n/en.ts` / `ru.ts` — remove `nt.chat.empty.caption`.
+  6. `tests/notext-greeting.test.ts` → rewritten/renamed for
+     `emptyStateCopy`; the §14.4.1 describe block in
+     `tests/notext-sessions-page.test.ts` rewritten to §15 behavior
+     (sanctioned spec change).
+- **Unchanged:** the backdrop gate/z-order and `knownEmpty` mechanism,
+  the skeleton gate, the pendingUser first-message driver, the
+  create-first flow, all API endpoints, no new dependencies.
