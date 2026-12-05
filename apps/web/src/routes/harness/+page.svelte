@@ -7,21 +7,23 @@
    * - A — no agent: ONLY the centered "Create your agent" block + a single
    *   green Register button;
    * - C — agent exists: the NORMAL dialog view (compact header + session
-   *   chip row + transcript + composer). §14.4.1 dissolves the pass-1
+   *   chip row + transcript + composer). §14.4.1 dissolved the pass-1
    *   state-B welcome screen: with an agent and zero sessions the SAME
-   *   dialog layout renders, and its transcript's first message is the
-   *   §14.4.1 every-session greeting (an ordinary agent turn — NOT
-   *   persisted, NOT POSTed). Enter in the composer runs the unchanged
-   *   createFirst mechanics (POST chats {title ~48 chars} →
-   *   POST chats/{chat_id} {message} → refetch → the session is active).
+   *   dialog layout renders. §15 (owner follow-up, 2026-12-05): new
+   *   sessions start with an EMPTY thread — NO synthetic agent greeting
+   *   turn is merged into `visibleTurns` (server/pending truth only);
+   *   the only in-dialog guidance is the empty-state backdrop's caption
+   *   (lib/notext/emptyStateCopy.ts, passed to ChatEmptyState). Enter
+   *   in the composer runs the unchanged createFirst mechanics (POST
+   *   chats {title ~48 chars} → POST chats/{chat_id} {message} →
+   *   refetch → the session is active).
    *
    * §14.4 (owner revision pass 2, 2026-12-05) lives in the dialog's
-   * transcript region: the every-session greeting merged into
-   * `visibleTurns` (lib/notext/greeting.ts), the empty-state backdrop
-   * (ChatEmptyState — mascot + caption, rendered BEFORE/UNDER the
-   * transcript via the knownEmpty gate), and the optimistic pendingUser
-   * driver (the user's message renders immediately on send — the
-   * createFirst flight never swaps the bubble for the skeleton, §14.4.3).
+   * transcript region: the empty-state backdrop (ChatEmptyState —
+   * mascot + caption, rendered BEFORE/UNDER the transcript via the
+   * knownEmpty gate), and the optimistic pendingUser driver (the user's
+   * message renders immediately on send — the createFirst flight never
+   * swaps the bubble for the skeleton, §14.4.3).
    *
    * The page owns the transcript + send state; the sidebar list is the
    * layout's (chatState). Session switching happens via ?chat= (the
@@ -47,7 +49,7 @@
     newestFirst
   } from '#lib/notext/chatState';
   import { buildTranscript, type TranscriptTurn } from '#lib/notext/toolcalls';
-  import { agentGreeting } from '#lib/notext/greeting';
+  import { emptyStateCaption } from '#lib/notext/emptyStateCopy';
   import AgentHeader from '#lib/components/notext/sessions/AgentHeader.svelte';
   import Transcript from '#lib/components/notext/sessions/Transcript.svelte';
   import Composer from '#lib/components/notext/sessions/Composer.svelte';
@@ -86,12 +88,12 @@
     }
     // §14.4.1: the pass-1 state-B welcome screen is dissolved — with an
     // agent the NORMAL dialog view is the only conversation layout (zero
-    // sessions included; the greeting is the transcript's first message).
+    // sessions included; §15 — the empty thread shows the backdrop only)
     return 'C';
   });
 
   // no ?chat= param + sessions exist → select the newest (replaceState keeps
-  // the deep link shareable); none remain → the greeting dialog view
+  // the deep link shareable); none remain → the empty dialog view
   $effect(() => {
     if (stage === 'A' || stage === 'boot' || stage === 'boot-error' || stage === 'list-error') {
       return;
@@ -118,7 +120,7 @@
   // on agent switch. Drives BOTH the §14.4.2 backdrop gate (the backdrop
   // renders through a just-created session's loading window too) and the
   // §14.4.2/§14.4.3 skeleton gate (the skeleton is only for UNKNOWN
-  // emptiness — never over the greeting or the pending first bubble).
+  // emptiness — never over the empty thread or the pending first bubble).
   const knownEmpty = new SvelteSet<string>();
 
   function markKnownEmpty(chatId: string): void {
@@ -142,37 +144,24 @@
   let pendingUser = $state<string | null>(null);
   let pendingChatId = $state<string | null>(null);
 
-  // --- the §14.4.1 every-session greeting --------------------------------
-  // A synthetic agent turn merged into the transcript's turn list — the
-  // EXACT regular path (Transcript → MessageTurn kind="agent"), not a
-  // special component. It shows whenever the active session's persisted
-  // history is empty — including a session with no chats yet (the
-  // dissolved state-B view) and a just-created session's loading window
-  // (the knownEmpty gate). It disappears the moment the session's first
-  // persisted turn arrives; it is NOT persisted and NOT POSTed.
-  const greetingVisible = $derived.by(() => {
-    if (stage !== 'C' || agent === null || transcriptError) return false;
-    if (activeChatId === null) return true; // no session yet — the greeting is the first message
-    if (turns.length > 0) return false;
-    return transcriptStatus === 'ready' || knownEmpty.has(activeChatId);
-  });
-  const greeting = $derived(
-    greetingVisible && agent !== null ? agentGreeting(agentName, $locale) : ''
-  );
+  // §15 (DESIGN §15.1): the §14.4.1 in-thread greeting is RETIRED — no
+  // synthetic agent turn of ANY kind is merged into the transcript.
+  // `visibleTurns` is exactly the server/pending truth (`turns` + the
+  // optimistic pending bubble, unchanged merge rules); an empty session
+  // renders ZERO turns, and the only in-dialog guidance is the
+  // empty-state backdrop's caption (emptyStateCopy → ChatEmptyState).
 
   const visibleTurns = $derived.by<TranscriptTurn[]>(() => {
-    const base: TranscriptTurn[] =
-      greeting !== '' ? [{ kind: 'agent', id: 'local-greeting', content: greeting }] : [];
-    if (pendingUser === null) return [...base, ...turns];
+    if (pendingUser === null) return [...turns];
     // a pending from another session never renders here (switched away);
     // with no active session yet (the createFirst flight) it always renders
     if (pendingChatId !== null && activeChatId !== null && pendingChatId !== activeChatId) {
-      return [...base, ...turns];
+      return [...turns];
     }
     if (turns.some((turn) => turn.kind === 'user' && turn.content === pendingUser)) {
-      return [...base, ...turns]; // the server truth already includes it
+      return [...turns]; // the server truth already includes it
     }
-    return [...base, ...turns, { kind: 'user', id: 'pending-user', content: pendingUser }];
+    return [...turns, { kind: 'user', id: 'pending-user', content: pendingUser }];
   });
 
   async function loadTranscript(chatId: string): Promise<void> {
@@ -389,9 +378,9 @@
   /** The create-first flow (pinned): create {title: first ~48 chars} → 201 →
    * POST the message → refetch → the session is active. §14.4.3: the
    * pending bubble renders in the SAME dialog view from the very start
-   * (below the greeting), survives the goto() (re-pinned to the created
-   * chat) and is replaced by the refetched history — the skeleton gate
-   * keeps the turn list rendering through the whole flight. */
+   * (with the empty thread behind it), survives the goto() (re-pinned to
+   * the created chat) and is replaced by the refetched history — the
+   * skeleton gate keeps the turn list rendering through the whole flight. */
   async function createFirst(message: string): Promise<void> {
     if (agent === null || busy) return;
     const token = getAgentToken(agent.id);
@@ -479,7 +468,7 @@
       return; // the refetched list still shows the chip — honest failure
     }
     if (wasActive) {
-      // next newest becomes active (the auto-select), or the greeting
+      // next newest becomes active (the auto-select), or the empty
       // dialog view if none remain (§14.4.1 — no state B anymore)
       void goto(resolve('/harness'), { replaceState: true });
     }
@@ -517,9 +506,9 @@
 {:else}
   <!-- §14.4.1: the pass-1 state-B welcome screen is dissolved — this
    * normal dialog view is the ONLY conversation layout; with an agent
-   * and zero sessions it renders with the §14.4.1 greeting as the
-   * transcript's first message, and Enter runs the unchanged
-   * create-first API sequence. -->
+   * and zero sessions it renders with an EMPTY thread (§15 — no in-thread
+   * message), the empty-state backdrop behind it, and Enter runs the
+   * unchanged create-first API sequence. -->
   <section class="dialog">
     <AgentHeader name={agentName} url={headerUrl} status={connection} />
     {#if sendError === 'token'}
@@ -555,11 +544,11 @@
     {:else}
       <!-- §14.4.2: the relative wrapper hosts the purely-presentational
        * empty-state backdrop — rendered BEFORE the transcript (and at
-       * z-index 0 under the transcript's relative z-index 1), so the
-       * greeting and every turn always paint ABOVE it. -->
+       * z-index 0 under the transcript's relative z-index 1), so every
+       * turn always paints ABOVE it. -->
       <div class="transcript-area">
         {#if emptyStateVisible}
-          <ChatEmptyState />
+          <ChatEmptyState caption={emptyStateCaption(agentName, $locale)} />
         {/if}
         <Transcript
           turns={visibleTurns}

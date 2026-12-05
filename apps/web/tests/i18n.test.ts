@@ -1227,19 +1227,19 @@ describe('UI13 §13.8 — settings + copy-token screens (UI13-02) key table', ()
 });
 
 /**
- * UI14 §14.5 — the sessions chat key delta (UI14-04, Concept §14.4): the
- * empty-state caption is KEPT; the §13.6c onboarding keys (greeting +
- * three chips) and the state-B welcome line are REMOVED — the greeting
- * became the hardcoded lib/notext/greeting.ts constants (NOT nt.* keys,
- * the parity exemption of §14.4.1/§14.5). Pinned in BOTH dictionaries.
+ * UI15 §15.3 — the sessions chat key delta (UI15-01, Concept §15): the
+ * `nt.chat.empty.caption` key is REMOVED from BOTH dictionaries — the
+ * caption copy moved into the hardcoded lib/notext/emptyStateCopy.ts
+ * constants (NOT nt.* keys, the parity exemption carried over from the
+ * retired greeting.ts module). No other key added/removed/changed.
  */
-describe('UI14 §14.5 — sessions chat (UI14-04) key table', () => {
-  it('the kept empty-state caption carries the verbatim owner copy in BOTH dictionaries', () => {
-    expect(en['nt.chat.empty.caption']).toBe('No messages yet — say something below.');
-    expect(ru['nt.chat.empty.caption']).toBe('Сообщений пока нет — напишите ниже.');
+describe('UI15 §15.3 — sessions chat (UI15-01) key table', () => {
+  it('nt.chat.empty.caption is REMOVED (not re-valued) from BOTH dictionaries in one change', () => {
+    expect(en).not.toHaveProperty('nt.chat.empty.caption');
+    expect(ru).not.toHaveProperty('nt.chat.empty.caption');
   });
 
-  it('the §14.5 REMOVED keys are GONE from BOTH dictionaries (onboarding + the state-B welcome line)', () => {
+  it('the §15 REMOVED keys are GONE from BOTH dictionaries (the caption + the earlier onboarding/welcome keys)', () => {
     for (const dict of [en, ru]) {
       expect(Object.keys(dict).filter((k) => k.startsWith('nt.chat.onboard'))).toEqual([]);
       expect(dict).not.toHaveProperty('nt.chat.onboard.greeting');
@@ -1247,16 +1247,15 @@ describe('UI14 §14.5 — sessions chat (UI14-04) key table', () => {
       expect(dict).not.toHaveProperty('nt.chat.onboard.chip.2');
       expect(dict).not.toHaveProperty('nt.chat.onboard.chip.3');
       expect(dict).not.toHaveProperty('nt.harness.welcome');
+      expect(dict).not.toHaveProperty('nt.chat.empty.caption');
     }
   });
 
-  it('the greeting is NOT an nt.* key — it lives in lib/notext/greeting.ts (the §14.4.1 hardcode, the parity-table exemption)', () => {
-    // no nt.* entry carries the greeting copy (the constants live outside
+  it('the caption copy is NOT an nt.* key — it lives in lib/notext/emptyStateCopy.ts (the §15.3 hardcode, the parity-table exemption)', () => {
+    // no nt.* entry carries the caption copy (the constants live outside
     // the i18n tables; replacing their source never touches the tables)
-    const greetingEn = en['nt.chat.empty.caption']; // sanity: the table itself is reachable
-    expect(greetingEn).toBeTruthy();
     for (const key of Object.keys(en).filter((k) => k.startsWith('nt.'))) {
-      expect((en as Record<string, string>)[key]).not.toContain("I'm {name} — your agent");
+      expect((en as Record<string, string>)[key]).not.toContain("{name}, your agent");
     }
   });
 });

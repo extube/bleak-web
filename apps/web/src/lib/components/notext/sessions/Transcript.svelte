@@ -20,8 +20,8 @@
     /** §14.4.2: the active session's emptiness is KNOWN (just-created or
      * fetched-empty) — the skeleton renders ONLY for unknown emptiness;
      * whenever the emptiness is known (or turns exist) the turn list
-     * renders during loading, so the skeleton never replaces the
-     * §14.4.1 greeting or the pending first bubble. */
+     * renders during loading, so the skeleton never covers the empty
+     * thread or the pending first bubble (§15 — no in-thread greeting). */
     knownEmpty?: boolean;
   }
 
@@ -81,8 +81,7 @@
     flex-direction: column;
     min-width: 0;
     /* §14.4.2: the transcript paints ABOVE the empty-state backdrop
-     * (which sits at z-index 0 under it) — the greeting and every turn
-     * are never covered. */
+     * (which sits at z-index 0 under it) — every turn is never covered. */
     position: relative;
     z-index: 1;
   }

@@ -7,23 +7,21 @@
  * delete-active fallback, the connection chip mapping (200/401/403/
  * no-token), the pinned header link, the 502 retry bubble with preserved
  * text, and the agent-401 banner. DESIGN §14.4 (owner revision pass 2,
- * 2026-12-05): the every-session greeting through the regular
- * Transcript → MessageTurn agent path (not persisted, not POSTed, chips
- * dissolved into its copy), the empty-state BACKDROP (mascot + caption,
- * rendered before/under the transcript, gated by the knownEmpty
- * mechanism; the skeleton only for unknown emptiness) and the optimistic
- * pendingUser driver (immediate render in both send flows; the first
- * message's bubble is never swapped for the skeleton). The transport is
- * a controllable fake NotextClient — no real network.
+ * 2026-12-05): the empty-state BACKDROP (mascot + caption, rendered before/under the transcript, gated by the
+ * knownEmpty mechanism; the skeleton only for unknown emptiness) and the optimistic pendingUser driver (immediate
+ * render in both send flows; the first message's bubble is never swapped for the skeleton). §15 (owner follow-up,
+ * 2026-12-05): the in-thread greeting is RETIRED — new sessions start with an EMPTY thread (zero turns); the only
+ * onboarding content is the backdrop's caption from lib/notext/emptyStateCopy.ts via the required caption prop.
+ * The transport is a controllable fake NotextClient — no real network.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import type { ChatSummary } from '@bleak/api-client/notext';
-import { agentGreeting } from '../src/lib/notext/greeting';
+import { emptyStateCaption } from '../src/lib/notext/emptyStateCopy';
 
 /* --- the controllable fake transport ------------------------------------ */
 
@@ -199,6 +197,14 @@ const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)
   ? process.cwd()
   : join(process.cwd(), 'apps', 'web');
 
+/* The §15.2 caption is a MULTI-line string (explicit \n breaks) — the
+ * testing-library getByText text matcher cannot match it (verified), so
+ * the caption is pinned through its .empty-caption element's
+ * textContent — a single-text-node VERBATIM comparison, stricter than a
+ * normalized matcher anyway. */
+const queryCaption = (): HTMLElement | null => document.querySelector('.empty-caption');
+const captionText = emptyStateCaption('Ada', 'en');
+
 // TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
 // gone) — these suites pin the EN locale explicitly (they assert the
 // DESIGN §6.2 EN copy verbatim); the RU values are audited in i18n.test.ts.
@@ -258,19 +264,23 @@ describe('state A — no agent', () => {
   });
 });
 
-describe('the dissolved state-B view — agent, zero sessions (§14.4.1)', () => {
-  it('renders the NORMAL dialog view: no welcome screen/logo, the greeting is the first message; Enter runs the pinned create flow', async () => {
+describe('the dissolved state-B view — agent, zero sessions (§14.4.1, §15)', () => {
+  it('renders the NORMAL dialog view with an EMPTY thread: no welcome screen, no in-thread message; Enter runs the pinned create flow', async () => {
     render(Page);
     // the state-B welcome screen is GONE: no `nt.harness.welcome` copy,
     // no standalone 64px welcome block
     expect(
       screen.queryByText("Hi — this is Ada's space. Say something below and your first conversation starts.")
     ).toBeNull();
-    // the §14.4.1 greeting is the transcript's first message (every new
-    // session — zero sessions included)
+    // §15: NO in-thread message of any kind — the transcript renders
+    // ZERO turns; the only onboarding content is the backdrop
+    // (mascot + caption) behind the empty thread
     await waitFor(() => {
-      expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
+      expect(queryCaption()?.textContent).toBe(captionText);
     });
+    const log = document.querySelector('[role="log"]') as HTMLElement;
+    expect(log).not.toBeNull();
+    expect(log.querySelectorAll('.turn')).toHaveLength(0);
     // the normal dialog chrome is present (header + composer)
     expect(document.querySelector('a.agent')).not.toBeNull();
     const textarea = screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement;
@@ -531,7 +541,7 @@ describe('session switching + delete-active fallback (mobile chip row)', () => {
     });
   });
 
-  it('deleting the ACTIVE session asks for confirmation, DELETEs, and falls back to /harness (next-newest auto-select or the greeting view)', async () => {
+  it('deleting the ACTIVE session asks for confirmation, DELETEs, and falls back to /harness (next-newest auto-select or the empty dialog view)', async () => {
     render(Page);
     const deleteChip = screen.getByRole('button', {
       name: en['nt.shell.sessions.delete'].replace('{title}', 'First')
@@ -593,7 +603,7 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     pageMock.url = new URL('http://localhost/harness?chat=c-empty');
     render(Page);
     await waitFor(() => {
-      expect(screen.getByText(en['nt.chat.empty.caption'])).toBeTruthy();
+      expect(queryCaption()?.textContent).toBe(captionText);
     });
     const area = document.querySelector('.transcript-area') as HTMLElement;
     const overlay = document.querySelector('.transcript-area > .empty-overlay') as HTMLElement;
@@ -607,7 +617,7 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     );
     // z-order pinned at source level (happy-dom does not compute Svelte
     // scoped styles): the backdrop sits at z-index 0, the transcript at
-    // relative z-index 1 — the greeting and every turn paint ABOVE it
+    // relative z-index 1 — every turn paints ABOVE it
     const emptyStateSrc = readFileSync(
       join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
       'utf8'
@@ -622,16 +632,19 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     );
     expect(transcriptSrc).toMatch(/\.transcript\s*\{[^}]*position:\s*relative/);
     expect(transcriptSrc).toMatch(/\.transcript\s*\{[^}]*z-index:\s*1/);
-    // content: the mascot figure at 56px (decorative) + the caption; the
-    // §13.6c onboarding block (inline greeting + chips) is DISSOLVED
+    // content: the mascot figure at 56px (decorative) + the §15 caption;
+    // the §13.6c onboarding block (inline greeting + chips) is DISSOLVED
     const mascot = overlay.querySelector('svg');
     expect(mascot?.getAttribute('width')).toBe('56');
     expect(mascot?.getAttribute('aria-hidden')).toBe('true');
     expect(overlay.querySelector('.onboard-greeting')).toBeNull();
     expect(overlay.querySelector('button')).toBeNull();
-    // purely presentational: nothing shifts — the greeting (§14.4.1) and
-    // the composer render normally with the backdrop present
-    expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
+    // the §15.2 caption renders verbatim (EN) under the mascot; the
+    // thread is empty (no in-turn greeting anymore) and the composer
+    // renders normally with the backdrop present (purely presentational)
+    expect(queryCaption()?.textContent).toBe(captionText);
+    const log = document.querySelector('[role="log"]') as HTMLElement;
+    expect(log.querySelectorAll('.turn')).toHaveLength(0);
     expect(screen.getByLabelText(/Message Ada/)).toBeTruthy();
   });
 
@@ -650,15 +663,14 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     // the backdrop is withheld (the §14.0 root cause, inverted)
     expect(document.querySelector('.skeleton')).not.toBeNull();
     expect(document.querySelector('.empty-overlay')).toBeNull();
-    expect(screen.queryByText(en['nt.chat.empty.caption'])).toBeNull();
+    expect(queryCaption()).toBeNull();
     releaseHeld();
-    // the fetch resolves EMPTY → known-empty → the backdrop + the
-    // §14.4.1 greeting render (no skeleton anymore)
+    // the fetch resolves EMPTY → known-empty → the backdrop renders
+    // (§15: caption only — no skeleton, no in-thread greeting)
     await waitFor(() => {
-      expect(screen.getByText(en['nt.chat.empty.caption'])).toBeTruthy();
+      expect(queryCaption()?.textContent).toBe(captionText);
     });
     expect(document.querySelector('.skeleton')).toBeNull();
-    expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
   });
 
   it('the backdrop hides the moment any turn exists — persisted or optimistic', async () => {
@@ -679,7 +691,7 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     pageMock.url = new URL('http://localhost/harness?chat=c-empty');
     render(Page);
     await waitFor(() => {
-      expect(screen.getByText(en['nt.chat.empty.caption'])).toBeTruthy();
+      expect(queryCaption()?.textContent).toBe(captionText);
     });
     const textarea = screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement;
     fireEvent.input(textarea, { target: { value: 'first ever' } });
@@ -736,7 +748,7 @@ describe('§14.4.3 — the optimistic pendingUser driver (renders before any res
     expect(screen.getByText('hi again')).toBeTruthy();
   });
 
-  it('the FIRST message (create-first flight): the bubble renders immediately in the SAME dialog view — below the greeting, no skeleton swap, no layout jump', async () => {
+  it('the FIRST message (create-first flight): the bubble renders immediately in the SAME dialog view — no skeleton swap, no layout jump', async () => {
     state.hold = 'create';
     render(Page);
     const textarea = screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement;
@@ -747,13 +759,13 @@ describe('§14.4.3 — the optimistic pendingUser driver (renders before any res
         true
       );
     });
-    // the create POST is still held: the §14.4.1 greeting + the pending
-    // user bubble are ALREADY up in the normal dialog view (no welcome
-    // screen, no skeleton, the ThinkingIndicator beneath)
-    expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
+    // the create POST is still held: the pending user bubble is ALREADY
+    // up in the normal dialog view (no welcome screen, no skeleton, no
+    // backdrop — an optimistic turn exists; §15: no greeting anywhere)
     expect(screen.getByText('Hello there, first message')).toBeTruthy();
     expect(screen.getByText(en['nt.chat.thinking'])).toBeTruthy();
     expect(document.querySelector('.skeleton')).toBeNull();
+    expect(document.querySelector('.empty-overlay')).toBeNull();
     expect(screen.queryByText(en['nt.chat.error.llm'])).toBeNull();
     releaseHeld();
     // the flow completes: the composer cleared; the §14.4.2
@@ -796,78 +808,137 @@ describe('§14.4.3 — the optimistic pendingUser driver (renders before any res
 });
 
 /* ------------------------------------------------------------------ */
-/* DESIGN §14.4.1 (owner revision pass 2): the EVERY-session greeting — */
-/* an ordinary agent message through the regular transcript path; the   */
-/* pass-1 onboarding (flag + chips + keys) is retired.                  */
+/* DESIGN §15 (owner follow-up, 2026-12-05): the in-thread greeting is  */
+/* RETIRED — an empty session renders ZERO turns; the only onboarding   */
+/* content is the backdrop's caption (lib/notext/emptyStateCopy.ts via  */
+/* the required caption prop). Sanctioned spec change: the pass-2       */
+/* §14.4.1 greeting pins are rewritten, not treated as regressions.     */
 /* ------------------------------------------------------------------ */
 
-describe('§14.4.1 — the every-session greeting (regular agent message, not persisted)', () => {
+describe('§15 — the greeting is retired (empty thread, backdrop caption only)', () => {
   beforeEach(() => {
     chats.set([chat('c-empty', '2026-12-02T12:00:00Z', 'Empty')]);
     state.detailByChat['c-empty'] = [];
     pageMock.url = new URL('http://localhost/harness?chat=c-empty');
   });
 
-  it('the greeting renders as an ordinary AGENT turn through the regular transcript path (mascot caption stays behind it); no chips anywhere', async () => {
+  it('a fresh empty session renders ZERO turns — no in-thread message of any kind; the backdrop (mascot + caption) is the ONLY onboarding content', async () => {
     render(Page);
     await waitFor(() => {
-      expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
+      expect(queryCaption()?.textContent).toBe(captionText);
     });
-    // the EXACT regular path: the greeting lives inside the transcript's
-    // role="log" region, wrapped as a MessageTurn agent turn (the same
-    // gradient-avatar + text block as every other agent reply)
+    // the transcript is EMPTY: no synthetic agent turn, no user turn —
+    // the role="log" region carries zero .turn elements
     const log = document.querySelector('[role="log"]') as HTMLElement;
     expect(log).not.toBeNull();
-    const turn = Array.from(log.querySelectorAll('.turn')).find((entry) =>
-      entry.textContent?.includes(agentGreeting('Ada', 'en'))
-    );
-    expect(turn).not.toBeUndefined();
-    expect(turn?.querySelector('.agent')).not.toBeNull();
-    expect(turn?.querySelector('.agent .avatar svg')).not.toBeNull();
+    expect(log.querySelectorAll('.turn')).toHaveLength(0);
+    // the §15.2 caption renders VERBATIM with {name} interpolated (EN)
+    expect(queryCaption()?.textContent).toBe(captionText);
+    expect(document.querySelector('.empty-overlay')).not.toBeNull();
     // NOT a special element: no banner/onboarding block around it, no
     // chips, no buttons in the whole view's empty state
     expect(document.querySelector('.onboard-greeting')).toBeNull();
     expect(document.querySelector('.onboard-chip')).toBeNull();
-    // the backdrop stays BEHIND the greeting (mascot + caption render too)
-    expect(screen.getByText(en['nt.chat.empty.caption'])).toBeTruthy();
   });
 
-  it('the greeting is NOT persisted and NOT POSTed; the notext.onboarded.* flag is never written (the pass-1 module is retired)', async () => {
+  it('a session with EXISTING messages renders exactly as before — no greeting anywhere in a transcript with turns', async () => {
+    chats.set([chat('c1', '2026-12-02T12:00:00Z')]);
+    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText('what is the weather?')).toBeTruthy();
+    });
+    // the fixed transcript renders its turns; no backdrop, and none of
+    // the §15.2 caption copy anywhere in the thread
+    const log = document.querySelector('[role="log"]') as HTMLElement;
+    expect(log.querySelectorAll('.turn').length).toBeGreaterThan(0);
+    expect(document.querySelector('.empty-overlay')).toBeNull();
+    expect(queryCaption()).toBeNull();
+  });
+
+  it('the caption is NOT persisted and NOT POSTed; the notext.onboarded.* flag is never written (the pass-1 module is retired)', async () => {
     expect(localStorage.getItem('notext.onboarded.a1')).toBeNull();
     render(Page);
     await waitFor(() => {
-      expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
+      expect(queryCaption()?.textContent).toBe(captionText);
     });
-    // local-only: the greeting issued NO POST (not sent to the API)
+    // local-only: the caption backdrop issued NO POST (not sent to the API)
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
     expect(localStorage.getItem('notext.onboarded.a1')).toBeNull();
   });
 
-  it('the greeting disappears the moment the session\'s first persisted turn arrives (the refetch replaces the view)', async () => {
+  it('the caption copy lives in ONE module whose only consumer is the backdrop\u2019s caption prop (the §15.1 seam, source-pinned)', async () => {
     render(Page);
     await waitFor(() => {
-      expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
+      expect(queryCaption()?.textContent).toBe(captionText);
     });
-    const textarea = screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement;
-    fireEvent.input(textarea, { target: { value: 'first ever' } });
-    fireEvent.keyDown(textarea, { key: 'Enter' });
-    // the refetch brings the persisted truth (the POST is committed by
-    // the fake) → the greeting is gone, the real thread renders (the
-    // fake's truth for this session is the posted user message itself)
-    await waitFor(() => {
-      expect(screen.queryByText(agentGreeting('Ada', 'en'))).toBeNull();
-    });
-    expect(screen.getByText('first ever')).toBeTruthy();
-    await waitFor(() => {
-      expect((screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement).value).toBe('');
-    });
-    expect(document.querySelector('.empty-overlay')).toBeNull();
+    // the component receives the caption as a required prop and does NOT
+    // call translate for it (it has no agent name; §15.3)
+    const emptyStateSrc = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
+      'utf8'
+    );
+    expect(emptyStateSrc).toMatch(/caption:\s*string/);
+    expect(emptyStateSrc).toMatch(/let\s*\{\s*caption\s*\}/);
+    expect(emptyStateSrc).not.toMatch(/empty\.caption/);
+    // the page is the module's only consumer: it computes the caption
+    // via emptyStateCaption(agentName, $locale) and passes the prop
+    const pageSrc = readFileSync(
+      join(WEB_ROOT, 'src/routes/harness/+page.svelte'),
+      'utf8'
+    );
+    expect(pageSrc).toMatch(/caption=\{emptyStateCaption\(agentName,\s*\$locale\)\}/);
+    // the typography pins (§15.2): 14px / weight 400 / line-height 1.6 /
+    // --text-secondary / centered / pre-line / --nt-space-4 gap
+    expect(emptyStateSrc).toMatch(/\.empty-caption\s*\{[^}]*white-space:\s*pre-line/);
+    expect(emptyStateSrc).toMatch(/\.empty-caption\s*\{[^}]*line-height:\s*1\.6/);
+    expect(emptyStateSrc).toMatch(/\.empty-caption\s*\{[^}]*font-weight:\s*400/);
+    expect(emptyStateSrc).toMatch(/\.empty-caption\s*\{[^}]*font-size:\s*14px/);
+    expect(emptyStateSrc).toMatch(/\.empty-caption\s*\{[^}]*--text-secondary/);
+    expect(emptyStateSrc).toMatch(/\.empty-inner\s*\{[^}]*--nt-space-4/);
+  });
+
+  it('the retirement is dead-code-free: greeting.ts no longer exists (renamed) and the retired symbols appear NOWHERE in src', () => {
+    // the module file is gone (renamed to emptyStateCopy.ts, §15.1)
+    expect(() =>
+      readFileSync(join(WEB_ROOT, 'src/lib/notext/greeting.ts'), 'utf8')
+    ).toThrow();
+    const newModule = readFileSync(
+      join(WEB_ROOT, 'src/lib/notext/emptyStateCopy.ts'),
+      'utf8'
+    );
+    expect(newModule).toMatch(/emptyStateCaption/);
+    // §15.4 acceptance 1: the strings `local-greeting` and the symbols
+    // GREETING_EN / GREETING_RU / agentGreeting / greetingVisible appear
+    // NOWHERE in src (sweep over every src file)
+    const retired = [
+      /local-greeting/,
+      /GREETING_EN/,
+      /GREETING_RU/,
+      /agentGreeting/,
+      /greetingVisible/
+    ];
+    const walk = (dir: string): string[] => {
+      const out: string[] = [];
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) out.push(...walk(full));
+        else out.push(full);
+      }
+      return out;
+    };
+    for (const file of walk(join(WEB_ROOT, 'src'))) {
+      const src = readFileSync(file, 'utf8');
+      for (const pattern of retired) {
+        expect(src, `${file} still matches ${pattern}`).not.toMatch(pattern);
+      }
+    }
   });
 
   it('the pass-1 onboarding is GONE: the module file is deleted, no chip/button renders, and the page never touches the notext.onboarded.* flag', async () => {
     render(Page);
     await waitFor(() => {
-      expect(screen.getByText(agentGreeting('Ada', 'en'))).toBeTruthy();
+      expect(queryCaption()?.textContent).toBe(captionText);
     });
     expect(() =>
       readFileSync(join(WEB_ROOT, 'src/lib/notext/onboarding.ts'), 'utf8')
