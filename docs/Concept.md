@@ -144,7 +144,9 @@ available only by api agent's token."*
   restore the dialog connection.
 - **Copy is available exactly once** per token issuance — the API already
   returns the token once; the UI makes that once count (full-width reveal,
-  copy button, then masked forever) (§3.7).
+  copy button, then masked forever) (§3.7). **Revised by owner §14.3
+  (2026-12-05): the token stays visible until the user leaves the form;
+  the "Copied once" button is removed.**
 - **Delete** ("forget token") clears it from localStorage; **renew/revoke**
   require the §9.3 backend methods and ship disabled with an explanatory
   tooltip until then (owner decision §12.b — "also fill todo").
@@ -434,7 +436,13 @@ Palette (CSS custom properties, dark-only v1):
   (§3.2), "no sessions yet" (composer-focused), "no A2A traffic yet"
   (explains the protocol in one sentence) — plus the new-session empty
   state (small centered text + image, §13.6: purely presentational, never
-  shifts other elements).
+  shifts other elements; re-specified in §14.4).
+- **Collapsible left panel** (drawer pattern, §14.2): the shell sidebar
+  slides open/closed; open = icon button at the top-left corner of the
+  main screen, close = arrow icon button at the top of the panel; both
+  follow the icon-button rule (tooltip + keyboard). The panel is the
+  canvas for the mobile user/log-out icons (they center on the panel, not
+  the screen).
 - **Copy-to-clipboard pattern** (cross-cutting, §13): every copy affordance
   gives instant visual feedback — the icon swaps to a checkmark
   (green `--success-text`) for ~1.5s and/or a small "Copied" label; the
@@ -765,6 +773,12 @@ tests per endpoint in `internal/api`.
   only in dev mode and must never leak into the production UI. Routing:
   through the process agent as usual (design-first: the DESIGN.md
   amendment precedes any worker run).
+- **§12.r UI/UX revision pass 2** (owner, 2026-12-05): bugfix/cleanup
+  round on pass 1 — remaining unchecked items only, no backend/API
+  changes — recorded in full as §14 (supersedes §13.6.3 and relaxes the
+  §2.3/§3.6 copy-once masking rule per §14.3). Blanket pre-approval
+  applies (owner: *"I pre-approved all steps, so dont ask me anything"*).
+  Routing: through the process agent as usual, design-first.
 
 ---
 
@@ -841,6 +855,9 @@ dated DESIGN.md amendment first; the worker implements after it).
 
 ### 13.6 Sessions (chat)
 
+(Superseded in part by §14.4: item 3's onboarding is replaced by the
+every-session greeting; item 1 was re-reported as not working in pass 2.)
+
 1. **Empty-state design**: a brand-new session shows a small text and an
    image **centered on the screen**; the rest of the layout stays
    unchanged — the empty-state image and caption are **purely
@@ -869,3 +886,96 @@ dated DESIGN.md amendment first; the worker implements after it).
   displayed" fix (owner-marked done) must survive this batch — covered by
   the existing test suite; the owner explicitly excluded it from the
   action list.
+
+---
+
+## 14. Owner UI/UX revision pass 2 (2026-12-05) — bugfix/cleanup round
+
+A bugfix/cleanup round on pass 1 (§13): remaining unchecked items only.
+**No backend/API changes.** §14 supersedes §13 where the two conflict
+(explicitly: §13.6.3 onboarding is replaced by the §14.4 every-session
+greeting; the §2.3/§3.6/§13.5 copy-once masking rule is relaxed as
+specified in §14.3).
+
+### 14.1 Agent detail page (`/harness/agents`)
+
+1. **Remove the "Address mode" field from the "Persona" form** — the same
+   field was already removed from the registration form (§13.4); finish it
+   here too. If pass 1 already removed it, verify zero residue instead
+   (owner lists it as still visible in the Persona form).
+2. **"No agent yet" placeholder form** ("You don't have an agent yet —
+   register to get your address on the network."): the **export/import
+   bundle buttons must NOT show** in that state — those actions are
+   meaningless without an agent; hide them when there is no agent.
+
+### 14.2 Global layout
+
+1. **Right margin** for main-screen content: equal to the existing left
+   margin (content is currently flush on the right).
+2. **Top and bottom margins** for main-screen content as well.
+3. **Left panel collapsible (drawer-style)**:
+   - a button in the **top-left corner of the main screen** to slide the
+     panel open;
+   - a button at the **top of the panel (arrow icon)** to slide it closed;
+   - both controls are **icon buttons** (tooltips + keyboard-accessible,
+     per the §6 icon-button rule).
+4. **Mobile layout**: the user icon is shifted down and centered **relative
+   to the LEFT PANEL itself, not the screen as a whole** — both the user
+   icon and the log-out icon belong to the left panel.
+
+### 14.3 "Copy token" screen
+
+1. **The token text must NOT be hidden/masked right after copying** —
+   masking is allowed only after the user **leaves the form**.
+2. **Remove the "Copied once" button** — the show-once rule is now handled
+   by leaving the form (per item 1). This is an explicit owner override of
+   the old copy-once/masked-forever rule (§2.3, §3.6, §13.5).
+3. **Place the copy icon / checkmark on the same line as the token** inside
+   the form, and **make the token display field narrower**.
+
+### 14.4 Sessions (chat) — regressions/unfinished items from pass 1
+
+1. **Greeting message in every new session**: each NEW session (including
+   the very first) must start with an agent greeting message. Remove the
+   special "start a dialogue" form — pressing "Start" opens a normal
+   session that already contains this greeting as its first message.
+   Requirements:
+   - rendered **exactly like any regular agent reply message** (same
+     message bubble/component, same styles, same placement — owner's
+     words: "top-right, like other agent messages");
+   - it is **NOT** a special UI element, banner, or form — an ordinary
+     agent message in the thread;
+   - its content must **fully explain how to interact with the agent**
+     (what the user can ask, how the conversation works) — the pass-1
+     "suggested questions" details belong **inside this message text**;
+   - **HARDCODED for now**: the text is a frontend constant (a single
+     named constant/module, defined in one place). Backend persistence
+     for greeting messages is planned separately — structure the code so
+     a hardcoded constant can later be replaced by an API-provided value
+     with **no changes to the rendering path**.
+2. **Empty-state design (owner report: STILL not implemented after pass
+   1)**: a brand-new session must show a small text and an image **centered
+   on the screen** as an empty-state backdrop behind the conversation.
+   Verify pass-1's claimed implementation (task 185) — the owner reports a
+   new session shows neither text nor image. Also **verify the "Sessions"
+   button behavior**: the owner reports a new empty session is created
+   every time the button is pressed — confirm whether that is intended, or
+   scope the empty state correctly. The empty-state text/image must be
+   **purely presentational** and must not affect or shift other elements,
+   **including the greeting message** above it.
+3. **First message visibility (owner report)**: the user's first sent
+   message must appear in the chat in the **same place** where it appears
+   after the agent's answer (top-right of the chat). The owner reports the
+   2nd and later messages appear immediately but the 1st doesn't — only
+   the "thinking…" text shows. Fix so the first message renders
+   immediately like the rest (re-check pass-1 task 185's optimistic
+   driver: it fixed later messages; the first-message path is still
+   broken).
+
+### 14.5 Acceptance notes (pass 2)
+
+- Icon buttons need tooltips and remain keyboard-accessible.
+- Mobile behavior must be verified at phone viewport.
+- The sessions empty-state content must be purely presentational (no
+  layout impact on other elements, including the greeting).
+- No backend/API changes.

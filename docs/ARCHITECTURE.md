@@ -344,6 +344,13 @@ harness entry; a session 401 clears the fallback token + store.
   All three are green at scaffold time (1605 tests).
 - Storage-key inventory: the notext key family is `notext.*` — disjoint from
   the bleak `bleak.*` keys; both families' inventories are pinned by tests.
+  Pass 2 (Concept §14, 2026-12-05) ADDED `localStorage["notext.sidebar"]`
+  (`lib/notext/sidebar.ts` — the collapsible drawer’s desktop open/closed
+  preference, desktop-only; the family is exactly `notext.session` /
+  `notext.agentToken.<agentId>` / `notext.activeAgent` / `notext.sidebar`)
+  and RETIRED the pass-1 `localStorage["notext.onboarded.<agentId>"]`
+  onboarding flag (the module is deleted with the §14.4 every-session
+  greeting; no reader/writer remains).
 
 ## 8. What is NOT decided here (for the DESIGN and TZ passes)
 

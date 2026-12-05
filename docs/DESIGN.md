@@ -251,6 +251,10 @@ mobile (same data, same active highlight, delete via long-press-visible
 icon). On Agents/Settings panes the chip row is not rendered (the rail
 remains the switcher back to Sessions).
 
+> *(2026-12-05, pass 2: superseded by §14.2 — the 64px icon rail is
+> replaced by the collapsible drawer; the mobile user/log-out icons move
+> inside the panel.)*
+
 ### 3.3 Pane
 
 The pane is `--bg-canvas`, generous padding (`--nt-space-6` desktop,
@@ -568,7 +572,9 @@ vertically in the pane.
     inline error bubble with Retry. *(2026-12-05: the user's message must
     render optimistically during the flight, in BOTH the state-B create
     flow and state C — §13.6.b; empty-session state + first-ever
-    onboarding — §13.6.a/c.)*
+    onboarding — §13.6.a/c.)* *(Superseded 2026-12-05 by §14.4: state B
+    dissolves into the dialog view, the greeting becomes an ordinary
+    agent turn, and the onboarding flag is retired.)*
 - **Session switching**: via the sidebar list (§3.1) and the mobile chip
   row; `?chat=` syncs (selecting a session replaces the param with
   `replaceState`). Deleting the active session → next newest becomes
@@ -742,6 +748,9 @@ alert):**
 
 **Token reveal screen** (in-page view swap after success; the URL stays
 `/harness/register`).
+*(2026-12-05, pass 2: §14.3 supersedes the copy-once masking described
+below — the token stays visible until the user leaves the form, and the
+"Copied once" button is removed.)*
 - Full-width card on `--bg-overlay`: warning-styled heading "This is the
   only time your token is shown" + one line "Copy it now and keep it
   safe — after you leave this screen it can never be viewed or copied
@@ -831,7 +840,8 @@ row → identity → persona files → network → portability → danger zone.
    (blue) / Cancel (ghost) → `PUT /api/agents/{id}`; errors inline).
    Meta rows: **slug** (monospace chip, copy button), **status** (green
    "Active" / warning "Suspended" badge), **created** date (secondary),
-   **url_mode** (neutral chip "path"/"subdomain"). *(2026-12-05: the slug
+   **url_mode** (neutral chip "path"/"subdomain" — the chip is removed
+   2026-12-05 by §14.1). *(2026-12-05: the slug
    label reads "Username" and the edit-form labels mirror the register
    relabels — §13.1.b.)* **Domain block** — the
    prominent element: `{slug}.notext.me` in 18px monospace + copy button;
@@ -1368,6 +1378,10 @@ always states what the user can still do (Renew path) — never dead ends.
 
 Frontend-only; no backend/API changes. Each item is checkable as written.
 
+> Pass-2 supersession (2026-12-05): §14 replaces items 13–14 (token
+> reveal), 18 (empty-state overlay), 20 (onboarding) and the mobile-dock
+> part of item 12 — see §14.
+
 1. Agents "Agent files" list shows NO file whose meta `kind === "system"`
    (a fresh agent lists only IDENTITY/SOUL/SKILL + user custom files;
    `prompts/system-*.md` rows are never rendered).
@@ -1598,6 +1612,10 @@ chip is informational (not a form field) and **stays**; in STAGE/PROD it
 can only ever read "subdomain" (see §13.4.1), so Path never leaks into
 the production UI through it.
 
+> Superseded by §14.1 (pass 2, 2026-12-05): the read-only `url_mode`
+> chip is removed as well — the owner still sees "Address mode" in the
+> identity card.
+
 **(d) "View JSON" block — copy icon, bottom-right.** Inside the
 `JsonModal`, the monospace `pre` block gains `IconCopyButton` positioned
 in its bottom-right corner (`position: absolute; right/bottom:
@@ -1649,6 +1667,10 @@ the pretty-printed JSON. Feedback per §13.0.
   import icon button renders at the top-right of the no-agent card (same
   icon/tooltip) so bundle import stays reachable — the panel removal
   must not orphan it.
+
+  > Superseded by §14.1.2 (pass 2, 2026-12-05): the no-agent state
+  > renders NO portability controls — both icons hidden (owner §14.1.2;
+  > the import-entry loss is flagged in §14.1.2).
 - New in-flight state: each icon button shows a 16px spinner in place of
   the icon while its operation runs (both disabled during either
   operation).
@@ -1750,6 +1772,10 @@ Acceptance: §8.1 items 8–11.
 
 Acceptance: §8.1 items 12–14 (mobile verified at phone viewport, §13.7).
 
+> Superseded in part by §14.2 (pass 2, 2026-12-05): §13.3.3's UserDock
+> dissolves — the mobile user/log-out icons move into the collapsible
+> drawer panel (§14.2); §13.3.1–§13.3.2 remain in force.
+
 ### 13.4 "Create your agent" (`/harness/register`)
 
 1. **"Address mode" choice — removed** (`UrlModeChoice` component and
@@ -1818,6 +1844,11 @@ component). The `/harness/token` URL itself is the Settings deep-link
 (§4.6) and is NOT this screen — it only gains the focus retarget of
 §13.2.2.
 
+> Superseded by §14.3 (pass 2, 2026-12-05): no in-view masking —
+> items 1–2's masked-state semantics are replaced (the token stays
+> visible while the form is open; the "Copied once" button is removed;
+> masking happens only by leaving the form).
+
 1. **Green checkmark inside the token field once copied** — after the
    first successful copy a green checkmark (16px inline SVG,
    `--success-text`, `aria-hidden` decorative) appears in the token
@@ -1865,6 +1896,11 @@ All three features live in the state-C transcript region (state B keeps
 its designed logo + welcome + composer, untouched). The empty/onboarding
 block is **purely presentational**: absolutely positioned, it never
 shifts or reflows any other element.
+
+> Superseded by §14.4 (pass 2, 2026-12-05): (a)'s overlay is re-scoped
+> to a backdrop BEHIND the conversation; (b)'s driver mechanism remains
+> but the state-B view dissolves; (c) is replaced by the every-session
+> greeting rendered through the regular agent-turn path.
 
 **(a) Empty state (brand-new / message-less session).**
 - When the active session's persisted history is empty, the transcript
@@ -2031,3 +2067,657 @@ setting uses no API (localStorage only).
 
 The amendment's numbered, tester-verifiable items are **§8.1** (added
 below the §8 table).
+
+---
+
+## 14. UI/UX revision amendment pass 2 (owner §14, 2026-12-05)
+
+> Section number mirrors the owner's Concept §14 (DESIGN has no §12).
+> Source: Concept §14 + §12.r (2026-12-05) — a **bugfix/cleanup round on
+> pass 1 (§13)**; **§14 supersedes §13 where the two conflict** (the
+> superseded points carry one-line "superseded by §14.x" notes in place;
+> §13 otherwise stays intact). **Frontend-only — NO backend/API changes
+> anywhere in this amendment; no new dependencies.** Every §14.0 finding
+> was verified against the live dev tip (81db601) by this design pass.
+> Acceptance criteria: §14.8. i18n delta: §14.5. Design instance
+> `f2f0ff68`, 2026-12-05.
+
+### 14.0 Verification record (what pass 1 actually left in the code)
+
+Evidence-based answers to the owner's five reports — the worker starts
+from these, not from assumptions:
+
+1. **"Address mode" in the agents Persona form (§14.1).** No editable
+   url-mode field exists anywhere on `/harness/agents` — pass 1's
+   register-form removal was real (`UrlModeChoice` is gone; the identity
+   edit form contains only Agent name + Bio,
+   `IdentityCard.svelte` lines 165–197). The residue the owner sees is
+   the **read-only `url_mode` meta chip** in the identity card:
+   `IdentityCard.svelte` lines 215–218 render
+   `<dt>{urlModeLabel}</dt><dd><span class="mono chip-urlmode">{agent.url_mode ?? 'path'}</span></dd>`,
+   labeled by the key `nt.agents.identity.url_mode` = **"Address mode"**
+   / "Режим адреса" (`en.ts:857`, `ru.ts:849`). Pass 1's §13.1(c)
+   deliberately pinned that chip to stay — that pin is what the owner is
+   looking at. → removed by §14.1.1.
+2. **Portability buttons in the "no agent yet" placeholder (§14.1.2).**
+   Confirmed. `routes/harness/agents/+page.svelte` lines 400–415 render
+   `<PortabilityPanel … owned={false} exportable={false} …>` inside the
+   no-agent card's header; `PortabilityPanel.svelte` hides the export
+   icon when `exportable === false` (line 184) but **always renders the
+   import icon button** (lines 209–231). So the no-agent state currently
+   shows the "Import bundle" icon button. Pass 1's §13.1(f) preserved it
+   on purpose — §14.1.2 supersedes that. → removed by §14.1.2.
+3. **Token reveal masking (§14.3).** Current behavior map:
+   `TokenRevealMachine.copy()` (reveal.ts lines 62–77) → clipboard
+   success → state `copied-flash` → a timer schedules `mask()` after
+   `REVEAL_COPIED_FLASH_MS = 1200`; `mask()` (lines 87–91) nulls the
+   token and sets `masked`. The component's masked branch
+   (`TokenReveal.svelte` lines 90–107) replaces the text with
+   `MASKED_TOKEN_TEXT` (`a2h_••••••••••`), sets `aria-hidden` +
+   `pointer-events: none`. The persistent green checkmark (pass-1
+   §13.5.1) is real: `copiedOnce` flips on `copied-flash`
+   (lines 56–58) and renders through the masked state. The **"Copied
+   once" disabled warning button** renders in the masked branch
+   (lines 130–131, key `nt.reveal.copied_once`). Field geometry: the
+   token field is full-width (`width: 100%`) with a reserved 40px bottom
+   padding and the check absolutely positioned bottom-right
+   (lines 182–217). → re-specified by §14.3.
+4. **ChatEmptyState invisibility (§14.4.2).** The gating
+   (`harness/+page.svelte` lines 189–199):
+   `emptyStateVisible = stage === 'C' && activeChatId !== null &&
+   !transcriptError && transcriptStatus === 'ready' && turns.length ===
+   0 && pendingUser === null` (onboarding adds `!isOnboarded(agent.id)`).
+   The component itself is real and correct (`ChatEmptyState.svelte`:
+   absolute `inset: 0` overlay, BleakMascot 56px, caption, onboarding
+   block). **The gate is starved, not broken:** a brand-new session is
+   never an *empty + ready* state-C transcript. The only creation path
+   is state-B `createFirst`, which posts the first message immediately
+   and `goto()`s into state C; on landing the transcript effect fires
+   `loadTranscript` → `transcriptStatus = 'loading'`, and `Transcript`
+   renders the 3-ghost **skeleton INSTEAD of turns while loading**
+   (`Transcript.svelte` lines 38–43) — the gate is false while loading.
+   When the load resolves, `turns` already contains the user message
+   (or, on a failed first POST, `pendingUser` was cleared and the
+   overlay would show — the failure path, not the owner's scenario).
+   Result: in the normal flow the user never sees text or image —
+   exactly the owner's report. Additionally, the overlay is rendered
+   AFTER `<Transcript>` in DOM (page lines 529–538), so when it does
+   render it paints **on top of** turns — wrong for §14.4's
+   backdrop-behind-the-conversation requirement. → fixed by §14.4.2.
+   **"Sessions" button:** `nt.shell.nav.sessions` is a plain
+   `<a href="/harness">` (`HarnessSidebar.svelte` lines 52–56, 84–127);
+   pressing it navigates and the auto-select effect picks the newest
+   chat via `replaceState` (page lines 90–100). `createChatSession` has
+   exactly ONE caller — `createFirst` (page line 355). **No code path
+   creates a session on a Sessions press**; the report is not
+   reproducible at this tip. Verdict pinned in §14.4.4.
+5. **First-message invisibility (§14.4.3).** The pass-1 `pendingUser`
+   driver is real and works for state-C sends: on send the bubble is
+   merged into `visibleTurns` immediately (page lines 122–130, 301–305)
+   and `transcriptStatus` is already `'ready'`, so it renders at once —
+   matching the owner's "2nd and later messages appear immediately".
+   The **first** message goes through `createFirst` (lines 339–387):
+   the bubble renders in the state-B layout while `busy` (lines
+   466–477), then the flow `goto()`s into state C — where
+   `loadTranscript` sets `transcriptStatus = 'loading'` and
+   `Transcript`'s loading branch **replaces the whole turn list
+   (including the pending bubble) with the skeleton** for the entire
+   create→post→refetch flight, during which only the page-level
+   ThinkingIndicator ("thinking…", lines 540–544) is visible. The loss
+   is transient but covers the longest wait the first message ever has
+   — and the bubble also "jumps" from the centered state-B layout into
+   the transcript. The owner's model/refetch speed makes the
+   skeleton+thinking window the dominant impression. → fixed by
+   §14.4.3 (state-B dissolution + the skeleton gate).
+
+### 14.1 `/harness/agents` — Address-mode residue + the no-agent placeholder
+
+#### 14.1.1 "Address mode" — remove the read-only `url_mode` chip
+
+- **Treatment: REMOVAL** (not relabel, not keep). The identity card's
+  meta list loses the `url_mode` row entirely
+  (`IdentityCard.svelte` lines 215–218: the `<dt>`/`<dd>` pair with the
+  `chip-urlmode` span and its `.chip-urlmode` styles).
+- **Justification (pinned):** in STAGE/PROD the chip can only ever read
+  "subdomain" — a constant with zero information value; in DEV it leaks
+  "path" into the UI, which violates the standing no-leak guard
+  (§13.0 scope guards, §13.7). The address itself is already shown by
+  the prominent Domain block (`{slug}.notext.me` + copy). No honest
+  relabel or keep exists.
+- **Verification pinned (no change needed):** the identity edit form
+  contains no url-mode control (only Agent name + Bio — verified,
+  `IdentityCard.svelte` lines 165–197); the register form's choice is
+  gone (pass 1, §13.4.1). §14.1.1 finishes the sweep by removing the
+  last visible trace.
+- **Sweep guard (test):** no "Address mode" / "Режим адреса" copy
+  renders anywhere in the harness; the key
+  `nt.agents.identity.url_mode` is absent from both dictionaries; the
+  `chip-urlmode` class no longer exists in the component. The meta list
+  renders: Username (chip + copy) · Status · Created — nothing else.
+- The Settings subdomain panel is untouched (it never showed
+  url_mode — verified, `SubdomainPanel.svelte` header comment).
+
+#### 14.1.2 "No agent yet" placeholder — no export/import controls
+
+- **Change:** remove the `<PortabilityPanel …>` instance from the
+  no-agent branch (`agents/+page.svelte` lines 400–415, the
+  `.no-agent-head` block). The no-agent card renders ONLY:
+  the "You don't have an agent yet — register to get your address on
+  the network." note (`nt.agents.no_agent`) + the green-labeled
+  Register link. No export icon, no import icon, no hidden file input.
+- The `.no-agent-head` wrapper (empty-span + panel) is removed with it;
+  the card keeps `justify-items: start`.
+- **Owner rule pinned verbatim:** in the no-agent state the
+  export/import bundle buttons must NOT show — "those actions are
+  meaningless without an agent". This supersedes pass-1 §13.1(f)'s
+  "import preserved in the no-agent state" (noted in place).
+- **FLAGGED consequence (for the owner via concept, not a worker
+  action):** with one-agent-per-person, import is blocked for every user
+  who owns an agent (§13.1(f)) — so after this change the bundle-import
+  flow has **no reachable entry point in the UI at all**. The import
+  code path (`PortabilityPanel` + `lib/notext/bundle`) stays intact and
+  tested for the with-agent persona-panel header (where it renders and
+  blocks), and for a future relaxation; testers must not expect an
+  import path in the zero-agent state.
+- Unchanged: for an existing agent the export/import icon buttons stay
+  in the persona panel's header row exactly as §13.1(f) pinned
+  (tooltips, spinner-in-flight, both-disable-during-either).
+
+### 14.2 Global layout — margins + the collapsible drawer
+
+#### 14.2.1 Margins (content pages)
+
+- ≥768px: the content-page column (`.page` on Agents / Settings /
+  Register) gets **`padding: var(--nt-space-6) var(--nt-space-8)`** —
+  top + bottom **32px** (`--nt-space-6`), left AND right **64px**
+  (`--nt-space-8`, right = left per the owner). The §13.3.2
+  title-to-content gap (32px below `h1.page-title`) stays on top of
+  this.
+- <768px: `padding: var(--nt-space-4)` (16px, all sides).
+- The chat dialog view keeps its internal padding scheme (the
+  transcript scroller and composer area already carry their own);
+  §14.2.5's toggle clearance is the only addition there.
+
+#### 14.2.2 The collapsible drawer (desktop ≥768px)
+
+- **Model: in-flow collapsible panel.** The shell stays
+  `display: flex`; `HarnessSidebar` (240px, `flex: none`,
+  `height: 100dvh`) gains a wrapper state `sidebarOpen` owned by
+  `harness/+layout.svelte`, default **open** on desktop.
+- **Closed state:** the sidebar slides out with
+  `margin-left: -240px` + `visibility: hidden` (and the `inert`
+  attribute so nothing inside is focusable); the pane takes the full
+  width. Transition: `margin-left 200ms ease-out` (instant under
+  `prefers-reduced-motion: reduce`).
+- **Open control:** an icon button at the **top-left corner of the main
+  screen** — 28×28px ghost icon button per the §13.0 pattern (16px
+  inline SVG "panel" glyph, `stroke-width="1.3"`), positioned
+  `absolute; top: var(--nt-space-3); left: var(--nt-space-3)` inside
+  `.pane` (the pane becomes `position: relative`), z-index above page
+  content, below modals. Rendered only while the panel is closed.
+  `title` + `aria-label` = **`nt.shell.drawer.open`**; also carries
+  `aria-controls="nt-sidebar"` and `aria-expanded="false"`.
+- **Close control:** a new **panel header row** (40px, above the nav,
+  bottom border `--border-muted`) containing one icon button at the
+  panel's top-left: a left-arrow glyph (16px, §13.0 pattern),
+  `title` + `aria-label` = **`nt.shell.drawer.close`**,
+  `aria-controls`/`aria-expanded="true"`. The panel root gets
+  `id="nt-sidebar"`.
+- **Clearance when closed:** content must never sit under the open
+  toggle. Content pages are safe (titles start at x = 64px > the
+  toggle's 40px extent). The chat view's `AgentHeader` and the mobile
+  chip row get `padding-left: calc(var(--nt-space-4) + 40px)` **only
+  while the panel is closed** (a layout-provided class, e.g.
+  `sidebar-closed` on the shell).
+- **Keyboard/a11y:** both controls are real `<button>`s (Enter/Space)
+  with visible §7 focus. On open, focus moves to the panel's close
+  button; on close, focus returns to the open toggle. **Esc closes the
+  panel** whenever focus is inside it (and returns focus to the open
+  toggle). The closed panel is `inert`.
+- **Persistence (pinned):** `localStorage["notext.sidebar"]` =
+  `"open"` | `"closed"`, read on layout mount, written on every toggle —
+  **desktop only** (below 768px the value is ignored and the drawer
+  always starts closed). Default when absent: open. Storage-inventory
+  note: ARCHITECTURE §7's `notext.*` list gains `notext.sidebar`
+  (§14.6).
+- §13.3.1's scroll mechanism is unchanged (the pane remains the scroll
+  container; the sidebar keeps its internal sessions scroll).
+
+#### 14.2.3 The drawer (mobile <768px)
+
+- **The 64px icon rail is SUPERSEDED** (noted in §3.2). Below 768px the
+  panel becomes an **off-canvas drawer**: `position: fixed; left: 0;
+  top: 0; bottom: 0; width: min(280px, 84vw); transform:
+  translateX(-100%)` closed / `translateX(0)` open (200ms ease-out;
+  instant under reduced motion), z-index 40, over a **scrim**
+  (`position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 30`
+  — the same documented rgba exception as the §2.3 modal shadow). The
+  drawer starts **closed** on every harness entry.
+- Full panel content on mobile: the three nav items **with labels**
+  (the rail's label-hiding is gone), the divider, the saved-sessions
+  list, the close button — everything the desktop panel shows.
+- Scrim click, Esc, and the close arrow all close it; focus is
+  **trapped inside the panel** while the mobile drawer is open (Tab
+  cycles within), and closing returns focus to the open toggle.
+- While the drawer is open the transcript/composer stay in place (the
+  drawer overlays; no reflow, no shift of other elements).
+
+#### 14.2.4 Mobile user block — inside the panel, centered on the panel
+
+- At the **bottom of the panel** (both breakpoints render the panel's
+  bottom zone; on mobile this is where the user controls live, on
+  desktop the existing `UserChip` stays as pinned by §13.3.3's last
+  line) a **user block centered relative to the PANEL**
+  (`display: grid; justify-items: center` within the panel's width):
+  **log-out icon button on top** (36px circle, ghost, the existing
+  logout glyph, `title`/`aria-label` = `nt.shell.user.logout`,
+  instant logout — no confirm, the same `logoutSession()` flow) and
+  **the user avatar below** (36px, GitHub avatar or the initial
+  fallback; tap → Settings, `title`/`aria-label` =
+  `nt.shell.nav.settings`). Both re-enable pointer events normally
+  (they are inside the panel, not an overlay).
+- Desktop: the existing bottom `UserChip` (avatar + login + logout) is
+  unchanged and remains the desktop user surface.
+
+#### 14.2.5 `UserDock` — dissolved (deleted)
+
+- The §13.3.3 mobile `UserDock` component is **DELETED** (file removed;
+  the layout stops rendering it). Its two actions (logout,
+  avatar → Settings) are preserved verbatim inside the panel's user
+  block (§14.2.4).
+- The §13.3.3 overlap-guard paddings (the 96px mobile dock clearance on
+  page content and the chat composer) are **retired** — the dock no
+  longer floats over content; the §14.2.1 margins are the only page
+  padding.
+- Acceptance: §14.8 items 4–8.
+
+### 14.3 Copy-token screen — no in-view masking (owner §12.r override)
+
+Scope: the shared `TokenReveal` view (registration, bundle import,
+renew) + its machine `lib/notext/reveal.ts`.
+
+1. **No masking right after copy.** The machine's auto-mask is removed:
+   after a successful clipboard write the state goes
+   `revealed` → `copied-flash` (the ~1.2s "Copied" flash on the button,
+   kept) → a NEW resting state **`copied`** in which **the token text
+   stays fully visible, selectable, and in the accessibility tree**.
+   `REVEAL_COPIED_FLASH_MS` schedules only the flash → `copied`
+   transition; `mask()` and the in-view masked branch are deleted. The
+   component's masked template (aria-hidden dots + `pointer-events:
+   none`) is gone; `MASKED_TOKEN_TEXT` loses its last consumer and is
+   removed from the module (the Settings `MaskedToken` kit component is
+   separate and untouched).
+2. **Masking happens only by leaving the form.** "Leaving the form" =
+   the reveal view unmounting — the "Go to chat" CTA, any route change,
+   or the caller's view swap. This is guaranteed by construction: the
+   token lives ONLY in the machine instance's memory (unchanged) and
+   `destroy()` (on unmount) drops it — after leaving, no view ever
+   renders the token again (a refresh mid-reveal never re-shows it:
+   the machine is constructed at mount from the once-only API
+   response). No new masking code is needed; the in-view masked state
+   simply no longer exists.
+3. **The "Copied once" button is REMOVED** — the disabled warning-styled
+   button (`TokenReveal.svelte` lines 130–131) and the key
+   `nt.reveal.copied_once` go from both dictionaries. After a
+   successful copy the green **"Copy" button reads "Copied" (green
+   check + label) and STAYS ENABLED** — a second click re-copies the
+   same value (harmless: the token never leaves the machine's memory).
+4. **Copy icon / checkmark on the SAME LINE as the token.** The token
+   field becomes a horizontal inline row:
+   `display: inline-flex; align-items: center; gap:
+   var(--nt-space-2)` — the monospace token text is the flexible item
+   (wraps, `overflow-wrap: anywhere`, 12.5px) and a **16px icon sits at
+   the row's right end** (vertically centered — the same visual line as
+   the token, never a bottom corner): a **copy icon at rest** (the
+   §13.0-style glyph, signaling the click-to-copy affordance) that
+   **swaps to the green checkmark** (`--success-text`) on the first
+   successful copy and stays for as long as the form is open. The
+   whole field remains the click-to-copy `<button>` (§13.5.2 kept:
+   `aria-label` = `nt.reveal.copy`, Enter/Space, §7 focus ring). The
+   reserved 40px bottom padding and the absolute-positioned corner
+   check are deleted.
+5. **Narrower display field:** the field is capped at
+   **`max-width: 280px`** (full width on <480px viewports). The token
+   wraps to ~2 lines inside it; the copy/check icon stays pinned at the
+   row's right end.
+6. **Unchanged:** the title, the red `--danger` warning line with the
+   ⚠️ emoji (`nt.reveal.warn`), the saved-note ("Already saved to this
+   browser — Settings shows it masked."), exactly two CTAs ("Copy"
+   green, "Go to chat" blue), the once-per-view `role="status"`
+   announce (`nt.reveal.aria`), focus-to-copy on view swap, and the
+   localStorage auto-save at issuance (before any copy).
+7. **§12.r override + test consequence (explicit):** the owner's §14.3
+   overrides the copy-once/masked-forever rule of Concept §2.3/§3.6 and
+   pass-1 §13.5. Security posture is unchanged (memory-only token;
+   refresh never re-shows). **Existing copy-once tests MUST be
+   rewritten to the new rule:** assertions on the in-view masked state,
+   the 1200ms → mask timing, the disabled "Copied once" button, and the
+   a11y-tree removal are replaced by: token still visible + selectable
+   after copy; button enabled with the "Copied" label; re-copy
+   allowed; no masked render at any point while mounted.
+- Acceptance: §14.8 items 9–11.
+
+### 14.4 Sessions (`/harness`) — the every-session greeting, the backdrop, the first message
+
+#### 14.4.1 The greeting — an ordinary agent message in EVERY new session
+
+- **Rendering path (pinned):** the greeting is a **synthetic agent
+  turn** merged into the transcript's turn list — the Sessions page
+  prepends `{ kind: 'agent', id: 'local-greeting', content }` to
+  `visibleTurns` whenever the active session's persisted history is
+  empty — so it flows through the EXACT regular path:
+  `Transcript` → `MessageTurn kind="agent"` (the left-anchored
+  gradient-avatar + text block, same styles, same placement as every
+  other agent reply). It is NOT a special component, banner, form, or
+  the pass-1 inline block in `ChatEmptyState`. (Interpretation note:
+  the owner's "top-right, like other agent messages" maps to "in the
+  thread, like every other message" — agent turns are left-anchored by
+  the standing design; the "top-right" element of the thread is the
+  user's first bubble, §14.4.3. No new placement is invented.)
+- **Module (the hardcode seam, pinned):**
+  **`apps/web/src/lib/notext/greeting.ts`** — one module, one place:
+  ```ts
+  export const GREETING_EN = `Hi! I'm {name} — your agent. …`; // exact copy below
+  export const GREETING_RU = `Привет! Я {name} — твой агент. …`;
+  export function agentGreeting(agentName: string, locale: 'en' | 'ru'): string
+  ```
+  `agentGreeting` returns the text ({name} interpolated); the ONLY
+  caller is the transcript merge above. **Injection seam:** when the
+  backend later provides a greeting (config/API), only this module's
+  internals change (fetch/config read instead of the constants) — zero
+  rendering-path changes. The constants deliberately live OUTSIDE the
+  `nt.*` i18n table (the parity test exempts this module; documented in
+  §14.5).
+- **Exact copy (folds the pass-1 suggested-question content INTO the
+  message text):**
+  - **EN:** "Hi! I'm {name} — your agent. Write to me in the field
+    below and press Enter — I'll answer right here. You can ask me
+    anything: who I am, what I can do, who lives on the A2A network —
+    or whatever else is on your mind. Shift+Enter adds a new line.
+    Every chat in the Sessions list is a separate conversation with
+    me, and each new one starts with this message."
+  - **RU:** "Привет! Я {name} — твой агент. Напиши мне в поле ниже и
+    нажми Enter — я отвечу прямо здесь. Спроси что угодно: кто я, что
+    умею, кто живёт в сети A2A — или о чём угодно ещё. Shift+Enter —
+    новая строка. Каждый чат в списке «Сессии» — отдельный разговор со
+    мной, и каждый новый начинается с этого сообщения."
+- **When it renders: EVERY new session, including the very first.**
+  Rule: the greeting shows whenever the active session's persisted
+  history is empty (`transcriptStatus === 'ready'`, `turns.length ===
+  0` — and, per §14.4.2's known-empty mechanism, during the loading
+  window of a just-created session). This REPLACES pass-1 §13.6c's gate
+  (empty history + `notext.onboarded.<agentId>` flag). The onboarding
+  module `lib/notext/onboarding.ts` (`isOnboarded`, `markOnboarded`,
+  `clearOnboarded`) and its key family are **retired** (calls removed;
+  storage inventory in §14.6). The greeting is **NOT persisted, NOT
+  POSTed, and not part of server truth** — local-only until backend
+  persistence arrives; it disappears from the thread the moment the
+  session's first persisted turn arrives (the refetch replaces the
+  view; the greeting is not in history).
+- **The "start a dialogue" special form — removed.** No
+  "Start"-labeled control exists in code (verified); the special form
+  the owner sees is the **state-B welcome screen** (64px GradientLogo +
+  `nt.harness.welcome` + centered composer). It is **dissolved**:
+  with an agent and zero sessions the page renders the NORMAL dialog
+  layout (AgentHeader + transcript + composer) whose transcript shows
+  the greeting. Pressing Enter ("Start") in the composer runs the
+  unchanged `createFirst` mechanics (`POST /chats` {title} →
+  `POST /chats/{chat_id}` {message} → refetch → the session is active)
+  — and the user is ALREADY in the normal session view whose first
+  message is the greeting. The 64px B logo + welcome text are gone;
+  the key `nt.harness.welcome` is REMOVED (both dictionaries). The
+  GradientLogo kit component stays (other uses).
+- **The pass-1 chips are dissolved into the message text** (the
+  examples live in the greeting copy above): `ChatEmptyState`'s
+  onboarding block, its `onchip` prop and chip send path, and the keys
+  `nt.chat.onboard.greeting` / `nt.chat.onboard.chip.1/2/3` are
+  REMOVED.
+
+#### 14.4.2 The empty-state backdrop — the verified fix
+
+- **Root cause (§14.0 item 4):** the overlay's gate is unreachable in
+  the normal flow — the empty window of a new session is always
+  occupied by the loading skeleton (and the gate is false while
+  loading), and once loaded the transcript already contains the first
+  message. Plus: the overlay painted ON TOP of turns.
+- **Fix, pinned:**
+  1. **Reachability — the known-empty mechanism:** the page keeps a
+     `knownEmpty: Set<string>` of chat ids whose history is known to be
+     empty — `createFirst` adds the created id; `loadTranscript` adds
+     an id when its fetch returns an empty message list and removes it
+     when non-empty (cleared on agent switch). The backdrop gate
+     becomes:
+     `stage === 'C' && activeChatId !== null && !transcriptError &&
+     pendingUser === null && turns.length === 0 &&
+     (transcriptStatus === 'ready' || knownEmpty.has(activeChatId))`
+     — so the backdrop renders through a just-created session's loading
+     window too, and hides the moment any turn (persisted or
+     optimistic) exists.
+  2. **Skeleton gate (shared with §14.4.3):** `Transcript` renders its
+     skeleton ONLY when `loading && turns.length === 0 && !knownEmpty`
+     — i.e. the skeleton is for initial loads of sessions whose
+     emptiness is unknown. Whenever turns are known (non-empty, or the
+     session is known-empty) the turn list renders during loading —
+     no more skeleton flashes over an existing thread, and no skeleton
+     replacing the greeting/first bubble.
+  3. **Behind the conversation:** `ChatEmptyState` renders BEFORE
+     `<Transcript>` inside `.transcript-area` (or equivalently
+     `z-index: 0` under a `position: relative; z-index: 1` transcript)
+     so the greeting and every turn always paint ABOVE the backdrop.
+     Purely presentational, unchanged: `position: absolute; inset: 0;
+     pointer-events: none` — it never shifts or reflows any other
+     element, **including the greeting** (layering only; on extremely
+     short viewports a decorative overlap is accepted — the backdrop is
+     behind and dimmed by nothing).
+  4. **Content reduced:** mascot (**BleakMascot, 56px, idle,
+     `aria-hidden`**) + the caption `nt.chat.empty.caption` ("No
+     messages yet — say something below." / RU unchanged) — the
+     onboarding greeting/chips move out (§14.4.1); the `onboarding`
+     prop is removed from the component.
+- **"Sessions" button verdict (pinned):** verified — pressing the
+  sidebar "Sessions" item CANNOT create a session at this tip (plain
+  link + newest auto-select; the only `createChatSession` caller is the
+  composer's create-first flow). **Intended behavior kept:** the item
+  navigates to `/harness` and auto-selects the newest existing session.
+  The owner's observation maps to the state-B flow (every composer
+  Enter creates a session — by design) and/or an older build; with
+  §14.4.1 the state-B screen is gone and every new session opens with
+  the greeting, so the perception disappears. No change to the
+  Sessions nav.
+
+#### 14.4.3 The first message — visible immediately, in its final place
+
+- **Root cause (§14.0 item 5):** the pending bubble was rendered in the
+  state-B layout, then the `goto()` into state C triggered
+  `loadTranscript` → the skeleton replaced the whole turn list
+  (including the bubble) for the entire create→post→refetch flight —
+  "thinking…" only; and the bubble jumped layouts between B and C.
+- **Fix, pinned (two mechanisms):**
+  1. **State-B dissolution (§14.4.1):** the dialog view is the only
+     conversation layout — the first message's bubble renders in the
+     SAME view, in the SAME place (top-right user bubble below the
+     greeting) from the first frame, and stays there through the
+     create/refetch flight. No layout jump.
+  2. **The §14.4.2 skeleton gate:** during the just-created session's
+     loading window the turn list (greeting + pending bubble) renders
+     instead of the skeleton; the ThinkingIndicator stays directly
+     beneath the bubble. The pendingUser driver itself is UNCHANGED
+     (merge-at-render; cleared when server truth includes the message
+     or on failure — the retry path and preserved textarea text are
+     untouched).
+- Acceptance: §14.8 items 12–16.
+
+### 14.5 i18n — the pass-2 `nt.*` key delta (§6.2 addition)
+
+Status: **NEW** / **REMOVED** (both dictionaries, one commit — the
+parity test covers it). Nothing is re-valued in pass 2.
+
+| Key | Status | EN | RU |
+| --- | --- | --- | --- |
+| `nt.shell.drawer.open` | NEW | Open panel | Открыть панель |
+| `nt.shell.drawer.close` | NEW | Close panel | Закрыть панель |
+| `nt.agents.identity.url_mode` | REMOVED | — ("Address mode") | — ("Режим адреса") |
+| `nt.reveal.copied_once` | REMOVED | — ("Copied once — it will not be shown again") | — |
+| `nt.chat.onboard.greeting` | REMOVED | — | — |
+| `nt.chat.onboard.chip.1` | REMOVED | — ("What can you do?") | — |
+| `nt.chat.onboard.chip.2` | REMOVED | — ("Introduce yourself") | — |
+| `nt.chat.onboard.chip.3` | REMOVED | — ("Who lives on the A2A network?") | — |
+| `nt.harness.welcome` | REMOVED | — (the state-B welcome line) | — |
+
+Kept / reused (no change): `nt.chat.empty.caption` (the backdrop
+caption), `nt.shell.user.logout` + `nt.shell.nav.settings` (reused as
+the panel user block's labels — no new keys), `nt.reveal.warn`,
+`nt.reveal.copy`, `nt.reveal.copied`, `nt.reveal.cta.dialog`,
+`nt.agents.portability.*` (the persona-header icons), all §13.8 keys
+not listed above.
+
+**The greeting is NOT an `nt.*` key** — by owner directive it is a
+hardcoded frontend constant: `GREETING_EN` / `GREETING_RU` inside
+`lib/notext/greeting.ts` (§14.4.1), with the parity test exempting that
+module. RU ships at once (both constants in the same change).
+
+**Count: 2 new · 7 removed.** Consumers of removed keys die in the same
+change (no dead keys left behind).
+
+### 14.6 Component, storage and inventory changes (for the TZ)
+
+- **Added:** `lib/notext/greeting.ts` (§14.4.1).
+- **Deleted:** `shell/UserDock.svelte` (absorbed into the panel's user
+  block, §14.2.5); `lib/notext/onboarding.ts` (retired with the
+  onboarding gate, §14.4.1); the `UrlModeChoice` successor — nothing
+  (it was already gone); `MASKED_TOKEN_TEXT` + the machine's
+  `mask()`/masked branch (§14.3).
+- **Changed:** `HarnessSidebar` (panel header row + close button,
+  drawer states, mobile user block, no icon rail); `harness/+layout.svelte`
+  (drawer state + persistence + focus management + scrim; UserDock
+  removed); `harness/+page.svelte` (state-B dissolution, greeting
+  merge, `knownEmpty`, backdrop gate/z-order); `Transcript.svelte`
+  (skeleton gate); `ChatEmptyState.svelte` (backdrop-only, no
+  onboarding); `IdentityCard.svelte` (url_mode row removed);
+  `agents/+page.svelte` (no-agent PortabilityPanel removed);
+  `TokenReveal.svelte` + `lib/notext/reveal.ts` (§14.3).
+- **Storage keys:** ADDED `localStorage["notext.sidebar"]`
+  ("open"/"closed", desktop-only — §14.2.2); RETIRED
+  `localStorage["notext.onboarded.<agentId>"]` (no reader/writer left;
+  ARCHITECTURE §7's inventory note updates accordingly). No other
+  key changes.
+- **Mobile verification (§14.5/§13.7 carry-over):** all §14.2 changes
+  must be verified at a phone viewport (<768px): drawer closed by
+  default, open toggle top-left, scrim + Esc + arrow close, user block
+  inside the panel centered on the panel, no leftover dock-clearance
+  paddings, content margins 16px, the chat view's composer clearances
+  sane, no horizontal scroll.
+
+### 14.7 API endpoints (unchanged — statement)
+
+No endpoint is added, changed, or removed. §14 touches only rendering,
+layout, local state and localStorage. The surfaces call exactly the
+endpoints already pinned in §3–§4 and §13.9 (notext-node A2A
+Conversations Hub API 1.1.0, all delivered): session
+(`GET /api/me`, `POST /api/auth/logout`), agent-token surface
+(`GET/PUT /api/agents/{id}`, files, chats CRUD, health), public A2A
+(`POST /a2a/{slug}`, agent card), register/import
+(`POST /api/me/agents`, slug-available, renew, revoke, delete). The
+greeting module performs NO fetch in this pass.
+
+### 14.8 Acceptance criteria (pass 2 — tester-verifiable)
+
+**Agents (§14.1):**
+1. The agents identity card renders NO "Address mode" row: the meta
+   list is Username (+copy) · Status · Created only; the key
+   `nt.agents.identity.url_mode` is absent from BOTH dictionaries; a
+   sweep test pins zero "Address mode"/"Режим адреса" copy and no
+   `chip-urlmode` render anywhere in the harness; the identity edit
+   form still contains only Agent name + Bio.
+2. The `/harness/agents` no-agent card renders ONLY the
+   "You don't have an agent yet…" note + the Register link — no export
+   icon, no import icon, no file input (no `PortabilityPanel`
+   instance in that branch).
+3. For an existing agent, the export/import icon buttons still render
+   in the persona panel header with tooltips; export downloads the
+   pinned bundle; import there is blocked-if-owned exactly as §13.1(f).
+
+**Layout (§14.2):**
+4. At ≥768px the Agents/Settings/Register content columns carry 64px
+   left AND right padding + 32px top and bottom (`--nt-space-8` /
+   `--nt-space-6`); content never touches the pane's right edge;
+   16px all round below 768px.
+5. Desktop: the arrow icon button at the top of the panel slides it
+   closed; the open icon button appears at the top-left corner of the
+   main screen and slides it open; both are §13.0-pattern icon buttons
+   with `title` + `aria-label`, visible focus, Enter/Space; focus
+   moves to the panel on open and returns on close; Esc closes when
+   focus is inside; the closed panel is inert.
+6. Desktop open/closed state persists across reloads via
+   `localStorage["notext.sidebar"]` (default open); the slide is
+   ~200ms and instant under `prefers-reduced-motion`.
+7. Below 768px the 64px icon rail no longer exists; the drawer opens
+   over a scrim (scrim click, Esc and the arrow all close; focus
+   trapped while open) and always starts closed; the drawer shows the
+   full nav with labels + the sessions list.
+8. Below 768px the user avatar + log-out icons sit at the BOTTOM of
+   the panel, centered relative to the PANEL (not the screen); logout
+   and avatar→Settings work as before; `UserDock` renders nowhere and
+   its 96px clearance paddings are gone; the desktop user chip is
+   unchanged.
+
+**Token reveal (§14.3):**
+9. After the first successful copy the token text remains fully
+   visible, selectable and screen-reader-readable; the Copy button
+   reads "Copied" (green check) and stays ENABLED (re-copy allowed);
+   no masked dots render while the view is mounted; the disabled
+   "Copied once" button no longer exists and
+   `nt.reveal.copied_once` is absent from both dictionaries.
+10. The copy icon / green checkmark sits on the SAME LINE as the token
+    (inline row, right end, vertically centered — not a bottom
+    corner); the field is capped at 280px and the token wraps inside
+    it; the whole field remains click-to-copy with the §7 focus ring.
+11. The token becomes unviewable only by leaving the reveal (CTA /
+    route change / view swap); a refresh mid-reveal never re-shows it;
+    the localStorage auto-save at issuance is unchanged; the
+    copy-once test suite is rewritten to the §12.r rule (no in-view
+    masking assertions).
+
+**Sessions (§14.4):**
+12. EVERY new/empty session — including the very first — renders the
+    greeting as its first message through the regular agent-turn path
+    (`Transcript` → `MessageTurn kind="agent"`, same styles/placement
+    as other agent replies); it is never POSTed or persisted and
+    disappears when the session's first persisted turn arrives.
+13. The greeting text comes from ONE module (`lib/notext/greeting.ts`,
+    `GREETING_EN`/`GREETING_RU`/`agentGreeting`) whose only consumer is
+    the transcript merge; the module's exact EN/RU copy matches
+    §14.4.1 verbatim; replacing the constants' source would not touch
+    the rendering path.
+14. The pass-1 onboarding is gone: `nt.chat.onboard.*` keys absent from
+    both dictionaries; `notext.onboarded.<agentId>` is never written;
+    the suggested-question chips render nowhere; the state-B welcome
+    screen (64px logo + `nt.harness.welcome`) is gone and
+    `nt.harness.welcome` is absent from both dictionaries — with an
+    agent and no sessions the normal dialog view renders with the
+    greeting, and Enter creates the session via the unchanged
+    create-first API sequence.
+15. The empty-state backdrop (BleakMascot 56px + caption) renders
+    centered BEHIND the conversation whenever the active session has no
+    persisted and no optimistic turns — including a just-created
+    session's loading window — and paints under (never over) the
+    greeting/turns; header, chip row and composer are pixel-identical
+    with it present or absent.
+16. The FIRST sent message (state-B create flow included) renders
+    immediately as the top-right user bubble in the same place it
+    occupies after the answer — no skeleton ever replaces it during
+    the create/post/refetch flight; "thinking…" sits directly beneath
+    it; on failure the bubble drops, the error/retry path keeps the
+    text in the composer.
+17. Pressing the sidebar "Sessions" item never creates a session — it
+    navigates to `/harness` and auto-selects the newest existing
+    session (verified intended; unchanged).
+
+**Cross-cutting (§14.5–§14.7):**
+18. All §14.5 key changes (2 new / 7 removed) land in BOTH dictionaries
+    in one commit (parity test green), with the greeting module
+    exempted by the documented §14.4.1 rule.
+19. Mobile verified at a phone viewport per §14.6 (drawer, user block,
+    margins, no dock residue, no horizontal scroll).
+20. No API endpoint added/changed/removed; no new dependency; tokens
+    never appear in URLs/logs/console (unchanged custody rules).
