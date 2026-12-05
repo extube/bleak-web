@@ -1,11 +1,13 @@
 <script lang="ts">
   /**
    * JsonModal (DESIGN §10, TZ §I3): the "View JSON" modal — a dialog with
-   * the pretty-printed JSON in a monospace block. §13.1.4: an
-   * IconCopyButton sits in the pre's bottom-right corner (the pre is
-   * relative + gains bottom padding so text never sits under it). Traps
-   * focus, closes on Esc, returns focus to the opener (§7). No fetch, no
-   * storage (TZ §I3).
+   * the pretty-printed JSON in a monospace block. §17.1: the scrollable
+   * pre is the INNER element of a position:relative wrapper; the
+   * IconCopyButton is absolutely positioned against the wrapper
+   * (bottom-right, z-index 1) so it stays PINNED while the JSON scrolls
+   * under it (overlap accepted; the pass-1 40px padding reservation is
+   * gone). Traps focus, closes on Esc, returns focus to the opener (§7).
+   * No fetch, no storage (TZ §I3).
    */
   import { tick } from 'svelte';
   import { locale, translate } from '#lib/i18n/locale';
@@ -70,7 +72,11 @@
       onkeydown={trapKeydown}
     >
       <h2>{title}</h2>
-      <pre class="json">{json}<span class="copy-slot"><IconCopyButton value={json} /></span></pre>
+      <!-- §17.1: the wrapper never scrolls — the copy slot pins to it -->
+      <div class="code-wrap">
+        <pre class="json">{json}</pre>
+        <span class="copy-slot"><IconCopyButton value={json} /></span>
+      </div>
       <div class="actions">
         <button type="button" class="close" onclick={close}>{closeText}</button>
       </div>
@@ -106,9 +112,13 @@
     margin: 0;
     color: var(--text-primary);
   }
+  .code-wrap {
+    /* §17.1: the positioning ancestor is a NON-scrolling wrapper — the
+       pre scrolls inside it, the copy slot pins to the wrapper. */
+    position: relative;
+  }
   .json {
     /* terminal-honest where it shows machine things (Concept §6) */
-    position: relative;
     font-family: var(--nt-font-mono);
     font-size: 13px;
     color: var(--text-secondary);
@@ -116,8 +126,6 @@
     border: 1px solid var(--border-muted);
     border-radius: var(--nt-radius-card);
     padding: var(--nt-space-3);
-    /* §13.1.4: the bottom-right copy button never sits under text */
-    padding-bottom: 40px;
     margin: 0;
     max-height: 50vh;
     overflow: auto;
@@ -125,9 +133,12 @@
     word-break: break-word;
   }
   .copy-slot {
+    /* §17.1: pinned to the wrapper's bottom-right; content scrolls UNDER
+       it (overlap accepted) — z-index 1 keeps it above the scrolled text */
     position: absolute;
     right: var(--nt-space-2);
     bottom: var(--nt-space-2);
+    z-index: 1;
     display: inline-flex;
   }
   .actions {

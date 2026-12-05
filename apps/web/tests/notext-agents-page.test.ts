@@ -12,8 +12,14 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import { get } from 'svelte/store';
+import { readFileSync } from 'node:fs';
+import { join, sep } from 'node:path';
 
 /* --- the controllable fake transport ------------------------------------ */
+
+const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)
+  ? process.cwd()
+  : join(process.cwd(), 'apps', 'web');
 
 const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock } = vi.hoisted(() => {
   const state = {
@@ -540,6 +546,11 @@ describe('page — agent files (editor rules)', () => {
       expect((screen.getByRole('dialog') as HTMLElement).querySelector('pre')).toBeTruthy();
     });
     const dialog = screen.getByRole('dialog');
+    // §17.1: the icon lives in the wrapper's copy-slot, NOT inside the pre
+    const pre = (dialog as HTMLElement).querySelector('pre');
+    const slot = (dialog as HTMLElement).querySelector('.code-wrap > .copy-slot');
+    expect(slot).toBeTruthy();
+    expect(pre?.contains(slot ?? null)).toBe(false);
     const copyButton = within(dialog).getByRole('button', {
       name: t('nt.common.copy')
     });
@@ -550,6 +561,30 @@ describe('page — agent files (editor rules)', () => {
     await waitFor(() => {
       expect((dialog as HTMLElement).querySelector('[role="status"]')?.textContent).toBe('Copied');
     });
+  });
+
+  it('§17.1 source pins (happy-dom cannot compute scoped styles): the prompt pre is the INNER element of a non-scrolling relative wrapper; the copy slot pins to the wrapper — absolute bottom-right, z-index 1; no 40px reservation remains', () => {
+    const src = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/agents/PromptPreviewModal.svelte'),
+      'utf8'
+    );
+    // markup: the pre and the copy slot are SIBLINGS inside .code-wrap
+    expect(src).toMatch(/<div class="code-wrap">\s*<pre class="prompt">\{prompt\}<\/pre>\s*<span class="copy-slot"><IconCopyButton value=\{prompt\} \/><\/span>\s*<\/div>/);
+    const wrap = src.match(/\.code-wrap\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(wrap).toMatch(/position:\s*relative/);
+    expect(wrap).not.toMatch(/overflow/); // the wrapper NEVER scrolls
+    const pre = src.match(/\.prompt\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(pre).toMatch(/max-height:\s*50vh/);
+    expect(pre).toMatch(/overflow:\s*auto/);
+    expect(pre).toMatch(/white-space:\s*pre-wrap/);
+    expect(pre).toMatch(/word-break:\s*break-word/);
+    expect(pre).not.toMatch(/position:\s*relative/); // the pre is NOT the anchor anymore
+    expect(pre).not.toMatch(/padding-bottom:\s*40px/); // the §16.1 reservation is deleted
+    const slot = src.match(/\.copy-slot\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(slot).toMatch(/position:\s*absolute/);
+    expect(slot).toMatch(/right:\s*var\(--nt-space-2\)/);
+    expect(slot).toMatch(/bottom:\s*var\(--nt-space-2\)/);
+    expect(slot).toMatch(/z-index:\s*1/);
   });
 });
 

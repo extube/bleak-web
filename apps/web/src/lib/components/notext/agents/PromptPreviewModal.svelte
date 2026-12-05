@@ -7,10 +7,14 @@
    * prompts/system-<lang>.md files and the profiles block are dropped),
    * joined with one blank line, in the monospace pre. The endpoint's
    * {tokens} count covers the full assembly — it is dropped here (an
-   * invented estimate would be dishonest). IconCopyButton bottom-right
-   * (§13.0). Kit-styled dialog: focus trap, Esc closes, focus returns to
-   * the opener (§2.9). The load happens on open through the page's
-   * injected per-file loader (components never fetch, TZ §I3).
+   * invented estimate would be dishonest). §17.1: the scrollable pre is
+   * the INNER element of a position:relative wrapper; the IconCopyButton
+   * is absolutely positioned against the wrapper (bottom-right, z-index
+   * 1) so it stays PINNED while the prompt scrolls under it (overlap
+   * accepted; the pass-1 40px padding reservation is gone). Kit-styled
+   * dialog: focus trap, Esc closes, focus returns to the opener (§2.9).
+   * The load happens on open through the page's injected per-file loader
+   * (components never fetch, TZ §I3).
    */
   import { tick } from 'svelte';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
@@ -103,7 +107,11 @@
       {:else if phase === 'error'}
         <p class="note error" role="alert">{errorLabel}</p>
       {:else}
-        <pre class="prompt">{prompt}<span class="copy-slot"><IconCopyButton value={prompt} /></span></pre>
+        <!-- §17.1: the wrapper never scrolls — the copy slot pins to it -->
+        <div class="code-wrap">
+          <pre class="prompt">{prompt}</pre>
+          <span class="copy-slot"><IconCopyButton value={prompt} /></span>
+        </div>
       {/if}
       <div class="actions">
         <button type="button" class="close" onclick={close}>{closeLabel}</button>
@@ -149,8 +157,12 @@
   .note.error {
     color: var(--danger);
   }
-  .prompt {
+  .code-wrap {
+    /* §17.1: the positioning ancestor is a NON-scrolling wrapper — the
+       pre scrolls inside it, the copy slot pins to the wrapper. */
     position: relative;
+  }
+  .prompt {
     font-family: var(--nt-font-mono);
     font-size: 13px;
     color: var(--text-secondary);
@@ -158,8 +170,6 @@
     border: 1px solid var(--border-muted);
     border-radius: var(--nt-radius-card);
     padding: var(--nt-space-3);
-    /* §13.1.5: the bottom-right copy button never sits under text */
-    padding-bottom: 40px;
     margin: 0;
     max-height: 50vh;
     overflow: auto;
@@ -167,9 +177,12 @@
     word-break: break-word;
   }
   .copy-slot {
+    /* §17.1: pinned to the wrapper's bottom-right; content scrolls UNDER
+       it (overlap accepted) — z-index 1 keeps it above the scrolled text */
     position: absolute;
     right: var(--nt-space-2);
     bottom: var(--nt-space-2);
+    z-index: 1;
     display: inline-flex;
   }
   .actions {

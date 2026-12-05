@@ -195,7 +195,7 @@ describe('JsonModal', () => {
     opener.remove();
   });
 
-  it('§13.1.4: the copy icon copies the pretty-printed JSON (bottom-right of the pre)', async () => {
+  it('§13.1.4: the copy icon copies the pretty-printed JSON (bottom-right of the block)', async () => {
     setLocale('en'); // the modal derives its labels from the locale store
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
@@ -209,10 +209,53 @@ describe('JsonModal', () => {
     const dialog = screen.getByRole('dialog');
     const pre = dialog.querySelector('pre');
     expect(pre?.classList.contains('json')).toBe(true);
-    // the button sits inside the pre (positioned bottom-right via CSS)
-    expect(pre?.querySelector('button')).toBeTruthy();
+    // §17.1: the icon lives in the wrapper's copy-slot, NOT inside the pre
+    expect(pre?.querySelector('button')).toBeFalsy();
+    const slot = dialog.querySelector('.code-wrap > .copy-slot');
+    expect(slot?.querySelector('button')).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
     expect(writeText).toHaveBeenCalledWith('{\n  "slug": "ada"\n}');
+  });
+
+  it('§17.1: the scrollable pre is an INNER element of a non-scrolling wrapper; the icon pins to the wrapper (structure pin — happy-dom runs no layout)', () => {
+    render(JsonModal, {
+      props: { open: true, title: 'JSON', value: { slug: 'ada' }, closeLabel: 'Close' }
+    });
+    const dialog = screen.getByRole('dialog');
+    const wrap = dialog.querySelector('.code-wrap');
+    expect(wrap).toBeTruthy();
+    // the pre is the wrapper's first child; the copy slot its LAST child —
+    // the slot is a SIBLING of the pre (never inside it), so the icon
+    // cannot travel with the scrolled content
+    const pre = wrap?.querySelector(':scope > pre.json');
+    const slot = wrap?.querySelector(':scope > span.copy-slot');
+    expect(pre).toBeTruthy();
+    expect(slot).toBeTruthy();
+    expect(slot?.querySelector('button')).toBeTruthy();
+    expect(pre?.contains(slot ?? null)).toBe(false);
+    // tab order after the pre: the icon's button follows the pre in DOM
+    const preEl = pre as HTMLElement;
+    const slotEl = slot as HTMLElement;
+    expect(preEl.compareDocumentPosition(slotEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('§17.1 CSS pins (source pins — happy-dom cannot compute scoped styles): the wrapper is relative and never a scroll container; the pre keeps max-height 50vh + overflow auto with NO 40px reservation; the slot is absolute bottom-right with z-index 1', () => {
+    const src = readFileSync(join(KIT_DIR, 'JsonModal.svelte'), 'utf8');
+    const wrap = src.match(/\.code-wrap\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(wrap).toMatch(/position:\s*relative/);
+    expect(wrap).not.toMatch(/overflow/); // the wrapper NEVER scrolls
+    const pre = src.match(/\.json\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(pre).toMatch(/max-height:\s*50vh/);
+    expect(pre).toMatch(/overflow:\s*auto/);
+    expect(pre).toMatch(/white-space:\s*pre-wrap/);
+    expect(pre).toMatch(/word-break:\s*break-word/);
+    expect(pre).not.toMatch(/position:\s*relative/); // the pre is NOT the anchor anymore
+    expect(pre).not.toMatch(/padding-bottom:\s*40px/); // the §16.1 reservation is deleted
+    const slot = src.match(/\.copy-slot\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(slot).toMatch(/position:\s*absolute/);
+    expect(slot).toMatch(/right:\s*var\(--nt-space-2\)/);
+    expect(slot).toMatch(/bottom:\s*var\(--nt-space-2\)/);
+    expect(slot).toMatch(/z-index:\s*1/);
   });
 });
 
