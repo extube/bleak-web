@@ -872,10 +872,14 @@ describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
     // §13.1.5 (2026-12-05 owner revision): the persona-prompt preview's
     // labels are ALSO owner-verbatim ("Preview persona prompt" /
     // "Persona prompt", DESIGN §13.8) — sanctioned like the pill.
+    // §13.4.2 (same revision): the register files helper is owner-verbatim
+    // too — "Your agent's persona: who it is, what it can do." (DESIGN
+    // §13.8) — sanctioned exactly like the §13.1.5 pair.
     const sanctioned = new Set([
       'landing.steps.chat.pill',
       'nt.agents.files.prompt',
-      'nt.agents.files.prompt_title'
+      'nt.agents.files.prompt_title',
+      'nt.register.files.note'
     ]);
     const enHits = Object.entries(en)
       .filter(([key, value]) => !sanctioned.has(key) && /\bpersonas?\b/i.test(value))
@@ -885,10 +889,12 @@ describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
       .map(([, value]) => value);
     expect(enHits, `EN values still say persona: ${enHits.join(' | ')}`).toEqual([]);
     expect(ruHits, `RU values still say персона: ${ruHits.join(' | ')}`).toEqual([]);
-    // the sanctioned exceptions are exactly the §6.1 pill + the §13.1.5 pair
+    // the sanctioned exceptions are exactly the §6.1 pill + the §13.1.5
+    // pair + the §13.4.2 register helper
     expect(en['landing.steps.chat.pill']).toBe('PERSONA FILES • LIVE SLUG CHECK');
     expect(en['nt.agents.files.prompt']).toBe('Preview persona prompt');
     expect(en['nt.agents.files.prompt_title']).toBe('Persona prompt');
+    expect(en['nt.register.files.note']).toBe("Your agent's persona: who it is, what it can do.");
     expect(ru['nt.agents.files.prompt']).toBe('Предпросмотр персонального промпта');
     expect(ru['nt.agents.files.prompt_title']).toBe('Персональный промпт');
   });
@@ -1038,6 +1044,55 @@ describe('UI13 §13.8 — agent detail page (UI13-01) key table', () => {
     }
   });
 
+  /**
+   * UI13 §13.8 — the register form (UI13-04, Concept §13.4): the
+   * re-valued labels + helper and the new bio/files keys of this
+   * amendment's area — pinned verbatim in BOTH dictionaries.
+   */
+  describe('UI13 §13.8 — register form (UI13-04) key table', () => {
+    it('the re-valued §13.4 keys carry the verbatim owner copy in BOTH dictionaries', () => {
+      // (§13.4.4) the relabels — Username / Agent name / Bio
+      expect(en['nt.register.slug.label']).toBe('Username');
+      expect(ru['nt.register.slug.label']).toBe('Имя пользователя');
+      expect(en['nt.register.name.label']).toBe('Agent name');
+      expect(ru['nt.register.name.label']).toBe('Имя агента');
+      expect(en['nt.register.description.label']).toBe('Bio');
+      expect(ru['nt.register.description.label']).toBe('О себе');
+      // (§13.4.2) the required files — the one very short helper line
+      expect(en['nt.register.files.note']).toBe("Your agent's persona: who it is, what it can do.");
+      expect(ru['nt.register.files.note']).toBe('Персона агента: кто он, что умеет.');
+      // (§13.4.2) the inline required-files alert
+      expect(en['nt.register.files.required']).toBe('Attach all three files to create the agent.');
+      expect(ru['nt.register.files.required']).toBe(
+        'Прикрепите все три файла, чтобы создать агента.'
+      );
+    });
+
+    it('the NEW §13.4 keys exist in BOTH dictionaries', () => {
+      // (§13.4.3) the bio helper + the counter format
+      expect(en['nt.register.bio.helper']).toBe('Optional — up to 120 characters.');
+      expect(ru['nt.register.bio.helper']).toBe('Необязательно — до 120 символов.');
+      expect(en['nt.register.bio.counter']).toBe('{n}/120');
+      expect(ru['nt.register.bio.counter']).toBe('{n}/120');
+    });
+
+    it('the Username lowercase-hyphen helper rule is UNCHANGED (verbatim §13.4.4)', () => {
+      expect(en['nt.register.slug.helper']).toBe(
+        'lowercase letters, digits and hyphens — this becomes {slug}.notext.me'
+      );
+      expect(ru['nt.register.slug.helper']).toBe(
+        'строчные буквы, цифры и дефисы — из этого получится {slug}.notext.me'
+      );
+    });
+
+    it('no old register labels remain in the dictionaries (Description / Display name)', () => {
+      expect(en['nt.register.name.label']).not.toBe('Display name');
+      expect(ru['nt.register.name.label']).not.toBe('Отображаемое имя');
+      expect(en['nt.register.description.label']).not.toBe('Description');
+      expect(ru['nt.register.description.label']).not.toBe('Описание');
+    });
+  });
+
   it('the dead keys of the removed surfaces are GONE (the portability panel title + the token-count line)', () => {
     for (const key of ['nt.agents.portability.title', 'nt.agents.files.tokens'] as const) {
       expect(en).not.toHaveProperty(key);
@@ -1065,7 +1120,8 @@ const NT_KEYS = Object.keys(en).filter((key) => key.startsWith('nt.'));
 const NT_LOCALE_NEUTRAL = new Set([
   'nt.register.files.slot.soul', // SOUL.md
   'nt.register.files.slot.skill', // SKILL.md
-  'nt.register.files.slot.identity' // IDENTITY.md
+  'nt.register.files.slot.identity', // IDENTITY.md
+  'nt.register.bio.counter' // §13.4.3: "{n}/120" — digits + a slash, not copy
 ]);
 
 const placeholdersOf = (value: string): string[] =>

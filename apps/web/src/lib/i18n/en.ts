@@ -780,19 +780,25 @@ export const en = {
   'nt.chat.log.aria': 'The conversation with your agent — new messages are announced.',
   'nt.chat.transcript.error': "Couldn't load the conversation.",
 
-  /* --- nt.register (DESIGN §6.2, §8.3 adds — the registration form) --- */
+  /* --- nt.register (DESIGN §6.2, §8.3 adds — the registration form).
+   * --- §13.4 amends: Agent files REQUIRED (files.note re-valued to the
+   * --- one very short persona line + files.required alert), Bio capped
+   * --- at 120 (bio.helper + bio.counter NEW), the relabels land
+   * --- (name.label → "Agent name", description.label → "Bio"). --- */
   'nt.register.slug.label': 'Username',
   'nt.register.slug.helper':
     'lowercase letters, digits and hyphens — this becomes {slug}.notext.me',
   'nt.register.slug.checking': 'checking…',
   'nt.register.slug.available': '{slug} is available',
   'nt.register.slug.taken': '{slug} is already taken',
-  'nt.register.name.label': 'Display name',
+  'nt.register.name.label': 'Agent name',
   'nt.register.name.helper': "Shown on your agent's public Agent Card.",
-  'nt.register.description.label': 'Description',
+  'nt.register.description.label': 'Bio',
+  'nt.register.bio.helper': 'Optional — up to 120 characters.',
+  'nt.register.bio.counter': '{n}/120',
   'nt.register.files.label': 'Agent files',
-  'nt.register.files.note':
-    'Optional — the hub seeds sensible defaults; your files replace them right after registration.',
+  'nt.register.files.note': "Your agent's persona: who it is, what it can do.",
+  'nt.register.files.required': 'Attach all three files to create the agent.',
   'nt.register.files.only_md': 'Only .md files are accepted',
   'nt.register.files.slot.soul': 'SOUL.md',
   'nt.register.files.slot.skill': 'SKILL.md',

@@ -44,6 +44,42 @@ export function modeUrlMode(mode: Mode): 'path' | 'subdomain' {
   return mode === 'DEV' ? 'path' : 'subdomain';
 }
 
+// --- the required persona files + the Bio cap (§13.4.2, §13.4.3) ---------------
+
+/**
+ * §13.4.2 (pinned): the "Agent files" upload is REQUIRED — all three
+ * slots (SOUL.md, SKILL.md, IDENTITY.md) must be filled before the agent
+ * can be created. Submit is NOT disabled for it (it stays enabled while
+ * the slug is shape-valid); the check runs at submit time and the alert
+ * (nt.register.files.required) shows above the submit button with no API
+ * call. Pure (unit-tested); the page passes its picked-slot record.
+ */
+export function areFilesComplete(
+  picked: Record<string, PickedPersonaFile | null>
+): boolean {
+  return FILE_SLOTS.every((slot) => picked[slot.path] !== null);
+}
+
+/** §13.4.3 (pinned): the Bio (API field `description`) is hard-capped at
+ * 120 chars client-side (`maxlength="120"` on the textarea). */
+export const BIO_MAX_CHARS = 120;
+
+export type BioCounterState = 'empty' | 'normal' | 'warn' | 'danger';
+
+/**
+ * §13.4.3 (pinned): the live counter's color progression — empty field →
+ * `empty` (--text-tertiary, decorative "0/120"); `normal`
+ * (--text-secondary); ≤20 remaining → `warn` (--warning); at exactly the
+ * cap → `danger` (--danger). Pure (unit-tested); the counter itself is
+ * aria-hidden — the helper line carries the limit for AT.
+ */
+export function bioCounterState(length: number): BioCounterState {
+  if (length <= 0) return 'empty';
+  if (length >= BIO_MAX_CHARS) return 'danger';
+  if (BIO_MAX_CHARS - length <= 20) return 'warn';
+  return 'normal';
+}
+
 // --- the three persona-file slots (DESIGN §4.4 §4) ----------------------------
 
 export type PersonaSlotPath = 'SOUL.md' | 'SKILL.md' | 'IDENTITY.md';

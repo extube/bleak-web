@@ -773,19 +773,23 @@ export const ru: Record<MessageKey, string> = {
   'nt.chat.transcript.error': 'Не удалось загрузить разговор.',
 
   /* --- nt.register (DESIGN §6.2, §8.3 добавляет — форма регистрации).
-   * --- RU §8.7 — полный перевод. --- */
+   * --- RU §8.7 — полный перевод. §13.4 меняет: файлы агента ОБЯЗАТЕЛЬНЫ
+   * --- (files.note переписана + files.required), Bio до 120 символов
+   * --- (bio.helper + bio.counter НОВЫЕ), переименования полей. --- */
   'nt.register.slug.label': 'Имя пользователя',
   'nt.register.slug.helper':
     'строчные буквы, цифры и дефисы — из этого получится {slug}.notext.me',
   'nt.register.slug.checking': 'проверяем…',
   'nt.register.slug.available': '{slug} свободно',
   'nt.register.slug.taken': '{slug} уже занято',
-  'nt.register.name.label': 'Отображаемое имя',
+  'nt.register.name.label': 'Имя агента',
   'nt.register.name.helper': 'Показывается в публичной карточке агента (Agent Card).',
-  'nt.register.description.label': 'Описание',
+  'nt.register.description.label': 'О себе',
+  'nt.register.bio.helper': 'Необязательно — до 120 символов.',
+  'nt.register.bio.counter': '{n}/120',
   'nt.register.files.label': 'Файлы агента',
-  'nt.register.files.note':
-    'Необязательно — хаб заполнит разумные значения по умолчанию; ваши файлы заменят их сразу после регистрации.',
+  'nt.register.files.note': 'Персона агента: кто он, что умеет.',
+  'nt.register.files.required': 'Прикрепите все три файла, чтобы создать агента.',
   'nt.register.files.only_md': 'Принимаются только файлы .md',
   'nt.register.files.slot.soul': 'SOUL.md',
   'nt.register.files.slot.skill': 'SKILL.md',

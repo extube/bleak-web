@@ -1,14 +1,17 @@
 <script lang="ts">
   /**
-   * /harness/register (DESIGN §4.4, TZ §8.3, §13.4.1): the one-agent
-   * registration — slug (live check, never gating), display name,
-   * description, three optional .md slots, the SoulGen/OpenClaw
-   * explainer → the PINNED submit sequence (POST /api/me/agents →
-   * auto-save the token BEFORE any copy → sequential persona-file PUTs
-   * with the issued token → the reveal view). §13.4.1: the "Address
-   * mode" choice is REMOVED — the submitted url_mode follows the
-   * deployment MODE (Path in DEV, Subdomain in STAGE/PROD; nothing about
-   * the mode is rendered in the form).
+   * /harness/register (DESIGN §4.4, TZ §8.3, §13.4): the one-agent
+   * registration — slug (live check, never gating), agent name, bio,
+   * three REQUIRED .md slots, the SoulGen/OpenClaw explainer → the PINNED
+   * submit sequence (POST /api/me/agents → auto-save the token BEFORE any
+   * copy → sequential persona-file PUTs with the issued token → the
+   * reveal view). §13.4.1: the "Address mode" choice is REMOVED — the
+   * submitted url_mode follows the deployment MODE (Path in DEV,
+   * Subdomain in STAGE/PROD; nothing about the mode is rendered in the
+   * form). §13.4.2: the files are REQUIRED — submitting with any slot
+   * empty shows the inline files-required alert and performs NO API call.
+   * §13.4.3: the bio is hard-capped at 120 chars (maxlength) with the
+   * live aria-hidden counter in the field's bottom-right corner.
    * NO backend_url, NO primary_language (DESIGN §11.4). The 409/400 map is
    * nt.errors.* (role=alert above submit); a 401 redirects to
    * /login?next=%2Fharness%2Fregister. The reveal is memory-only — a
@@ -23,7 +26,10 @@
   import { saveAgentToken } from '#lib/notext/agentTokens';
   import { MODE } from '#lib/notext/flags';
   import {
+    BIO_MAX_CHARS,
     FILE_SLOTS,
+    areFilesComplete,
+    bioCounterState,
     isSlugShapeValid,
     mapRegisterError,
     modeUrlMode,
@@ -54,6 +60,10 @@
     params?: Record<string, string>;
     code?: string;
   } | null>(null);
+  // §13.4.2: submitting with any slot empty flags this — the inline alert
+  // (role=alert, above the submit button) shows nt.register.files.required
+  // and NO API call happens. Cleared as soon as all three slots are filled.
+  let filesRequiredShown = $state(false);
 
   // The once-only reveal payload — MEMORY ONLY (a refresh never re-shows).
   let revealToken = $state<string | null>(null);
@@ -68,11 +78,26 @@
   const ownedNote = $derived(translate($locale, 'nt.errors.agent_limit' as MessageKey));
   const filesLabel = $derived(translate($locale, 'nt.register.files.label' as MessageKey));
   const filesNote = $derived(translate($locale, 'nt.register.files.note' as MessageKey));
+  const filesRequiredNote = $derived(
+    translate($locale, 'nt.register.files.required' as MessageKey)
+  );
+  const bioHelper = $derived(translate($locale, 'nt.register.bio.helper' as MessageKey));
+  const counterText = $derived(
+    translate($locale, 'nt.register.bio.counter' as MessageKey, {
+      n: String(description.length)
+    })
+  );
+  const counterState = $derived(bioCounterState(description.length));
   const partialNote = $derived(
     translate($locale, 'nt.register.upload_partial' as MessageKey, {
       n: String(partialFailures)
     })
   );
+
+  // §13.4.2: completing all three slots clears the required alert.
+  $effect(() => {
+    if (areFilesComplete(picked)) filesRequiredShown = false;
+  });
 
   /** The live slug check — the transport is wired here (components never
    * fetch, TZ §I3); the page passes the lookup into SlugField. */
@@ -83,11 +108,19 @@
   async function handleSubmit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (submitting || !isSlugShapeValid(slug)) return;
-    submitting = true;
-    submitError = null;
     const files = FILE_SLOTS.map((slot) => picked[slot.path]).filter(
       (file): file is PickedPersonaFile => file !== null
     );
+    // §13.4.2: the files are REQUIRED — any empty slot blocks the submit
+    // with the inline alert and NO API call (submit stays enabled while
+    // the slug is shape-valid; no disabled-with-reason machinery).
+    if (files.length < FILE_SLOTS.length) {
+      filesRequiredShown = true;
+      return;
+    }
+    filesRequiredShown = false;
+    submitting = true;
+    submitError = null;
     const result = await submitRegistration(
       {
         register: (body) => notext.registerMyAgent(body),
@@ -145,7 +178,9 @@
 
       <div class="meta">
         <div class="field">
-          <label class="label" for="nt-register-name">Display name</label>
+          <label class="label" for="nt-register-name">
+            {translate($locale, 'nt.register.name.label' as MessageKey)}
+          </label>
           <input
             id="nt-register-name"
             class="input"
@@ -159,7 +194,10 @@
             {translate($locale, 'nt.register.name.helper' as MessageKey)}
           </p>
         </div>
-        <div class="field">
+        <!-- §13.4.3: the Bio (API field `description` unchanged) — hard
+             120-char cap + the live aria-hidden counter at the field's
+             bottom-right corner; the helper line carries the limit for AT. -->
+        <div class="field bio-field">
           <label class="label" for="nt-register-description">
             {translate($locale, 'nt.register.description.label' as MessageKey)}
           </label>
@@ -167,9 +205,22 @@
             id="nt-register-description"
             class="input area"
             rows="3"
+            maxlength={BIO_MAX_CHARS}
             bind:value={description}
             disabled={submitting}
+            aria-describedby="nt-register-bio-helper"
           ></textarea>
+          <p class="helper" id="nt-register-bio-helper">{bioHelper}</p>
+          <span
+            class="counter"
+            class:empty={counterState === 'empty'}
+            class:normal={counterState === 'normal'}
+            class:warn={counterState === 'warn'}
+            class:danger={counterState === 'danger'}
+            aria-hidden="true"
+          >
+            {counterText}
+          </span>
         </div>
       </div>
 
@@ -184,6 +235,12 @@
       </div>
 
       <PersonaExplainer />
+
+      {#if filesRequiredShown}
+        <!-- §13.4.2: the required-files alert — inline, above the submit
+             button (announced once; no API call happened). -->
+        <p class="files-required" role="alert">{filesRequiredNote}</p>
+      {/if}
 
       {#if submitError !== null}
         <ErrorCard
@@ -310,6 +367,39 @@
     font-size: 14px;
     line-height: 1.5;
     resize: vertical;
+  }
+  /* §13.4.3: the bio field is the positioning context for the live
+   * counter — absolutely placed at the field's bottom-right (8px inset,
+   * 12px sans); the counter is decorative (aria-hidden; the helper line
+   * carries the limit for AT). */
+  .bio-field {
+    position: relative;
+  }
+  .counter {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    font-family: var(--nt-font-sans);
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-secondary); /* normal state (the default) */
+  }
+  .counter.empty {
+    color: var(--text-tertiary); /* decorative "0/120" on an empty field */
+  }
+  .counter.warn {
+    color: var(--warning); /* ≤20 remaining */
+  }
+  .counter.danger {
+    color: var(--danger); /* at exactly 120 */
+  }
+  /* §13.4.2: the required-files alert — inline above the submit button. */
+  .files-required {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--danger);
+    line-height: 1.5;
   }
   .slots {
     display: grid;

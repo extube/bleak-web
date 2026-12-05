@@ -1,5 +1,5 @@
 /**
- * /harness/register tests (TZ §8.3, DESIGN §4.4): the slug rule + the
+ * /harness/register tests (TZ §8.3, DESIGN §4.4, §13.4): the slug rule + the
  * 400 ms debounce live check (checking/available/taken, polite announce,
  * submit NEVER gated), the .md-only slot validation (click + drop +
  * rejection copy), the full 409/400 map → exact nt.errors.* copy keys,
@@ -7,22 +7,31 @@
  * sequential uploads with the issued token), the partial-upload
  * accounting (agent exists → warning + continue to the reveal), the 401
  * login redirect, and the component smoke incl. the four EXACT explainer
- * links. The transport is a controllable fake — no real network.
+ * links. §13.4 (UI13-04) adds: the REQUIRED files (submit blocked with
+ * the inline alert, no API call), the Bio 120-char cap + the live
+ * aria-hidden counter with its color progression, and the
+ * Username / Agent name / Bio relabels. The transport is a controllable
+ * fake — no real network. The PROD-mode leak guard lives in
+ * notext-registration-prod.test.ts.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 
 import {
+  BIO_MAX_CHARS,
   FILE_SLOTS,
   SLUG_RE,
   SlugCheckMachine,
+  areFilesComplete,
+  bioCounterState,
   isSlugShapeValid,
   isMarkdownFileName,
   mapRegisterError,
   modeUrlMode,
   submitRegistration,
   type PersonaSlot,
+  type PickedPersonaFile,
   type RegistrationDeps,
   type RegistrationResult
 } from '../src/lib/notext/registration';
@@ -123,6 +132,33 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
+
+/** §13.4.2: the three persona slots are REQUIRED — fill all of them via
+ * the hidden file inputs (FILE_SLOTS order: SOUL, SKILL, IDENTITY). */
+async function fillAllSlots(): Promise<void> {
+  const inputs = Array.from(
+    document.querySelectorAll<HTMLInputElement>('.slot input[type="file"]')
+  );
+  expect(inputs).toHaveLength(FILE_SLOTS.length);
+  const contents = ['# soul', '# skill', '# identity'];
+  for (let index = 0; index < inputs.length; index += 1) {
+    const slot = FILE_SLOTS[index];
+    if (!slot) throw new Error(`missing FILE_SLOTS[${String(index)}]`);
+    const input = inputs[index];
+    if (!input) throw new Error(`missing slot input #${String(index)}`);
+    Object.defineProperty(input, 'files', {
+      value: [new File([contents[index] ?? ''], slot.path, { type: 'text/markdown' })],
+      configurable: true
+    });
+    fireEvent.change(input);
+  }
+  await waitFor(() => {
+    const names = Array.from(document.querySelectorAll('.slot .file-name')).map(
+      (el) => el.textContent
+    );
+    expect(names).toEqual(['SOUL.md', 'SKILL.md', 'IDENTITY.md']);
+  });
+}
 
 /* ------------------------------------------------------------------ */
 /* (a) slug regex + 400 ms debounce                                    */
@@ -417,6 +453,7 @@ describe('409/400 map (TZ §8.3 c — DESIGN §4.4 table)', () => {
         target: { value: 'ada' }
       });
       await tick();
+      await fillAllSlots(); // §13.4.2: the files are required before any API call
       fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
       await waitFor(() => {
         expect(screen.getByRole('alert').textContent).toContain(copy);
@@ -438,25 +475,19 @@ describe('partial-upload accounting (TZ §8.3 d)', () => {
     const slugInput = screen.getByLabelText(en['nt.register.slug.label']);
     fireEvent.input(slugInput, { target: { value: 'ada' } });
     await tick();
-    // pick one file via the SOUL slot
-    const fileInput = document.querySelector('.slot input[type="file"]') as HTMLInputElement;
-    Object.defineProperty(fileInput, 'files', {
-      value: [new File(['# soul'], 'SOUL.md', { type: 'text/markdown' })],
-      configurable: true
-    });
-    fireEvent.change(fileInput);
-    await waitFor(() => screen.getByText('SOUL.md'));
+    // all three slots are REQUIRED (§13.4.2) — fill them all
+    await fillAllSlots();
     fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
     await waitFor(() => {
       // the reveal appears anyway — the agent EXISTS
       expect(screen.getByText(ISSUED_TOKEN)).toBeTruthy();
     });
     expect(screen.getAllByRole('status').some((el) => el.textContent?.includes(
-      en['nt.register.upload_partial'].replace('{n}', '1')
+      en['nt.register.upload_partial'].replace('{n}', '3')
     ))).toBe(true);
-    // one PUT was attempted (sequential), it failed, the warning counts it
+    // all three PUTs were attempted (sequential), each failed, the warning counts them
     const puts = calls.filter((c) => c.method === 'PUT' && c.path.startsWith('/api/agents/a1/files/'));
-    expect(puts).toHaveLength(1);
+    expect(puts).toHaveLength(3);
   });
 
   it('the sequence is register → save → uploads, uploads carry the issued token as Bearer', async () => {
@@ -465,6 +496,7 @@ describe('partial-upload accounting (TZ §8.3 d)', () => {
       target: { value: 'ada' }
     });
     await tick();
+    await fillAllSlots();
     fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
     await waitFor(() => {
       expect(screen.getByText(ISSUED_TOKEN)).toBeTruthy();
@@ -474,8 +506,14 @@ describe('partial-upload accounting (TZ §8.3 d)', () => {
     expect(register?.body).toEqual({ slug: 'ada', url_mode: 'path' });
     // the auto-save happened via the owning module (BEFORE anything else)
     expect(localStorage.getItem('notext.agentToken.a1')).toBe(ISSUED_TOKEN);
-    // NO upload happened (no files picked) — nothing else was called
-    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+    // every picked file uploaded, in slot order (SOUL → SKILL → IDENTITY)
+    const puts = calls.filter((c) => c.method === 'PUT');
+    expect(puts).toHaveLength(3);
+    expect(puts.map((put) => put.path.split('/').pop())).toEqual([
+      'SOUL.md',
+      'SKILL.md',
+      'IDENTITY.md'
+    ]);
   });
 
   it('submitRegistration: the agent exists → failed files are absorbed, reveal continues', async () => {
@@ -582,6 +620,7 @@ describe('component smoke (TZ §8.3 e)', () => {
       target: { value: 'ada' }
     });
     await tick();
+    await fillAllSlots(); // §13.4.2: the files are required before any API call
     fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
     await waitFor(() => {
       const body = calls.find((c) => c.method === 'POST' && c.path === '/api/me/agents')?.body as
@@ -601,6 +640,7 @@ describe('component smoke (TZ §8.3 e)', () => {
       target: { value: 'ada' }
     });
     await tick();
+    await fillAllSlots(); // §13.4.2: the files are required before any API call
     fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
     await waitFor(() => {
       expect(gotoMock).toHaveBeenCalledWith('/login?next=%2Fharness%2Fregister');
@@ -614,13 +654,7 @@ describe('component smoke (TZ §8.3 e)', () => {
       target: { value: 'ada' }
     });
     await tick();
-    const fileInput = document.querySelector('.slot input[type="file"]') as HTMLInputElement;
-    Object.defineProperty(fileInput, 'files', {
-      value: [new File(['# soul'], 'SOUL.md', { type: 'text/markdown' })],
-      configurable: true
-    });
-    fireEvent.change(fileInput);
-    await waitFor(() => screen.getByText('SOUL.md'));
+    await fillAllSlots(); // §13.4.2: all three slots are required
     fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
     await waitFor(() => {
       expect(screen.getByText(ISSUED_TOKEN)).toBeTruthy();
@@ -647,5 +681,202 @@ describe('component smoke (TZ §8.3 e)', () => {
     session.set({ user: USER, agents: [{ id: 'a1', slug: 'ada' }], viaFallbackToken: false });
     render(Page);
     expect(screen.getByText(en['nt.errors.agent_limit'])).toBeTruthy();
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (f) §13.4.2 — "Agent files" is required                             */
+/* ------------------------------------------------------------------ */
+
+describe('§13.4.2 — "Agent files" is required (UI13-04)', () => {
+  it('submitting with no files shows the inline alert and performs NO API call', async () => {
+    render(Page);
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+      target: { value: 'ada' }
+    });
+    await tick();
+    // submit stays ENABLED (no disabled-with-reason machinery — §13.4.2)
+    const submit = screen.getByRole('button', { name: en['nt.register.submit'] });
+    expect((submit as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(submit);
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe(en['nt.register.files.required']);
+    });
+    expect(calls.some((call) => call.method === 'POST' && call.path === '/api/me/agents')).toBe(
+      false
+    );
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false);
+  });
+
+  it('submitting with only SOME of the three slots filled is blocked the same way', async () => {
+    render(Page);
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+      target: { value: 'ada' }
+    });
+    await tick();
+    // only the SOUL slot gets a file
+    const fileInput = document.querySelector('.slot input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(fileInput, 'files', {
+      value: [new File(['# soul'], 'SOUL.md', { type: 'text/markdown' })],
+      configurable: true
+    });
+    fireEvent.change(fileInput);
+    await waitFor(() => screen.getByText('SOUL.md'));
+    fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe(en['nt.register.files.required']);
+    });
+    expect(calls.some((call) => call.method === 'POST' && call.path === '/api/me/agents')).toBe(
+      false
+    );
+  });
+
+  it('the alert clears once all three slots are filled; submit then proceeds to the API', async () => {
+    render(Page);
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+      target: { value: 'ada' }
+    });
+    await tick();
+    fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeTruthy();
+    });
+    await fillAllSlots();
+    await tick();
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
+    await waitFor(() => {
+      expect(screen.getByText(ISSUED_TOKEN)).toBeTruthy();
+    });
+    expect(calls.some((call) => call.method === 'POST' && call.path === '/api/me/agents')).toBe(
+      true
+    );
+  });
+
+  it('the helper line matches §13.4.2 exactly and the SoulGen/OpenClaw explainer block stays', async () => {
+    render(Page);
+    expect(screen.getByText(en['nt.register.files.note'])).toBeTruthy();
+    // the explainer block is still rendered by the page (its exact links
+    // are pinned by the PersonaExplainer smoke test above)
+    expect(screen.getByText(en['nt.register.explainer.files'])).toBeTruthy();
+    expect(screen.getByText(en['nt.register.explainer.tools'])).toBeTruthy();
+  });
+
+  it('areFilesComplete: true only when all three slots carry a picked file', () => {
+    const empty: Record<string, PickedPersonaFile | null> = {
+      'SOUL.md': null,
+      'SKILL.md': null,
+      'IDENTITY.md': null
+    };
+    expect(areFilesComplete(empty)).toBe(false);
+    const one = (path: string): PickedPersonaFile => ({
+      path: path as 'SOUL.md',
+      kind: 'soul',
+      content: 'x',
+      fileName: path,
+      size: 1
+    });
+    const partial: Record<string, PickedPersonaFile | null> = {
+      'SOUL.md': one('SOUL.md'),
+      'SKILL.md': one('SKILL.md'),
+      'IDENTITY.md': null
+    };
+    expect(areFilesComplete(partial)).toBe(false);
+    const full: Record<string, PickedPersonaFile | null> = {
+      'SOUL.md': one('SOUL.md'),
+      'SKILL.md': one('SKILL.md'),
+      'IDENTITY.md': one('IDENTITY.md')
+    };
+    expect(areFilesComplete(full)).toBe(true);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (g) §13.4.3 — Bio: the 120-char cap + the live counter               */
+/* ------------------------------------------------------------------ */
+
+describe('§13.4.3 — Bio: 120-char cap + live counter (UI13-04)', () => {
+  it('the textarea is hard-capped at 120 (maxlength) and the counter reads n/120', async () => {
+    render(Page);
+    const textarea = screen.getByLabelText(en['nt.register.description.label']) as HTMLTextAreaElement;
+    expect(textarea.getAttribute('maxlength')).toBe(String(BIO_MAX_CHARS));
+    expect(textarea.getAttribute('aria-describedby')).toBe('nt-register-bio-helper');
+    // empty field → the decorative "0/120"
+    const counter = document.querySelector('.counter') as HTMLElement;
+    expect(counter.textContent?.trim()).toBe(en['nt.register.bio.counter'].replace('{n}', '0'));
+    fireEvent.input(textarea, { target: { value: 'hello' } });
+    await tick();
+    expect(counter.textContent?.trim()).toBe(en['nt.register.bio.counter'].replace('{n}', '5'));
+  });
+
+  it('the counter color progression: empty → tertiary, normal → secondary, ≤20 remaining → warn, at 120 → danger', async () => {
+    render(Page);
+    const textarea = screen.getByLabelText(en['nt.register.description.label']);
+    const counter = () => document.querySelector('.counter') as HTMLElement;
+    const classes = () => Array.from(counter().classList);
+    // empty → muted (tertiary)
+    expect(classes()).toContain('empty');
+    fireEvent.input(textarea, { target: { value: 'a'.repeat(99) } });
+    await tick();
+    expect(classes()).toContain('normal');
+    // 100..119 → 21..1 remaining → warning
+    fireEvent.input(textarea, { target: { value: 'a'.repeat(100) } });
+    await tick();
+    expect(classes()).toContain('warn');
+    fireEvent.input(textarea, { target: { value: 'a'.repeat(119) } });
+    await tick();
+    expect(classes()).toContain('warn');
+    // at exactly the cap → danger
+    fireEvent.input(textarea, { target: { value: 'a'.repeat(120) } });
+    await tick();
+    expect(classes()).toContain('danger');
+    expect(counter().textContent?.trim()).toBe(
+      en['nt.register.bio.counter'].replace('{n}', '120')
+    );
+  });
+
+  it('the counter is aria-hidden (decorative); the helper line carries the limit for AT', () => {
+    render(Page);
+    const counter = document.querySelector('.counter') as HTMLElement;
+    expect(counter.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByText(en['nt.register.bio.helper'])).toBeTruthy();
+    const helper = document.getElementById('nt-register-bio-helper');
+    expect(helper?.textContent).toBe(en['nt.register.bio.helper']);
+  });
+
+  it('bioCounterState: the pinned progression table', () => {
+    expect(bioCounterState(0)).toBe('empty');
+    expect(bioCounterState(1)).toBe('normal');
+    expect(bioCounterState(99)).toBe('normal');
+    expect(bioCounterState(100)).toBe('warn'); // exactly 20 remaining
+    expect(bioCounterState(119)).toBe('warn'); // 1 remaining
+    expect(bioCounterState(120)).toBe('danger'); // at exactly the cap
+    expect(bioCounterState(121)).toBe('danger'); // defensive (maxlength blocks it)
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (h) §13.4.4 — the relabels                                           */
+/* ------------------------------------------------------------------ */
+
+describe('§13.4.4 — the relabels: Username / Agent name / Bio (UI13-04)', () => {
+  it('the fields read Username / Agent name / Bio; no old labels remain', async () => {
+    render(Page);
+    expect(screen.getByLabelText('Username')).toBeTruthy();
+    expect(screen.getByLabelText('Agent name')).toBeTruthy();
+    expect(screen.getByLabelText('Bio')).toBeTruthy();
+    expect(screen.queryByLabelText('Display name')).toBeNull();
+    expect(screen.queryByLabelText('Description')).toBeNull();
+    expect(screen.queryByLabelText('Agent name (slug)')).toBeNull();
+  });
+
+  it('the Username helper keeps the lowercase-hyphen rule, interpolated with the current value', async () => {
+    render(Page);
+    const input = screen.getByLabelText('Username') as HTMLInputElement;
+    fireEvent.input(input, { target: { value: 'ada' } });
+    await tick();
+    expect(
+      screen.getByText(en['nt.register.slug.helper'].replace('{slug}', 'ada'))
+    ).toBeTruthy();
   });
 });

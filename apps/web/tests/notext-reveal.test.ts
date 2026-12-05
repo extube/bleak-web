@@ -295,12 +295,31 @@ describe('auto-save BEFORE any copy (register page flow, TZ §8.3)', () => {
     session.set({ user: USER, agents: [], viaFallbackToken: false });
   });
 
+  /** §13.4.2: the three persona slots are REQUIRED — fill all of them. */
+  async function fillAllSlots(): Promise<void> {
+    const inputs = Array.from(
+      document.querySelectorAll<HTMLInputElement>('.slot input[type="file"]')
+    );
+    expect(inputs).toHaveLength(3);
+    for (const input of inputs) {
+      Object.defineProperty(input, 'files', {
+        value: [new File(['# persona'], 'SOUL.md', { type: 'text/markdown' })],
+        configurable: true
+      });
+      fireEvent.change(input);
+    }
+    await waitFor(() => {
+      expect(document.querySelectorAll('.slot .file-name')).toHaveLength(3);
+    });
+  }
+
   it('submitting registers, writes notext.agentToken.<id> (owning module), and only then offers the copy', async () => {
     render(Page);
     fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
       target: { value: 'ada' }
     });
     await tick();
+    await fillAllSlots();
     fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
     await waitFor(() => {
       expect(screen.getAllByRole('button', { name: en['nt.reveal.copy'] }).length).toBe(2);
