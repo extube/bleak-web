@@ -100,10 +100,7 @@ const SETTINGS_PAGE_SRC = readFileSync(
   join(WEB_ROOT, 'src/routes/harness/settings/+page.svelte'),
   'utf8'
 );
-const REGISTER_PAGE_SRC = readFileSync(
-  join(WEB_ROOT, 'src/routes/harness/register/+page.svelte'),
-  'utf8'
-);
+const REGISTER_PAGE_SRC = readFileSync(join(WEB_ROOT, 'src/routes/record/+page.svelte'), 'utf8');
 const TOKEN_PAGE_SRC = readFileSync(join(WEB_ROOT, 'src/routes/harness/token/+page.svelte'), 'utf8');
 const SESSIONS_PAGE_SRC = readFileSync(join(WEB_ROOT, 'src/routes/harness/+page.svelte'), 'utf8');
 const DOCK_FILE = join(WEB_ROOT, 'src/lib/components/notext/shell/UserDock.svelte');

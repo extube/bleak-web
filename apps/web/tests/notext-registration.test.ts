@@ -1,5 +1,6 @@
 /**
- * /harness/register tests (TZ §8.3, DESIGN §4.4, §13.4): the slug rule + the
+ * /record tests (TZ §8.3, DESIGN §4.4, §13.4; the page moved from
+ * /harness/register per DESIGN §18.6a): the slug rule + the
  * 400 ms debounce live check (checking/available/taken, polite announce,
  * submit NEVER gated), the .md-only slot validation (click + drop +
  * rejection copy), the full 409/400 map → exact nt.errors.* copy keys,
@@ -38,7 +39,7 @@ import {
 import SlugField from '../src/lib/components/notext/register/SlugField.svelte';
 import FileDropSlot from '../src/lib/components/notext/register/FileDropSlot.svelte';
 import PersonaExplainer from '../src/lib/components/notext/register/PersonaExplainer.svelte';
-import Page from '../src/routes/harness/register/+page.svelte';
+import Page from '../src/routes/record/+page.svelte';
 import { session } from '../src/lib/notext/session';
 import { NotextApiError, NotextNetworkError } from '@bleak/api-client/notext';
 import { en } from '../src/lib/i18n/en';
@@ -65,7 +66,10 @@ const { state, calls, fetchFake, gotoMock } = vi.hoisted(() => {
     uploadStatus: 200,
     /** The agent-token value observed in localStorage AT PUT TIME (proves
      * the auto-save happened BEFORE the uploads / any copy). */
-    tokenAtPut: null as string | null
+    tokenAtPut: null as string | null,
+    /** §18.6a: the /api/me answer's agents — refreshSession on /record
+     * mount is the session source of truth, so the fake echoes it. */
+    meAgents: [] as Array<{ id: string; slug: string }>
   };
   const calls: Array<{
     method: string;
@@ -82,6 +86,11 @@ const { state, calls, fetchFake, gotoMock } = vi.hoisted(() => {
     calls.push({ method, path, body: init?.body !== undefined ? JSON.parse(String(init.body)) : undefined, auth: headers['Authorization'] ?? null });
     if (path.startsWith('/api/me/agents/slug-available')) {
       return respond(200, { available: state.slugAvailable });
+    }
+    // §18.6a: the /record mount runs refreshSession() (GET /api/me) — the
+    // fake answers with the session user + the state's agents.
+    if (path === '/api/me' && method === 'GET') {
+      return respond(200, { user: USER, agents: state.meAgents });
     }
     if (path === '/api/me/agents' && method === 'POST') {
       if (state.registerStatus !== 201) {
@@ -126,12 +135,24 @@ beforeEach(() => {
   state.slugAvailable = true;
   state.uploadStatus = 200;
   state.tokenAtPut = null;
+  state.meAgents = [];
 });
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
+
+/** §18.6a: the /record session check (`refreshSession()` on mount) gates
+ * the ACTION SLOT — the create-agent submit button appears only once the
+ * check has settled. Page tests wait for it before interacting. */
+async function renderPage() {
+  const result = render(Page);
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: en['nt.register.submit'] })).toBeTruthy();
+  });
+  return result;
+}
 
 /** §13.4.2: the three persona slots are REQUIRED — fill all of them via
  * the hidden file inputs (FILE_SLOTS order: SOUL, SKILL, IDENTITY). */
@@ -448,7 +469,7 @@ describe('409/400 map (TZ §8.3 c — DESIGN §4.4 table)', () => {
     for (const [status, code, copy] of table) {
       state.registerStatus = status;
       state.registerCode = code;
-      const { unmount } = render(Page);
+      const { unmount } = await renderPage();
       fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
         target: { value: 'ada' }
       });
@@ -471,7 +492,7 @@ describe('409/400 map (TZ §8.3 c — DESIGN §4.4 table)', () => {
 describe('partial-upload accounting (TZ §8.3 d)', () => {
   it('a failed PUT after creation: warning + the reveal still shows; successes uploaded sequentially', async () => {
     state.uploadStatus = 500;
-    render(Page);
+    await renderPage();
     const slugInput = screen.getByLabelText(en['nt.register.slug.label']);
     fireEvent.input(slugInput, { target: { value: 'ada' } });
     await tick();
@@ -491,7 +512,7 @@ describe('partial-upload accounting (TZ §8.3 d)', () => {
   });
 
   it('the sequence is register → save → uploads, uploads carry the issued token as Bearer', async () => {
-    render(Page);
+    await renderPage();
     fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
       target: { value: 'ada' }
     });
@@ -565,11 +586,11 @@ describe('partial-upload accounting (TZ §8.3 d)', () => {
 /* ------------------------------------------------------------------ */
 
 describe('component smoke (TZ §8.3 e)', () => {
-  it('§13.4.1: the "Address mode" choice is REMOVED — no radio, no hint, no urlmode copy in the form', () => {
+  it('§13.4.1: the "Address mode" choice is REMOVED — no radio, no hint, no urlmode copy in the form', async () => {
     // the UrlModeChoice component is deleted; the form carries no radios
     // and the five nt.register.urlmode.* keys are gone (i18n.test.ts pins
     // the dictionary side)
-    render(Page);
+    await renderPage();
     expect(document.querySelector('input[type="radio"]')).toBeNull();
     expect(screen.queryByText('Address mode')).toBeNull();
     expect(screen.queryByText(/Path — recommended today/)).toBeNull();
@@ -600,7 +621,7 @@ describe('component smoke (TZ §8.3 e)', () => {
 
   it('the page: submit is disabled until the slug is shape-valid; NEVER gated on the availability check', async () => {
     state.slugAvailable = false; // even a "taken" verdict must not gate submit
-    render(Page);
+    await renderPage();
     const submit = () => screen.getByRole('button', { name: en['nt.register.submit'] }) as HTMLButtonElement;
     expect(submit().disabled).toBe(true); // empty slug
     const slugInput = screen.getByLabelText(en['nt.register.slug.label']) as HTMLInputElement;
@@ -615,7 +636,7 @@ describe('component smoke (TZ §8.3 e)', () => {
   });
 
   it('the page: the submitted url_mode follows the MODE rule (no radio choice exists — §13.4.1)', async () => {
-    render(Page);
+    await renderPage();
     fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
       target: { value: 'ada' }
     });
@@ -632,10 +653,10 @@ describe('component smoke (TZ §8.3 e)', () => {
     });
   });
 
-  it('the page: 401 → session redirect /login?next=%2Fharness%2Fregister', async () => {
+  it('the page: 401 → session redirect /login?next=%2Frecord (DESIGN §18.6a)', async () => {
     state.registerStatus = 401;
     state.registerCode = 'unauthorized';
-    render(Page);
+    await renderPage();
     fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
       target: { value: 'ada' }
     });
@@ -643,13 +664,13 @@ describe('component smoke (TZ §8.3 e)', () => {
     await fillAllSlots(); // §13.4.2: the files are required before any API call
     fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
     await waitFor(() => {
-      expect(gotoMock).toHaveBeenCalledWith('/login?next=%2Fharness%2Fregister');
+      expect(gotoMock).toHaveBeenCalledWith('/login?next=%2Frecord');
     });
     expect(screen.queryByRole('alert')).toBeNull(); // no inline error — it redirected
   });
 
   it('the page: successful submit auto-saves the token (owning module) BEFORE any copy and shows the reveal', async () => {
-    render(Page);
+    await renderPage();
     fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
       target: { value: 'ada' }
     });
@@ -675,11 +696,12 @@ describe('component smoke (TZ §8.3 e)', () => {
   });
 
   it('the page: no agent yet → no ownership notice; an owned agent → the agent_limit notice above the form', async () => {
-    render(Page);
+    await renderPage();
     expect(screen.queryByText(en['nt.errors.agent_limit'])).toBeNull();
     cleanup();
     session.set({ user: USER, agents: [{ id: 'a1', slug: 'ada' }], viaFallbackToken: false });
-    render(Page);
+    state.meAgents = [{ id: 'a1', slug: 'ada' }]; // the /api/me answer agrees
+    await renderPage();
     expect(screen.getByText(en['nt.errors.agent_limit'])).toBeTruthy();
   });
 });
@@ -690,7 +712,7 @@ describe('component smoke (TZ §8.3 e)', () => {
 
 describe('§13.4.2 — "Agent files" is required (UI13-04)', () => {
   it('submitting with no files shows the inline alert and performs NO API call', async () => {
-    render(Page);
+    await renderPage();
     fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
       target: { value: 'ada' }
     });
@@ -709,7 +731,7 @@ describe('§13.4.2 — "Agent files" is required (UI13-04)', () => {
   });
 
   it('submitting with only SOME of the three slots filled is blocked the same way', async () => {
-    render(Page);
+    await renderPage();
     fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
       target: { value: 'ada' }
     });
@@ -732,7 +754,7 @@ describe('§13.4.2 — "Agent files" is required (UI13-04)', () => {
   });
 
   it('the alert clears once all three slots are filled; submit then proceeds to the API', async () => {
-    render(Page);
+    await renderPage();
     fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
       target: { value: 'ada' }
     });
@@ -754,7 +776,7 @@ describe('§13.4.2 — "Agent files" is required (UI13-04)', () => {
   });
 
   it('the helper line matches §13.4.2 exactly and the SoulGen/OpenClaw explainer block stays', async () => {
-    render(Page);
+    await renderPage();
     expect(screen.getByText(en['nt.register.files.note'])).toBeTruthy();
     // the explainer block is still rendered by the page (its exact links
     // are pinned by the PersonaExplainer smoke test above)
@@ -797,7 +819,7 @@ describe('§13.4.2 — "Agent files" is required (UI13-04)', () => {
 
 describe('§13.4.3 — Bio: 120-char cap + live counter (UI13-04)', () => {
   it('the textarea is hard-capped at 120 (maxlength) and the counter reads n/120', async () => {
-    render(Page);
+    await renderPage();
     const textarea = screen.getByLabelText(en['nt.register.description.label']) as HTMLTextAreaElement;
     expect(textarea.getAttribute('maxlength')).toBe(String(BIO_MAX_CHARS));
     expect(textarea.getAttribute('aria-describedby')).toBe('nt-register-bio-helper');
@@ -810,7 +832,7 @@ describe('§13.4.3 — Bio: 120-char cap + live counter (UI13-04)', () => {
   });
 
   it('the counter color progression: empty → tertiary, normal → secondary, ≤20 remaining → warn, at 120 → danger', async () => {
-    render(Page);
+    await renderPage();
     const textarea = screen.getByLabelText(en['nt.register.description.label']);
     const counter = () => document.querySelector('.counter') as HTMLElement;
     const classes = () => Array.from(counter().classList);
@@ -835,8 +857,8 @@ describe('§13.4.3 — Bio: 120-char cap + live counter (UI13-04)', () => {
     );
   });
 
-  it('the counter is aria-hidden (decorative); the helper line carries the limit for AT', () => {
-    render(Page);
+  it('the counter is aria-hidden (decorative); the helper line carries the limit for AT', async () => {
+    await renderPage();
     const counter = document.querySelector('.counter') as HTMLElement;
     expect(counter.getAttribute('aria-hidden')).toBe('true');
     expect(screen.getByText(en['nt.register.bio.helper'])).toBeTruthy();
@@ -861,7 +883,7 @@ describe('§13.4.3 — Bio: 120-char cap + live counter (UI13-04)', () => {
 
 describe('§13.4.4 — the relabels: Username / Agent name / Bio (UI13-04)', () => {
   it('the fields read Username / Agent name / Bio; no old labels remain', async () => {
-    render(Page);
+    await renderPage();
     expect(screen.getByLabelText('Username')).toBeTruthy();
     expect(screen.getByLabelText('Agent name')).toBeTruthy();
     expect(screen.getByLabelText('Bio')).toBeTruthy();
@@ -871,7 +893,7 @@ describe('§13.4.4 — the relabels: Username / Agent name / Bio (UI13-04)', () 
   });
 
   it('the Username helper keeps the lowercase-hyphen rule, interpolated with the current value', async () => {
-    render(Page);
+    await renderPage();
     const input = screen.getByLabelText('Username') as HTMLInputElement;
     fireEvent.input(input, { target: { value: 'ada' } });
     await tick();

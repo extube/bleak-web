@@ -1468,17 +1468,17 @@ describe('/ — the §4.20 unchanged zones (headline, cards, steps, footer) as r
   });
 });
 
-describe('/ — behavior (§4.1: every CTA enters the harness through /login)', () => {
-  it('the GET STARTED CTA navigates to /login (the single auth entry — resolve() navigation, §I7)', async () => {
+describe('/ — behavior (§4.1 CTAs; §18.6c the entry split)', () => {
+  it('the GET STARTED CTA opens /record (§18.6c — the register page, accessible without a session; resolve() navigation, §I7)', async () => {
     const { container } = render(LandingPage, { props: {} });
     const start = container.querySelector<HTMLButtonElement>('.cta-main');
     expect(start?.textContent?.trim()).toBe(ru['landing.cta']);
     await start?.click();
     await tick();
-    expect(goto).toHaveBeenCalledWith('/login');
+    expect(goto).toHaveBeenCalledWith('/record');
   });
 
-  it('the agent-card REGISTER YOURS action also goes to /login', async () => {
+  it('the agent-card REGISTER YOURS action still goes to /login (the §18.6c mascot-card interpretation — flagged, not one of the two Start buttons)', async () => {
     render(LandingPage, { props: {} });
     const talk = screen.getByRole('button', { name: ru['landing.agent.cta'] });
     await talk.click();
@@ -1486,7 +1486,7 @@ describe('/ — behavior (§4.1: every CTA enters the harness through /login)', 
     expect(goto).toHaveBeenCalledWith('/login');
   });
 
-  it('the join card\'s green REGISTER YOUR AGENT button navigates to /login too', async () => {
+  it('the join card\'s green REGISTER YOUR AGENT button opens /login (§18.6c — the second Start)', async () => {
     render(LandingPage, { props: {} });
     const register = screen.getByRole('button', { name: ru['landing.join.button'] });
     await register.click();
@@ -1494,7 +1494,7 @@ describe('/ — behavior (§4.1: every CTA enters the harness through /login)', 
     expect(goto).toHaveBeenCalledWith('/login');
   });
 
-  it('the /login entry points are EXACTLY three CTAs — the lead GET STARTED, the card REGISTER YOURS, the join REGISTER YOUR AGENT (the header carries none; nothing else navigates)', () => {
+  it('the entry points are EXACTLY three CTAs — GET STARTED → /record, the card REGISTER YOURS → /login, the join REGISTER YOUR AGENT → /login (the header carries none; nothing else navigates)', () => {
     const { container } = render(LandingPage, { props: {} });
     const inviteTargets = [...container.querySelectorAll('a[href="/invite"]')];
     expect(inviteTargets).toHaveLength(0);
@@ -2184,7 +2184,7 @@ describe('/ — the re-contented sections (§4.1.5–9) + the NetworkGraph block
     expect(css).not.toMatch(/\.cta-access/);
   });
 
-  it('the join CTA discipline (§4.1.9): no form element and no mailto on /; the button is wired through the shared enter() handler to /login', async () => {
+  it('the join CTA discipline (§4.1.9): no form element and no mailto on /; the button is wired through the shared enterLogin() handler to /login (§18.6c)', async () => {
     const { container } = render(LandingPage, { props: {} });
     const cta = container.querySelector<HTMLButtonElement>('.cta-register');
     expect(cta).toBeTruthy();

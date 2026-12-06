@@ -29,7 +29,7 @@ import {
   type RevealDeps
 } from '../src/lib/notext/reveal';
 import TokenReveal from '../src/lib/components/notext/register/TokenReveal.svelte';
-import Page from '../src/routes/harness/register/+page.svelte';
+import Page from '../src/routes/record/+page.svelte';
 import { session } from '../src/lib/notext/session';
 import { en } from '../src/lib/i18n/en';
 import { setLocale } from '#lib/i18n/locale';
@@ -447,6 +447,10 @@ const { fetchFake } = vi.hoisted(() => {
     const path = String(input).replace(/^https?:\/\/[^/]+/, '');
     const method = (init?.method ?? 'GET').toUpperCase();
     if (path.startsWith('/api/me/agents/slug-available')) return respond(200, { available: true });
+    // §18.6a: the /record mount runs refreshSession() (GET /api/me).
+    if (path === '/api/me' && method === 'GET') {
+      return respond(200, { user: { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' }, agents: [] });
+    }
     if (path === '/api/me/agents' && method === 'POST') {
       return respond(201, { id: 'a1', slug: 'ada', token: TOKEN });
     }
@@ -491,6 +495,11 @@ describe('auto-save BEFORE any copy (register page flow, TZ §8.3)', () => {
 
   it('submitting registers, writes notext.agentToken.<id> (owning module), and only then offers the copy', async () => {
     render(Page);
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: en['nt.register.submit'] })
+      ).toBeTruthy(); // §18.6a: the session check settled
+    });
     fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
       target: { value: 'ada' }
     });

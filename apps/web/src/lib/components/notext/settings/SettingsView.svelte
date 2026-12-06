@@ -54,7 +54,7 @@
   const RETURN_PATH = '/harness/settings';
   const dialogHref = resolve('/harness');
   const loginHref = resolve('/login');
-  const registerHref = resolve('/harness/register');
+  const registerHref = resolve('/record');
 
   // --- i18n -----------------------------------------------------------------
   const loadingLabel = $derived(translate($locale, 'nt.common.loading' as MessageKey));

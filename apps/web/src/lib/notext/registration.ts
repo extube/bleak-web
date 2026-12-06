@@ -98,8 +98,12 @@ export const FILE_SLOTS: readonly PersonaSlot[] = [
   { path: 'IDENTITY.md', kind: 'identity', labelKey: 'nt.register.files.slot.identity' }
 ];
 
-/** A picked file held in MEMORY only (TZ §8.3 constraint — no
- * IndexedDB/localStorage for files; the content dies with the page). */
+/** A picked file. TZ §8.3's "no IndexedDB/localStorage for files; the
+ * content dies with the page" constraint is SUPERSEDED by owner §17.6.2
+ * (DESIGN §18.6b): the /record page persists the picked slots' content
+ * strings through lib/notext/registerDraft.ts (key `notext.registerDraft`
+ * — that module is the only writer) so the form survives the GitHub
+ * sign-in round-trip; the in-memory pick semantics here are unchanged. */
 export interface PickedPersonaFile {
   path: PersonaSlotPath;
   kind: PersonaSlotKind;

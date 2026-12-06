@@ -132,6 +132,14 @@ describe('harness guard + return path', () => {
     expect(safeNext('/harness/register')).toBe('/harness/register');
     expect(safeNext('/harness/agents')).toBe('/harness/agents');
     expect(safeNext('/harness/')).toBe('/harness/');
+    // §18.6d: the widened validated literal — /record is the sign-in
+    // round-trip's return target
+    expect(safeNext('/record')).toBe('/record');
+    expect(safeNext('/record?x=1')).toBe('/record');
+    // near-misses of the literal never widen
+    expect(safeNext('/recordX')).toBe('/harness');
+    expect(safeNext('/records')).toBe('/harness');
+    expect(safeNext('/record/x')).toBe('/harness');
     // query strings on the return path are dropped — /harness?chat=x → /harness
     expect(safeNext('/harness?chat=x')).toBe('/harness');
     expect(safeNext('/harness/settings?x=1')).toBe('/harness/settings');

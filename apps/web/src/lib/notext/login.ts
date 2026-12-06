@@ -22,25 +22,31 @@ import { writable } from 'svelte/store';
 const POLL_INTERVAL_MS = 1500;
 const POLL_TIMEOUT_MS = 180_000;
 
-/** The return-path rule (DESIGN §1.1/§3.4, TZ §I6): `next` is accepted iff
- * its path part matches `^/harness(/|$)` — query strings on the return
- * path are dropped (`/harness?chat=x` falls back to `/harness`), anything
- * else defaults to `/harness` (no open redirect). */
+/** The return-path rule (DESIGN §1.1/§3.4, TZ §I6 + §18.6d): `next` is
+ * accepted iff its path part matches `^/harness(/|$)` OR is the exact
+ * literal `/record` (the §18.6 widening — one more validated literal, still
+ * no open redirect) — query strings on the return path are dropped
+ * (`/harness?chat=x` falls back to `/harness`), anything else defaults to
+ * `/harness`. */
 const HARNESS_NEXT_RE = /^\/harness(\/|$)/;
+const RECORD_NEXT = '/record';
 
 /** The harness route ids (no dynamic segments — v1 route tree). safeNext's
  * regex-validated output is always one of these; the union keeps
- * resolve()'s route-typing without widening it. */
+ * resolve()'s route-typing without widening it. `/harness/register` is the
+ * §18.6f redirect stub; `/record` is the §18.6 validated return target. */
 export type HarnessRoute =
   | '/harness'
   | '/harness/register'
   | '/harness/agents'
   | '/harness/settings'
-  | '/harness/token';
+  | '/harness/token'
+  | '/record';
 
 export function safeNext(value: string | null): string {
   const path = (value ?? '').split('?')[0] ?? '';
-  return HARNESS_NEXT_RE.test(path) ? path : '/harness';
+  if (HARNESS_NEXT_RE.test(path)) return path;
+  return path === RECORD_NEXT ? RECORD_NEXT : '/harness';
 }
 
 /** The mapped error reasons (DESIGN §4.2's error table): the HTTP status

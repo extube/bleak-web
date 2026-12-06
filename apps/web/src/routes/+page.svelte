@@ -84,9 +84,16 @@
     }
   });
 
-  /** The single entry action: the hero CTA, the card's REGISTER YOURS
-   * and the join card's green REGISTER YOUR AGENT all go to /login. */
-  function enter(): void {
+  /** The §18.6c entry split: the hero GET STARTED opens /record (the
+   * register page — accessible without a session); the mascot card's
+   * REGISTER YOURS and the join card's REGISTER YOUR AGENT open /login
+   * (the second Start button; the mascot card keeps its existing /login
+   * entry — the flagged §18.6c interpretation). */
+  function enterRecord(): void {
+    void goto(resolve('/record'));
+  }
+
+  function enterLogin(): void {
     void goto(resolve('/login'));
   }
 
@@ -352,7 +359,7 @@
               </span>
             </h1>
             <p class="sub">{translate($locale, 'landing.sub')}</p>
-            <button type="button" class="cta-main" onclick={enter}>
+            <button type="button" class="cta-main" onclick={enterRecord}>
               {translate($locale, 'landing.cta')}
             </button>
           </div>
@@ -375,7 +382,7 @@
               <span class="agent-badge">{translate($locale, 'landing.agent.badge')}</span>
               <p class="agent-traits">{translate($locale, 'landing.agent.traits')}</p>
               <p class="agent-quote">{translate($locale, 'landing.agent.quote')}</p>
-              <button type="button" class="talk" onclick={enter}>
+              <button type="button" class="talk" onclick={enterLogin}>
                 {translate($locale, 'landing.agent.cta')}
               </button>
             </div>
@@ -596,7 +603,7 @@
         <article class="join-card">
           <LandingFigure kind="bleakWave" size={96} idle={false} />
           <h3 class="join-headline" data-reveal>{translate($locale, 'landing.join.headline')}</h3>
-          <button type="button" class="cta-register" onclick={enter}>
+          <button type="button" class="cta-register" onclick={enterLogin}>
             {translate($locale, 'landing.join.button')}
           </button>
         </article>

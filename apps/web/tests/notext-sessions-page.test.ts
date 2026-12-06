@@ -253,7 +253,7 @@ describe('state A — no agent', () => {
     render(Page);
     expect(screen.getByRole('heading', { name: en['nt.harness.empty.title'] })).toBeTruthy();
     const register = screen.getByRole('link', { name: en['nt.harness.empty.button'] });
-    expect(register.getAttribute('href')).toBe('/harness/register');
+    expect(register.getAttribute('href')).toBe('/record');
     expect(screen.queryByRole('button', { name: en['nt.chat.send'] })).toBeNull();
     expect(document.querySelector('textarea')).toBeNull();
   });

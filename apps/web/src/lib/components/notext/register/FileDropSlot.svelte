@@ -5,8 +5,10 @@
    * drag-and-drop as enhancement; `.md`-only, extension validated
    * client-side (rejections show nt.register.files.only_md). After picking:
    * filename + size + replace/remove. The file CONTENT is held in memory
-   * only (TZ §8.3 constraint — never persisted) via the $bindable pick; the
-   * component never fetches and never uploads (the page does, sequentially).
+   * via the $bindable pick — this component never persists and never
+   * fetches/ uploads (the page does, sequentially); the /record page
+   * persists the picked slots through lib/notext/registerDraft.ts (the
+   * TZ §8.3 "never persisted" constraint superseded, DESIGN §18.6b).
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import { isMarkdownFileName, type PickedPersonaFile, type PersonaSlot } from '#lib/notext/registration';

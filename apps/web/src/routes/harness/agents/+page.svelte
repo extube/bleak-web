@@ -57,7 +57,7 @@
 
   const RETURN_PATH = '/harness/agents';
   const agentsHref = resolve('/harness/agents');
-  const registerHref = resolve('/harness/register');
+  const registerHref = resolve('/record');
   const harnessHref = resolve('/harness');
   const settingsAnchor = resolve('/harness/settings') + '#token';
 

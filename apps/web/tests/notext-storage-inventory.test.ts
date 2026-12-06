@@ -23,6 +23,7 @@ import {
   setActiveAgent
 } from '../src/lib/notext/activeAgent';
 import { readSidebarPref, writeSidebarPref } from '../src/lib/notext/sidebar';
+import { saveRegisterDraft } from '../src/lib/notext/registerDraft';
 
 const a2u = (): string => `a2u_${'x'.repeat(43)}`;
 const a2h = (): string => `a2h_${'x'.repeat(43)}`;
@@ -42,14 +43,16 @@ beforeEach(() => {
 });
 
 describe('notext storage-key inventory (TZ §I4 — the family is exactly these keys)', () => {
-  it('writing all four stores yields exactly notext.session / notext.agentToken.* / notext.activeAgent / notext.sidebar', () => {
+  it('writing all five stores yields exactly notext.session / notext.agentToken.* / notext.activeAgent / notext.sidebar / notext.registerDraft (§18.6b added the draft custody)', () => {
     expect(storeSessionToken(a2u())).toBe(true);
     expect(saveAgentToken('a1', a2h())).toBe(true);
     setActiveAgent('a1');
     writeSidebarPref('open');
+    saveRegisterDraft({ slug: 'ada', name: '', description: '', files: { 'SOUL.md': null, 'SKILL.md': null, 'IDENTITY.md': null } });
     expect(storageKeys().filter((k) => k.startsWith('notext.'))).toEqual([
       'notext.activeAgent',
       'notext.agentToken.a1',
+      'notext.registerDraft',
       'notext.session',
       'notext.sidebar'
     ]);

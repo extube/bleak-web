@@ -1,22 +1,37 @@
 <script lang="ts">
   /**
-   * /harness/register (DESIGN §4.4, TZ §8.3, §13.4): the one-agent
-   * registration — slug (live check, never gating), agent name, bio,
-   * three REQUIRED .md slots, the SoulGen/OpenClaw explainer → the PINNED
-   * submit sequence (POST /api/me/agents → auto-save the token BEFORE any
-   * copy → sequential persona-file PUTs with the issued token → the
-   * reveal view). §13.4.1: the "Address mode" choice is REMOVED — the
-   * submitted url_mode follows the deployment MODE (Path in DEV,
-   * Subdomain in STAGE/PROD; nothing about the mode is rendered in the
-   * form). §13.4.2: the files are REQUIRED — submitting with any slot
-   * empty shows the inline files-required alert and performs NO API call.
-   * §13.4.3: the bio is hard-capped at 120 chars (maxlength) with the
-   * live aria-hidden counter in the field's bottom-right corner.
-   * NO backend_url, NO primary_language (DESIGN §11.4). The 409/400 map is
-   * nt.errors.* (role=alert above submit); a 401 redirects to
-   * /login?next=%2Fharness%2Fregister. The reveal is memory-only — a
-   * refresh never re-shows the token. No Poller here (TZ §I7).
+   * /record (DESIGN §18.6, Concept §17.6 — the /harness/register page
+   * implementation MOVED here, top-level OUTSIDE the harness shell: no
+   * drawer, no guard — the standalone --bg-canvas page pattern's sibling;
+   * the registration form itself rides the §13.3.2/§14.2.1 column below).
+   *
+   * The one-agent registration — slug (live check, never gating), agent
+   * name, bio, three REQUIRED .md slots, the SoulGen/OpenClaw explainer →
+   * the PINNED submit sequence (POST /api/me/agents → auto-save the token
+   * BEFORE any copy → sequential persona-file PUTs with the issued token →
+   * the reveal view). §13.4.1: the submitted url_mode follows the
+   * deployment MODE (Path in DEV, Subdomain in STAGE/PROD). §13.4.2: the
+   * files are REQUIRED. §13.4.3: the bio is hard-capped at 120 chars with
+   * the live aria-hidden counter. The 409/400 map is nt.errors.*; a 401
+   * redirects to /login?next=%2Frecord (the return literal updated with
+   * the move, §18.6a). The reveal is memory-only — a refresh never
+   * re-shows the token. No Poller here (TZ §I7).
+   *
+   * §18.6a accessibility by default: on mount the page runs
+   * `refreshSession()` and reads the session store (the exact /login
+   * pattern); `session === null` → the unauthenticated view (the full
+   * agent form PLUS the extracted GithubSignInButton in the submit slot →
+   * /login?next=%2Frecord), `session !== null` → the create-agent submit
+   * button. While the check is in flight the form renders fully and the
+   * ACTION SLOT is empty (a reserved row — no wrong-button flash).
+   *
+   * §18.6b form survival: every form change persists the draft
+   * (lib/notext/registerDraft.ts, key `notext.registerDraft` — the only
+   * writer); the draft is restored BEFORE first render (the $state
+   * initializers seed from it) and cleared ONLY after a successful agent
+   * creation.
    */
+  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
@@ -26,6 +41,12 @@
   import { saveAgentToken } from '#lib/notext/agentTokens';
   import { MODE } from '#lib/notext/flags';
   import {
+    clearRegisterDraft,
+    readRegisterDraft,
+    saveRegisterDraft,
+    type RegisterDraftFile
+  } from '#lib/notext/registerDraft';
+  import {
     BIO_MAX_CHARS,
     FILE_SLOTS,
     areFilesComplete,
@@ -34,26 +55,44 @@
     mapRegisterError,
     modeUrlMode,
     submitRegistration,
-    type PickedPersonaFile
+    type PickedPersonaFile,
+    type PersonaSlotPath
   } from '#lib/notext/registration';
   import SlugField from '#lib/components/notext/register/SlugField.svelte';
   import FileDropSlot from '#lib/components/notext/register/FileDropSlot.svelte';
   import PersonaExplainer from '#lib/components/notext/register/PersonaExplainer.svelte';
   import TokenReveal from '#lib/components/notext/register/TokenReveal.svelte';
+  import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
 
-  /** The pinned 401 return path (DESIGN §4.4 — /login?next=%2Fharness%2Fregister). */
-  const RETURN_PATH = '/harness/register';
+  /** The pinned 401 / sign-in return path (DESIGN §18.6a — /login?next=%2Frecord). */
+  const RETURN_PATH = '/record';
 
-  let slug = $state('');
-  let displayName = $state('');
-  let description = $state('');
-  // §13.4.1: no url-mode state — the MODE rule decides at submit time.
-  let picked: Record<string, PickedPersonaFile | null> = $state({
-    'SOUL.md': null,
-    'SKILL.md': null,
-    'IDENTITY.md': null
+  /** §18.6b: restore BEFORE first render — the draft seeds the initial
+   * $state values (the lib/notext module is the only storage reader). */
+  const restored = readRegisterDraft();
+  let slug = $state(restored?.slug ?? '');
+  let displayName = $state(restored?.name ?? '');
+  let description = $state(restored?.description ?? '');
+  let picked = $state<Record<string, PickedPersonaFile | null>>({
+    'SOUL.md': restoreSlot(restored, 'SOUL.md'),
+    'SKILL.md': restoreSlot(restored, 'SKILL.md'),
+    'IDENTITY.md': restoreSlot(restored, 'IDENTITY.md')
   });
+
+  /** Rebuild a PickedPersonaFile from the draft slice (the slot key IS the
+   * path; the kind comes from FILE_SLOTS — the page's slot authority). */
+  function restoreSlot(
+    draft: ReturnType<typeof readRegisterDraft>,
+    path: PersonaSlotPath
+  ): PickedPersonaFile | null {
+    const file = draft?.files[path];
+    if (!file) return null;
+    const slot = FILE_SLOTS.find((candidate) => candidate.path === path);
+    if (!slot) return null;
+    return { path: slot.path, kind: slot.kind, content: file.content, fileName: file.fileName, size: file.size };
+  }
+
   let submitting = $state(false);
   let submitError = $state<{
     key: MessageKey;
@@ -69,6 +108,16 @@
   let revealToken = $state<string | null>(null);
   let partialFailures = $state(0);
 
+  // §18.6a: the session check is in flight until refreshSession() resolves —
+  // the action slot stays EMPTY (a reserved row) for both audiences.
+  let checkingSession = $state(true);
+  onMount(async () => {
+    await refreshSession();
+    checkingSession = false;
+  });
+
+  const sessionReady = $derived(!checkingSession);
+  const authenticated = $derived($session !== null);
   const alreadyOwned = $derived(($session?.agents?.length ?? 0) > 0);
   const agentsHref = resolve('/harness/agents');
   const dialogHref = resolve('/harness');
@@ -99,10 +148,40 @@
     if (areFilesComplete(picked)) filesRequiredShown = false;
   });
 
+  // §18.6b: saved on EVERY form change (each field input and each slot
+  // pick/clear) — best-effort, a write failure never blocks the form. The
+  // draft survives navigation away; it is cleared ONLY on successful
+  // creation (handleSubmit's `created` branch).
+  $effect(() => {
+    if (revealToken !== null) return; // the form is gone — the draft stays cleared
+    const files: Record<PersonaSlotPath, RegisterDraftFile | null> = {
+      'SOUL.md': null,
+      'SKILL.md': null,
+      'IDENTITY.md': null
+    };
+    for (const slot of FILE_SLOTS) {
+      const file = picked[slot.path];
+      files[slot.path] =
+        file === null || file === undefined
+          ? null
+          : { content: file.content, fileName: file.fileName, size: file.size };
+    }
+    saveRegisterDraft({ slug, name: displayName, description, files });
+  });
+
   /** The live slug check — the transport is wired here (components never
    * fetch, TZ §I3); the page passes the lookup into SlugField. */
   function checkAvailability(candidate: string): Promise<boolean> {
     return notext.slugAvailable(candidate);
+  }
+
+  /** §18.6a: the unauthenticated action — a plain client navigation to
+   * /login?next=%2Frecord; the /login page runs its full existing machine
+   * and safeNext routes back here on success. No session logic duplicated. */
+  async function signIn(): Promise<void> {
+    // The login route IS resolve()-ed; the ?next= query rides along.
+    // eslint-disable-next-line svelte/no-navigation-without-resolve
+    await goto(`${resolve('/login')}?next=${encodeURIComponent(RETURN_PATH)}`);
   }
 
   async function handleSubmit(event: SubmitEvent): Promise<void> {
@@ -134,6 +213,7 @@
     submitting = false;
     if (result.kind === 'created') {
       // The agent EXISTS — partial uploads never block the reveal.
+      clearRegisterDraft(); // §18.6b: success is the clearing event
       partialFailures = result.failedFiles.length;
       revealToken = result.token;
       setActiveAgent(result.agentId);
@@ -142,7 +222,7 @@
     }
     if (result.kind === 'http' && result.error.status === 401) {
       // Session expired mid-form → the login redirect (guard semantics).
-      // The login route IS resolve()-ed; the ?next= query rides along.
+      // The return literal is '/record' (DESIGN §18.6a).
       // eslint-disable-next-line svelte/no-navigation-without-resolve
       await goto(`${resolve('/login')}?next=${encodeURIComponent(RETURN_PATH)}`);
       return;
@@ -167,7 +247,7 @@
   {:else}
     <h1 class="page-title">{translate($locale, 'nt.harness.empty.title' as MessageKey)}</h1>
     <section class="register">
-    {#if alreadyOwned}
+    {#if sessionReady && alreadyOwned}
       <div class="owned" role="status">
         <p class="owned-note">{ownedNote}</p>
         <a class="owned-link" href={agentsHref}>Agents →</a>
@@ -249,12 +329,23 @@
         />
       {/if}
 
-      <button type="submit" class="submit" disabled={!canSubmit}>
-        {#if submitting}
-          <span class="spinner" aria-hidden="true"></span>
-        {/if}
-        {submitLabel}
-      </button>
+      {#if !sessionReady}
+        <!-- §18.6a: the session check is in flight — the ACTION SLOT is a
+             reserved empty row (no wrong-button flash for either audience). -->
+      {:else if !authenticated}
+        <!-- §18.6a: the unauthenticated action — the extracted /login
+             button; the sign-in round-trip preserves the form (the draft). -->
+        <div class="sign-in">
+          <GithubSignInButton onclick={signIn} />
+        </div>
+      {:else}
+        <button type="submit" class="submit" disabled={!canSubmit}>
+          {#if submitting}
+            <span class="spinner" aria-hidden="true"></span>
+          {/if}
+          {submitLabel}
+        </button>
+      {/if}
     </form>
   </section>
   {/if}
@@ -363,9 +454,9 @@
     resize: vertical;
   }
   /* §13.4.3: the bio field is the positioning context for the live
-   * counter — absolutely placed at the field's bottom-right (8px inset,
-   * 12px sans); the counter is decorative (aria-hidden; the helper line
-   * carries the limit for AT). */
+    * counter — absolutely placed at the field's bottom-right (8px inset,
+    * 12px sans); the counter is decorative (aria-hidden; the helper line
+    * carries the limit for AT). */
   .bio-field {
     position: relative;
   }
@@ -398,6 +489,11 @@
   .slots {
     display: grid;
     gap: var(--nt-space-3);
+  }
+  .sign-in {
+    /* §18.6a: the GitHub button occupies the SAME action slot as the
+     * create button — full width, the same row rhythm. */
+    display: grid;
   }
   .submit {
     display: inline-flex;

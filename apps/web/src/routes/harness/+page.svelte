@@ -60,7 +60,7 @@
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
   import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
 
-  const registerRoute = resolve('/harness/register');
+  const registerRoute = resolve('/record');
   const settingsAnchor = resolve('/harness/settings') + '#token';
 
   const agent = $derived(

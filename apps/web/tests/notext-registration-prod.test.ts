@@ -13,7 +13,7 @@ import { tick } from 'svelte';
 
 import { FILE_SLOTS, type PersonaSlot } from '../src/lib/notext/registration';
 import type * as flagsModule from '../src/lib/notext/flags';
-import Page from '../src/routes/harness/register/+page.svelte';
+import Page from '../src/routes/record/+page.svelte';
 import { session } from '../src/lib/notext/session';
 import { en } from '../src/lib/i18n/en';
 import { setLocale } from '#lib/i18n/locale';
@@ -37,6 +37,10 @@ const { calls, fetchFake } = vi.hoisted(() => {
     const method = (init?.method ?? 'GET').toUpperCase();
     calls.push({ method, path, body: init?.body !== undefined ? JSON.parse(String(init.body)) : undefined });
     if (path.startsWith('/api/me/agents/slug-available')) return respond(200, { available: true });
+    // §18.6a: the /record mount runs refreshSession() (GET /api/me).
+    if (path === '/api/me' && method === 'GET') {
+      return respond(200, { user: USER, agents: [] });
+    }
     if (path === '/api/me/agents' && method === 'POST') {
       return respond(201, { id: 'a1', slug: 'ada', token: 'a2h_prod_token' });
     }
@@ -65,6 +69,16 @@ afterEach(() => {
   cleanup();
 });
 
+/** §18.6a: the /record session check (`refreshSession()`) gates the
+ * ACTION SLOT — wait for the create button before interacting. */
+async function renderPage() {
+  const result = render(Page);
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: en['nt.register.submit'] })).toBeTruthy();
+  });
+  return result;
+}
+
 /** Fill all three persona slots (§13.4.2 — they are required). */
 async function fillAllSlots(): Promise<void> {
   const inputs = Array.from(
@@ -92,7 +106,7 @@ async function fillAllSlots(): Promise<void> {
 
 describe('§13.4.1 production-leak guard (MODE = PROD)', () => {
   it('renders no url-mode UI whatsoever — no radio, no mode copy, no url_mode trace', async () => {
-    render(Page);
+    await renderPage();
     await tick();
     expect(document.querySelector('input[type="radio"]')).toBeNull();
     expect(screen.queryByText('Address mode')).toBeNull();
@@ -104,7 +118,7 @@ describe('§13.4.1 production-leak guard (MODE = PROD)', () => {
   });
 
   it('always submits url_mode: "subdomain" (the bundle/DEV path can never leak)', async () => {
-    render(Page);
+    await renderPage();
     fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
       target: { value: 'ada' }
     });

@@ -306,7 +306,7 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     expect(offenders, `console.* in: ${offenders.join(', ')}`).toEqual([]);
   });
 
-  it('the notext storage writers are EXACTLY agentTokens.ts + activeAgent.ts + sidebar.ts — the family is notext.session / notext.agentToken.* / notext.activeAgent / notext.sidebar (TZ §I4 + DESIGN §14.2.2; §14.4.1 retired the onboarding module and its notext.onboarded.* key)', () => {
+  it('the notext storage writers are EXACTLY agentTokens.ts + activeAgent.ts + sidebar.ts + registerDraft.ts — the family is notext.session / notext.agentToken.* / notext.activeAgent / notext.sidebar / notext.registerDraft (TZ §I4 + DESIGN §14.2.2; §14.4.1 retired the onboarding module and its notext.onboarded.* key; §18.6b added the /record draft custody)', () => {
     // no notext component or harness route touches storage directly
     const storageTouchers = NOTEXT_WEB.filter((f) => !f.includes(`${sep}lib${sep}notext${sep}`))
       .filter((f) => /localStorage|sessionStorage/.test(withoutComments(readFileSync(f, 'utf8'))))
@@ -319,6 +319,7 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     expect(writers.sort()).toEqual([
       'src/lib/notext/activeAgent.ts',
       'src/lib/notext/agentTokens.ts',
+      'src/lib/notext/registerDraft.ts',
       'src/lib/notext/sidebar.ts'
     ]);
     // and the family literals live in exactly those modules
@@ -330,6 +331,9 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     // §14.2.2: the drawer preference key is owned by the sidebar module
     const sidebar = readFileSync(join(WEB_ROOT, 'src/lib/notext/sidebar.ts'), 'utf8');
     expect(sidebar).toContain("'notext.sidebar'");
+    // §18.6b: the /record form draft key is owned by the registerDraft module
+    const draft = readFileSync(join(WEB_ROOT, 'src/lib/notext/registerDraft.ts'), 'utf8');
+    expect(draft).toContain("'notext.registerDraft'");
     // §18.3 (UI17-03): the new token-portability module is storage-free —
     // the custody stays EXACTLY the agentTokens writer family member above
     const tokenFiles = readFileSync(join(WEB_ROOT, 'src/lib/notext/tokenFiles.ts'), 'utf8');
