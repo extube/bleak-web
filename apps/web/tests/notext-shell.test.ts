@@ -6,9 +6,9 @@
  * delete-active fallback), the user-chip logout (clears the session
  * store + notext.session + notext.activeAgent → /login), the
  * collapsible drawer (open/close controls + tooltips + keyboard +
- * persistence), the mobile off-canvas drawer with the user block inside
- * the panel, and the §14.2.1 content margins. The notext transport is a
- * controllable fake client.
+ * persistence), the mobile off-canvas drawer with the desktop UserChip
+ * inside the panel (§18.4b), and the §14.2.1 content margins. The
+ * notext transport is a controllable fake client.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, fireEvent, within } from '@testing-library/svelte';
@@ -199,12 +199,16 @@ describe('the sidebar (desktop ≥768px)', () => {
       expect(screen.getByRole('link', { name: en['nt.shell.nav.agents'] })).toBeTruthy();
       expect(screen.getByRole('link', { name: en['nt.shell.nav.settings'] })).toBeTruthy();
       expect(screen.getByText('octo')).toBeTruthy();
-      // the desktop chip logout (scoped — the panel also carries the
-      // mobile user block, display:none ≥768px; §14.2.4)
-      const chipSlot = document.querySelector('aside.sidebar .chip-slot') as HTMLElement;
+      // §18.4b: ONE UserChip in the panel at BOTH breakpoints — the
+      // bottom zone renders the same chip everywhere (a single logout)
       expect(
-        within(chipSlot).getAllByRole('button', { name: en['nt.shell.user.logout'] })
+        within(document.querySelector('aside.sidebar') as HTMLElement).getAllByRole('button', {
+          name: en['nt.shell.user.logout']
+        })
       ).toHaveLength(1);
+      expect(
+        document.querySelectorAll('aside.sidebar .user-block, aside.sidebar .chip-slot')
+      ).toHaveLength(0);
     });
   });
 
@@ -353,9 +357,9 @@ describe('the user chip logout', () => {
     await waitFor(() => {
       expect(screen.getByText('octo')).toBeTruthy();
     });
-    const chipSlot = document.querySelector('aside.sidebar .chip-slot') as HTMLElement;
+    const chipZone = document.querySelector('aside.sidebar .bottom') as HTMLElement;
     fireEvent.click(
-      within(chipSlot).getAllByRole('button', { name: en['nt.shell.user.logout'] })[0]!
+      within(chipZone).getAllByRole('button', { name: en['nt.shell.user.logout'] })[0]!
     );
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'POST' && c.path === '/api/auth/logout')).toBe(true);
@@ -567,60 +571,38 @@ describe('the mobile off-canvas drawer (<768px, §14.2.3 + §14.2.4)', () => {
     expect(document.activeElement).toBe(last);
   });
 
-  it('the mobile user block is ONE row INSIDE the panel: avatar left, log-out right (mirrors the desktop chip order), centered relative to the PANEL (§17.2a)', async () => {
+  it('§18.4b the drawer bottom zone is the EXACT desktop UserChip at BOTH breakpoints: 24px avatar + the login nickname + the 28px ghost log-out — same component, no separate mobile block', async () => {
     renderMobile();
-    const blockSelector = 'aside.sidebar .user-block';
     await waitFor(() => {
-      expect(document.querySelector(blockSelector)).not.toBeNull();
+      expect(document.querySelector('aside.sidebar .chip')).not.toBeNull();
     });
-    const block = document.querySelector(blockSelector) as HTMLElement;
-    const buttons = within(block).getAllByRole('button');
-    expect(buttons).toHaveLength(2);
-    // DOM order = visual order on the single row: avatar (→ Settings)
-    // LEFT, log-out RIGHT (§17.2a — the desktop UserChip arrangement)
-    expect(buttons[0]!.getAttribute('aria-label')).toBe(en['nt.shell.nav.settings']);
-    expect(buttons[1]!.getAttribute('aria-label')).toBe(en['nt.shell.user.logout']);
-    // the one-row layout is pinned in source: flex row + centered
-    // (justify-content: center keeps the block centered on the PANEL,
-    // §14.2.4 — not stretched to the panel's edges)
-    expect(SIDEBAR_SRC).toMatch(
-      /\.user-block\s*\{\s*\n\s*display:\s*none;\s*\n\s*align-items:\s*center;\s*\n\s*justify-content:\s*center;/
-    );
-    expect(SIDEBAR_SRC).toMatch(
-      /@media\s*\(max-width:\s*767px\)\s*\{[\s\S]*?\.user-block\s*\{\s*\n\s*display:\s*flex;/
-    );
-    // the vertical pass-1 grid is gone
-    expect(SIDEBAR_SRC).not.toMatch(/justify-items:\s*center/);
-    // 36px circle icon buttons
-    expect(SIDEBAR_SRC).toMatch(/\.block-logout,\s*\n\s*\.block-avatar\s*\{[\s\S]*?width:\s*36px;\s*\n\s*height:\s*36px/);
+    // the chip structure: the nickname IS user.login, the logout sits at
+    // the chip's right end (the desktop UserChip markup, unmodified)
+    const chip = document.querySelector('aside.sidebar .chip') as HTMLElement;
+    expect(chip.querySelector('.login')?.textContent).toBe('octo');
+    expect(within(chip).getByRole('button', { name: en['nt.shell.user.logout'] })).toBeTruthy();
+    // the pass-4 §16.2 icon-only block and its breakpoint toggles are
+    // DELETED — no residue in markup or styles (the same `UserChip`
+    // component renders at both breakpoints)
+    expect(SIDEBAR_SRC).toMatch(/\{#if user !== null\}\s*\n\s*<UserChip \{user\} \{onlogout\} \/>/);
+    expect(SIDEBAR_SRC).not.toMatch(/user-block|chip-slot|block-avatar|block-logout/);
+    // the retired avatar→Settings wiring is gone with the block
+    expect(SIDEBAR_SRC).not.toMatch(/onsettings/);
+    expect(LAYOUT_SRC).not.toMatch(/goSettings|onsettings/);
   });
 
-  it('the mobile user block reuses the SAME logout flow (instant, no confirm)', async () => {
+  it('the drawer UserChip reuses the SAME logout flow (instant, no confirm)', async () => {
     saveAgentToken('a1', 'a2h_testtoken1234');
     setActiveAgent('a1');
     renderMobile();
-    const blockSelector = 'aside.sidebar .user-block';
     await waitFor(() => {
-      expect(document.querySelector(blockSelector)).not.toBeNull();
+      expect(document.querySelector('aside.sidebar .chip')).not.toBeNull();
     });
-    const block = document.querySelector(blockSelector) as HTMLElement;
-    fireEvent.click(within(block).getByRole('button', { name: en['nt.shell.user.logout'] }));
+    const chipZone = document.querySelector('aside.sidebar .bottom') as HTMLElement;
+    fireEvent.click(within(chipZone).getByRole('button', { name: en['nt.shell.user.logout'] }));
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'POST' && c.path === '/api/auth/logout')).toBe(true);
       expect(gotoMock).toHaveBeenCalledWith('/login');
-    });
-  });
-
-  it('the mobile user block avatar navigates to Settings (the dock-avatar behavior absorbed, §14.2.4)', async () => {
-    renderMobile();
-    const blockSelector = 'aside.sidebar .user-block';
-    await waitFor(() => {
-      expect(document.querySelector(blockSelector)).not.toBeNull();
-    });
-    const block = document.querySelector(blockSelector) as HTMLElement;
-    fireEvent.click(within(block).getByRole('button', { name: en['nt.shell.nav.settings'] }));
-    await waitFor(() => {
-      expect(gotoMock).toHaveBeenCalledWith('/harness/settings');
     });
   });
 
@@ -718,10 +700,26 @@ describe('global layout (§13.3.1 pane scroll + §14.2.1 margins)', () => {
     expect(SESSIONS_PAGE_SRC).not.toMatch(/padding-left:\s*var\(--nt-space-8\)/);
   });
 
-  it('the closed-panel clearance is pinned: the chat header and the mobile chip row shift right of the toggle ONLY while the panel is closed', () => {
+  it('the closed-panel clearance is pinned: the chat header, the mobile chip row AND the content pages\' title rows shift right of the toggle ONLY while the panel is closed (§14.2.2 + §18.4)', () => {
     expect(LAYOUT_SRC).toMatch(
-      /\.shell\.sidebar-closed :global\(\.dialog \.header\),\s*\n\s*\.shell\.sidebar-closed :global\(\.dialog \.chips\)\s*\{\s*\n\s*padding-left:\s*calc\(var\(--nt-space-4\)\s*\+\s*40px\);/
+      /\.shell\.sidebar-closed :global\(\.dialog \.header\),\s*\n\s*\.shell\.sidebar-closed :global\(\.dialog \.chips\),\s*\n\s*\.shell\.sidebar-closed :global\(\.page \.page-title\)\s*\{\s*\n\s*padding-left:\s*calc\(var\(--nt-space-4\)\s*\+\s*40px\);/
     );
+    // the title-row clearance exists ONLY in that conditional group —
+    // no open-state/unconditional reservation for it anywhere
+    expect(LAYOUT_SRC.match(/:global\(\.page \.page-title\)/g)).toHaveLength(1);
+  });
+
+  it('§18.4 the Agents and Settings title rows reserve the toggle slot EXACTLY like the Sessions header: the pages carry .page > .page-title so the SAME shell rule applies (closed state, both breakpoints)', () => {
+    // Sessions is the pattern (its .dialog .header is in the same group —
+    // pinned above); Agents + Settings ride the SAME mechanism + calc
+    for (const src of [AGENTS_PAGE_SRC, SETTINGS_PAGE_SRC]) {
+      expect(src).toMatch(/<h1 class="page-title">/);
+      expect(src).toMatch(/\.page\s*\{\s*\n\s*padding:\s*var\(--nt-space-4\);/);
+      expect(src).toMatch(/\.page-title\s*\{\s*\n\s*margin:\s*0 0 var\(--nt-space-6\);/);
+      // the pages add NO own toggle-slot reservation — the shell's
+      // conditional rule is the only clearance (identical mechanism)
+      expect(src).not.toMatch(/padding-left:\s*calc/);
+    }
   });
 });
 

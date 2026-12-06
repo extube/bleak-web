@@ -7,11 +7,11 @@
    * of the active agent, bottom user chip). Below 768px the pass-1 64px
    * icon rail is SUPERSEDED: the same full panel becomes an off-canvas
    * drawer (fixed, over the layout's scrim, closed by default) and the
-   * user controls live INSIDE the panel — a mobile user block centered
-   * on the panel (avatar → Settings + the log-out icon on ONE row,
-   * §17.2a; the desktop UserChip is unchanged). The panel's first nav
-   * item reads "New chat" (§17.2b — its own key, no key collision).
-   * Presentational: the layout owns
+   * user controls live INSIDE the panel — the bottom zone renders the
+   * SAME `UserChip` at BOTH breakpoints (§18.4b — the exact desktop
+   * copy; the pass-4 §16.2 icon-only mobile block is deleted). The
+   * panel's first nav item reads "New chat" (§17.2b — its own key, no
+   * key collision). Presentational: the layout owns
    * the drawer state, the data, the navigation and the logout.
    */
   import type { ChatSummary, NotextUser } from '@bleak/api-client/notext';
@@ -32,8 +32,6 @@
     onselect: (id: string) => void;
     ondelete: (id: string) => void;
     onlogout: () => void;
-    /** §14.2.4: the mobile user block's avatar → Settings. */
-    onsettings?: () => void;
     /** §14.2.2: the panel header row's close arrow. */
     onclose?: () => void;
     /** §14.2.3: mobile drawer — nav/avatar taps close the overlay. */
@@ -50,7 +48,6 @@
     onselect,
     ondelete,
     onlogout,
-    onsettings = () => {},
     onclose = () => {},
     onnavigate = () => {}
   }: Props = $props();
@@ -95,9 +92,6 @@
   const noChats = $derived(translate($locale, 'nt.shell.sessions.empty.nochat'));
   const listError = $derived(translate($locale, 'nt.harness.sessions.error'));
   const closeLabel = $derived(translate($locale, 'nt.shell.drawer.close'));
-  const logoutLabel = $derived(translate($locale, 'nt.shell.user.logout'));
-  const settingsLabel = $derived(translate($locale, 'nt.shell.nav.settings'));
-  const initial = $derived(user?.login.slice(0, 1).toUpperCase() ?? '');
 </script>
 
 <!-- §14.2.2: the panel root carries id="nt-sidebar"; while closed it is
@@ -205,48 +199,12 @@
     {/if}
   </div>
 
-  <!-- §14.2.4 + §17.2a: the panel's bottom zone — the desktop UserChip
-       is the desktop user surface (unchanged); the mobile user block
-       (ONE row: avatar → Settings left, log-out right — mirroring the
-       desktop chip order) is centered on the PANEL. -->
+  <!-- §18.4b: the panel's bottom zone — the SAME UserChip component at
+       BOTH breakpoints (the exact desktop copy; the pass-4 §16.2
+       icon-only mobile block is deleted). -->
   <div class="bottom">
     {#if user !== null}
-      <div class="chip-slot">
-        <UserChip {user} {onlogout} />
-      </div>
-      <div class="user-block">
-        <button
-          type="button"
-          class="block-avatar"
-          aria-label={settingsLabel}
-          title={settingsLabel}
-          onclick={onsettings}
-        >
-          {#if user.avatar_url && user.avatar_url !== ''}
-            <img src={user.avatar_url} alt="" width="36" height="36" />
-          {:else}
-            <span class="block-avatar-fallback" aria-hidden="true">{initial}</span>
-          {/if}
-        </button>
-        <button
-          type="button"
-          class="block-logout"
-          aria-label={logoutLabel}
-          title={logoutLabel}
-          onclick={onlogout}
-        >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path
-              d="M10 2.5H4.5v11H10M7 8h6.5M11 5.5 13.5 8 11 10.5"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.3"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </button>
-      </div>
+      <UserChip {user} {onlogout} />
     {/if}
   </div>
 </aside>
@@ -394,65 +352,11 @@
   .bottom {
     flex: none;
     display: grid;
-    gap: var(--nt-space-2);
-  }
-  /* --- the mobile user block (§14.2.4 + §17.2a): mobile-only, ONE row
-       (avatar LEFT, log-out RIGHT — mirroring the desktop UserChip
-       order), centered on the PANEL; the desktop UserChip stays the
-       desktop surface --- */
-  .user-block {
-    display: none;
-    align-items: center;
-    justify-content: center;
-    gap: var(--nt-space-2);
-  }
-  .block-logout,
-  .block-avatar {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    flex: none;
-    background: transparent;
-    border: none;
-    border-radius: 50%;
-    color: var(--text-secondary);
-    cursor: pointer;
-  }
-  .block-logout:hover,
-  .block-avatar:hover {
-    background: var(--bg-overlay);
-    color: var(--text-primary);
-  }
-  .block-logout:focus-visible,
-  .block-avatar:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: 2px;
-    box-shadow: var(--nt-focus-ring);
-  }
-  .block-avatar img {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    object-fit: cover;
-  }
-  .block-avatar-fallback {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-    color: var(--text-secondary);
-    background: var(--bg-overlay);
-    border: 1px solid var(--border-default);
-    border-radius: 50%;
   }
   /* --- mobile <768px: the off-canvas drawer (§14.2.3) — the §3.2 64px
        icon rail is SUPERSEDED; the full panel content (nav with labels,
-       sessions list, close button, user block) overlays over a scrim. --- */
+       sessions list, close button, the UserChip bottom zone) overlays
+       over a scrim. --- */
   @media (max-width: 767px) {
     .sidebar {
       position: fixed;
@@ -473,12 +377,6 @@
     }
     .sidebar.closed {
       margin-left: 0;
-    }
-    .chip-slot {
-      display: none;
-    }
-    .user-block {
-      display: flex;
     }
   }
   /* reduced motion: the slide is INSTANT (§14.2.2/§14.2.3) — declared

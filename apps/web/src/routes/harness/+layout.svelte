@@ -19,7 +19,8 @@
    * close arrow slides it closed; Esc closes while focus is inside the
    * panel; the closed panel is inert; the mobile drawer traps focus and
    * closes on scrim click/Esc (§14.2.3). The pass-1 mobile bottom dock is
-   * DELETED (§14.2.5) — the mobile user block lives inside the panel.
+   * DELETED (§14.2.5) — the panel's bottom zone renders the desktop
+   * UserChip at BOTH breakpoints (§18.4b).
    */
   import { onMount, onDestroy, tick } from 'svelte';
   import { page } from '$app/state';
@@ -117,7 +118,7 @@
   }
 
   /** §14.2.3: the mobile drawer overlays the content — navigation from
-   * inside it (nav items, avatar → Settings, session select) must close
+   * inside it (nav items, session select) must close
    * it so the destination page is visible. Desktop keeps the panel open. */
   function onShellNavigate(): void {
     if (!isDesktop() && sidebarOpen) sidebarOpen = false;
@@ -269,11 +270,6 @@
     loadedAgentId = null;
     void goto(resolve('/login'));
   }
-
-  function goSettings(): void {
-    onShellNavigate();
-    void goto(resolve('/harness/settings'));
-  }
 </script>
 
 <svelte:head>
@@ -291,9 +287,10 @@
     <span class="spinner" aria-hidden="true"></span>
   </div>
 {:else}
-  <!-- §14.2.2: the shell carries sidebar-closed so the chat view's header
-       and the mobile chip row can clear the open toggle (their closed
-       clearance lives in this component's styles). -->
+  <!-- §14.2.2 + §18.4: the shell carries sidebar-closed so the chat
+       view's header, the mobile chip row and the content pages' title
+       rows can clear the open toggle (their closed clearance lives in
+       this component's styles). -->
   <div class="shell" class:sidebar-closed={!sidebarOpen}>
     <HarnessSidebar
       open={sidebarOpen}
@@ -305,7 +302,6 @@
       onselect={selectChat}
       ondelete={requestDelete}
       onlogout={logout}
-      onsettings={goSettings}
       onclose={closeDrawer}
       onnavigate={onShellNavigate}
     />
@@ -421,12 +417,17 @@
       display: block;
     }
   }
-  /* §14.2.2 closed-panel clearance: the chat view's AgentHeader and the
-   * mobile chip row shift right of the open toggle ONLY while the panel
-   * is closed (content pages are safe — their titles start at x = 64px,
-   * past the toggle's 40px extent). */
+  /* §14.2.2 + §18.4 closed-panel clearance: the chat view's AgentHeader,
+   * the mobile chip row AND the content pages' title rows (.page
+   * .page-title — Agents and Settings, the Sessions header mechanism
+   * replicated page-agnostically) shift right of the open toggle ONLY
+   * while the panel is closed, at BOTH breakpoints (the desktop 40px
+   * shift mirrors the §14.2.2 asymmetry — the title row reserves the
+   * toggle slot, the body keeps the §14.2.1 margins). /record is exempt
+   * by construction (§18.6 — outside the harness shell). */
   .shell.sidebar-closed :global(.dialog .header),
-  .shell.sidebar-closed :global(.dialog .chips) {
+  .shell.sidebar-closed :global(.dialog .chips),
+  .shell.sidebar-closed :global(.page .page-title) {
     padding-left: calc(var(--nt-space-4) + 40px);
   }
   .boot {
