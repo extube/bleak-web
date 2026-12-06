@@ -1086,6 +1086,45 @@ describe('component smoke', () => {
     });
   });
 
+  it('IdentityCard copy controls are the §18.1 IconCopyButton (no text copy label) — the slug and the composed domain are what gets copied, announced via role=status', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+      writable: true
+    });
+    render(IdentityCard, {
+      props: {
+        agent: { id: 'a1', slug: 'ada', name: 'Ada', status: 'active' },
+        onSave: async () => {},
+        loadCard: async () => ({ name: 'Ada' }),
+        copyLabel: t('nt.common.copy'),
+        copiedLabel: t('nt.reveal.copied')
+      }
+    });
+    // two icon controls (the slug chip + the domain block), no visible
+    // text "Copy" label anywhere
+    const buttons = screen.getAllByRole('button', { name: t('nt.common.copy') });
+    expect(buttons).toHaveLength(2);
+    expect(screen.queryByText(t('nt.common.copy'))).toBeNull();
+    for (const button of buttons) {
+      expect(button.classList.contains('icon-copy')).toBe(true);
+      expect(button.getAttribute('title')).toBe(t('nt.common.copy'));
+      expect(button.getAttribute('aria-label')).toBe(t('nt.common.copy'));
+    }
+    const [slugButton, domainButton] = buttons;
+    if (!slugButton || !domainButton) throw new Error('expected two copy buttons');
+    // site 3: the username chip copies the slug
+    await fireEvent.click(slugButton);
+    expect(writeText).toHaveBeenCalledWith('ada');
+    await waitFor(() => {
+      expect(document.querySelector('[role="status"]')?.textContent).toBe(t('nt.reveal.copied'));
+    });
+    // site 4: the domain block copies the composed domain
+    await fireEvent.click(domainButton);
+    expect(writeText).toHaveBeenCalledWith('ada.notext.me');
+  });
+
   it('NetworkPanel alone renders the list + expansion (transport injected)', async () => {
     render(NetworkPanel, {
       props: {

@@ -1,6 +1,6 @@
 /** Shared notext kit smoke tests (TZ §I3, DESIGN §10): every component
  * renders, the modals trap focus + close on Esc + return focus (§7),
- * CopyButton announces via role="status", and no component calls fetch
+ * IconCopyButton announces via role="status", and no component calls fetch
  * (TZ §I3 — transport lives in lib/notext, never in components). */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/svelte';
@@ -10,7 +10,6 @@ import { join, relative, sep } from 'node:path';
 
 import GradientLogo from '../src/lib/components/notext/kit/GradientLogo.svelte';
 import StatusChip from '../src/lib/components/notext/kit/StatusChip.svelte';
-import CopyButton from '../src/lib/components/notext/kit/CopyButton.svelte';
 import IconCopyButton from '../src/lib/components/notext/kit/IconCopyButton.svelte';
 import MaskedToken from '../src/lib/components/notext/kit/MaskedToken.svelte';
 import ConfirmDialog from '../src/lib/components/notext/kit/ConfirmDialog.svelte';
@@ -58,43 +57,6 @@ describe('StatusChip', () => {
     render(StatusChip, { props: { status: 'suspended', label: 'Suspended' } });
     const dot = document.querySelector<HTMLElement>('.chip .dot');
     expect(dot?.getAttribute('style')).toContain('var(--warning)');
-  });
-});
-
-describe('CopyButton', () => {
-  it('writes the value to the clipboard and announces "Copied" via role=status', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-      writable: true
-    });
-    render(CopyButton, { props: { value: 'a2h_secret', label: 'Copy', copiedLabel: 'Copied' } });
-    await screen.getByRole('button', { name: 'Copy' }).click();
-    expect(writeText).toHaveBeenCalledWith('a2h_secret');
-    await waitFor(() => {
-      const status = document.querySelector('[role="status"]');
-      expect(status?.textContent).toBe('Copied');
-    });
-  });
-
-  it('the announcement empties again (announces once per copy, §7)', async () => {
-    vi.useFakeTimers();
-    try {
-      Object.defineProperty(navigator, 'clipboard', {
-        value: { writeText: vi.fn().mockResolvedValue(undefined) },
-        configurable: true,
-        writable: true
-      });
-      render(CopyButton, { props: { value: 'x', label: 'Copy', copiedLabel: 'Copied' } });
-      await screen.getByRole('button', { name: 'Copy' }).click();
-      await tick(); // the async copy continuation applied the flash state
-      vi.advanceTimersByTime(2100);
-      await tick();
-      expect(document.querySelector('[role="status"]')?.textContent).toBe('');
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });
 
@@ -356,11 +318,10 @@ describe('ProductChangedNotice (the gate notice, TZ §I2)', () => {
 describe('kit invariants', () => {
   const KIT_FILES = readdirSync(KIT_DIR).map((f) => join(KIT_DIR, f));
 
-  it('the §10 inventory + the §13.0 addition is complete (8 components + the shared modal helper)', () => {
+  it('the §10 inventory + the §13.0 addition − the §18.1 deletion is complete (7 components + the shared modal helper)', () => {
     const names = readdirSync(KIT_DIR).sort();
     expect(names).toEqual([
       'ConfirmDialog.svelte',
-      'CopyButton.svelte',
       'ErrorCard.svelte',
       'GradientLogo.svelte',
       'IconCopyButton.svelte',

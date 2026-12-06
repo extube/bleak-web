@@ -5,10 +5,11 @@
    * (absolute, 13px monospace + copy + external Open) and the caption.
    * Settings keeps address actions only — no url_mode display anywhere
    * (the identity card's chip is removed by DESIGN §14.1.1). No fetch, no storage (TZ §I3); the copy
-   * buttons are the kit CopyButton (role="status" announcement).
+   * buttons are the kit IconCopyButton (DESIGN §18.1 sweep — icon→green-check,
+   * role="status" announcement).
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
-  import CopyButton from '#lib/components/notext/kit/CopyButton.svelte';
+  import IconCopyButton from '#lib/components/notext/kit/IconCopyButton.svelte';
 
   interface Props {
     slug: string;
@@ -42,7 +43,7 @@
   <div class="domain">
     <div class="domain-row">
       <span class="domain-text">{domain}</span>
-      <CopyButton value={domain} label={copyLabel} copiedLabel={copiedLabel} />
+      <IconCopyButton value={domain} label={copyLabel} copiedLabel={copiedLabel} />
     </div>
     <p class="caption">{caption}</p>
   </div>
@@ -52,7 +53,7 @@
     <span class="card-url">{cardUrl}</span>
   </div>
   <div class="card-actions">
-    <CopyButton value={cardUrl} label={copyLabel} copiedLabel={copiedLabel} />
+    <IconCopyButton value={cardUrl} label={copyLabel} copiedLabel={copiedLabel} />
     <!-- backend URL (the hub serves it), not a client route — rel=external
          exempts it from the route-resolve rule -->
     <a class="open" href={cardUrl} rel="external" target="_blank">{openLabel}</a>

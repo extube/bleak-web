@@ -10,11 +10,13 @@
    * per §2.9). No fetch, no storage (TZ §I3) — all I/O arrives as props.
    * §8.7 sweep: the post-JsonModal-refactor dead scope styles (.scrim/
    * .dialog/.card-note/.json/.dialog-actions/.dialog-close) are removed —
-   * the modal renders through kit/JsonModal.svelte now.
+   * the modal renders through kit/JsonModal.svelte now. The copy buttons
+   * are the kit IconCopyButton (DESIGN §18.1 sweep — icon→green-check,
+   * role="status" announcement).
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import type { AgentCard, NotextAgent } from '@bleak/api-client/notext';
-  import CopyButton from '#lib/components/notext/kit/CopyButton.svelte';
+  import IconCopyButton from '#lib/components/notext/kit/IconCopyButton.svelte';
   import StatusChip from '#lib/components/notext/kit/StatusChip.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
   import JsonModal from '#lib/components/notext/kit/JsonModal.svelte';
@@ -200,7 +202,7 @@
       <dt>{slugLabel}</dt>
       <dd>
         <span class="mono chip-slug">{agent.slug}</span>
-        <CopyButton value={agent.slug} label={copyLabel} copiedLabel={copiedLabel} />
+        <IconCopyButton value={agent.slug} label={copyLabel} copiedLabel={copiedLabel} />
       </dd>
     </div>
     <div class="meta-row">
@@ -216,7 +218,7 @@
   <div class="domain">
     <div class="domain-row">
       <span class="mono domain-text">{domain}</span>
-      <CopyButton value={domain} label={copyLabel} copiedLabel={copiedLabel} />
+      <IconCopyButton value={domain} label={copyLabel} copiedLabel={copiedLabel} />
     </div>
     <p class="domain-caption">{domainCaption}</p>
   </div>

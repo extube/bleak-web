@@ -563,6 +563,38 @@ describe('component smoke', () => {
     expect(open?.getAttribute('target')).toBe('_blank');
   });
 
+  it('SubdomainPanel copy rows are the §18.1 IconCopyButton (no text copy label) — the domain and the absolute card URL are what gets copied, announced via role=status', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+      writable: true
+    });
+    render(SubdomainPanel, { props: { slug: 'ada' } });
+    // two icon controls, no visible text "Copy" label anywhere
+    const buttons = screen.getAllByRole('button', { name: t('nt.common.copy') });
+    expect(buttons).toHaveLength(2);
+    expect(screen.queryByText(t('nt.common.copy'))).toBeNull();
+    for (const button of buttons) {
+      expect(button.classList.contains('icon-copy')).toBe(true);
+      expect(button.getAttribute('title')).toBe(t('nt.common.copy'));
+      expect(button.getAttribute('aria-label')).toBe(t('nt.common.copy'));
+    }
+    const [domainButton, cardButton] = buttons;
+    if (!domainButton || !cardButton) throw new Error('expected two copy buttons');
+    // site 1: the domain row copies the composed domain
+    await fireEvent.click(domainButton);
+    expect(writeText).toHaveBeenCalledWith('ada.notext.me');
+    await waitFor(() => {
+      expect(document.querySelector('[role="status"]')?.textContent).toBe(t('nt.settings.copied'));
+    });
+    // site 2: the card URL row copies the absolute card URL
+    await fireEvent.click(cardButton);
+    expect(writeText).toHaveBeenCalledWith(
+      `${window.location.origin}/a2a/ada/.well-known/agent-card.json`
+    );
+  });
+
   it('TokenPanel alone renders the no-token state with Renew as the primary action; no paste field remains', async () => {
     render(TokenPanel, {
       props: {

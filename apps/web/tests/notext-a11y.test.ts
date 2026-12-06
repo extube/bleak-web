@@ -209,7 +209,7 @@ describe('a11y §7: keyboard-complete harness walk (component level)', () => {
     );
     expect(errorCard).toMatch(/role="alert"/);
     const copyButton = readFileSync(
-      join(WEB_ROOT, 'src/lib/components/notext/kit/CopyButton.svelte'),
+      join(WEB_ROOT, 'src/lib/components/notext/kit/IconCopyButton.svelte'),
       'utf8'
     );
     expect(copyButton).toMatch(/role="status"/);

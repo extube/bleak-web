@@ -4,7 +4,7 @@
  * Sources: docs/TZ.md §2 TZ-10 (item 2), docs/ARCHITECTURE.md §1/§5/§8,
  * docs/DESIGN.md §2.2/§2.4/§3.5 AC 13/§3.6 AC 13, Concept §1c ruling 4.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -429,5 +429,79 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
         /created_at|updated_at/.test(withoutComments(readFileSync(f, 'utf8')))
     ).map(rel);
     expect(chatTimeTouchers, `chat timestamps mapped in: ${chatTimeTouchers.join(', ')}`).toEqual([]);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* §17.1 (pass 4, DESIGN §18.1): the copy-icon sweep — every remaining  */
+/* text "Copy" button became the kit IconCopyButton; the kit CopyButton */
+/* is deleted; TokenReveal's green CTA is pinned EXCLUDED.              */
+/* ------------------------------------------------------------------ */
+describe('sweep: copy-icon pattern (Concept §17.1, DESIGN §18.1)', () => {
+  /** Prose lines are allowed to name the rules — only call sites count. */
+  const withoutComments = (src: string): string =>
+    src
+      .split('\n')
+      .filter((line) => {
+        const t = line.trim();
+        return !t.startsWith('*') && !t.startsWith('//') && !t.startsWith('<!--');
+      })
+      .join('\n');
+
+  it('the kit CopyButton is deleted and nothing references it (no dead imports)', () => {
+    expect(
+      existsSync(join(WEB_ROOT, 'src/lib/components/notext/kit/CopyButton.svelte')),
+      'kit CopyButton.svelte was deleted by DESIGN §18.1'
+    ).toBe(false);
+    const offenders = ALL_SOURCE.filter((f) =>
+      /notext\/kit\/CopyButton(\.svelte)?['"]/.test(withoutComments(readFileSync(f, 'utf8')))
+    ).map(rel);
+    expect(offenders, `kit CopyButton referenced by: ${offenders.join(', ')}`).toEqual([]);
+  });
+
+  it('the four straggler sites render the kit IconCopyButton with the pinned values (same data copied)', () => {
+    const SITES: Record<string, RegExp[]> = {
+      'settings/SubdomainPanel.svelte': [
+        /import IconCopyButton from '#lib\/components\/notext\/kit\/IconCopyButton\.svelte';/,
+        // site 1: the domain row copies the composed domain
+        /<IconCopyButton value=\{domain\} label=\{copyLabel\} copiedLabel=\{copiedLabel\} \/>/,
+        // site 2: the Agent Card URL row copies the absolute card URL
+        /<IconCopyButton value=\{cardUrl\} label=\{copyLabel\} copiedLabel=\{copiedLabel\} \/>/
+      ],
+      'agents/IdentityCard.svelte': [
+        /import IconCopyButton from '#lib\/components\/notext\/kit\/IconCopyButton\.svelte';/,
+        // site 3: the username chip copies the slug
+        /<IconCopyButton value=\{agent\.slug\} label=\{copyLabel\} copiedLabel=\{copiedLabel\} \/>/,
+        // site 4: the domain block copies the composed domain
+        /<IconCopyButton value=\{domain\} label=\{copyLabel\} copiedLabel=\{copiedLabel\} \/>/
+      ]
+    };
+    for (const [suffix, patterns] of Object.entries(SITES)) {
+      const file = ALL_SOURCE.find((f) => rel(f).endsWith(`components/notext/${suffix}`));
+      expect(file, `expected the sweep site: ${suffix}`).toBeTruthy();
+      const src = readFileSync(file ?? '', 'utf8');
+      for (const pattern of patterns) {
+        expect(src, `${suffix} missing the §18.1 pin: ${String(pattern)}`).toMatch(pattern);
+      }
+      // and no text CopyButton markup survives at the site
+      expect(src, `${suffix} still renders a kit CopyButton`).not.toMatch(/<CopyButton\b/);
+    }
+  });
+
+  it('no text copy button remains anywhere in notext surfaces — the old "{copied ? copiedLabel : label}" text-swap shape is gone (TokenReveal pinned excluded)', () => {
+    const notextSvelte = SVELTE_FILES.filter((f) => f.includes(`${sep}notext${sep}`));
+    expect(notextSvelte.length).toBeGreaterThan(20); // not vacuous
+    const textSwappers = notextSvelte
+      .filter((f) => /\{copied\s*\?\s*\w+\s*:\s*\w+\}/.test(withoutComments(readFileSync(f, 'utf8'))))
+      .map(rel);
+    expect(textSwappers, `text-swap copy labels in: ${textSwappers.join(', ')}`).toEqual([]);
+    // The exclusion pin (DESIGN §18.1, recorded decision): TokenReveal keeps
+    // its pass-3-pinned green text "Copy" CTA (its own reveal machine; the
+    // token line already carries the inline icon→check affordance).
+    const reveal = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/register/TokenReveal.svelte'),
+      'utf8'
+    );
+    expect(reveal).toMatch(/class="copy"[\s\S]{0,160}\{copyLabel\}/);
   });
 });
