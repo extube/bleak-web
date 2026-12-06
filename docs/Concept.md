@@ -822,6 +822,15 @@ tests per endpoint in `internal/api`.
   only in the messages area, root-cause fix (no overflow:hidden masking)
   — recorded in full as §18. No backend/API changes. Blanket pre-approval
   applies; routing via the process agent, design-first.
+- **§12.w UI/UX revision pass 6** (owner, 2026-12-06): small polish round
+  — Network block deleted from the agent detail page, token Export/Import
+  text buttons become icons atop the Agent token form, and the
+  empty-state caption replaced with the owner's "digital twin" wording
+  carrying ONE question picked at random per render from a hardcoded list
+  of exactly 128 everyday-life variants (clicking only the question sends
+  it as the first message; accent-color token highlight, no underline)
+  — recorded in full as §19. No backend/API changes. Blanket pre-approval
+  applies; routing via the process agent, design-first.
 
 ---
 
@@ -1281,4 +1290,75 @@ Requirements:
   alignment, code-block inner horizontal scroll, system-command block
   scroll with unchanged styles).
 - No layout impact on other screens.
+- No backend/API changes.
+
+---
+
+## 19. Owner UI/UX revision pass 6 (2026-12-06) — small polish round
+
+Small polish round: three areas. **No backend/API changes.** Acceptance
+notes in §19.4.
+
+### 19.1 Agent detail page
+
+Delete the **"Network" block entirely** (the agent↔agent A2A network
+section of the agent detail view). UI-only: the public `tasks/list` client
+code may stay as a tested library if removing the UI wiring would orphan
+it (same discipline as the pass-4 `bundle.ts` decision — sweep-pinned, no
+dead UI code).
+
+### 19.2 Settings > Agent token
+
+Remove the **"Export token" / "Import token" text buttons** and replace
+them with **export and import ICONS placed at the top of the Agent token
+form** — the same icon-button pattern used elsewhere in the app (§6:
+tooltip, `aria-label`, keyboard-accessible). The §17.3 behavior, filename
+format and validation rules are unchanged.
+
+### 19.3 Sessions (chat) — empty-state caption
+
+Replace the caption under the centered image with:
+
+> «Привет! Я твой цифровой двойник. С помощью меня ты можешь быстрее
+> найти полезные контакты, новые знакомства или подходящих партнеров по
+> бизнесу! А для начала спроси: '<сгенерированный пример вопроса>?'»
+
+(English reference: "Hi! I'm your digital twin. With me you can quickly
+find useful contacts, new acquaintances or suitable business partners! To
+start, ask: '<generated example question>?'")
+
+Requirements:
+
+1. The final wording follows the **site's current language setting**
+   (EN/RU; the Russian text above is the owner's wording — the English
+   reference is a translation guide).
+2. The `<generated example question>` placeholder is filled with **ONE
+   question taken AT RANDOM from a hardcoded list, on each empty-state
+   render** (not fixed per user/session).
+3. The hardcoded question list contains **exactly 128 simple,
+   everyday-life first-request variants** in the style of: "find a boxing
+   coach", "find a piano tuner", "who is the best plumber in our area",
+   etc. — domestic/practical searches, **no agent-network jargon**.
+   Localized for both UI languages (128 EN + 128 RU), kept in a single
+   named module (the §15 single-copy-source rule extends to the list).
+4. **Clicking the generated question — and ONLY the question itself, not
+   the rest of the caption — immediately sends it as the first message**
+   in the chat (same behavior as if the user had typed it).
+5. The question is **NOT underlined**; it is highlighted with the site's
+   **ACCENT COLOR only** (a link-like affordance without underline, using
+   the existing accent-color token of the design system — never a
+   hardcoded value).
+6. The caption remains **purely presentational** (no layout impact on
+   other elements).
+
+### 19.4 Acceptance notes (pass 6)
+
+- A random question is picked **per empty-state render** (not fixed per
+  user/session).
+- Clicking anywhere **outside** the question text must NOT send a message.
+- The question must render correctly in **both UI languages**.
+- The caption remains purely presentational (no layout impact on other
+  elements).
+- The accent color must come from the **design-system token**, not a
+  hardcoded value.
 - No backend/API changes.

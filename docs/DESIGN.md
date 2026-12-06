@@ -3254,6 +3254,11 @@ New structure (both modals, identical):
 
 ### 17.4 Empty-state — bigger mascot, rewritten caption
 
+> Superseded by §20.3 (pass 6, 2026-12-06): the §17.4 caption copy (the
+> A2A-network framing and the `{name}` interpolation) is REPLACED by the
+> owner's §19.3 caption with the interactive random question slot; the
+> 96px mascot and the overlay mechanics carry over unchanged.
+
 - **Mascot 56px → 96px** (`<BleakMascot size={96} idle />`).
   Justification: the owner asks only "bigger"; 96px (≈1.7×) reads as a
   deliberate centerpiece on the canvas without approaching the
@@ -4002,6 +4007,9 @@ dialog, `DELETE`-semantics via the existing call) — untouched.
 **(e) Row layout:** `.lifecycle` renders Export · Import · Restore ·
 Revoke in that order (destructive last); the existing ≤480px column
 stack applies to the whole row unchanged.
+*(Superseded by §20.2, pass 6 (2026-12-06): Export/Import leave the
+lifecycle row for the panel's top-right icon row; the row becomes
+Restore · Revoke.)*
 
 ### 18.4 Global layout — title-row clearance + the drawer user block (owner §17.4)
 
@@ -5042,3 +5050,669 @@ pins, driver sweep). Both bugs touch the same small file set
 fixtures — splitting them would force two CI rounds over the same
 chain. Single CI gate pre-merge as usual; the live phone/desktop
 re-verification (AC 1–7) is the pre-event manual smoke item.
+
+---
+
+## 20. UI/UX revision amendment pass 6 (owner §19, 2026-12-06)
+
+> Source: Concept §19 (2026-12-06) — the owner's small polish round, three
+> areas: the agents "Network" block is DELETED, the Settings token
+> Export/Import text buttons become ICONS at the top of the token form,
+> and the sessions empty-state caption is rewritten with an interactive
+> random question slot backed by a 128-question hardcoded list. §19
+> supersedes where it conflicts; the superseded prior points carry
+> one-line pointers in place (§17.4 → §20.3, §18.3(e) → §20.2; §4.5's
+> Network-panel description and §15.1's `caption`-prop contract are
+> superseded and recorded here without editing those sections).
+> **Frontend-only — NO backend/API changes anywhere in this amendment**
+> (owner §19.4); no new runtime dependencies. Design instance `1d306e20`,
+> 2026-12-06, verified against the live dev tip 850b005.
+
+### 20.0 Verification record (what the live surfaces look like at 850b005)
+
+**The Network block (agents detail page):**
+
+- `lib/components/notext/agents/NetworkPanel.svelte` (389 lines): the
+  panel with the status filter (`all/queued/working/completed/failed`,
+  :58–59), the contextId input (:60), Refresh (:200), "Load more"
+  (:244–250), the expand-on-click `tasks/get` fetch with the counterparty
+  pin (:109–132) and the first-load `$effect` (:163–165). Its i18n keys
+  are `nt.agents.network.*` (title/explainer/filter_status/filter_context/
+  refresh/load_more/empty/counterparty.unknown/counterparty.with/
+  role.local/role.remote/artifacts/data/error/status.* — 19 keys,
+  `en.ts:889–908`, `ru.ts:879–898`).
+- The page `routes/harness/agents/+page.svelte`: the import (:45), the
+  injected transport pair `networkListTasks`/`networkGetTask` (:238–253,
+  calling `notext.a2aListTasks(agent.slug, …)` :246 and
+  `notext.a2aGetTask(agent.slug, { id })` :252), the render
+  `<NetworkPanel listTasks={…} getTask={…} />` (:409) and the header
+  comment's network mention (:9).
+- `TaskRow.svelte` and `TaskTranscript.svelte` have EXACTLY one
+  consumer each: NetworkPanel (:24–25, :217, :237). The pure view-model
+  module `lib/notext/a2aView.ts` (`taskRows`, `buildA2aTranscript`,
+  `counterpartyFromHistory`, `counterpartyCardUrl`, the `A2aListRow`/
+  `A2aTranscript` types) has exactly three consumers: NetworkPanel
+  (:17–23), TaskRow (:13), TaskTranscript (:11) — all dying UI. Its test
+  suite exists: `tests/notext-a2a-view.test.ts`.
+- The public A2A client surface is a PACKAGE library, not UI:
+  `packages/api-client/src/notext/client.ts` — `a2aRequest` transport
+  (:150–161), `a2aSendMessage` (:164–167), `a2aGetTask` (:170–173),
+  `a2aListTasks` (:176–179), tested at
+  `packages/api-client/tests/notext-client.test.ts:113`
+  (`a2aSendMessage` already has zero UI consumers at dev tip).
+- Tests pinning the Network UI: `tests/notext-agents-page.test.ts`
+  (the NetworkPanel render/expansion describes :1063+, the page-level
+  network describes :597–691, :935, the import :228); the sweep test
+  pins `agents/TaskRow.svelte` as a backend-link surface
+  (`tests/sweep.test.ts:373–394`).
+- Kit survivors: `ErrorCard` and the keys `nt.common.retry` /
+  `nt.common.loading` are used by many live surfaces (login, record,
+  harness layout/page, settings, agents panels) — they are NOT network-
+  block-owned and stay.
+
+**The TokenPanel lifecycle row (Settings > Agent token):**
+
+- `lib/components/notext/settings/TokenPanel.svelte` — the §18.3a/b
+  Export/Import TEXT buttons in `.lifecycle` (:150–166), followed by
+  Restore (:167–176) and Revoke (:177–179); the hidden `.txt` file
+  input (:183–190) and the `import_invalid` alert (:191–193); the
+  deep-link focus lands on the Restore button (:114–124, `#nt-settings-
+  renew`); the parent (SettingsView) owns custody (the `onexport` Blob
+  download and the `onimport(text) → 'saved' | 'invalid'` verdict).
+- The §13.0 icon-button contract exists and is exercised inline by
+  `PortabilityPanel.svelte` (:82–115 — the 28px ghost `.icon-btn`,
+  native `title` + `aria-label`, the §18.2b Export glyph
+  `M8 9V2M5 4.5l3-3 3 3M2.5 10.5v3h11v-3`, §7 focus ring); the kit
+  `IconCopyButton.svelte` carries the same metrics (:81–107). There is
+  NO generic kit icon-action button — per-site inline buttons are the
+  established pattern.
+
+**The empty-state caption (sessions):**
+
+- `lib/notext/emptyStateCopy.ts` — `CAPTION_EN`/`CAPTION_RU` (:28–32,
+  the §17.4 one-paragraph A2A copy) and `emptyStateCaption(agentName,
+  locale)` (:40–43, `{name}` interpolation); the page
+  `routes/harness/+page.svelte` is the module's ONLY consumer —
+  `<ChatEmptyState caption={emptyStateCaption(agentName, $locale)} />`
+  (:545) inside the `emptyStateVisible` gate (:544).
+- `lib/components/notext/sessions/ChatEmptyState.svelte` — the overlay
+  `position: absolute; inset: 0; z-index: 0; pointer-events: none`
+  (:43–50), the 96px `BleakMascot` (:33), the single
+  `<p class="empty-caption">` (:34) with 14px / weight 400 /
+  line-height 1.6 / `--text-secondary` / centered / `pre-line`
+  (:64–73); the component carries NO interactive content today
+  (header comment :16).
+- The page's send flow: `send(message)` (:324–365 — the optimistic
+  `pendingUser` driver, the create-first branch :326–328, the retry
+  driver :367–370) and `createFirst(message)` (:378+); the Composer
+  wiring is `onsend={(message) => void send(message)}` (:572). The
+  caption is NOT persisted, NOT POSTed (§15 rule).
+- Design tokens (§2.1): `--accent-blue` `#4493f8` is the LINKS token
+  ("links, primary non-register actions, focus") — the question's
+  affordance color; the §2 raw-hex sweep bans hardcoded hex in notext
+  components.
+
+### 20.1 Agents — the "Network" block deleted (owner §19.1)
+
+UI-only deletion of the whole agent↔agent A2A network section of the
+agent detail page. The panels' order on `/harness/agents` becomes:
+selector row → identity → persona files (with the §18.2 export icon in
+its header row) → **danger zone** (the network slot between the persona
+block and the danger zone disappears).
+
+**Exact removal surface (pinned):**
+
+1. `NetworkPanel.svelte` — the whole component file is DELETED
+   (script, markup, styles; every prop, filter, fetch, expansion and
+   error state dies with it).
+2. `TaskRow.svelte` and `TaskTranscript.svelte` — DELETED (each has
+   exactly one consumer: NetworkPanel; keeping them would be dead UI
+   code, the exact thing §19.1 forbids).
+3. The page (`agents/+page.svelte`): the `NetworkPanel` import, the
+   `networkListTasks`/`networkGetTask` wrapper functions and their
+   `A2aTask` type import usage for them, the `<NetworkPanel …/>` render
+   line and the header comment's network sentence are REMOVED — no
+   orphaned props, handlers or comments.
+4. The 19 `nt.agents.network.*` keys are removed from BOTH dictionaries
+   (§20.5). `nt.common.retry` / `nt.common.loading` / `ErrorCard` STAY
+   (many live consumers).
+5. Tests rewritten: the NetworkPanel describes in
+   `tests/notext-agents-page.test.ts` (:597–691, :935, :1063+ and the
+   import at :228) are removed and replaced by ONE negative pin: the
+   with-agent page renders NO "Network" section, no `nt.agents.network`
+   string and no `tasks/list` transport call. The sweep test's
+   `BACKEND_LINK_SURFACES` list drops `agents/TaskRow.svelte`
+   (sweep.test.ts:377–382) — the remaining three surfaces
+   (IdentityCard, SubdomainPanel, AgentHeader) keep their
+   `rel="external"` pins.
+
+**Retained-library decision (the §19.1 exception, recorded):**
+
+- `lib/notext/a2aView.ts` is RETAINED as tested pure library code (the
+  pass-4 `bundle.ts` discipline: orphaned pure functions, zero UI
+  importers, test suite stays green). It is NOT dead UI code — it is
+  the view-model layer for the public `tasks/list`/`tasks/get` data
+  shape; if the network surface returns, only components are rebuilt
+  on top of it. A sweep test pins the boundary: after the change, NO
+  file under `src` imports `#lib/notext/a2aView` (zero UI importers,
+  the §18.2 pattern) and `tests/notext-a2a-view.test.ts` stays green.
+- The public A2A client surface in `packages/api-client` (`a2aRequest`,
+  `a2aSendMessage`, `a2aGetTask`, `a2aListTasks`, the `A2aTask` types
+  and `tests/notext-client.test.ts`) is NOT touched at all — the owner's
+  §19.1 names "the public `tasks/list` client code may stay as a tested
+  library"; it already is one (it lives in the package, outside the
+  web UI, and one of its three convenience methods already has zero UI
+  consumers). No package edit, no package test change.
+- No backend/API change: the `POST /a2a/{slug}` JSON-RPC endpoints
+  (tasks/list, tasks/get) keep existing on the node; this pass removes
+  only their UI consumer. `notext.a2aListTasks`/`notext.a2aGetTask`
+  appear NOWHERE in `src` after the change (sweep-pinned).
+
+### 20.2 Settings > Agent token — Export/Import become ICONS at the top of the form (owner §19.2)
+
+**Placement (pinned):** a small icon row at the TOP-RIGHT of the token
+panel, on the panel-title line — the `h2` ("Agent token") stays
+left-aligned, the two 28px icon buttons sit right-aligned on the same
+row (`.token-head { display: flex; align-items: center;
+justify-content: space-between }` wrapping title + `.token-icons` with
+`gap: var(--nt-space-1)`; Export first, Import second — the §18.3 row
+order preserved). This mirrors the §18.2 precedent of an icon button on
+a panel's header row (the persona panel's Export). The head keeps this
+row layout at every viewport (two 28px buttons cannot overflow; the
+≤480px `.lifecycle` column stack does not apply to the head).
+
+**Pattern (pinned — the §13.0 icon-button contract, implemented inline
+in TokenPanel exactly as PortabilityPanel does, no new kit component):**
+
+- 28×28px hit area on a 16×16px inline SVG
+  (`stroke="currentColor"`, `stroke-width="1.3"`); transparent
+  background; hover bg `--bg-overlay` + text `--text-primary`;
+  radius `--nt-radius-input`; real `<button>` (Enter/Space).
+- `:focus-visible` = 2px `--accent-blue` outline + `--nt-focus-ring`
+  (§7).
+- Tooltip = the native pattern: `title` + a matching `aria-label`,
+  BOTH from the EXISTING keys — `nt.settings.token.export`
+  ("Export token" / «Экспортировать токен») and
+  `nt.settings.token.import` ("Import token" / «Импортировать
+  токен»). The keys' VALUES are unchanged; they change CONSUMER from
+  visible button text to title/aria-label (no key churn).
+- Glyphs: Export = the §18.2b owner-pinned arrow-UP-out-of-tray path
+  `M8 9V2M5 4.5l3-3 3 3M2.5 10.5v3h11v-3`; Import = its exact mirror,
+  the arrow-DOWN-into-tray path `M8 7V14M5 11.5l3 3 3-3M2.5 2.5v3h11v-3`
+  (16×16 viewBox, no fill).
+- Disabled states carry over unchanged: Export disabled while `saving`
+  or with no token stored (`!tokenPresent`); Import disabled while
+  `saving`. No spinner (the export is a browser-local Blob download;
+  the import's feedback is the hidden file input + the inline
+  `import_invalid` alert, both unchanged).
+
+**What moves OUT:** the two `.btn default` text buttons leave
+`.lifecycle`. **The lifecycle row after removal: Restore · Revoke**
+(green confirm first, destructive last — the existing order and styles;
+the ≤480px column stack still applies to the row). All §17.3/§18.3
+behavior pins are UNCHANGED and carry over verbatim: the export
+filename EXACTLY `a2h_${agent.slug}-${Date.now()}.txt` (raw token, no
+network call, no `saving` flip), the import flow (trim →
+`AGENT_TOKEN_RE = /^a2h_[A-Za-z0-9_-]{8,}$/` → `saveAgentToken` →
+`tokenVersion += 1`; invalid → the inline `role="alert"`
+`nt.settings.token.import_invalid`, nothing written), NO token reveal
+on either, the /harness/token deep-link focus STILL lands on Restore
+(the panel's primary action — the icon row does not take the focus),
+TokenPanel stays storage-free and fetch-free (TZ §I3; the page/parent
+keeps every custody touch inside `agentTokens`).
+
+**Accessibility:** the icon buttons are real labeled controls
+(title + aria-label, visible focus, keyboard-activatable); the
+lifecycle row's DOM order (Restore → Revoke) and the panel's
+`aria-labelledby` heading are unchanged; tab order becomes
+Export-icon → Import-icon → Restore → Revoke.
+
+### 20.3 Sessions — caption rewrite + the random question slot + the 128-question module (owner §19.3)
+
+**New caption copy — the owner's RU wording VERBATIM (do not polish),
+EN reference translation:**
+
+- `CAPTION_RU` (template, ONE flowing paragraph, NO `\n`):
+  `Привет! Я твой цифровой двойник. С помощью меня ты можешь быстрее
+  найти полезные контакты, новые знакомства или подходящих партнеров
+  по бизнесу! А для начала спроси: '{question}?'`
+- `CAPTION_EN`:
+  `Hi! I'm your digital twin. With me you can quickly find useful
+  contacts, new acquaintances or suitable business partners! To start,
+  ask: '{question}?'`
+- The `{name}` agent interpolation is GONE (the new caption does not
+  name the agent); the `{question}` slot is filled per §20.3.2. Both
+  strings are dash-free (no `-`, `–`, `—`, no mid-dot) — the §17.4
+  no-dash rule carries over to the new copy. The `?` and the closing
+  `'` after the slot belong to the template.
+
+**The questions module — `lib/notext/questions.ts` (NEW):**
+
+- Exports: `QUESTIONS_EN`, `QUESTIONS_RU` (each EXACTLY 128 strings —
+  the length is asserted in the module test), the type
+  `EmptyStateLocale = 'en' | 'ru'` (re-exported/imported from
+  emptyStateCopy's type), and the pure function
+  `randomQuestion(locale: EmptyStateLocale, rng: () => number = Math.random): string`
+  — `idx = Math.floor(rng() * QUESTIONS.length)`; the rng is INJECTABLE
+  for tests (`rng() ∈ [0,1)`; `rng` always 0 → the first question,
+  always →0.999… → the last).
+- The list is the §15 single-copy-source discipline extended: ONE
+  named module, hardcoded, NOT persisted, NOT POSTed, parity-test
+  exempt like emptyStateCopy (deliberately outside the `nt.*` table).
+- **The seam (pinned):** when a future API- or persona-provided
+  question list replaces the constants, ONLY this module's internals
+  change (a fetch/config read instead of the arrays) — zero
+  rendering-path changes. `randomQuestion`'s signature is the only
+  contract the rendering path depends on.
+- Style: domestic/practical everyday searches ("find a boxing coach",
+  "who is the best plumber in our area"), NO agent-network jargon, no
+  dashes/hyphens, no trailing `?` (the caption's template supplies the
+  `?`), lowercase first letter. The 128 EN/RU pairs:
+
+| # | EN | RU |
+| --- | --- | --- |
+| 1 | find a boxing coach near me | найди тренера по боксу рядом со мной |
+| 2 | find a piano tuner in my area | найди настройщика пианино в моём районе |
+| 3 | who is the best plumber in our area | кто лучший сантехник в нашем районе |
+| 4 | find an english tutor for my son | найди репетитора по английскому для сына |
+| 5 | find a babysitter for saturday evening | найди няню на вечер субботы |
+| 6 | recommend a dentist with good reviews | посоветуй стоматолога с хорошими отзывами |
+| 7 | find a handyman to fix a leaking tap | найди мастера починить протекающий кран |
+| 8 | where can I buy fresh vegetables today | где купить свежие овощи сегодня |
+| 9 | find a dog walker in my neighborhood | найди выгульщика собак в моём районе |
+| 10 | find a vet clinic open on sunday | найди ветклинику, работающую в воскресенье |
+| 11 | recommend a good hair stylist for men | посоветуй хорошего парикмахера для мужчин |
+| 12 | find a wedding photographer for july | найди свадебного фотографа на июль |
+| 13 | find a massage therapist near my office | найди массажиста рядом с моим офисом |
+| 14 | who repairs refrigerators at home | кто ремонтирует холодильники на дому |
+| 15 | find a cleaning service for a 2 room apartment | найди клининг для двухкомнатной квартиры |
+| 16 | where to order a birthday cake today | где заказать торт на день рождения сегодня |
+| 17 | find a driving instructor with a car | найди инструктора по вождению с машиной |
+| 18 | recommend a family doctor taking new patients | посоветуй семейного врача, принимающего новых пациентов |
+| 19 | find a personal trainer for beginners | найди личного тренера для начинающих |
+| 20 | find a french tutor for adults | найди репетитора по французскому для взрослых |
+| 21 | who can assemble furniture from a store | кто может собрать мебель из магазина |
+| 22 | find an electrician to install a chandelier | найди электрика установить люстру |
+| 23 | where is the nearest pharmacy open now | где ближайшая аптека, открытая сейчас |
+| 24 | find a nail salon open until late | найди салон маникюра, работающий допоздна |
+| 25 | recommend a car mechanic I can trust | посоветуй автослесаря, которому можно доверять |
+| 26 | find a math tutor for 9th grade | найди репетитора по математике для 9 класса |
+| 27 | find a yoga studio with morning classes | найди студию йоги с утренними занятиями |
+| 28 | who repairs laptops quickly and cheaply | кто быстро и недорого ремонтирует ноутбуки |
+| 29 | find a moving company for a small apartment | найди перевозчика для небольшой квартиры |
+| 30 | where to buy bicycle parts this weekend | где купить запчасти для велосипеда в эти выходные |
+| 31 | find a guitar teacher for my daughter | найди преподавателя гитары для дочери |
+| 32 | recommend a good sushi place nearby | посоветуй хорошее место с суши рядом |
+| 33 | find a tailoring studio to take in a jacket | найди ателье, чтобы ушить пиджак |
+| 34 | find a shoe repair shop nearby | найди обувную мастерскую рядом |
+| 35 | who can look after my cat while I travel | кто может присмотреть за моим котом в поездке |
+| 36 | find a speech therapist for a 5 year old | найди логопеда для ребёнка 5 лет |
+| 37 | recommend a lawyer for a rental contract | посоветуй юриста по договору аренды |
+| 38 | find an accountant for a small business | найди бухгалтера для небольшого бизнеса |
+| 39 | where to print photos in one hour | где напечатать фотографии за один час |
+| 40 | find a flower delivery with same day service | найди доставку цветов в день заказа |
+| 41 | recommend a good gym with a pool | посоветуй хороший зал с бассейном |
+| 42 | find a swimming coach for kids | найди тренера по плаванию для детей |
+| 43 | who installs air conditioners with a warranty | кто устанавливает кондиционеры с гарантией |
+| 44 | find a tutor to prepare for an exam | найди репетитора для подготовки к экзамену |
+| 45 | where can I rent a car without a deposit | где взять машину напрокат без залога |
+| 46 | find a pet grooming salon for a poodle | найди салон груминга для пуделя |
+| 47 | recommend a roofing company for minor repairs | посоветуй кровельную компанию для мелкого ремонта |
+| 48 | find a translator from german to english | найди переводчика с немецкого на английский |
+| 49 | find a chess coach online | найди шахматного тренера онлайн |
+| 50 | where to buy a used stroller in good condition | где купить подержанную коляску в хорошем состоянии |
+| 51 | recommend a barber shop open late | посоветуй барбершоп, открытый допоздна |
+| 52 | find a dance school for adults with no experience | найди школу танцев для взрослых без опыта |
+| 53 | who can replace a broken window at home | кто может заменить разбитое окно дома |
+| 54 | find a nutritionist for a healthy diet plan | найди нутрициолога для плана здорового питания |
+| 55 | where to order pizza that is open now | где заказать пиццу из работающих сейчас |
+| 56 | find a piano teacher who makes home visits | найди преподавателя фортепиано с выездом на дом |
+| 57 | recommend a psychologist for teenagers | посоветуй психолога для подростков |
+| 58 | find a notary office working on saturday | найди нотариуса, работающего в субботу |
+| 59 | where to get documents translated quickly | где быстро перевести документы |
+| 60 | find an art class for kids nearby | найди художественный кружок для детей рядом |
+| 61 | recommend a reliable handyman for small repairs | посоветуй надёжного мастера для мелкого ремонта |
+| 62 | find a tennis court to book for saturday | найди теннисный корт на субботу |
+| 63 | who repairs washing machines at home | кто ремонтирует стиральные машины на дому |
+| 64 | find a kindergarten with an english program | найди детский сад с английской программой |
+| 65 | where to buy fresh flowers in the morning | где купить свежие цветы утром |
+| 66 | find a tattoo artist with a clean portfolio | найди тату мастера с аккуратным портфолио |
+| 67 | recommend a good optometrist nearby | посоветуй хорошего офтальмолога рядом |
+| 68 | find a car wash open right now | найди автомойку, открытую прямо сейчас |
+| 69 | who can help carry a heavy sofa upstairs | кто поможет поднять тяжёлый диван на этаж |
+| 70 | find a realtor for renting an apartment | найди риелтора для аренды квартиры |
+| 71 | find a vocal coach for singing lessons | найди вокального тренера для уроков пения |
+| 72 | where to get keys duplicated near me | где сделать дубликат ключей рядом со мной |
+| 73 | recommend a bakery with fresh bread in the morning | посоветуй пекарню со свежим хлебом утром |
+| 74 | find a piano school for a 6 year old | найди фортепианную школу для ребёнка 6 лет |
+| 75 | who can hem curtains at home | кто может подшить шторы на дому |
+| 76 | find a table tennis club with open training | найди клуб настольного тенниса с открытыми тренировками |
+| 77 | where to buy office chairs with delivery | где купить офисные кресла с доставкой |
+| 78 | find a dog training class for a puppy | найди курсы дрессировки для щенка |
+| 79 | recommend a dermatologist with good reviews | посоветуй дерматолога с хорошими отзывами |
+| 80 | find a hiking guide for a weekend trip | найди гида для похода на выходные |
+| 81 | who installs security cameras at home | кто устанавливает камеры наблюдения дома |
+| 82 | find a babysitter with early morning hours | найди няню с ранними утренними часами |
+| 83 | where to order groceries with fast delivery | где заказать продукты с быстрой доставкой |
+| 84 | find a spanish tutor for beginners | найди репетитора по испанскому для начинающих |
+| 85 | recommend a good bookshop with a cafe | посоветуй хорошую книжную с кафе |
+| 86 | find a bicycle repair shop nearby | найди веломастерскую рядом |
+| 87 | who can tutor my child in chemistry | кто может заниматься химией с моим ребёнком |
+| 88 | find a massage therapist for back pain | найди массажиста для спины |
+| 89 | where to rent a projector for one evening | где взять проектор напрокат на вечер |
+| 90 | find a caterer for a small office party | найди кейтеринг для небольшого офисного праздника |
+| 91 | recommend a plumber who works weekends | посоветуй сантехника, работающего в выходные |
+| 92 | find a pilates studio close to work | найди студию пилатеса рядом с работой |
+| 93 | who repairs watches and changes batteries | кто ремонтирует часы и меняет батарейки |
+| 94 | find a wedding venue for 30 guests | найди площадку для свадьбы на 30 гостей |
+| 95 | where to get a passport photo taken now | где срочно сделать фото на документы |
+| 96 | find a language exchange partner in my city | найди партнёра для языкового обмена в моём городе |
+| 97 | recommend a good dentist for kids | посоветуй хорошего детского стоматолога |
+| 98 | find a fishing guide with a boat | найди рыболовного гида с лодкой |
+| 99 | who can paint the walls in my apartment | кто может покрасить стены в моей квартире |
+| 100 | find a snowboarding instructor in the mountains | найди инструктора по сноуборду в горах |
+| 101 | where to buy fresh fish today | где купить свежую рыбу сегодня |
+| 102 | find a nurse for home visits for my mother | найди медсестру для визитов на дом для мамы |
+| 103 | recommend a reliable courier service | посоветуй надёжную курьерскую службу |
+| 104 | find a sewing machine repair service | найди мастерскую по ремонту швейных машин |
+| 105 | who can help set up a home wifi network | кто поможет настроить домашний wifi |
+| 106 | find a barista course for beginners | найди курс бариста для начинающих |
+| 107 | where to get winter tires changed nearby | где рядом переобуть зимние шины |
+| 108 | find a pottery workshop for two people | найди гончарную мастерскую для двоих |
+| 109 | recommend a good plumber in the suburbs | посоветуй хорошего сантехника в пригороде |
+| 110 | find a career coach for a job change | найди карьерного консультанта для смены работы |
+| 111 | who repairs garage doors at home | кто ремонтирует гаражные ворота на дому |
+| 112 | find a night nurse for a newborn | найди ночную няню для новорождённого |
+| 113 | where to buy a small desk for a home office | где купить небольшой стол для домашнего офиса |
+| 114 | find a drawing teacher for my daughter | найди преподавателя рисования для дочери |
+| 115 | find a locksmith for a lost key | найди слесаря по утерянному ключу |
+| 116 | where to order a custom cake with a photo | где заказать торт с фото на заказ |
+| 117 | find a badminton partner at my level | найди партнёра по бадминтону моего уровня |
+| 118 | recommend a moving company with packing service | посоветуй перевозчика с услугой упаковки |
+| 119 | who can teach programming for beginners | кто может учить программированию с нуля |
+| 120 | find a hairdresser who makes home visits | найди парикмахера с выездом на дом |
+| 121 | where to get a suit tailored for a wedding | где сшить костюм на свадьбу |
+| 122 | find a dog kennel for the vacation dates | найди передержку для собаки на время отпуска |
+| 123 | recommend a good physiotherapist nearby | посоветуй хорошего физиотерапевта рядом |
+| 124 | find a tour guide for old town walking routes | найди гида для прогулки по старому городу |
+| 125 | who installs dishwashers at home | кто устанавливает посудомоечные машины дома |
+| 126 | find a morning running group nearby | найди утреннюю беговую группу рядом |
+| 127 | where to buy gym equipment secondhand | где купить тренажёры с рук |
+| 128 | find a first aid course on a weekend | найди курс первой помощи в выходные |
+
+**The caption module — `lib/notext/emptyStateCopy.ts` re-shaped (the
+§15/§17.4 seam intact, superseded where noted):**
+
+- `CAPTION_EN` / `CAPTION_RU` are RE-VALUED to the §20.3.1 templates
+  (header comment re-pointed to §20.3 / Concept §19.3).
+- New exports: `emptyStateCaption(question: string, locale):
+  string` — the full plain string with `{question}` replaced (test /
+  parity use and the future non-interactive fallback), and
+  `emptyStateCaptionParts(locale): { intro: string; outro: string }`
+  — the template split at the `{question}` slot: `intro` = everything
+  through the opening `'` (…To start, ask: ' / …спроси: '), `outro` =
+  the closing `'`. Module test invariant:
+  `emptyStateCaption(q, locale) === parts.intro + q + '?' +
+  parts.outro` for both locales.
+- `emptyStateCaption(agentName, locale)`'s old `{name}` signature is
+  REPLACED (no dead parameter); the page's caption call-site changes
+  accordingly (below). `agentName` keeps its other page uses
+  (the Composer prop).
+
+**The component — `ChatEmptyState.svelte` (§15's required `caption`
+prop is SUPERSEDED):**
+
+- New props: `intro: string`, `outro: string`,
+  `onask: (question: string) => void`, plus an OPTIONAL
+  `question?: string` (test override; production callers omit it).
+- **The random mechanism (pinned):** the component picks the question
+  ONCE at component INIT (`let question = $state(props.question ??
+  randomQuestion($locale))`) — each MOUNT is a fresh random pick; it
+  is NOT cached per user or session and NOT re-rolled on unrelated
+  reactive updates while the backdrop stays mounted. An effect re-picks
+  when `$locale` changes while mounted. The page keys the backdrop
+  instance on the active session — `{#key activeChatId ?? 'none'}`
+  wrapping the `{#if emptyStateVisible}` block (:544–546) — so every
+  empty-state appearance (including a switch between two empty
+  sessions) remounts and re-rolls; the no-session state-B dialog uses
+  the same mechanism (key `'none'`).
+- Markup (pinned): the caption `<p class="empty-caption">` now renders
+  `{intro}<button type="button" class="empty-question" onclick={() =>
+  onask(question)}>{question}?</button>{outro}` — the button is INLINE
+  inside the flowing text; the `?` is part of the button's clickable
+  text; everything else in the caption stays plain text.
+- **The question button styles (pinned):** `pointer-events: auto`
+  (the ONLY interactive element in the overlay), `display: inline`,
+  `background: none`, `border: none`, `padding: 0; margin: 0`,
+  `font: inherit` (same 14px/1.6 metrics — no layout impact),
+  `color: var(--accent-blue)` — the §2.1 LINKS token, NEVER a
+  hardcoded value — and `text-decoration: none` with NO underline in
+  any state (rest, hover, focus; no hover style change beyond the
+  cursor), `cursor: pointer`, and the §7 focus ring on
+  `:focus-visible` (2px `--accent-blue` outline + `--nt-focus-ring`).
+- **The click wiring (pinned):** the page renders
+  `<ChatEmptyState intro={emptyParts.intro} outro={emptyParts.outro}
+  onask={(q) => void send(q)} />` where `emptyParts =
+  $derived(emptyStateCaptionParts($locale))`. `send` is the page's
+  EXISTING normal flow: the create-first branch when no session is
+  active (`createFirst`, :378+) or the usual
+  `postChatMessage` + optimistic `pendingUser` render (:341–353) —
+  the question arrives exactly as if the user had typed it and pressed
+  Enter, INCLUDING the trailing `?` (the full rendered button text is
+  what is sent). The composer textarea is NOT filled. The click
+  anywhere else — the mascot, the intro/outro text, the surrounding
+  overlay — does NOTHING: the overlay stays `pointer-events: none`
+  and the button is its sole `pointer-events: auto` descendant.
+- Everything else about the backdrop is UNCHANGED: the §14.4.2/§15
+  overlay mechanics (`absolute; inset: 0; pointer-events: none;
+  z-index: 0`, grid-centered, painted under the transcript), the
+  `knownEmpty` gate, the 96px mascot (`idle`, `aria-hidden`), the
+  `.empty-inner` gap/max-width, the caption typography (14px / weight
+  400 / line-height 1.6 / `--text-secondary` / centered /
+  `white-space: pre-line`, inert without breaks), and the purely
+  presentational contract (no layout impact on other elements). The
+  caption is real readable text (not aria-hidden); the button's
+  accessible name is the question text.
+
+### 20.4 Cross-cutting §6 additions (pattern codification)
+
+- **Interactive element inside a decorative pointer-events-none
+  overlay (§20.3):** a purely-presentational overlay
+  (`position: absolute; pointer-events: none`) may host REAL
+  interactive controls by re-enabling `pointer-events: auto` on the
+  control ONLY — never on its container. The control must be a real
+  `<button>` (keyboard-activatable, visible §7 focus ring, accessible
+  name) and inherit the surrounding text metrics (no layout impact);
+  every other element in the overlay stays click-through. The pass-2
+  chip precedent + this question button are the two instances; later
+  passes read the pattern HERE.
+
+### 20.5 i18n delta table (§6.2 addition)
+
+Status: NEW / RE-VALUED / REMOVED (both dictionaries, one commit — the
+parity test covers new + re-valued).
+
+- **REMOVED (19 keys × 2 dictionaries):** the whole
+  `nt.agents.network.*` family — `title`, `explainer`,
+  `filter_status`, `filter_context`, `refresh`, `load_more`, `empty`,
+  `counterparty.unknown`, `counterparty.with`, `role.local`,
+  `role.remote`, `artifacts`, `data`, `error`, `status.all`,
+  `status.queued`, `status.working`, `status.completed`,
+  `status.failed` (`en.ts:889–908`, `ru.ts:879–898`). All their
+  consumers (NetworkPanel/TaskRow/TaskTranscript) are deleted in the
+  same change (§20.1).
+- **UNCHANGED but re-purposed (no key churn):** `nt.settings.token.export`
+  and `nt.settings.token.import` keep their values ("Export token"/
+  «Экспортировать токен», "Import token"/«Импортировать токен»); their
+  consumer changes from visible button text to the icon buttons'
+  `title` + `aria-label` (§20.2). `nt.settings.token.import_invalid`
+  is unchanged (still the inline alert). `nt.settings.renew` /
+  `nt.settings.revoke` and their confirm keys are unchanged.
+- **NOT in the table (the module rule):** the new caption copy
+  (`CAPTION_EN`/`CAPTION_RU`) STAYS in `lib/notext/emptyStateCopy.ts`
+  and the 128 questions STAY in `lib/notext/questions.ts` — both
+  parity-test exempt per the §14.5/§15.3 hardcoded-copy rule (§15's
+  owner-pinned single-module decision extends to the list; §20.5
+  introduces NO caption/question keys).
+- **Count: 0 new · 0 re-valued · 19 removed.** No consumer of a
+  removed key is left behind; `nt.common.retry` / `nt.common.loading`
+  stay (live consumers elsewhere).
+
+### 20.6 Acceptance criteria (pass 6 — tester-verifiable)
+
+**A — Network block removal (§20.1):**
+
+1. The with-agent `/harness/agents` page renders NO "Network" block:
+   the strings `nt.agents.network` and "tasks/list" appear NOWHERE in
+   `apps/web/src` (sweep test pins zero matches); the panel order is
+   selector → identity → persona files → danger zone.
+2. `NetworkPanel.svelte`, `TaskRow.svelte`, `TaskTranscript.svelte`
+   do not exist; `tests/notext-agents-page.test.ts` contains no
+   NetworkPanel describe and a negative pin instead (no network
+   section, no tasks/list transport call).
+3. `lib/notext/a2aView.ts` still exists and `tests/
+   notext-a2a-view.test.ts` is green; a sweep pins ZERO files under
+   `src` importing it (the §18.2 bundle.ts pattern).
+4. `packages/api-client` is untouched: `a2aRequest`/`a2aListTasks`/
+   `a2aGetTask`/`a2aSendMessage` and `tests/notext-client.test.ts`
+   are unchanged and green.
+5. The 19 `nt.agents.network.*` keys are absent from BOTH dictionaries
+   (parity test green, one commit); no other key added/removed/changed.
+
+**B — Token icon buttons (§20.2):**
+
+6. The token panel's title line carries TWO 28px ghost icon buttons at
+   its top-right — Export (arrow-up-out-of-tray glyph) then Import
+   (arrow-down-into-tray glyph) — each with `title` + `aria-label`
+   from `nt.settings.token.export` / `nt.settings.token.import`, real
+   `<button>`s (Enter/Space) with the §7 focus ring.
+7. The lifecycle row renders exactly Restore · Revoke (the old text
+   styles); Export/Import text buttons are gone from the row.
+8. Export icon: downloads the RAW token as a Blob named EXACTLY
+   `a2h_<slug>-<Date.now() ms>.txt`, browser-local, NO network call,
+   no `saving` flip; disabled while `saving` or with no token stored.
+9. Import icon: opens the hidden `.txt` picker; the picked file's
+   trimmed text validates against `AGENT_TOKEN_RE` — invalid renders
+   `nt.settings.token.import_invalid` via `role="alert"` and writes
+   nothing; valid saves through `saveAgentToken`, bumps
+   `tokenVersion`, shows NO reveal. (The §18.3 pins carry over.)
+10. The `/harness/token` deep-link focus still lands on the Restore
+    button (once), not on the icon row.
+
+**C — Empty state caption + questions (§20.3):**
+
+11. The empty-state caption renders the §20.3.1 copy VERBATIM for the
+    active locale (RU: the owner's wording character-for-character;
+    EN: the reference translation), with the question slot filled by
+    a random question + `?` inside the closing quote — both
+    languages verified.
+12. `lib/notext/questions.ts` exists with `QUESTIONS_EN` and
+    `QUESTIONS_RU` of EXACTLY 128 entries each (length assertions),
+    the module test pins `randomQuestion` with an injected rng
+    (always-0 → first; →last), and `randomQuestion(locale, rng) = `
+    `QUESTIONS[floor(rng() × 128)]`.
+13. A random question is picked PER EMPTY-STATE RENDER, not per
+    user/session: the mocked-rng/module-mock test proves each
+    `ChatEmptyState` MOUNT picks fresh (two mounts with different
+    mock returns render different questions), the pick does NOT
+    change while the backdrop stays mounted, and switching between
+    two empty sessions re-mounts (the `#key` pin) and re-rolls.
+14. Clicking the question sends it as the first message through the
+    page's normal send flow (create-first when no session; the
+    optimistic `pendingUser` bubble otherwise — the bubble renders
+    immediately in its final place) with the FULL rendered text
+    (including the trailing `?`); the composer textarea stays empty;
+    the question is NOT persisted anywhere except as the sent
+    message.
+15. Clicking anywhere OUTSIDE the question text (mascot, intro/outro
+    text, overlay background) does NOT send a message — the overlay
+    keeps `pointer-events: none` and the question `<button>` is the
+    only `pointer-events: auto` element inside it.
+16. The question is a real `<button>` styled with the ACCENT TOKEN
+    ONLY — `color: var(--accent-blue)` (source-pinned: no raw hex, no
+    other color token), NO `text-decoration` in any state, inline
+    within the caption text with inherited 14px/1.6 metrics, §7 focus
+    ring on `:focus-visible`, cursor pointer.
+17. The caption remains purely presentational: the overlay geometry
+    (absolute, inset 0, z-index 0, pointer-events none, grid-centered),
+    the 96px mascot and the caption typography are byte-unchanged from
+    §17.4; header, composer and any turns are pixel-identical with
+    the backdrop present or absent; the sent question never appears
+    as a synthetic turn.
+18. The module seam: the caption lives only in `emptyStateCopy.ts`
+    (`CAPTION_EN`/`CAPTION_RU` templates + `emptyStateCaption(question,
+    locale)` + `emptyStateCaptionParts(locale)`; the `{name}`
+    signature is gone) and the questions only in `questions.ts`;
+    replacing either module's constant source requires NO
+    rendering-path change; neither module fetches, persists or POSTs
+    anything.
+
+**D — Regression guards (must NOT change):**
+
+19. Pass-5 scroll fixes intact (§19.4 pins): MessageTurn
+    `.agent .text.md` `width: 100%` + `overflow-wrap: anywhere` on
+    both `.md` containers; the appHeight driver sweep (exactly ONE
+    `--app-height` site) and the `.app-shell:has(> .shell)` height
+    trio stay green.
+20. Pass-4 items intact: agent-message left-edge alignment, code-block
+    inner horizontal scroll, system-command block scroll with
+    unchanged styles; the §18.5 header-link override and drawer
+    geometry pins stay green.
+21. First-message optimistic render intact (§14.4.3/§15.4): the
+    pendingUser driver, the skeleton gate and `knownEmpty` are
+    untouched; sending via the question button exercises the same
+    flight as a typed message.
+22. §17.3/§18.3 token pins intact: the export filename format, the
+    import validation, the no-reveal rule, the `agentTokens` sole-
+    writer custody; §18.2 export-only portability and the bundle.ts
+    sweep stay green.
+
+### 20.7 Summary + recommended task slicing
+
+**Key decisions (one line each):**
+
+- **Network removal surface:** delete `NetworkPanel.svelte` +
+  `TaskRow.svelte` + `TaskTranscript.svelte`, the page's
+  `networkListTasks`/`networkGetTask`/import/render (:45, :238–253,
+  :409 of `agents/+page.svelte`) and the 19 `nt.agents.network.*`
+  keys; RETAIN `lib/notext/a2aView.ts` (sweep-pinned zero UI
+  importers, tests green) and the untouched `packages/api-client` A2A
+  methods as the owner-sanctioned tested library.
+- **Token icons:** two inline §13.0-pattern 28px ghost icon buttons on
+  the token panel's title line, top-right (Export then Import, the
+  §18.2b up-tray glyph + its down-tray mirror); the lifecycle row
+  becomes Restore · Revoke; all §18.3 behavior/filename/validation
+  pins carry over; the export/import keys survive as title +
+  aria-label.
+- **Caption + questions:** the owner's RU caption verbatim + EN
+  reference in `emptyStateCopy.ts` (a `{question}` template, `{name}`
+  retired); NEW `lib/notext/questions.ts` with 128 EN + 128 RU
+  everyday-search pairs and a pure injectable-rng `randomQuestion`;
+  the question is a real inline `<button>` (`pointer-events: auto`,
+  accent token `--accent-blue`, never underlined) rendered once per
+  backdrop mount (page keys the backdrop on the active session) and
+  clicking it sends the rendered text (with `?`) through the page's
+  normal send flow; everything else in the overlay stays
+  click-through.
+- **i18n:** 0 new · 0 re-valued · 19 removed; caption + questions stay
+  in their parity-exempt modules.
+
+**Recommended task slicing (for the worker round — the architect owns
+the actual TZ split):** the three areas touch DISJOINT file sets, so
+slice as three worker tasks (each with its own single pre-merge CI
+round):
+
+1. `feat/<hash>-pass6-network-removal` — §20.1 (+ §20.5's key
+   removals): the three component deletions, the page cleanup, the
+   a2aView retention sweep, the agents-page test rewrite.
+2. `feat/<hash>-pass6-token-icon-buttons` — §20.2: the TokenPanel
+   head/icon row, the lifecycle-row reduction, the carry-over pins
+   re-asserted in `tests/notext-settings.test.ts`.
+3. `feat/<hash>-pass6-empty-state-questions` — §20.3 + §20.4: the
+   questions module (128×2) + its tests, the emptyStateCopy reshape,
+   the ChatEmptyState button + key + wiring, the page
+   intro/outro/onask call-site, the §20.6 C-criteria pins.
+
+A single-worker round over all three is acceptable (small total
+surface) but forces one CI round over the union; three tasks keep the
+areas independently revertable. No API, dependency or Concept changes.
