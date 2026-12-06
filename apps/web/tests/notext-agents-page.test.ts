@@ -2,8 +2,7 @@
  * /harness/agents page + component tests (TZ §8.4, DESIGN §4.5, §18.2): the
  * editor save/delete rules (custom-only delete, protected-kind lock,
  * unsaved-changes guard), the identity edit PUT, the prompt-preview modal,
- * the network panel (list rows, expansion + counterparty pin, RPC-error
- * codes → error state, Load more, filters), the delete typed-slug gate +
+ * the delete typed-slug gate +
  * local-key cleanup + navigation, the export-only portability (§18.2: ONE
  * icon button with the owner-pinned arrow-up glyph; import and "New file"
  * have no UI anywhere — the bundle machinery stays a tested pure library),
@@ -34,21 +33,13 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock } = vi.hoi
     putStatus: 200 as number,
     profileStatus: 201 as number,
     cardStatus: 200 as number,
-    listStatus: 'ok' as 'ok' | 'rpc-error',
-    listRpcCode: -32001 as number,
-    getRpcCode: -32001 as number | null,
     /** A promise the profiles GET awaits — a controllable in-flight gate. */
     profileGate: null as Promise<void> | null,
-    tasks: [] as Array<Record<string, unknown>>,
     meAgents: [] as Array<Record<string, unknown>>
   };
   const calls: Array<{ method: string; path: string; body: unknown; auth: string | null }> = [];
   const respond = (status: number, body: unknown): Response =>
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-  const rpcOk = (result: unknown): Response =>
-    respond(200, { jsonrpc: '2.0', id: 1, result });
-  const rpcErr = (code: number, message: string): Response =>
-    respond(200, { jsonrpc: '2.0', id: 1, error: { code, message } });
 
   const fetchFake = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const path = String(input).replace(/^https?:\/\/[^/]+/, '');
@@ -174,37 +165,8 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock } = vi.hoi
         supportedInterfaces: [{ url: 'https://a2a.notext.me/ada', protocolBinding: 'a2a' }]
       });
     }
-    if (path === '/a2a/ada' && method === 'POST') {
-      const rpcMethod = (body as { method?: string })?.method;
-      if (rpcMethod === 'tasks/list') {
-        if (state.listStatus === 'rpc-error') {
-          return rpcErr(state.listRpcCode, 'agent not found');
-        }
-        const params = (body as { params?: { cursor?: string } })?.params ?? {};
-        const firstPage = params.cursor === undefined;
-        return rpcOk({
-          tasks: firstPage
-            ? state.tasks
-            : [{ id: 'p2task9999', contextId: 'ctx-9', status: { state: 'completed', timestamp: '2026-12-02T12:00:00Z' } }],
-          nextCursor: firstPage ? '20' : null
-        });
-      }
-      if (rpcMethod === 'tasks/get') {
-        if (state.getRpcCode !== null) {
-          return rpcErr(state.getRpcCode, 'task not found');
-        }
-        return rpcOk({
-          id: (body as { params?: { id?: string } })?.params?.id,
-          contextId: 'ctx-1',
-          status: { state: 'completed', timestamp: '2026-12-02T10:00:00Z' },
-          history: [
-            { role: 'user', parts: [{ kind: 'text', text: 'hello agent' }], metadata: { from: 'rex' } },
-            { role: 'agent', parts: [{ kind: 'text', text: 'hello human' }] }
-          ],
-          artifacts: [{ name: 'summary', parts: [{ kind: 'data', data: { words: 42 } }] }]
-        });
-      }
-    }
+    // (§20.1: the public A2A JSON-RPC POST branch is gone — the page makes
+    // no such call anymore; the api-client package surface is untouched.)
     return respond(404, { error: { code: 'not_found', message: 'unmocked' } });
   };
 
@@ -225,11 +187,11 @@ vi.mock('#lib/notext/api', async () => {
 
 import Page from '../src/routes/harness/agents/+page.svelte';
 import IdentityCard from '../src/lib/components/notext/agents/IdentityCard.svelte';
-import NetworkPanel from '../src/lib/components/notext/agents/NetworkPanel.svelte';
 import { session } from '../src/lib/notext/session';
 import { activeAgent as activeAgentStore, setActiveAgent } from '../src/lib/notext/activeAgent';
 import { saveAgentToken, clearAgentToken, agentTokenKey } from '../src/lib/notext/agentTokens';
 import { en } from '../src/lib/i18n/en';
+import { ru } from '../src/lib/i18n/ru';
 import { setLocale } from '#lib/i18n/locale';
 
 // TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
@@ -240,12 +202,6 @@ setLocale('en');
 const USER = { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' };
 const AGENT = { id: 'a1', slug: 'ada', name: 'Ada', public_url: 'https://a2a.notext.me/ada' };
 const TOKEN = 'a2h_testtoken1234';
-
-const TASK = {
-  id: 'task-1234567890abcdef',
-  contextId: 'ctx-1',
-  status: { state: 'completed', timestamp: '2026-12-02T10:00:00Z' }
-};
 
 beforeEach(() => {
   localStorage.clear();
@@ -263,10 +219,6 @@ beforeEach(() => {
   state.putStatus = 200;
   state.profileStatus = 201;
   state.cardStatus = 200;
-  state.listStatus = 'ok';
-  state.listRpcCode = -32001;
-  state.getRpcCode = null;
-  state.tasks = [TASK];
   state.meAgents = [AGENT];
   state.profileGate = null;
   pageMock.url = new URL('http://localhost/harness/agents');
@@ -585,111 +537,78 @@ describe('page — agent files (editor rules)', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* (c) network: rows, expansion + counterparty pin, RPC errors, paging   */
+/* (c) §19.1/§20.1 — the Network block is DELETED (negative pin)         */
 /* ------------------------------------------------------------------ */
 
-describe('page — network panel', () => {
-  it('lists tasks (truncated mono id, status, counterparty-unknown) and expands the transcript with the counterparty fill', async () => {
+describe('page — network deleted (Concept §19.1, DESIGN §20.1 — negative pin)', () => {
+  /** All 19 removed `nt.agents.network.*` keys (DESIGN §20.5). */
+  const NETWORK_KEYS = [
+    'nt.agents.network.title',
+    'nt.agents.network.explainer',
+    'nt.agents.network.filter_status',
+    'nt.agents.network.filter_context',
+    'nt.agents.network.refresh',
+    'nt.agents.network.load_more',
+    'nt.agents.network.empty',
+    'nt.agents.network.counterparty.unknown',
+    'nt.agents.network.counterparty.with',
+    'nt.agents.network.role.local',
+    'nt.agents.network.role.remote',
+    'nt.agents.network.artifacts',
+    'nt.agents.network.data',
+    'nt.agents.network.error',
+    'nt.agents.network.status.all',
+    'nt.agents.network.status.queued',
+    'nt.agents.network.status.working',
+    'nt.agents.network.status.completed',
+    'nt.agents.network.status.failed'
+  ];
+
+  it('the with-agent page renders NO Network section: no network copy, no panel between persona files and the danger zone', async () => {
     render(Page);
-    await waitFor(() => screen.getByText('task-12345…'));
-    expect(screen.getAllByText('completed').length).toBeGreaterThan(0);
+    await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
+    // the panel is gone — no "Network" heading, no explainer, no A2A copy
+    expect(screen.queryByText('Network')).toBeNull();
+    expect(screen.queryByText('Сеть')).toBeNull();
+    expect(screen.queryByText('No A2A traffic yet.')).toBeNull();
+    expect(screen.queryByText('Трафика A2A пока нет.')).toBeNull();
+    expect(screen.queryByLabelText('Status')).toBeNull();
+    expect(screen.queryByLabelText('Context ID')).toBeNull();
+    // the surviving panel order is pinned: selector → identity →
+    // persona files → danger zone (the network slot between the persona
+    // block and the danger zone disappears)
+    const pageSrc = readFileSync(
+      join(WEB_ROOT, 'src/routes/harness/agents/+page.svelte'),
+      'utf8'
+    );
+    expect(pageSrc).not.toMatch(/NetworkPanel/);
+    const order = [
+      '<AgentSelector',
+      '<IdentityCard',
+      '<PersonaFiles',
+      '<DangerZone'
+    ].map((needle) => pageSrc.indexOf(needle));
+    for (const index of order) expect(index, 'all four panels render').toBeGreaterThan(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('no network transport call happens on any render state of the page', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
+    await new Promise((resolve) => setTimeout(resolve, 50)); // settle effects
+    // the Agent Card link (IdentityCard) still fires — the JSON-RPC calls do not
+    const rpc = calls.filter((c) => c.path === '/a2a/ada');
+    expect(rpc, 'no tasks/list or tasks/get call to /a2a/{slug}').toEqual([]);
     expect(
-      screen.getByText(t('nt.agents.network.counterparty.unknown'))
-    ).toBeTruthy();
-    await fireEvent.click(screen.getByText('task-12345…'));
-    await waitFor(() => {
-      expect(screen.getByText('hello agent')).toBeTruthy();
-      expect(screen.getByText('hello human')).toBeTruthy();
-    });
-    // the COUNTERPARTY PIN: the label fills AFTER expansion from the
-    // history's inbound message metadata.from
-    expect(screen.getByText(t('nt.agents.network.counterparty.with').replace('{slug}', 'rex'))).toBeTruthy();
-    const cardLink = screen
-      .getByText(t('nt.agents.network.counterparty.with').replace('{slug}', 'rex'))
-      .closest('a');
-    expect(cardLink?.getAttribute('href')).toBe('/a2a/rex/.well-known/agent-card.json');
-    expect(cardLink?.getAttribute('rel')).toBe('external');
-    // artifacts under the sub-header; data parts collapsed as JSON
-    expect(screen.getByText(t('nt.agents.network.artifacts'))).toBeTruthy();
-    const jsonText = JSON.stringify({ words: 42 }, null, 2);
-    const pres = Array.from(document.querySelectorAll('pre'));
-    expect(pres.some((pre) => pre.textContent === jsonText)).toBe(true);
+      calls.some((c) => JSON.stringify(c.body ?? null).includes('tasks/list'))
+    ).toBe(false);
   });
 
-  it('the tasks/get request carries {id} with historyLength OMITTED', async () => {
-    render(Page);
-    await waitFor(() => screen.getByText('task-12345…'));
-    await fireEvent.click(screen.getByText('task-12345…'));
-    await waitFor(() => {
-      expect(screen.getByText('hello agent')).toBeTruthy();
-    });
-    const rpc = calls
-      .filter((c) => c.path === '/a2a/ada')
-      .map((c) => c.body as { method?: string; params?: Record<string, unknown> })
-      .find((b) => b.method === 'tasks/get');
-    expect(rpc?.method).toBe('tasks/get');
-    expect(rpc?.params?.['id']).toBe('task-1234567890abcdef');
-    expect(Object.hasOwn(rpc?.params ?? {}, 'historyLength')).toBe(false);
-  });
-
-  it('RPC errors are data: -32001/-32002/-32003/-32601/-32602 → the panel error state + Refresh', async () => {
-    state.listStatus = 'rpc-error';
-    for (const code of [-32001, -32002, -32003, -32601, -32602]) {
-      state.listRpcCode = code;
-      cleanup();
-      calls.length = 0;
-      render(Page);
-      await waitFor(() => {
-        // HTTP 200 + error.code → NotextApiError('a2a_-32001') → the panel's
-        // error card with the server's human message + the code in tertiary
-        expect(screen.getByRole('alert')).toBeTruthy();
-        expect(screen.getByText(`a2a_${code}`)).toBeTruthy();
-      });
-      expect(screen.getByText(t('nt.common.retry'))).toBeTruthy();
+  it('the 19 nt.agents.network.* keys are absent from BOTH dictionaries (§20.5 — 0 new · 0 re-valued · 19 removed)', () => {
+    for (const key of NETWORK_KEYS) {
+      expect(en, key).not.toHaveProperty(key);
+      expect(ru, key).not.toHaveProperty(key);
     }
-  });
-
-  it('"Load more" appends the second page via the cursor param', async () => {
-    render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.network.load_more')));
-    await fireEvent.click(screen.getByText(t('nt.agents.network.load_more')));
-    await waitFor(() => {
-      expect(screen.getByText('p2task9999')).toBeTruthy();
-    });
-    const second = calls
-      .filter((c) => c.path === '/a2a/ada')
-      .map((c) => c.body as { method?: string; params?: { cursor?: string; pageSize?: number } })
-      .at(-1);
-    expect(second?.method).toBe('tasks/list');
-    expect(second?.params?.cursor).toBe('20');
-    expect(second?.params?.pageSize).toBe(20);
-  });
-
-  it('the filters pass through to the params (status + contextId)', async () => {
-    render(Page);
-    await waitFor(() => screen.getByText('task-12345…'));
-    const select = screen.getByLabelText(t('nt.agents.network.filter_status')) as HTMLSelectElement;
-    await fireEvent.change(select, { target: { value: 'failed' } });
-    const context = screen.getByLabelText(t('nt.agents.network.filter_context')) as HTMLInputElement;
-    fireEvent.input(context, { target: { value: 'ctx-7' } });
-    await fireEvent.click(screen.getByText(t('nt.agents.network.refresh')));
-    await waitFor(() => {
-      const latest = calls
-        .filter((c) => c.path === '/a2a/ada')
-        .map((c) => c.body as { method?: string; params?: Record<string, unknown> })
-        .at(-1);
-      expect(latest?.method).toBe('tasks/list');
-      expect(latest?.params?.status).toBe('failed');
-      expect(latest?.params?.contextId).toBe('ctx-7');
-    });
-  });
-
-  it('an empty list renders the designed empty state', async () => {
-    state.tasks = [];
-    render(Page);
-    await waitFor(() => {
-      expect(screen.getByText(t('nt.agents.network.empty'))).toBeTruthy();
-    });
   });
 });
 
@@ -929,11 +848,12 @@ describe('page — degradation', () => {
     });
     const links = screen.getAllByText(t('nt.agents.token.settings'));
     expect(links[0]?.getAttribute('href')).toBe('/harness/settings#token');
-    // the session-scoped panels still render (selector + network + danger);
-    // §13.1.6: the standalone portability panel is gone — its icons live
-    // in the persona panel's header row, which is token-gated here.
-    expect(screen.getByText(t('nt.agents.network.title'))).toBeTruthy();
+    // the session-scoped panels still render (selector + danger; §20.1 —
+    // the network panel is deleted); §13.1.6: the standalone portability
+    // panel is gone — its icons live in the persona panel's header row,
+    // which is token-gated here.
     expect(screen.getByText(t('nt.agents.danger.title'))).toBeTruthy();
+    expect(screen.queryByText('Network')).toBeNull();
   });
 
   it('a 403 (suspended) shows the suspended state', async () => {
@@ -1058,29 +978,5 @@ describe('component smoke', () => {
     // site 4: the domain block copies the composed domain
     await fireEvent.click(domainButton);
     expect(writeText).toHaveBeenCalledWith('ada.notext.me');
-  });
-
-  it('NetworkPanel alone renders the list + expansion (transport injected)', async () => {
-    render(NetworkPanel, {
-      props: {
-        listTasks: async () => ({ tasks: [TASK as never], nextCursor: null }),
-        getTask: async () =>
-          ({
-            id: TASK.id,
-            contextId: 'ctx-1',
-            status: TASK.status,
-            history: [
-              { role: 'user', parts: [{ kind: 'text', text: 'hi' }], metadata: { from: 'rex' } },
-              { role: 'agent', parts: [{ kind: 'text', text: 'yo' }] }
-            ]
-          }) as never
-      }
-    });
-    await waitFor(() => screen.getByText('task-12345…'));
-    await fireEvent.click(screen.getByText('task-12345…'));
-    await waitFor(() => {
-      expect(screen.getByText('hi')).toBeTruthy();
-      expect(screen.getByText(t('nt.agents.network.counterparty.with').replace('{slug}', 'rex'))).toBeTruthy();
-    });
   });
 });

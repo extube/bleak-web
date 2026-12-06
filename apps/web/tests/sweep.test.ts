@@ -372,13 +372,13 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
 
   it('backend (A2A / Agent Card) links are computed strings on rel="external" — never resolved client routes', () => {
     // the surfaces that link out to the hub, pinned by name: IdentityCard
-    // (the Agent Card link), SubdomainPanel (the card URL), AgentHeader
-    // (the canonical interaction URL) and TaskRow (the counterparty card)
+    // (the Agent Card link), SubdomainPanel (the card URL) and AgentHeader
+    // (the canonical interaction URL). TaskRow (the counterparty card) is
+    // GONE (Concept §19.1, DESIGN §20.1 — the Network block was deleted).
     const BACKEND_LINK_SURFACES = [
       'agents/IdentityCard.svelte',
       'settings/SubdomainPanel.svelte',
-      'sessions/AgentHeader.svelte',
-      'agents/TaskRow.svelte'
+      'sessions/AgentHeader.svelte'
     ];
     for (const suffix of BACKEND_LINK_SURFACES) {
       const file = NOTEXT_WEB.find((f) => rel(f).endsWith(`components/notext/${suffix}`));
@@ -585,6 +585,69 @@ describe('sweep: bundle-import retention boundary (Concept §17.2, DESIGN §18.2
     );
     expect(noComments(src)).not.toMatch(/newMode|newPath|newContent|startNew|closeNew|saveNew|openNew/);
     expect(noComments(src)).not.toMatch(/notext\/bundle/);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* §19.1 (pass 6, owner §19.1): the Network-block retention boundary —  */
+/* the whole agent↔agent A2A section is DELETED (NetworkPanel + its    */
+/* sole consumers TaskRow/TaskTranscript), while lib/notext/a2aView.ts */
+/* stays a TESTED PURE LIBRARY with ZERO UI importers (the pass-4      */
+/* bundle.ts discipline); the api-client A2A surface is NOT touched.   */
+/* ------------------------------------------------------------------ */
+describe('sweep: the Network-block retention boundary (Concept §19.1, DESIGN §20.1)', () => {
+  it('the three Network components do not exist and nothing references them (no dead imports)', () => {
+    for (const file of ['NetworkPanel.svelte', 'TaskRow.svelte', 'TaskTranscript.svelte']) {
+      expect(
+        existsSync(join(WEB_ROOT, 'src/lib/components/notext/agents', file)),
+        `${file} was deleted by Concept §19.1`
+      ).toBe(false);
+    }
+    const offenders = ALL_SOURCE.filter((f) =>
+      /(NetworkPanel|TaskRow|TaskTranscript)(\.svelte)?['"]/.test(readFileSync(f, 'utf8'))
+    ).map(rel);
+    expect(offenders, `Network components referenced by: ${offenders.join(', ')}`).toEqual([]);
+  });
+
+  it('lib/notext/a2aView.ts is retained as tested pure library code with ZERO UI importers (the §18.2 bundle.ts pattern)', () => {
+    const A2A_VIEW = 'src/lib/notext/a2aView.ts';
+    // not vacuous: the module really is there with its pinned surface
+    const view = readFileSync(join(WEB_ROOT, A2A_VIEW), 'utf8');
+    expect(view).toMatch(/export function taskRows/);
+    expect(view).toMatch(/export function buildA2aTranscript/);
+    expect(view).toMatch(/export function counterpartyFromHistory/);
+    expect(view).toMatch(/export function counterpartyCardUrl/);
+    expect(view).toMatch(/export interface A2aListRow/);
+    expect(view).toMatch(/export interface A2aTranscript\b/);
+    // zero UI importers: NO file under src imports it (the test suite in
+    // tests/notext-a2a-view.test.ts is its only consumer, and tests live
+    // outside src)
+    const importers = ALL_SOURCE.filter((f) =>
+      /notext\/a2aView['"]/.test(readFileSync(f, 'utf8'))
+    ).map(rel);
+    expect(importers, `a2aView imported by UI sources: ${importers.join(', ')}`).toEqual([]);
+  });
+
+  it('the network i18n family and the tasks/list transport tokens appear NOWHERE in src (§20.6 AC 1)', () => {
+    const offenders = ALL_SOURCE.filter((f) => {
+      const src = readFileSync(f, 'utf8');
+      return /nt\.agents\.network/.test(src) || /tasks\/list/.test(src);
+    }).map(rel);
+    expect(offenders, `network tokens left in: ${offenders.join(', ')}`).toEqual([]);
+    // …and the 19 keys are absent from BOTH dictionaries (the §20.5 delta)
+    for (const dict of ['src/lib/i18n/en.ts', 'src/lib/i18n/ru.ts']) {
+      const src = readFileSync(join(WEB_ROOT, dict), 'utf8');
+      expect(src, `${dict} still carries the network family`).not.toMatch(
+        /'nt\.agents\.network\./
+      );
+    }
+  });
+
+  it('notext.a2aListTasks / notext.a2aGetTask appear NOWHERE in src — the page wiring is gone (the package surface is untouched)', () => {
+    const offenders = ALL_SOURCE.filter((f) =>
+      /\ba2a(ListTasks|GetTask)\b/.test(readFileSync(f, 'utf8'))
+    ).map(rel);
+    expect(offenders, `a2a transport calls left in src: ${offenders.join(', ')}`).toEqual([]);
   });
 });
 

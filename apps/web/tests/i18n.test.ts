@@ -1159,7 +1159,9 @@ const placeholdersOf = (value: string): string[] =>
 
 describe('nt.* RU translation audit (TZ §8.7 — no EN-mirror strings left)', () => {
   it('the full nt.* table exists in BOTH dictionaries (key-set parity)', () => {
-    expect(NT_KEYS.length).toBeGreaterThanOrEqual(180); // the full harness copy
+    // §20.5 (pass 6): the network family (19 keys) was REMOVED — 0 new ·
+    // 0 re-valued · 19 removed, so the table floor drops by 19
+    expect(NT_KEYS.length).toBeGreaterThanOrEqual(161); // the full harness copy
     for (const key of NT_KEYS) {
       expect(RU_AS_RECORD[key]?.trim().length, `ru missing "${key}"`).toBeGreaterThan(0);
       expect(EN_AS_RECORD[key]?.trim().length, `en missing "${key}"`).toBeGreaterThan(0);

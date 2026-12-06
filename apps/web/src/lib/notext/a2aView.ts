@@ -1,12 +1,18 @@
 /**
- * The A2A network view models (TZ §8.4, DESIGN §4.5 §4) — PURE: A2A Task →
+ * The A2A view models (TZ §8.4, DESIGN §4.5 §4) — PURE: an A2A Task →
  * list rows + agent↔agent transcript turns. i18n-free: raw states flow
- * through; the components map them to nt.agents.network.* copy.
+ * through; a UI layer would map them to copy.
  *
- * The COUNTERPARTY PIN: `tasks/list` rows carry NO sender metadata (the
+ * RETAINED-LIBRARY NOTE (Concept §19.1, DESIGN §20.1): the network panel
+ * UI was deleted in pass 6 — this module stays as tested pure library
+ * code (the pass-4 bundle.ts discipline: zero UI importers, sweep-pinned;
+ * tests/notext-a2a-view.test.ts keeps it green). If the network surface
+ * returns, only components are rebuilt on top of it.
+ *
+ * The COUNTERPARTY PIN: list rows carry NO sender metadata (the
  * server's list Task = {id, contextId, status, artifacts?} only), so a
  * row's counterparty label fills only AFTER expansion — from the
- * `tasks/get` history's inbound (role "user") message metadata `from`
+ * fetched task history's inbound (role "user") message metadata `from`
  * (the declared sender slug). Before expansion rows show the
  * unknown/tertiary label. Card links are computed from that slug —
  * `/a2a/{from}/.well-known/agent-card.json` — and never recomposed beyond
@@ -110,10 +116,10 @@ function artifactBlocks(artifact: A2aArtifact): A2aTranscriptBlock[] {
 }
 
 /**
- * The tasks/get result → the agent↔agent transcript: each history message
- * as a turn (role "agent" = local/purple, "user" = remote/neutral), text
- * parts as paragraphs, data parts as collapsed JSON, artifacts under the
- * sub-header (name + collapsed content).
+ * The fetched task detail → the agent↔agent transcript: each history
+ * message as a turn (role "agent" = local/purple, "user" = remote/
+ * neutral), text parts as paragraphs, data parts as collapsed JSON,
+ * artifacts under the sub-header (name + collapsed content).
  */
 export function buildA2aTranscript(task: A2aTask): A2aTranscript {
   const turns: A2aTranscriptTurn[] = (task.history ?? []).map((message) => ({

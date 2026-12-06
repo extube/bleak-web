@@ -6,8 +6,10 @@
    * files (inline editor; save PUT, custom-only DELETE, the persona-only
    * prompt preview; §13.1.6/§18.2 puts the portability EXPORT icon button
    * in this panel's header row — import and "New file" are deleted, the
-   * §18.2 rules) → network (public A2A JSON-RPC: tasks/list + tasks/get,
-   * the counterparty pin) → danger zone (typed-slug delete). The
+   * §18.2 rules) → danger zone (typed-slug delete). The network panel
+   * itself is DELETED (Concept §19.1, DESIGN §20.1 — the whole agent↔agent
+   * A2A section); the a2aView layer stays a tested pure library with zero
+   * UI importers (sweep-pinned). The
    * standalone Portability panel is gone (§13.1.6); in the no-agent state
    * the card carries NO portability controls at all (§14.1.2 — export is
    * meaningless without an agent; the icon renders only with an agent).
@@ -42,12 +44,10 @@
   import AgentSelector from '#lib/components/notext/agents/AgentSelector.svelte';
   import IdentityCard from '#lib/components/notext/agents/IdentityCard.svelte';
   import PersonaFiles from '#lib/components/notext/agents/PersonaFiles.svelte';
-  import NetworkPanel from '#lib/components/notext/agents/NetworkPanel.svelte';
   import PortabilityPanel from '#lib/components/notext/agents/PortabilityPanel.svelte';
   import DangerZone from '#lib/components/notext/agents/DangerZone.svelte';
   import TokenReveal from '#lib/components/notext/register/TokenReveal.svelte';
   import type {
-    A2aTask,
     AgentFile,
     AgentFileMeta,
     FileKind,
@@ -235,23 +235,6 @@
   // §13.1.5: the GET …/prompt endpoint is dropped from this UI — the
   // persona preview assembles client-side through filesLoadFile above.
 
-  // --- network (public A2A, no auth) -------------------------------------------------
-  async function networkListTasks(params: {
-    status?: string;
-    contextId?: string;
-    pageSize: number;
-    cursor?: string;
-  }): Promise<{ tasks: A2aTask[]; nextCursor: string | null }> {
-    if (agent === null) return { tasks: [], nextCursor: null };
-    return notext.a2aListTasks(agent.slug, params);
-  }
-
-  async function networkGetTask(id: string): Promise<A2aTask> {
-    if (agent === null) throw new Error('no-agent');
-    // historyLength OMITTED — absent = full history (server semantics).
-    return notext.a2aGetTask(agent.slug, { id });
-  }
-
   // --- portability (§18.2: export-only — the import wiring is gone) ------------------
 
   async function exportBundle(): Promise<A2aBundle> {
@@ -405,8 +388,6 @@
       {:else}
         <div class="skeleton" aria-hidden="true"></div>
       {/if}
-
-      <NetworkPanel listTasks={networkListTasks} getTask={networkGetTask} />
 
       {#if agent !== null}
         <DangerZone
