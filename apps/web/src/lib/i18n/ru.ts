@@ -864,12 +864,6 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.token.none': 'В этом браузере нет токена агента — восстановите его в настройках.',
   'nt.agents.token.settings': 'Настройки',
   'nt.agents.files.title': 'Файлы агента',
-  'nt.agents.files.new': 'Новый файл',
-  'nt.agents.files.new_path': 'Путь к файлу',
-  'nt.agents.files.new_content': 'Содержимое файла',
-  'nt.agents.files.new_path_hint':
-    'строчные буквы, цифры, слэши, точки, подчёркивания, дефисы — заканчивается на .md',
-  'nt.agents.files.path_invalid': 'Путь не соответствует правилам — он должен заканчиваться на .md.',
   'nt.agents.files.save': 'Сохранить',
   'nt.agents.files.delete': 'Удалить',
   'nt.agents.files.delete_title': 'Удалить файл',
@@ -904,22 +898,6 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.network.status.failed': 'с ошибкой',
   'nt.agents.portability.export': 'Экспортировать A2A-бандл',
   'nt.agents.portability.export_error': 'Не удалось собрать бандл.',
-  'nt.agents.portability.import': 'Импортировать бандл',
-  'nt.agents.portability.import.too_big': 'Файл слишком большой — бандлы ограничены 2 МБ.',
-  'nt.agents.portability.import.bad_json': 'Этот файл не является корректным JSON.',
-  'nt.agents.portability.import.bad_shape': 'В этом бандле не хватает обязательных полей.',
-  'nt.agents.portability.import.bad_version':
-    'Неподдерживаемая версия бандла — эта сборка читает версию 1.',
-  'nt.agents.portability.import.bad_kind':
-    'Это не A2A-бандл notext — поле kind не совпадает.',
-  'nt.agents.portability.import.bad_slug':
-    'Имя агента в бандле не соответствует правилам — строчные буквы, цифры и дефисы.',
-  'nt.agents.portability.import.bad_file_path':
-    'Путь к файлу в бандле не соответствует правилам — он должен заканчиваться на .md.',
-  'nt.agents.portability.blocked':
-    'У вас уже есть агент — правило «один агент на человека» допускает только одного. Сначала удалите своего, чтобы импортировать этот бандл.',
-  'nt.agents.portability.imported_partial':
-    'Импортировано, но некоторые элементы не удалось — исправьте их в разделе «Агенты»: {paths}',
   'nt.agents.danger.title': 'Опасная зона',
   'nt.agents.danger.delete': 'Удалить агента',
   'nt.agents.danger.confirm_title': 'Удалить агента',

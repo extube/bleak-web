@@ -1100,11 +1100,39 @@ describe('UI13 §13.8 — agent detail page (UI13-01) key table', () => {
     }
   });
 
-  it('the kept portability keys survive as the icon tooltips (values unchanged)', () => {
+  it('the kept portability keys survive as the icon tooltip (values unchanged)', () => {
     expect(en['nt.agents.portability.export']).toBe('Export A2A bundle');
     expect(ru['nt.agents.portability.export']).toBe('Экспортировать A2A-бандл');
-    expect(en['nt.agents.portability.import']).toBe('Import bundle');
-    expect(ru['nt.agents.portability.import']).toBe('Импортировать бандл');
+    expect(en['nt.agents.portability.export_error']).toBe("Couldn't assemble the bundle.");
+    expect(ru['nt.agents.portability.export_error']).toBe('Не удалось собрать бандл.');
+  });
+
+  it('§18.2/§18.8: the import-entry + New-file keys are GONE from both dictionaries (no consumer survives the deletion)', () => {
+    for (const key of [
+      'nt.agents.portability.import',
+      'nt.agents.portability.import.too_big',
+      'nt.agents.portability.import.bad_json',
+      'nt.agents.portability.import.bad_shape',
+      'nt.agents.portability.import.bad_version',
+      'nt.agents.portability.import.bad_kind',
+      'nt.agents.portability.import.bad_slug',
+      'nt.agents.portability.import.bad_file_path',
+      'nt.agents.portability.blocked',
+      'nt.agents.portability.imported_partial',
+      'nt.agents.files.new',
+      'nt.agents.files.new_path',
+      'nt.agents.files.new_content',
+      'nt.agents.files.new_path_hint',
+      'nt.agents.files.path_invalid'
+    ] as const) {
+      expect(en, `en.${key}`).not.toHaveProperty(key);
+      expect(ru, `ru.${key}`).not.toHaveProperty(key);
+    }
+    // no resurfacing as a value either
+    expect(Object.values(EN_AS_RECORD)).not.toContain('Import bundle');
+    expect(Object.values(RU_AS_RECORD)).not.toContain('Импортировать бандл');
+    expect(Object.values(EN_AS_RECORD)).not.toContain('New file');
+    expect(Object.values(RU_AS_RECORD)).not.toContain('Новый файл');
   });
 
   it('the url_mode chip key is GONE from both dictionaries (DESIGN §14.1.1) — no address-mode copy survives as a value either', () => {

@@ -874,12 +874,6 @@ export const en = {
   'nt.agents.token.none': 'No agent token in this browser — restore it in Settings.',
   'nt.agents.token.settings': 'Settings',
   'nt.agents.files.title': 'Agent files',
-  'nt.agents.files.new': 'New file',
-  'nt.agents.files.new_path': 'File path',
-  'nt.agents.files.new_content': 'File content',
-  'nt.agents.files.new_path_hint':
-    'lowercase letters, digits, slashes, dots, underscores, hyphens — ends in .md',
-  'nt.agents.files.path_invalid': "That path doesn't fit the rules — it must end in .md.",
   'nt.agents.files.save': 'Save',
   'nt.agents.files.delete': 'Delete',
   'nt.agents.files.delete_title': 'Delete file',
@@ -914,22 +908,6 @@ export const en = {
   'nt.agents.network.status.failed': 'failed',
   'nt.agents.portability.export': 'Export A2A bundle',
   'nt.agents.portability.export_error': "Couldn't assemble the bundle.",
-  'nt.agents.portability.import': 'Import bundle',
-  'nt.agents.portability.import.too_big': 'That file is too large — bundles are limited to 2 MB.',
-  'nt.agents.portability.import.bad_json': "That file isn't valid JSON.",
-  'nt.agents.portability.import.bad_shape': 'That bundle is missing required fields.',
-  'nt.agents.portability.import.bad_version':
-    'Unsupported bundle version — this build reads version 1.',
-  'nt.agents.portability.import.bad_kind':
-    "That isn't a notext A2A bundle — the kind field doesn't match.",
-  'nt.agents.portability.import.bad_slug':
-    "The bundle's agent name doesn't fit the rules — lowercase letters, digits, hyphens.",
-  'nt.agents.portability.import.bad_file_path':
-    "A file path in the bundle doesn't fit the rules — it must end in .md.",
-  'nt.agents.portability.blocked':
-    'You already have an agent — the one-per-person rule allows a single agent. Delete yours first if you want to bring this bundle in.',
-  'nt.agents.portability.imported_partial':
-    'Imported, but some items failed — fix them in Agents: {paths}',
   'nt.agents.danger.title': 'Danger zone',
   'nt.agents.danger.delete': 'Delete agent',
   'nt.agents.danger.confirm_title': 'Delete agent',

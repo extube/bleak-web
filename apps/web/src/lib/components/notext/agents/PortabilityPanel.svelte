@@ -1,58 +1,41 @@
 <script lang="ts">
   /**
-   * PortabilityPanel (DESIGN §4.5 §5, §13.1.6): A2A JSON export / import —
-   * shrunk into the persona panel's header row as two compact icon
-   * buttons (§13.0 icon-button rule: 28px ghost, native-title tooltip +
+   * PortabilityPanel (DESIGN §4.5 §5, §13.1.6, §18.2): A2A bundle EXPORT
+   * only — one compact icon button in the persona panel's header row
+   * (§13.0 icon-button rule: 28px ghost, native-title tooltip +
    * aria-label, real <button>, §7 focus ring); the blue text buttons and
-   * the standalone panel are gone. Export = download-tray icon, import =
-   * upload-tray icon (16px inline SVG, the sidebar icon set's style); a
-   * 16px spinner replaces the icon while its operation runs and BOTH
-   * buttons disable during either operation.
+   * the standalone panel are gone. The owner pinned the export glyph as
+   * the arrow-UP-out-of-tray icon (the previous iterations' export/import
+   * icons were swapped; THIS one is correct — §17.2.2); the import side is
+   * deleted outright (§18.2a — bundle import has NO UI entry, the §14.1
+   * ratified consequence, extended to the with-agent state). A 16px
+   * spinner replaces the icon while the export runs and the button
+   * disables during it.
    *
    * Export: the page assembles the bundle from fresh GETs (the page owns
    * the token + degradation) → the panel downloads {slug}-a2a-bundle.json
-   * via a Blob. Import: a real button opens the hidden .json file input,
-   * client-checked ≤ 2 MB, validated against the PINNED schema
-   * (lib/notext/bundle), BLOCKED with the clear message when the user
-   * already owns an agent (no API call), then the page's runImport runs
-   * the pinned sequence and hands the once-only token to the standard
-   * reveal (the page swaps the view). The inline messages (blocked,
-   * invalid, export error) render inside the persona panel, under the
-   * icon row (role="alert" via ErrorCard — all keys unchanged).
+   * via a Blob. The inline export-error message renders inside the
+   * persona panel, under the icon row (role="alert" via ErrorCard). The
+   * bundle import machinery (parseBundle / importBundle) lives on as
+   * tested pure library code in lib/notext/bundle — zero UI importers
+   * (sweep-pinned, §18.2).
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
-  import {
-    bundleFileName,
-    isWithinBundleLimit,
-    parseBundle,
-    type A2aBundle,
-    type BundleImportResult
-  } from '#lib/notext/bundle';
-  import { mapRegisterError } from '#lib/notext/registration';
+  import { bundleFileName, type A2aBundle } from '#lib/notext/bundle';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
 
   interface Props {
     /** Assembles the bundle from fresh GETs (page-wired; throws). */
     onexport: () => Promise<A2aBundle>;
-    /** The pinned import sequence (page-wired; may redirect on a 401). */
-    runImport: (bundle: A2aBundle) => Promise<BundleImportResult>;
-    /** True when the session user already owns an agent. */
-    owned: boolean;
-    /** False in the no-agent state: import-only (export needs an agent). */
-    exportable?: boolean;
-    /** The import created the agent → the page swaps to the reveal. */
-    onimported: (token: string, failedPaths: string[]) => void;
   }
 
-  let { onexport, runImport, owned, exportable = true, onimported }: Props = $props();
+  let { onexport }: Props = $props();
 
   // --- i18n ------------------------------------------------------------------
   const exportLabel = $derived(translate($locale, 'nt.agents.portability.export' as MessageKey));
   const exportError = $derived(
     translate($locale, 'nt.agents.portability.export_error' as MessageKey)
   );
-  const importLabel = $derived(translate($locale, 'nt.agents.portability.import' as MessageKey));
-  const blocked = $derived(translate($locale, 'nt.agents.portability.blocked' as MessageKey));
 
   // --- export -----------------------------------------------------------------
   let exporting = $state(false);
@@ -84,89 +67,6 @@
     URL.revokeObjectURL(url);
   }
 
-  // --- import ------------------------------------------------------------------
-  let importing = $state(false);
-  let importMessage: { kind: 'info' | 'error'; text: string; code: string } | null = $state(null);
-  let fileInput: HTMLInputElement | null = $state(null);
-
-  /** §13.1.6: both icon buttons disable while either operation runs. */
-  const busy = $derived(exporting || importing);
-
-  /** The real button opens the hidden file input (§13.0: Enter/Space). */
-  function pickFile(): void {
-    fileInput?.click();
-  }
-
-  function rejectText(reject: string): string {
-    const key = `nt.agents.portability.import.${reject}` as MessageKey;
-    return translate($locale, key);
-  }
-
-  async function handleFile(event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = ''; // the same file can be picked again
-    if (file === undefined) return;
-    importMessage = null;
-    // the client-side size check (TZ §8.4 constraint)
-    if (!isWithinBundleLimit(file.size)) {
-      importMessage = {
-        kind: 'error',
-        text: translate($locale, 'nt.agents.portability.import.too_big' as MessageKey),
-        code: ''
-      };
-      return;
-    }
-    const parsed = parseBundle(await file.text());
-    if (!parsed.ok) {
-      importMessage = {
-        kind: 'error',
-        text: rejectText(parsed.reject),
-        code: ''
-      };
-      return;
-    }
-    // BLOCKED when the user already owns an agent — no API call.
-    if (owned) {
-      importMessage = { kind: 'error', text: blocked, code: '' };
-      return;
-    }
-    importing = true;
-    try {
-      const result = await runImport(parsed.bundle);
-      applyResult(result);
-    } finally {
-      importing = false;
-    }
-  }
-
-  function applyResult(result: BundleImportResult): void {
-    if (result.kind === 'imported') {
-      const failed = [...result.failedFiles, ...result.failedProfiles];
-      onimported(result.token, failed);
-      return;
-    }
-    if (result.kind === 'blocked-owned') {
-      importMessage = { kind: 'error', text: blocked, code: '' };
-      return;
-    }
-    if (result.kind === 'http') {
-      // Registration 409s map as §8.3 (the mapped-code table reused).
-      const mapped = mapRegisterError({ kind: 'http', error: result.error } as never);
-      importMessage = {
-        kind: 'error',
-        text: translate($locale, mapped.key as MessageKey, mapped.params),
-        code: result.error.code
-      };
-      return;
-    }
-    importMessage = {
-      kind: 'error',
-      text: translate($locale, 'nt.common.error.generic' as MessageKey),
-      code: ''
-    };
-  }
-
   function apiCode(error: unknown): string | null {
     if (
       error instanceof Error &&
@@ -181,40 +81,18 @@
 
 <div class="portability">
   <div class="icons">
-    {#if exportable}
-      <button
-        type="button"
-        class="icon-btn"
-        title={exportLabel}
-        aria-label={exportLabel}
-        onclick={() => void exportBundle()}
-        disabled={busy}
-      >
-        {#if exporting}
-          <span class="spinner" aria-hidden="true"></span>
-        {:else}
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path
-              d="M8 2v7M5 6.5l3 3 3-3M2.5 10.5v3h11v-3"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.3"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        {/if}
-      </button>
-    {/if}
+    <!-- §18.2b: the owner pinned THIS arrow-up-out-of-tray glyph for
+         Export — the previous iterations' export/import icons were
+         swapped; the import tray glyph died with the import button. -->
     <button
       type="button"
       class="icon-btn"
-      title={importLabel}
-      aria-label={importLabel}
-      onclick={pickFile}
-      disabled={busy}
+      title={exportLabel}
+      aria-label={exportLabel}
+      onclick={() => void exportBundle()}
+      disabled={exporting}
     >
-      {#if importing}
+      {#if exporting}
         <span class="spinner" aria-hidden="true"></span>
       {:else}
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -229,28 +107,11 @@
         </svg>
       {/if}
     </button>
-    <!-- the hidden .json input — the button above opens it -->
-    <input
-      class="visually-hidden"
-      type="file"
-      accept=".json,application/json"
-      tabindex="-1"
-      aria-hidden="true"
-      bind:this={fileInput}
-      onchange={handleFile}
-      disabled={importing}
-    />
   </div>
 
   {#if exportFailure !== null}
     <div class="messages">
       <ErrorCard message={exportFailure.message} code={exportFailure.code} />
-    </div>
-  {/if}
-
-  {#if importMessage !== null}
-    <div class="messages">
-      <ErrorCard message={importMessage.text} code={importMessage.code} />
     </div>
   {/if}
 </div>
@@ -317,16 +178,5 @@
   .messages {
     width: 100%;
     max-width: 340px;
-  }
-  .visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
   }
 </style>

@@ -1,11 +1,15 @@
 /**
- * lib/notext/bundle tests (TZ §8.4, DESIGN §4.5.5): the export shape is
- * EXACT (pinned schema — only the pinned fields, ids/timestamps dropped),
+ * lib/notext/bundle tests (TZ §8.4, DESIGN §4.5.5, §18.2): the export shape
+ * is EXACT (pinned schema — only the pinned fields, ids/timestamps dropped),
  * the import validation table (bad-json / shape / version / kind / slug /
  * file-path), the ROUND-TRIP (export → import → same slug/name/description,
  * files with kinds preserved, profiles), the blocked-if-owned short-circuit
  * (no API call), the ≤2 MB rejection and the file-path rule. The transport
  * is a spy — nothing real.
+ *
+ * §18.2 (owner §17.2.1): the import machinery has NO UI entry any more —
+ * this suite is the retention proof: the library stays intact and green
+ * with zero UI importers (sweep-pinned in tests/sweep.test.ts).
  */
 import { describe, expect, it, vi } from 'vitest';
 

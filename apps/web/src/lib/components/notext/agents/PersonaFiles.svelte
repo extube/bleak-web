@@ -1,21 +1,21 @@
 <script lang="ts">
   /**
-   * PersonaFiles (DESIGN §4.5 §3, §13.1): the list of persona-file rows
-   * (the PAGE filters out system prompt files — this component receives
-   * an already-filtered array and stays presentational) with the inline
-   * editor, the "New file" path-validated flow (kind fixed `custom`), the
-   * custom-only Delete confirm (kit ConfirmDialog), the unsaved-changes
-   * guard (confirm on switching rows; beforeunload on leaving), the
-   * "Preview persona prompt" footer (the persona-only modal fed by the
-   * page's per-file loader), and the portability icon buttons in the
-   * header row (§13.1.6 — the snippet comes from the page, which owns
-   * the token + degradation). No fetch (TZ §I3) — all I/O arrives as
-   * props from the page.
+   * PersonaFiles (DESIGN §4.5 §3, §13.1, §18.2): the list of persona-file
+   * rows (the PAGE filters out system prompt files — this component
+   * receives an already-filtered array and stays presentational) with the
+   * inline editor, the custom-only Delete confirm (kit ConfirmDialog),
+   * the unsaved-changes guard (confirm on switching rows; beforeunload on
+   * leaving) and the "Preview persona prompt" footer (the persona-only
+   * modal fed by the page's per-file loader). The header row still hosts
+   * the page's actions snippet (the export-only PortabilityPanel,
+   * §13.1.6/§18.2). "New file" is DELETED
+   * (§18.2c — UI-only; the backend files API is untouched): the footer
+   * keeps exactly ONE control, the ghost preview button. No fetch (TZ
+   * §I3) — all I/O arrives as props from the page.
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import type { Snippet } from 'svelte';
   import type { AgentFile, AgentFileMeta } from '@bleak/api-client/notext';
-  import { isBundlePathValid } from '#lib/notext/bundle';
   import FileRow from './FileRow.svelte';
   import FileEditor from './FileEditor.svelte';
   import PromptPreviewModal from './PromptPreviewModal.svelte';
@@ -31,7 +31,8 @@
     deleteFile: (path: string) => Promise<void>;
     /** The list changed — the parent refetches the meta. */
     onChanged: () => void;
-    /** The portability icon buttons (§13.1.6) — page-wired, header row. */
+    /** The header-row actions snippet — the export-only PortabilityPanel
+     * (§13.1.6/§18.2), page-wired. */
     actions?: Snippet;
   }
 
@@ -39,13 +40,6 @@
 
   // --- i18n ------------------------------------------------------------------
   const title = $derived(translate($locale, 'nt.agents.files.title' as MessageKey));
-  const newLabel = $derived(translate($locale, 'nt.agents.files.new' as MessageKey));
-  const newPathLabel = $derived(translate($locale, 'nt.agents.files.new_path' as MessageKey));
-  const newContentLabel = $derived(
-    translate($locale, 'nt.agents.files.new_content' as MessageKey)
-  );
-  const newPathHint = $derived(translate($locale, 'nt.agents.files.new_path_hint' as MessageKey));
-  const pathInvalid = $derived(translate($locale, 'nt.agents.files.path_invalid' as MessageKey));
   const deleteTitle = $derived(translate($locale, 'nt.agents.files.delete_title' as MessageKey));
   const deleteBody = $derived(translate($locale, 'nt.agents.files.delete_body' as MessageKey));
   const deleteConfirm = $derived(translate($locale, 'nt.agents.files.delete_confirm' as MessageKey));
@@ -183,63 +177,6 @@
     }
   }
 
-  // --- "New file" (path rule; kind fixed custom) ------------------------------------
-  let newMode = $state(false);
-  let newPath = $state('');
-  let newContent = $state('');
-  let newPathError = $state(false);
-  let newError: { message: string; code: string } | null = $state(null);
-
-  const newPathValid = $derived(isBundlePathValid(newPath));
-
-  function openNew(): void {
-    if (dirty) {
-      pendingPath = null; // leaving the editor, not switching rows
-      confirmLeave = true;
-      newPending = true;
-      return;
-    }
-    startNew();
-  }
-
-  let newPending = $state(false);
-
-  function startNew(): void {
-    collapse();
-    newMode = true;
-    newPath = '';
-    newContent = '';
-    newPathError = false;
-    newError = null;
-    newPending = false;
-  }
-
-  function closeNew(): void {
-    newMode = false;
-    newPath = '';
-    newContent = '';
-    newPathError = false;
-    newError = null;
-  }
-
-  async function saveNew(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
-    if (!newPathValid) {
-      newPathError = true;
-      return;
-    }
-    saving = true;
-    newError = null;
-    try {
-      await saveFile(newPath, newContent, 'custom');
-      closeNew();
-      onChanged();
-    } catch (error) {
-      newError = { message: errorMessage(error), code: errorCode(error) ?? '' };
-    }
-    saving = false;
-  }
-
   // --- the prompt preview ----------------------------------------------------------
   let promptOpen = $state(false);
 
@@ -317,50 +254,11 @@
     </ul>
   {/if}
 
-  {#if newMode}
-    <form class="new-file" onsubmit={saveNew}>
-      <div class="field">
-        <label class="field-label" for="nt-agents-new-path">{newPathLabel}</label>
-        <input
-          id="nt-agents-new-path"
-          class="input mono"
-          type="text"
-          bind:value={newPath}
-          oninput={() => (newPathError = false)}
-          disabled={saving}
-        />
-        <p class="hint">{newPathHint}</p>
-        {#if newPathError && !newPathValid}
-          <p class="invalid" role="alert">{pathInvalid}</p>
-        {/if}
-      </div>
-      <textarea
-        class="area mono"
-        rows="12"
-        bind:value={newContent}
-        disabled={saving}
-        aria-label={newContentLabel}
-      ></textarea>
-      {#if newError !== null}
-        <p class="invalid" role="alert">{newError.message}</p>
-      {/if}
-      <div class="new-actions">
-        <button type="submit" class="save" disabled={saving}>
-          {translate($locale, 'nt.agents.files.save' as MessageKey)}
-        </button>
-        <button type="button" class="ghost" onclick={closeNew} disabled={saving}>
-          {cancelLabel}
-        </button>
-      </div>
-    </form>
-  {:else}
-    <div class="footer">
-      <button type="button" class="new" onclick={openNew} disabled={saving}>{newLabel}</button>
-      <button type="button" class="ghost" onclick={() => (promptOpen = true)}>
-        {promptLabel}
-      </button>
-    </div>
-  {/if}
+  <div class="footer">
+    <button type="button" class="ghost" onclick={() => (promptOpen = true)}>
+      {promptLabel}
+    </button>
+  </div>
 </section>
 
 <!-- custom-only delete confirm (kit ConfirmDialog) -->
@@ -383,10 +281,7 @@
   confirmLabel={unsavedConfirm}
   cancelLabel={cancelLabel}
   danger
-  onconfirm={() => {
-    if (newPending) startNew();
-    else confirmGo();
-  }}
+  onconfirm={confirmGo}
   oncancel={confirmStay}
 />
 
@@ -446,96 +341,6 @@
     font-size: 13px;
     color: var(--text-secondary);
   }
-  .new-file {
-    display: grid;
-    gap: var(--nt-space-3);
-    padding: var(--nt-space-3);
-    background: var(--bg-overlay);
-    border: 1px solid var(--border-muted);
-    border-radius: var(--nt-radius-input);
-  }
-  .field {
-    display: grid;
-    gap: var(--nt-space-1);
-  }
-  .field-label {
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text-primary);
-  }
-  .input {
-    height: var(--nt-control-h);
-    background: var(--bg-canvas);
-    border: 1px solid var(--border-default);
-    border-radius: var(--nt-radius-input);
-    padding: 0 var(--nt-space-3);
-    color: var(--text-primary);
-    font-size: 13px;
-  }
-  .input:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: 1px;
-    box-shadow: var(--nt-focus-ring);
-  }
-  .mono {
-    font-family: var(--nt-font-mono);
-  }
-  .hint {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 13px;
-    color: var(--text-secondary);
-  }
-  .invalid {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 13px;
-    color: var(--danger);
-  }
-  .area {
-    width: 100%;
-    padding: var(--nt-space-2) var(--nt-space-3);
-    background: var(--bg-canvas);
-    border: 1px solid var(--border-default);
-    border-radius: var(--nt-radius-input);
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--text-primary);
-    resize: vertical;
-  }
-  .area:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: 1px;
-    box-shadow: var(--nt-focus-ring);
-  }
-  .area:disabled {
-    opacity: 0.6;
-  }
-  .new-actions {
-    display: flex;
-    gap: var(--nt-space-3);
-  }
-  .save {
-    min-height: var(--nt-control-h);
-    padding: 0 var(--nt-space-5);
-    background: var(--accent-blue);
-    color: var(--nt-on-accent);
-    border: none;
-    border-radius: var(--nt-radius-input);
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .save:hover:not(:disabled) {
-    filter: brightness(1.1);
-  }
-  .save:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  .new,
   .ghost {
     min-height: var(--nt-control-h);
     padding: 0 var(--nt-space-4);
@@ -543,11 +348,6 @@
     font-family: var(--nt-font-sans);
     font-size: 14px;
     cursor: pointer;
-    background: var(--accent-blue);
-    color: var(--nt-on-accent);
-    border: none;
-  }
-  .ghost {
     background: transparent;
     border: 1px solid var(--border-default);
     color: var(--text-secondary);
@@ -555,7 +355,6 @@
   .ghost:hover:not(:disabled) {
     color: var(--text-primary);
   }
-  .new:focus-visible,
   .ghost:focus-visible {
     outline: 2px solid var(--accent-blue);
     outline-offset: 2px;

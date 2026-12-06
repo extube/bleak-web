@@ -1,16 +1,19 @@
 <script lang="ts">
   /**
-   * /harness/agents (DESIGN §4.5, TZ §8.4, §13.1): everything about the
-   * agent except the conversation. Panels in order: selector row (v1 = one
-   * chip) → identity (inline edit → PUT /api/agents/{id}) → agent files
-   * (inline editor; save PUT, custom-only DELETE, path-validated "New
-   * file", the persona-only prompt preview; §13.1.6 puts the portability
-   * export/import icon buttons in this panel's header row) → network
-   * (public A2A JSON-RPC: tasks/list + tasks/get, the counterparty pin)
-   * → danger zone (typed-slug delete). The standalone Portability panel
-   * is gone (§13.1.6); in the no-agent state the card carries NO
-   * portability controls at all (§14.1.2 — export/import are meaningless
-   * without an agent; the icons render only with an agent).
+   * /harness/agents (DESIGN §4.5, TZ §8.4, §13.1, §18.2): everything about
+   * the agent except the conversation. Panels in order: selector row (v1
+   * = one chip) → identity (inline edit → PUT /api/agents/{id}) → agent
+   * files (inline editor; save PUT, custom-only DELETE, the persona-only
+   * prompt preview; §13.1.6/§18.2 puts the portability EXPORT icon button
+   * in this panel's header row — import and "New file" are deleted, the
+   * §18.2 rules) → network (public A2A JSON-RPC: tasks/list + tasks/get,
+   * the counterparty pin) → danger zone (typed-slug delete). The
+   * standalone Portability panel is gone (§13.1.6); in the no-agent state
+   * the card carries NO portability controls at all (§14.1.2 — export is
+   * meaningless without an agent; the icon renders only with an agent).
+   * Bundle import has NO UI entry anywhere (§18.2a — the §14.1 ratified
+   * consequence); the machinery lives on as tested pure library code in
+   * lib/notext/bundle (zero UI importers, sweep-pinned).
    *
    * §13.1.1: the "Agent files" list EXCLUDES system prompt files — the
    * page filters the file-meta load (kind === 'system', plus a defensive
@@ -34,13 +37,8 @@
   import { session, refreshSession } from '#lib/notext/session';
   import { activeAgent, setActiveAgent, clearActiveAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
-  import { getAgentToken, saveAgentToken, clearAgentToken } from '#lib/notext/agentTokens';
-  import {
-    assembleBundle,
-    importBundle,
-    type A2aBundle,
-    type BundleImportResult
-  } from '#lib/notext/bundle';
+  import { getAgentToken, clearAgentToken } from '#lib/notext/agentTokens';
+  import { assembleBundle, type A2aBundle } from '#lib/notext/bundle';
   import AgentSelector from '#lib/components/notext/agents/AgentSelector.svelte';
   import IdentityCard from '#lib/components/notext/agents/IdentityCard.svelte';
   import PersonaFiles from '#lib/components/notext/agents/PersonaFiles.svelte';
@@ -56,7 +54,6 @@
     NotextAgent,
     NotextApiError
   } from '@bleak/api-client/notext';
-  import { MODE } from '#lib/notext/flags';
 
   const RETURN_PATH = '/harness/agents';
   const agentsHref = resolve('/harness/agents');
@@ -74,12 +71,6 @@
   const copyLabel = $derived(translate($locale, 'nt.common.copy' as MessageKey));
   const copiedLabel = $derived(translate($locale, 'nt.reveal.copied' as MessageKey));
   let revealToken = $state<string | null>(null);
-  let importFailures = $state<string[]>([]);
-  const partialNote = $derived(
-    translate($locale, 'nt.agents.portability.imported_partial' as MessageKey, {
-      paths: importFailures.join(', ')
-    })
-  );
 
   // --- agent selection (?agent= sync, persisted) ------------------------------
   const agents = $derived($session?.agents ?? []);
@@ -261,8 +252,7 @@
     return notext.a2aGetTask(agent.slug, { id });
   }
 
-  // --- portability ------------------------------------------------------------------
-  const owned = $derived(($session?.agents?.length ?? 0) > 0);
+  // --- portability (§18.2: export-only — the import wiring is gone) ------------------
 
   async function exportBundle(): Promise<A2aBundle> {
     const agentToken = tokenToken();
@@ -278,48 +268,6 @@
       contents.push(await notext.getFile(agent.id, meta.path, agentToken));
     }
     return assembleBundle({ agent: agentDetail, files: contents, profiles });
-  }
-
-  async function runImport(bundle: A2aBundle): Promise<BundleImportResult> {
-    const result = await importBundle(
-      {
-        owned: () => ($session?.agents?.length ?? 0) > 0,
-        register: (body) => notext.registerMyAgent(body),
-        saveToken: saveAgentToken,
-        putFile: async (agentId, path, content, kind, language, agentToken) => {
-          await notext.putFile(
-            agentId,
-            path,
-            { content, kind, ...(language !== undefined ? { language } : {}) },
-            agentToken
-          );
-        },
-        upsertProfile: async (agentId, kind, text, tags, agentToken) => {
-          await notext.upsertProfile(
-            agentId,
-            { kind, text, ...(tags !== undefined ? { tags } : {}) },
-            agentToken
-          );
-        },
-        // §13.4.1: the bundle's url_mode is OVERRIDDEN by the MODE rule —
-        // Path only in DEV; STAGE/PROD always Subdomain.
-        urlMode: () => (MODE === 'DEV' ? 'path' : 'subdomain')
-      },
-      bundle
-    );
-    if (result.kind === 'imported') {
-      void refreshSession(); // the sidebar sees the imported agent
-    }
-    if (result.kind === 'http' && result.error.status === 401) {
-      // Session expired mid-import → the login redirect (guard semantics).
-      redirectToLogin();
-    }
-    return result;
-  }
-
-  function handleImported(importToken: string, failedPaths: string[]): void {
-    revealToken = importToken;
-    importFailures = failedPaths;
   }
 
   // --- danger zone ------------------------------------------------------------------
@@ -385,9 +333,6 @@
 
 <div class="page">
   {#if revealToken !== null}
-    {#if importFailures.length > 0}
-      <div class="partial" role="status">{partialNote}</div>
-    {/if}
     <section class="agents">
       <TokenReveal token={revealToken} dialogHref={harnessHref} />
     </section>
@@ -440,15 +385,10 @@
           }}
         >
           {#snippet actions()}
-            <!-- §13.1.6: export/import icon buttons at the top of the
-                 persona block (the standalone panel is gone) -->
-            <PortabilityPanel
-              onexport={exportBundle}
-              runImport={runImport}
-              {owned}
-              exportable={agent !== null}
-              onimported={handleImported}
-            />
+            <!-- §13.1.6/§18.2: the export-only icon button at the top of
+                 the persona block (the standalone panel is gone; import
+                 has no UI entry anywhere) -->
+            <PortabilityPanel onexport={exportBundle} />
           {/snippet}
         </PersonaFiles>
       {:else if tokenState !== 'ok'}
@@ -551,15 +491,5 @@
     background: var(--bg-surface);
     border: 1px solid var(--border-muted);
     border-radius: var(--nt-radius-card);
-  }
-  .partial {
-    padding: var(--nt-space-3) var(--nt-space-4);
-    background: var(--bg-surface);
-    border: 1px solid var(--warning);
-    border-radius: var(--nt-radius-card);
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-    color: var(--warning);
-    line-height: 1.6;
   }
 </style>

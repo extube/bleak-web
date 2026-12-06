@@ -505,3 +505,73 @@ describe('sweep: copy-icon pattern (Concept §17.1, DESIGN §18.1)', () => {
     expect(reveal).toMatch(/class="copy"[\s\S]{0,160}\{copyLabel\}/);
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* §18.2 (pass 4, owner §17.2): the bundle-import retention pin — the    */
+/* machinery lives on as TESTED PURE LIBRARY code in lib/notext/bundle   */
+/* with ZERO UI importers (no component, no route); the export side      */
+/* keeps only `bundleFileName` + `assembleBundle`.                       */
+/* ------------------------------------------------------------------ */
+describe('sweep: bundle-import retention boundary (Concept §17.2, DESIGN §18.2)', () => {
+  /** Prose lines are allowed to name the rules — only call sites count. */
+  const noComments = (src: string): string =>
+    src
+      .split('\n')
+      .filter((line) => {
+        const t = line.trim();
+        return !t.startsWith('*') && !t.startsWith('//') && !t.startsWith('<!--');
+      })
+      .join('\n');
+
+  it('no file outside lib/notext/bundle.ts imports the import machinery (parseBundle / isWithinBundleLimit / importBundle / validateBundle) — the §18.2 recorded decision: retained, tested, zero UI entry', () => {
+    const BUNDLE_MODULE = 'src/lib/notext/bundle.ts';
+    const MACHINERY =
+      /\b(parseBundle|isWithinBundleLimit|importBundle|validateBundle|BundleImportResult)\b/;
+    const offenders = ALL_SOURCE.filter((f) => rel(f) !== BUNDLE_MODULE).filter((f) => {
+      const src = noComments(readFileSync(f, 'utf8'));
+      return MACHINERY.test(src);
+    });
+    expect(offenders, `bundle import machinery referenced by: ${offenders.join(', ')}`).toEqual(
+      []
+    );
+    // not vacuous: the module itself defines the machinery
+    const bundle = readFileSync(join(WEB_ROOT, BUNDLE_MODULE), 'utf8');
+    expect(bundle).toMatch(/export function parseBundle/);
+    expect(bundle).toMatch(/export async function importBundle/);
+    expect(bundle).toMatch(/export function isWithinBundleLimit/);
+    // the internal usage survives: parseBundle still routes through
+    // validateBundle / the path rule (isBundlePathValid keeps its caller)
+    expect(bundle).toMatch(/validateBundle\(raw\)/);
+    expect(bundle).toMatch(/isBundlePathValid\(/);
+  });
+
+  it('the UI portability surface is export-only: no component or route renders an import control (no file input, no import button, no runImport/onimported wiring)', () => {
+    const offenders = ALL_SOURCE.filter((f) => {
+      const src = noComments(readFileSync(f, 'utf8'));
+      const isThePanel = rel(f) === 'src/lib/components/notext/agents/PortabilityPanel.svelte';
+      // the panel must be the ONLY portability surface; nothing else may
+      // wire import props at all
+      if (!isThePanel && /runImport|onimported|exportable/.test(src)) return true;
+      if (!isThePanel && /accept\s*=\s*["'`{].*\.json/.test(src)) return true;
+      return false;
+    }).map(rel);
+    expect(offenders, `import wiring outside the panel: ${offenders.join(', ')}`).toEqual([]);
+    const panel = noComments(
+      readFileSync(
+        join(WEB_ROOT, 'src/lib/components/notext/agents/PortabilityPanel.svelte'),
+        'utf8'
+      )
+    );
+    expect(panel).not.toMatch(/type="file"/);
+    expect(panel).not.toMatch(/runImport|onimported|exportable|parseBundle|isWithinBundleLimit/);
+  });
+
+  it('PersonaFiles has no "New file" flow: no new-file state/handlers and no bundle import at all (§18.2c)', () => {
+    const src = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/agents/PersonaFiles.svelte'),
+      'utf8'
+    );
+    expect(noComments(src)).not.toMatch(/newMode|newPath|newContent|startNew|closeNew|saveNew|openNew/);
+    expect(noComments(src)).not.toMatch(/notext\/bundle/);
+  });
+});

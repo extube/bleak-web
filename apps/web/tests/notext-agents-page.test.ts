@@ -1,17 +1,18 @@
 /**
- * /harness/agents page + component tests (TZ §8.4, DESIGN §4.5): the
+ * /harness/agents page + component tests (TZ §8.4, DESIGN §4.5, §18.2): the
  * editor save/delete rules (custom-only delete, protected-kind lock,
- * path validation, unsaved-changes guard), the identity edit PUT, the
- * prompt-preview modal, the network panel (list rows, expansion +
- * counterparty pin, RPC-error codes → error state, Load more, filters),
- * the delete typed-slug gate + local-key cleanup + navigation, the import
- * blocked-if-owned (no API call), and the degradation states (token-invalid
- * panels + Settings link; session 401 redirect). The transport is a
- * controllable fake — no real network.
+ * unsaved-changes guard), the identity edit PUT, the prompt-preview modal,
+ * the network panel (list rows, expansion + counterparty pin, RPC-error
+ * codes → error state, Load more, filters), the delete typed-slug gate +
+ * local-key cleanup + navigation, the export-only portability (§18.2: ONE
+ * icon button with the owner-pinned arrow-up glyph; import and "New file"
+ * have no UI anywhere — the bundle machinery stays a tested pure library),
+ * and the degradation states (token-invalid panels + Settings link;
+ * session 401 redirect). The transport is a controllable fake — no real
+ * network.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
-import { get } from 'svelte/store';
 import { readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 
@@ -225,13 +226,9 @@ vi.mock('#lib/notext/api', async () => {
 import Page from '../src/routes/harness/agents/+page.svelte';
 import IdentityCard from '../src/lib/components/notext/agents/IdentityCard.svelte';
 import NetworkPanel from '../src/lib/components/notext/agents/NetworkPanel.svelte';
-import PortabilityPanel from '../src/lib/components/notext/agents/PortabilityPanel.svelte';
 import { session } from '../src/lib/notext/session';
 import { activeAgent as activeAgentStore, setActiveAgent } from '../src/lib/notext/activeAgent';
 import { saveAgentToken, clearAgentToken, agentTokenKey } from '../src/lib/notext/agentTokens';
-import { assembleBundle, importBundle } from '../src/lib/notext/bundle';
-import { notext } from '#lib/notext/api';
-import { MODE } from '#lib/notext/flags';
 import { en } from '../src/lib/i18n/en';
 import { setLocale } from '#lib/i18n/locale';
 
@@ -453,27 +450,26 @@ describe('page — agent files (editor rules)', () => {
     });
   });
 
-  it('the "New file" path rule: an invalid path is refused, a valid one PUTs with kind custom', async () => {
+  it('§18.2c: "New file" is deleted — no button, no form, no path-validation UI (the footer keeps exactly ONE control: the ghost preview button)', async () => {
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.files.new')));
-    await fireEvent.click(screen.getByText(t('nt.agents.files.new')));
-    await waitFor(() => screen.getByLabelText(t('nt.agents.files.new_path')));
-    const pathInput = screen.getByLabelText(t('nt.agents.files.new_path')) as HTMLInputElement;
-    const content = screen.getAllByRole('textbox').find((el) => el.tagName === 'TEXTAREA') as HTMLTextAreaElement;
-
-    fireEvent.input(pathInput, { target: { value: 'bad path.txt' } });
-    fireEvent.input(content, { target: { value: 'hello' } });
-    await fireEvent.click(screen.getByText(t('nt.agents.files.save')));
-    expect(screen.getByText(t('nt.agents.files.path_invalid'))).toBeTruthy();
-    expect(calls.find((c) => c.method === 'PUT' && c.path.includes('/files/'))).toBeUndefined();
-
-    fireEvent.input(pathInput, { target: { value: 'notes/intro.md' } });
-    await fireEvent.click(screen.getByText(t('nt.agents.files.save')));
+    await waitFor(() => screen.getByText(t('nt.agents.files.title')));
+    // the button and its whole flow are gone
+    expect(screen.queryByText('New file')).toBeNull();
+    expect(screen.queryByText(t('nt.agents.files.save'))).toBeNull();
+    expect(document.querySelector('form')).toBeNull();
+    expect(document.querySelector('.new-file')).toBeNull();
+    // the footer keeps exactly ONE control: the ghost preview button
+    expect(screen.getByText(t('nt.agents.files.prompt'))).toBeTruthy();
+    // the new-file i18n keys are GONE from both dictionaries (§18.8)
+    expect(en).not.toHaveProperty('nt.agents.files.new');
+    expect(en).not.toHaveProperty('nt.agents.files.new_path');
+    expect(en).not.toHaveProperty('nt.agents.files.new_content');
+    expect(en).not.toHaveProperty('nt.agents.files.new_path_hint');
+    expect(en).not.toHaveProperty('nt.agents.files.path_invalid');
+    // list/edit/delete behavior is unchanged: a row still expands into the editor
+    await fireEvent.click(screen.getByText('SOUL.md'));
     await waitFor(() => {
-      const put = calls.find((c) => c.method === 'PUT' && c.path === '/api/agents/a1/files/notes%2Fintro.md');
-      expect(put).toBeTruthy();
-      expect((put?.body as { kind?: string })?.kind).toBe('custom');
-      expect((put?.body as { content?: string })?.content).toBe('hello');
+      expect(screen.getByLabelText('SOUL.md')).toBeTruthy();
     });
   });
 
@@ -698,11 +694,11 @@ describe('page — network panel', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* (d) portability: export GETs + import blocked / partial               */
+/* (d) portability (§18.2): export-only — the import entry is gone       */
 /* ------------------------------------------------------------------ */
 
-describe('page — portability (§13.1.6 icon buttons)', () => {
-  it('export/import render as compact icon buttons with native-title tooltips (no panel, no blue text buttons)', async () => {
+describe('page — portability (§13.1.6 icon button, §18.2 export-only)', () => {
+  it('§18.2a: exactly ONE icon button renders — Export — with its native-title tooltip (no import affordance anywhere)', async () => {
     render(Page);
     await waitFor(() => {
       const exportIcon = screen.getByRole('button', {
@@ -710,11 +706,56 @@ describe('page — portability (§13.1.6 icon buttons)', () => {
       });
       expect(exportIcon.getAttribute('title')).toBe(t('nt.agents.portability.export'));
     });
-    const importIcon = screen.getByRole('button', { name: t('nt.agents.portability.import') });
-    expect(importIcon.getAttribute('title')).toBe(t('nt.agents.portability.import'));
+    // the import button is DELETED outright — no UI entry for bundle import
+    expect(screen.queryByRole('button', { name: 'Import bundle' })).toBeNull();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
     // the blue text buttons are gone (the labels live only in title/aria)
     expect(screen.queryByText(t('nt.agents.portability.export'))).toBeNull();
-    expect(screen.queryByText(t('nt.agents.portability.import'))).toBeNull();
+    // the removed keys cannot resurface as copy anywhere (§18.8)
+    expect(en).not.toHaveProperty('nt.agents.portability.import');
+    expect(en).not.toHaveProperty('nt.agents.portability.blocked');
+    expect(en).not.toHaveProperty('nt.agents.portability.imported_partial');
+  });
+
+  it('§18.9-4: the export glyph is the owner-pinned arrow-up-out-of-tray path the Import button used (source pin — happy-dom cannot inspect scoped SVG paths)', () => {
+    const src = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/agents/PortabilityPanel.svelte'),
+      'utf8'
+    );
+    // §18.0 evidence: the import glyph `M8 9V2M5 4.5l3-3 3 3M2.5 10.5v3h11v-3`
+    // IS the correct export icon (the previous iterations' icons were swapped)
+    expect(src).toMatch(/M8 9V2M5 4\.5l3-3 3 3M2\.5 10\.5v3h11v-3/);
+    // the old arrow-down-into-tray export glyph is gone
+    expect(src).not.toMatch(/M8 2v7M5 6\.5l3 3 3-3/);
+    // the whole import side is deleted: no hidden .json input, no import
+    // machinery props/handlers (no orphaned wiring)
+    expect(src).not.toMatch(/type="file"/);
+    expect(src).not.toMatch(
+      /runImport|onimported|exportable|importLabel|pickFile|handleFile|applyResult|importing|importMessage/
+    );
+    // the remaining props contract is `{ onexport }` only
+    expect(src).toMatch(/let \{ onexport \}: Props = \$props\(\);/);
+  });
+
+  it('§18.2a: zero import affordance in EVERY render state — no-agent state and the token-degraded states too', async () => {
+    // the no-agent state (§14.1.2): the panel is not rendered at all — no
+    // export button, no import button, no hidden file input
+    session.set({ user: USER, agents: [], viaFallbackToken: false });
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.agents.no_agent')));
+    expect(screen.queryByRole('button', { name: t('nt.agents.portability.export') })).toBeNull();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    cleanup();
+    // the token-degraded state: the persona panel is token-gated — no
+    // portability controls render there either
+    session.set({ user: USER, agents: [AGENT], viaFallbackToken: false });
+    state.agentStatus = 401;
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getAllByText(t('nt.agents.token.invalid')).length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByRole('button', { name: t('nt.agents.portability.export') })).toBeNull();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
   });
 
   it('export assembles the bundle from fresh GETs and downloads {slug}-a2a-bundle.json', async () => {
@@ -759,7 +800,7 @@ describe('page — portability (§13.1.6 icon buttons)', () => {
     }
   });
 
-  it('both icon buttons disable while an operation runs (the 16px spinner replaces the icon)', async () => {
+  it('the export button disables while the operation runs (the 16px spinner replaces the icon)', async () => {
     // the export's profiles GET gates on this promise — the operation
     // stays in flight while the assertions run
     const gate: { release: (() => void) | null } = { release: null };
@@ -783,10 +824,6 @@ describe('page — portability (§13.1.6 icon buttons)', () => {
           (screen.getByRole('button', { name: t('nt.agents.portability.export') }) as HTMLButtonElement)
             .disabled
         ).toBe(true);
-        expect(
-          (screen.getByRole('button', { name: t('nt.agents.portability.import') }) as HTMLButtonElement)
-            .disabled
-        ).toBe(true);
         // the spinner replaces the icon while the operation runs
         expect(document.querySelector('.portability .spinner')).toBeTruthy();
       });
@@ -796,90 +833,14 @@ describe('page — portability (§13.1.6 icon buttons)', () => {
     }
   });
 
-  it('import is BLOCKED with the clear message when the user already owns an agent (no API call)', async () => {
+  it('§18.9-5: bundle import has NO UI entry — the panel renders no file input and the import machinery is library-only (tests/notext-bundle.test.ts keeps it green)', async () => {
     render(Page);
-    await screen.findByRole('button', { name: t('nt.agents.portability.import') });
-    const bundle = assembleBundle({
-      agent: { slug: 'imported-agent', name: 'Imported' },
-      files: [{ path: 'SOUL.md', kind: 'soul', content: '# x' }],
-      profiles: []
-    });
-    const file = new File([JSON.stringify(bundle)], 'bundle.json', { type: 'application/json' });
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    Object.defineProperty(input, 'files', { value: [file], configurable: true });
-    await fireEvent.change(input);
-    await waitFor(() => {
-      expect(screen.getByText(t('nt.agents.portability.blocked'))).toBeTruthy();
-    });
-    expect(calls.find((c) => c.path === '/api/me/agents' && c.method === 'POST')).toBeUndefined();
-  });
-
-  it('§14.1.2: import of a valid bundle still runs the pinned sequence through the panel (url_mode overridden by the MODE rule) and hands the once-only token over', async () => {
-    // the page's zero-agent branch renders no import entry any more — the
-    // pinned sequence runs through the SAME panel component with the SAME
-    // page-shaped deps (owned=false is the future-relaxation path)
-    session.set({ user: USER, agents: [], viaFallbackToken: false });
-    const imported: { token: string; failed: string[] }[] = [];
-    render(PortabilityPanel, {
-      props: {
-        onexport: async () => assembleBundle({ agent: { slug: 'ada' }, files: [], profiles: [] }),
-        runImport: (bundle) =>
-          importBundle(
-            {
-              owned: () => (get(session)?.agents?.length ?? 0) > 0,
-              register: (body) => notext.registerMyAgent(body),
-              saveToken: saveAgentToken,
-              putFile: async (agentId, path, content, kind, language, agentToken) => {
-                await notext.putFile(
-                  agentId,
-                  path,
-                  { content, kind, ...(language !== undefined ? { language } : {}) },
-                  agentToken
-                );
-              },
-              upsertProfile: async (agentId, kind, text, tags, agentToken) => {
-                await notext.upsertProfile(
-                  agentId,
-                  { kind, text, ...(tags !== undefined ? { tags } : {}) },
-                  agentToken
-                );
-              },
-              // the page's MODE rule (§13.4.1): the bundle's url_mode is overridden
-              urlMode: () => (MODE === 'DEV' ? 'path' : 'subdomain')
-            },
-            bundle
-          ),
-        owned: false,
-        onimported: (token, failed) => {
-          imported.push({ token, failed });
-        }
-      }
-    });
-    const bundle = assembleBundle({
-      agent: { slug: 'imported-agent', name: 'Imported', url_mode: 'path' },
-      files: [{ path: 'SOUL.md', kind: 'soul', content: '# x' }],
-      profiles: [{ kind: 'about', text: 'I am imported.', tags: ['ai'] }]
-    });
-    const file = new File([JSON.stringify(bundle)], 'bundle.json', { type: 'application/json' });
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    Object.defineProperty(input, 'files', { value: [file], configurable: true });
-    await fireEvent.change(input);
-    await waitFor(() => {
-      const post = calls.find((c) => c.path === '/api/me/agents' && c.method === 'POST');
-      const put = calls.find((c) => c.method === 'PUT' && c.path?.includes('/files/SOUL.md'));
-      const profile = calls.find((c) => c.method === 'POST' && c.path?.includes('/profiles'));
-      expect(post).toBeTruthy();
-      expect(put).toBeTruthy();
-      expect(profile).toBeTruthy();
-    });
-    const post = calls.find((c) => c.path === '/api/me/agents' && c.method === 'POST');
-    expect((post?.body as Record<string, unknown>)?.url_mode).toBe('path'); // vitest runs in DEV mode
-    // the token was auto-saved BEFORE anything (the saveToken dep, as the page wires it)
-    expect(localStorage.getItem('notext.agentToken.a-new')).toBe('a2h_bundletoken99');
-    // the panel hands the once-only token (+ the failed paths) to the page
-    // → reveal. The fake transport serves only agent a1, so the a-new
-    // uploads 404 — the partial-failure rule (never blocks the reveal).
-    expect(imported).toEqual([{ token: 'a2h_bundletoken99', failed: ['SOUL.md', 'about'] }]);
+    await waitFor(() => screen.getByText(t('nt.agents.files.title')));
+    // no hidden .json input anywhere on the page (the old import opener)
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    // dropping a bundle file through the DOM would have no handler — the
+    // library round-trip (parseBundle → importBundle, blocked-if-owned,
+    // ≤2 MB) is pinned at lib level, zero UI importers (sweep-pinned)
   });
 
   it('§14.1.2: the no-agent state renders NO portability controls at all (no export, no import, no hidden input)', async () => {
@@ -891,36 +852,10 @@ describe('page — portability (§13.1.6 icon buttons)', () => {
     expect(
       screen.queryByRole('button', { name: t('nt.agents.portability.export') })
     ).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: t('nt.agents.portability.import') })
-    ).toBeNull();
     expect(document.querySelector('input[type="file"]')).toBeNull();
     // the card keeps only the note + the Register link
     expect(screen.getByText(t('nt.agents.no_agent'))).toBeTruthy();
     expect(screen.getByText(t('nt.harness.empty.button'))).toBeTruthy();
-  });
-
-  it('§14.1.2: an oversized bundle is still refused client-side through the panel (≤2 MB check)', async () => {
-    // the size gate lives in the panel component itself (page-shaped deps unused)
-    render(PortabilityPanel, {
-      props: {
-        onexport: async () => assembleBundle({ agent: { slug: 'ada' }, files: [], profiles: [] }),
-        runImport: async () => {
-          throw new Error('must not be reached');
-        },
-        owned: false,
-        onimported: () => {}
-      }
-    });
-    const big = 'x'.repeat(2 * 1024 * 1024 + 1);
-    const file = new File([big], 'bundle.json', { type: 'application/json' });
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    Object.defineProperty(input, 'files', { value: [file], configurable: true });
-    await fireEvent.change(input);
-    await waitFor(() => {
-      expect(screen.getByText(t('nt.agents.portability.import.too_big'))).toBeTruthy();
-    });
-    expect(calls.find((c) => c.path === '/api/me/agents' && c.method === 'POST')).toBeUndefined();
   });
 });
 

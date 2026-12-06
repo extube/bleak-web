@@ -1,7 +1,17 @@
 /**
- * The A2A bundle (DESIGN §4.5.5 — the PINNED schema, TZ §8.4): PURE export
- * assembly + import validation + the pinned import sequence. i18n-free —
- * it returns copy KEYS / reject codes; the page translates.
+ * The A2A bundle (DESIGN §4.5.5 — the PINNED schema, TZ §8.4; §18.2
+ * retention): PURE export assembly + import validation + the pinned import
+ * sequence. i18n-free — it returns copy KEYS / reject codes; the caller
+ * translates.
+ *
+ * §18.2 (owner §17.2.1, recorded decision): the bundle IMPORT machinery
+ * has NO UI entry any more — the "Import bundle" button (and the
+ * "New file" flow that consumed `isBundlePathValid` in the UI) is deleted,
+ * but this module is RETAINED as tested pure library code (the §14.1.2
+ * ratified consequence — "intact and tested … for a future relaxation"):
+ * zero components/routes import it, `isBundlePathValid` stays used
+ * internally by `parseBundle`, `bundleFileName` serves the export
+ * download. The sweep test pins the boundary.
  *
  * Schema (pinned — adopts ARCHITECTURE §8.7's proposal with two amendments:
  * `version` semantics and per-file `kind`, which putFile needs to restore
@@ -35,7 +45,9 @@ import { SLUG_RE } from './registration';
 export const BUNDLE_VERSION = 1;
 export const BUNDLE_KIND = 'notext-a2a-bundle';
 
-/** The "New file" / bundle file-path rule (DESIGN §4.5 §3/§5). */
+/** The bundle file-path rule (DESIGN §4.5 §3/§5) — used internally by
+ * `parseBundle`/`validateBundle` (the UI's "New file" consumer is gone,
+ * §18.2c; the library keeps the rule for the import validation). */
 export const BUNDLE_FILE_PATH_RE = /^[A-Za-z0-9/_.-]+\.md$/;
 
 /** The client-side import size check (TZ §8.4 constraint). */
