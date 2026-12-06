@@ -13,7 +13,8 @@
    *   sessions start with an EMPTY thread — NO synthetic agent greeting
    *   turn is merged into `visibleTurns` (server/pending truth only);
    *   the only in-dialog guidance is the empty-state backdrop's caption
-   *   (lib/notext/emptyStateCopy.ts, passed to ChatEmptyState). Enter
+   *   with the random question (lib/notext/emptyStateCopy.ts +
+   *   lib/notext/questions.ts, passed to ChatEmptyState). Enter
    *   in the composer runs the unchanged createFirst mechanics (POST
    *   chats {title ~48 chars} → POST chats/{chat_id} {message} →
    *   refetch → the session is active).
@@ -50,7 +51,7 @@
     newestFirst
   } from '#lib/notext/chatState';
   import { buildTranscript, type TranscriptTurn } from '#lib/notext/toolcalls';
-  import { emptyStateCaption } from '#lib/notext/emptyStateCopy';
+  import { emptyStateCaptionParts } from '#lib/notext/emptyStateCopy';
   import AgentHeader from '#lib/components/notext/sessions/AgentHeader.svelte';
   import Transcript from '#lib/components/notext/sessions/Transcript.svelte';
   import Composer from '#lib/components/notext/sessions/Composer.svelte';
@@ -151,6 +152,10 @@
   // optimistic pending bubble, unchanged merge rules); an empty session
   // renders ZERO turns, and the only in-dialog guidance is the
   // empty-state backdrop's caption (emptyStateCopy → ChatEmptyState).
+
+  // §20.3: the caption's intro/outro parts (the {question} slot lives in
+  // the component — it picks the random question ONCE per mount)
+  const emptyParts = $derived(emptyStateCaptionParts($locale));
 
   const visibleTurns = $derived.by<TranscriptTurn[]>(() => {
     if (pendingUser === null) return [...turns];
@@ -541,9 +546,23 @@
        * z-index 0 under the transcript's relative z-index 1), so every
        * turn always paints ABOVE it. -->
       <div class="transcript-area">
-        {#if emptyStateVisible}
-          <ChatEmptyState caption={emptyStateCaption(agentName, $locale)} />
-        {/if}
+        <!-- §20.3: the backdrop instance is KEYED on the active session —
+         * every empty-state appearance (including a switch between two
+         * empty sessions, and the no-session 'none' view) remounts the
+         * component and re-rolls the random question. The onask wiring
+         * is the page's NORMAL send flow (createFirst when no session is
+         * active, the optimistic pendingUser path otherwise) — the full
+         * rendered question text INCLUDING the trailing ? is what is
+         * sent; the composer is untouched. -->
+        {#key activeChatId ?? 'none'}
+          {#if emptyStateVisible}
+            <ChatEmptyState
+              intro={emptyParts.intro}
+              outro={emptyParts.outro}
+              onask={(q) => void send(q)}
+            />
+          {/if}
+        {/key}
         <Transcript
           turns={visibleTurns}
           loading={transcriptStatus === 'loading'}

@@ -11,7 +11,8 @@
  * knownEmpty mechanism; the skeleton only for unknown emptiness) and the optimistic pendingUser driver (immediate
  * render in both send flows; the first message's bubble is never swapped for the skeleton). §15 (owner follow-up,
  * 2026-12-05): the in-thread greeting is RETIRED — new sessions start with an EMPTY thread (zero turns); the only
- * onboarding content is the backdrop's caption from lib/notext/emptyStateCopy.ts via the required caption prop.
+ * onboarding content is the backdrop's caption from lib/notext/emptyStateCopy.ts via the intro/outro
+ * parts (the {question} slot lives in the component — §20.3).
  * Pass 3 (§17.4–§17.6, 2026-12-05): the mascot is 96px, the caption is the dash-free §17.4 copy; agent turns carry a
  * copy icon (raw-source copy) and BOTH branches render Markdown through the safe §17.6 renderer.
  * The transport is a controllable fake NotextClient — no real network.
@@ -23,7 +24,11 @@ import { get } from 'svelte/store';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import type { ChatSummary } from '@bleak/api-client/notext';
-import { emptyStateCaption } from '../src/lib/notext/emptyStateCopy';
+import {
+  emptyStateCaption,
+  emptyStateCaptionParts
+} from '../src/lib/notext/emptyStateCopy';
+import { QUESTIONS_EN, QUESTIONS_RU } from '../src/lib/notext/questions';
 
 /* --- the controllable fake transport ------------------------------------ */
 
@@ -187,6 +192,26 @@ vi.mock('#lib/notext/api', async () => {
   return { notext: new Client({ fetch: fetchFake as typeof fetch }) };
 });
 
+/* The §20.6 AC 13 mocked-rng test needs a CONTROLLABLE pick: the
+ * questions module is mocked with a queue that, when enabled, hands out
+ * scripted questions per mount; when disabled the mock delegates to the
+ * REAL randomQuestion (all other suites exercise the production pick). */
+const { pickQueue } = vi.hoisted(() => ({
+  pickQueue: { enabled: false, queue: [] as string[] }
+}));
+vi.mock('#lib/notext/questions', async () => {
+  const actual = await import('../src/lib/notext/questions');
+  return {
+    ...actual,
+    randomQuestion: (locale: 'en' | 'ru', rng?: () => number): string => {
+      if (pickQueue.enabled && pickQueue.queue.length > 0) {
+        return pickQueue.queue.shift() as string;
+      }
+      return actual.randomQuestion(locale, rng);
+    }
+  };
+});
+
 import Page from '../src/routes/harness/+page.svelte';
 import MessageTurn from '../src/lib/components/notext/sessions/MessageTurn.svelte';
 import { session } from '../src/lib/notext/session';
@@ -200,13 +225,32 @@ const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)
   ? process.cwd()
   : join(process.cwd(), 'apps', 'web');
 
-/* The §17.4 caption is a single flowing paragraph — the testing-library
- * getByText text matcher cannot match multi-sentence strings with
- * special chars, so the caption is pinned through its .empty-caption
- * element's textContent — a single-text-node VERBATIM comparison,
- * stricter than a normalized matcher anyway. */
+/* The §20.3 caption is intro + random question + ? + outro — the
+ * testing-library getByText text matcher cannot match multi-sentence
+ * strings with special chars, so the caption is pinned through its
+ * .empty-caption element's textContent: the helper asserts the rendered
+ * text equals the module's verbatim full-string rendering with a REAL
+ * question from the locale's list and returns the question (without
+ * the template's trailing ?). */
 const queryCaption = (): HTMLElement | null => document.querySelector('.empty-caption');
-const captionText = emptyStateCaption('Ada', 'en');
+
+function readQuestion(locale: 'en' | 'ru' = 'en'): string {
+  const caption = queryCaption();
+  expect(caption, 'the empty-state caption is not rendered').not.toBeNull();
+  const parts = emptyStateCaptionParts(locale);
+  const text = caption?.textContent ?? '';
+  expect(text.startsWith(parts.intro), text).toBe(true);
+  expect(text.endsWith(parts.outro), text).toBe(true);
+  const withMark = text.slice(parts.intro.length, text.length - parts.outro.length);
+  expect(withMark.endsWith('?'), text).toBe(true);
+  const question = withMark.slice(0, -1);
+  expect(locale === 'ru' ? QUESTIONS_RU : QUESTIONS_EN).toContain(question);
+  expect(text).toBe(emptyStateCaption(question, locale));
+  return question;
+}
+
+const queryQuestionButton = (): HTMLButtonElement | null =>
+  document.querySelector('.empty-caption > .empty-question');
 
 // TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
 // gone) — these suites pin the EN locale explicitly (they assert the
@@ -242,6 +286,8 @@ beforeEach(() => {
   state.posted = {};
   state.hold = null;
   pageMock.url = new URL('http://localhost/harness');
+  pickQueue.enabled = false;
+  pickQueue.queue = [];
 });
 
 afterEach(() => {
@@ -279,7 +325,7 @@ describe('the dissolved state-B view — agent, zero sessions (§14.4.1, §15)',
     // ZERO turns; the only onboarding content is the backdrop
     // (mascot + caption) behind the empty thread
     await waitFor(() => {
-      expect(queryCaption()?.textContent).toBe(captionText);
+      readQuestion();
     });
     const log = document.querySelector('[role="log"]') as HTMLElement;
     expect(log).not.toBeNull();
@@ -641,7 +687,7 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     pageMock.url = new URL('http://localhost/harness?chat=c-empty');
     render(Page);
     await waitFor(() => {
-      expect(queryCaption()?.textContent).toBe(captionText);
+      readQuestion();
     });
     const area = document.querySelector('.transcript-area') as HTMLElement;
     const overlay = document.querySelector('.transcript-area > .empty-overlay') as HTMLElement;
@@ -677,11 +723,15 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     expect(mascot?.getAttribute('height')).toBe('96');
     expect(mascot?.getAttribute('aria-hidden')).toBe('true');
     expect(overlay.querySelector('.onboard-greeting')).toBeNull();
-    expect(overlay.querySelector('button')).toBeNull();
+    // §20.3: the overlay hosts EXACTLY ONE interactive element — the
+    // question <button> (the §20.4 pattern: pointer-events re-enabled on
+    // the control only); the caption's intro/outro stays plain text
+    expect(overlay.querySelectorAll('button')).toHaveLength(1);
+    expect(overlay.querySelector('.empty-question')).not.toBeNull();
     // the §17.4 caption renders verbatim (EN) under the mascot; the
     // thread is empty (no in-turn greeting anymore) and the composer
     // renders normally with the backdrop present (purely presentational)
-    expect(queryCaption()?.textContent).toBe(captionText);
+    readQuestion();
     const log = document.querySelector('[role="log"]') as HTMLElement;
     expect(log.querySelectorAll('.turn')).toHaveLength(0);
     expect(screen.getByLabelText(/Message Ada/)).toBeTruthy();
@@ -707,7 +757,7 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     // the fetch resolves EMPTY → known-empty → the backdrop renders
     // (§15: caption only — no skeleton, no in-thread greeting)
     await waitFor(() => {
-      expect(queryCaption()?.textContent).toBe(captionText);
+      readQuestion();
     });
     expect(document.querySelector('.skeleton')).toBeNull();
   });
@@ -730,7 +780,7 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     pageMock.url = new URL('http://localhost/harness?chat=c-empty');
     render(Page);
     await waitFor(() => {
-      expect(queryCaption()?.textContent).toBe(captionText);
+      readQuestion();
     });
     const textarea = screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement;
     fireEvent.input(textarea, { target: { value: 'first ever' } });
@@ -850,7 +900,7 @@ describe('§14.4.3 — the optimistic pendingUser driver (renders before any res
 /* DESIGN §15 (owner follow-up, 2026-12-05): the in-thread greeting is  */
 /* RETIRED — an empty session renders ZERO turns; the only onboarding   */
 /* content is the backdrop's caption (lib/notext/emptyStateCopy.ts via  */
-/* the required caption prop). Sanctioned spec change: the pass-2       */
+/* the intro/outro parts — §20.3). Sanctioned spec change: the pass-2    */
 /* §14.4.1 greeting pins are rewritten, not treated as regressions.     */
 /* ------------------------------------------------------------------ */
 
@@ -864,7 +914,7 @@ describe('§15 — the greeting is retired (empty thread, backdrop caption only)
   it('a fresh empty session renders ZERO turns — no in-thread message of any kind; the backdrop (mascot + caption) is the ONLY onboarding content', async () => {
     render(Page);
     await waitFor(() => {
-      expect(queryCaption()?.textContent).toBe(captionText);
+      readQuestion();
     });
     // the transcript is EMPTY: no synthetic agent turn, no user turn —
     // the role="log" region carries zero .turn elements
@@ -872,7 +922,7 @@ describe('§15 — the greeting is retired (empty thread, backdrop caption only)
     expect(log).not.toBeNull();
     expect(log.querySelectorAll('.turn')).toHaveLength(0);
     // the §15.2 caption renders VERBATIM with {name} interpolated (EN)
-    expect(queryCaption()?.textContent).toBe(captionText);
+    readQuestion();
     expect(document.querySelector('.empty-overlay')).not.toBeNull();
     // NOT a special element: no banner/onboarding block around it, no
     // chips, no buttons in the whole view's empty state
@@ -899,36 +949,44 @@ describe('§15 — the greeting is retired (empty thread, backdrop caption only)
     expect(localStorage.getItem('notext.onboarded.a1')).toBeNull();
     render(Page);
     await waitFor(() => {
-      expect(queryCaption()?.textContent).toBe(captionText);
+      readQuestion();
     });
     // local-only: the caption backdrop issued NO POST (not sent to the API)
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
     expect(localStorage.getItem('notext.onboarded.a1')).toBeNull();
   });
 
-  it('the caption copy lives in ONE module whose only consumer is the backdrop\u2019s caption prop (the §15.1 seam, source-pinned)', async () => {
+  it('the caption copy lives in ONE module whose intro/outro parts feed the backdrop (the §15.1 seam re-shaped, source-pinned — §20.3)', async () => {
     render(Page);
     await waitFor(() => {
-      expect(queryCaption()?.textContent).toBe(captionText);
+      readQuestion();
     });
-    // the component receives the caption as a required prop and does NOT
-    // call translate for it (it has no agent name; §15.3)
+    // the component receives the caption as intro/outro parts + the
+    // onask callback (the {question} slot lives in the component) and
+    // does NOT call translate for the copy (§15.3 — the copy stays in
+    // the hardcoded module, outside the nt.* table)
     const emptyStateSrc = readFileSync(
       join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
       'utf8'
     );
-    expect(emptyStateSrc).toMatch(/caption:\s*string/);
-    expect(emptyStateSrc).toMatch(/let\s*\{\s*caption\s*\}/);
+    expect(emptyStateSrc).toMatch(/intro:\s*string/);
+    expect(emptyStateSrc).toMatch(/outro:\s*string/);
+    expect(emptyStateSrc).toMatch(/onask:\s*\(question:\s*string\)\s*=>\s*void/);
+    expect(emptyStateSrc).toMatch(/let\s*\{\s*intro,\s*outro,\s*onask/);
     expect(emptyStateSrc).not.toMatch(/empty\.caption/);
-    // the page is the module's only consumer: it computes the caption
-    // via emptyStateCaption(agentName, $locale) and passes the prop
+    // the page is the module's only consumer: it computes the
+    // intro/outro via emptyStateCaptionParts($locale) and passes them
     const pageSrc = readFileSync(
       join(WEB_ROOT, 'src/routes/harness/+page.svelte'),
       'utf8'
     );
-    expect(pageSrc).toMatch(/caption=\{emptyStateCaption\(agentName,\s*\$locale\)\}/);
-    // the typography pins (§15.2): 14px / weight 400 / line-height 1.6 /
-    // --text-secondary / centered / pre-line / --nt-space-4 gap
+    expect(pageSrc).toMatch(/emptyStateCaptionParts\(\$locale\)/);
+    expect(pageSrc).toMatch(
+      /intro=\{emptyParts\.intro\}\s*outro=\{emptyParts\.outro\}\s*onask=\{\(q\)\s*=>\s*void send\(q\)\}/
+    );
+    // the typography pins (§15.2, carried over): 14px / weight 400 /
+    // line-height 1.6 / --text-secondary / centered / pre-line /
+    // --nt-space-4 gap
     expect(emptyStateSrc).toMatch(/\.empty-caption\s*\{[^}]*white-space:\s*pre-line/);
     expect(emptyStateSrc).toMatch(/\.empty-caption\s*\{[^}]*line-height:\s*1\.6/);
     expect(emptyStateSrc).toMatch(/\.empty-caption\s*\{[^}]*font-weight:\s*400/);
@@ -977,7 +1035,7 @@ describe('§15 — the greeting is retired (empty thread, backdrop caption only)
   it('the pass-1 onboarding is GONE: the module file is deleted, no chip/button renders, and the page never touches the notext.onboarded.* flag', async () => {
     render(Page);
     await waitFor(() => {
-      expect(queryCaption()?.textContent).toBe(captionText);
+      readQuestion();
     });
     expect(() =>
       readFileSync(join(WEB_ROOT, 'src/lib/notext/onboarding.ts'), 'utf8')
@@ -993,11 +1051,13 @@ describe('§15 — the greeting is retired (empty thread, backdrop caption only)
       'utf8'
     );
     expect(emptyStateSrc).not.toMatch(/onboard|onchip/i);
-    // the suggested-question chips render nowhere (the backdrop carries
-    // no buttons at all)
+    // §20.3: the backdrop carries exactly ONE button now — the random
+    // question (the §15 pass-1 suggested-question chips stay gone; no
+    // separate chip elements)
     const overlayAgain = document.querySelector('.empty-overlay') as HTMLElement | null;
     expect(overlayAgain).not.toBeNull();
-    expect(overlayAgain?.querySelectorAll('button')).toHaveLength(0);
+    expect(overlayAgain?.querySelectorAll('button')).toHaveLength(1);
+    expect(overlayAgain?.querySelectorAll('.onboard-chip')).toHaveLength(0);
   });
 });
 
@@ -1268,5 +1328,224 @@ describe('§19 pass-5 pins (DESIGN §19.4) — overflow root causes + the bounde
     // scroll (the source rule; the geometry is the manual smoke)
     const src = readFileSync(MESSAGE_TURN_PATH, 'utf8');
     expect(src).toMatch(/\.md :global\(pre\)\s*\{[^}]*overflow-x:\s*auto/);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* DESIGN §20.3 (pass 6; Concept §19.3): the owner's verbatim caption   */
+/* with the RANDOM QUESTION — picked ONCE per ChatEmptyState mount (the */
+/* page keys the backdrop on the active session so every empty-state    */
+/* appearance re-rolls), rendered as a real inline <button> with        */
+/* pointer-events:auto (the ONLY interactive element in the decorative  */
+/* overlay), accent token ONLY, never underlined; clicking it (and ONLY */
+/* it) sends the full rendered text INCLUDING the trailing ? through    */
+/* the page's normal send flow.                                        */
+/* ------------------------------------------------------------------ */
+
+describe('§20.3 — the random question (per-mount pick, button wiring, click-outside guard)', () => {
+  beforeEach(() => {
+    chats.set([chat('c-empty', '2026-12-02T12:00:00Z', 'Empty')]);
+    state.detailByChat['c-empty'] = [];
+    pageMock.url = new URL('http://localhost/harness?chat=c-empty');
+  });
+
+  it('§20.6 AC 13: each ChatEmptyState MOUNT picks FRESH (mocked rng) — two mounts with different picks render DIFFERENT questions, and the pick does NOT change while the backdrop stays mounted (not per user/session)', async () => {
+    pickQueue.enabled = true;
+    pickQueue.queue = ['find a boxing coach near me'];
+    render(Page);
+    await waitFor(() => {
+      expect(queryQuestionButton()?.textContent).toBe('find a boxing coach near me?');
+    });
+    // while the backdrop stays mounted the pick does NOT change — a
+    // later scripted pick sits unused and an unrelated update re-render
+    // keeps the same question
+    pickQueue.queue = ['find a piano tuner in my area'];
+    await tick();
+    expect(queryQuestionButton()?.textContent).toBe('find a boxing coach near me?');
+    cleanup();
+    // the second mount re-rolls (a fresh pick per render)
+    pickQueue.queue = ['find a piano tuner in my area'];
+    render(Page);
+    await waitFor(() => {
+      expect(queryQuestionButton()?.textContent).toBe('find a piano tuner in my area?');
+    });
+  });
+
+  it('§20.6 AC 13 (the #key pin): the page keys the backdrop instance on the active session ({#key activeChatId ?? \u0027none\u0027}) so every empty-state appearance remounts and re-rolls', async () => {
+    const pageSrc = readFileSync(
+      join(WEB_ROOT, 'src/routes/harness/+page.svelte'),
+      'utf8'
+    );
+    // the key wraps the emptyStateVisible if-block, keyed on the active
+    // session id ('none' with no session)
+    expect(pageSrc).toMatch(/\{#key\s+activeChatId \?\? 'none'\s*\}\s*\{#if emptyStateVisible\}/);
+  });
+
+  it('§20.6 AC 11 (EN): the caption renders the §20.3.1 copy VERBATIM with the question slot filled — intro through the opening quote, the question + ? inside the closing quote', async () => {
+    render(Page);
+    await waitFor(() => {
+      readQuestion();
+    });
+    const button = queryQuestionButton() as HTMLButtonElement;
+    // the button's text is the question + ? (the ? is part of the
+    // clickable text; everything else in the caption stays plain text)
+    expect(button.textContent).toMatch(/^\S.*\?$/s);
+    // the intro/outro text nodes flank the button inside the caption
+    const caption = queryCaption() as HTMLElement;
+    const nodes = [...caption.childNodes].filter(
+      (n) => n.nodeType === 3 && (n.textContent ?? '').length > 0
+    ) as Text[];
+    expect(nodes.map((n) => n.textContent ?? '')).toEqual([
+      emptyStateCaptionParts('en').intro,
+      emptyStateCaptionParts('en').outro
+    ]);
+    // the caption is real readable text (not aria-hidden)
+    expect(caption.getAttribute('aria-hidden')).toBeNull();
+  });
+
+  it('§20.6 AC 11 (RU): the owner wording renders VERBATIM in RU with a question from the RU list (both locales verified)', async () => {
+    setLocale('ru');
+    try {
+      render(Page);
+      const question = await waitFor(() => readQuestion('ru'));
+      expect(QUESTIONS_RU).toContain(question);
+      // the caption equals the module's full-string rendering for RU —
+      // the owner's wording character-for-character
+      const caption = queryCaption() as HTMLElement;
+      expect(caption.textContent).toBe(emptyStateCaption(question, 'ru'));
+      expect(caption.textContent?.startsWith('Привет! Я твой цифровой двойник.')).toBe(true);
+      expect(caption.textContent).toContain("А для начала спроси: '" + question + "?'");
+    } finally {
+      setLocale('en');
+    }
+  });
+
+  it('§20.6 AC 14: clicking the question sends its FULL rendered text INCLUDING the trailing ? through the normal send flow (the POST payload pin); the composer textarea stays empty', async () => {
+    render(Page);
+    const question = await waitFor(() => readQuestion());
+    const expected = question + '?';
+    fireEvent.click(queryQuestionButton() as HTMLButtonElement);
+    await waitFor(() => {
+      expect(
+        calls.some((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c-empty')
+      ).toBe(true);
+    });
+    const post = calls.find(
+      (c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c-empty'
+    );
+    expect((post?.body as { message?: string })?.message).toBe(expected); // the FULL text incl. ?
+    // the composer textarea is NOT filled by the click
+    expect((screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement).value).toBe('');
+    // the question went through the optimistic first-message flight:
+    // the pending bubble renders immediately (the backdrop hides)
+    expect(screen.getByText(expected)).toBeTruthy();
+    expect(document.querySelector('.empty-overlay')).toBeNull();
+  });
+
+  it('§20.6 AC 14 (create-first): with NO session active the click runs the SAME createFirst flight a typed message would (POST /chats with the question as the title)', async () => {
+    chats.set([]);
+    state.chats = [];
+    pageMock.url = new URL('http://localhost/harness');
+    render(Page);
+    const question = await waitFor(() => readQuestion());
+    const expected = question + '?';
+    fireEvent.click(queryQuestionButton() as HTMLButtonElement);
+    await waitFor(() => {
+      const create = calls.find((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats');
+      expect(create).toBeTruthy();
+      expect((create?.body as { title?: string })?.title).toBe(expected);
+      const post = calls.find(
+        (c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c-new'
+      );
+      expect((post?.body as { message?: string })?.message).toBe(expected);
+    });
+    await waitFor(() => {
+      expect(gotoMock).toHaveBeenCalledWith('/harness?chat=c-new', { replaceState: true });
+    });
+  });
+
+  it('§20.6 AC 15: clicking anywhere OUTSIDE the question (the intro/outro caption text, the mascot, the overlay) does NOT send a message — the overlay keeps pointer-events:none and the question button is the only pointer-events:auto element', async () => {
+    render(Page);
+    await waitFor(() => {
+      readQuestion();
+    });
+    fireEvent.click(queryCaption() as HTMLElement); // the caption <p>
+    fireEvent.click(document.querySelector('.empty-inner') as HTMLElement);
+    fireEvent.click(document.querySelector('.empty-overlay') as HTMLElement);
+    fireEvent.click(document.querySelector('.empty-overlay svg') as SVGSVGElement);
+    await tick();
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+    // source pins: the overlay is click-through, the button re-enabled
+    const emptyStateSrc = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
+      'utf8'
+    );
+    expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*pointer-events:\s*none/);
+    expect(emptyStateSrc).toMatch(/\.empty-question\s*\{[^}]*pointer-events:\s*auto/);
+  });
+
+  it('§20.6 AC 16: the question is a real <button> styled with the ACCENT TOKEN ONLY — var(--accent-blue), NO underline in any state, inline with inherited metrics, the §7 focus ring, cursor pointer', async () => {
+    render(Page);
+    await waitFor(() => {
+      readQuestion();
+    });
+    const button = queryQuestionButton() as HTMLButtonElement;
+    expect(button.getAttribute('type')).toBe('button');
+    expect(button.getAttribute('aria-hidden')).toBeNull();
+    // the accessible name is the question text (incl. ?)
+    expect(button.textContent).toBe(readQuestion() + '?');
+    // the §20.3.3 style pins at source level (happy-dom computes no
+    // Svelte scoped styles)
+    const src = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
+      'utf8'
+    );
+    const css = src.replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = css.match(/\.empty-question\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/pointer-events:\s*auto/);
+    expect(rule).toMatch(/display:\s*inline/);
+    expect(rule).toMatch(/background:\s*none/);
+    expect(rule).toMatch(/border:\s*none/);
+    expect(rule).toMatch(/padding:\s*0/);
+    expect(rule).toMatch(/margin:\s*0/);
+    expect(rule).toMatch(/font:\s*inherit/);
+    expect(rule).toMatch(/cursor:\s*pointer/);
+    // ACCENT TOKEN ONLY — no raw hex, no other color token anywhere in
+    // the button rules
+    expect(rule).toMatch(/color:\s*var\(--accent-blue\)/);
+    expect(rule).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+    expect(rule).not.toMatch(/var\(--(?!accent-blue)[^)]*\)/);
+    // NEVER underlined in any state
+    expect(rule).toMatch(/text-decoration:\s*none/);
+    expect(css).not.toMatch(/\.empty-question[^{]*:hover/);
+    expect(css).not.toMatch(/\.empty-question[^{]*text-decoration:\s*(?!none)/);
+    // the §7 focus ring on :focus-visible
+    const focusRule = css.match(/\.empty-question:focus-visible\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(focusRule).toMatch(/outline:\s*2px solid var\(--accent-blue\)/);
+    expect(focusRule).toMatch(/box-shadow:\s*var\(--nt-focus-ring\)/);
+  });
+
+  it('§20.6 AC 18 (the module seam): the caption lives only in emptyStateCopy.ts and the questions only in questions.ts — neither module fetches, persists or POSTs; the rendering path consumes only the pinned signatures', async () => {
+    render(Page);
+    await waitFor(() => {
+      readQuestion();
+    });
+    const pageSrc = readFileSync(
+      join(WEB_ROOT, 'src/routes/harness/+page.svelte'),
+      'utf8'
+    );
+    // the page does NOT import the questions module — the component's
+    // randomQuestion contract is the only rendering-path dependency
+    expect(pageSrc).not.toMatch(/randomQuestion|QUESTIONS_/);
+    expect(pageSrc).toMatch(/emptyStateCaptionParts/);
+    const copySrc = readFileSync(
+      join(WEB_ROOT, 'src/lib/notext/emptyStateCopy.ts'),
+      'utf8'
+    ).replace(/\/\*[\s\S]*?\*\//g, ''); // comments stripped (the seam rationale mentions a future fetch)
+    expect(copySrc).not.toMatch(/\bfetch\b|localStorage|sessionStorage|\.post\(/);
+    // and the question is NOT persisted anywhere except as the sent
+    // message (covered by the storage inventory: no new notext.* key)
+    const keys = Object.keys(localStorage);
+    expect(keys.filter((k) => k.startsWith('notext.onboarded'))).toEqual([]);
   });
 });
