@@ -330,6 +330,14 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     // §14.2.2: the drawer preference key is owned by the sidebar module
     const sidebar = readFileSync(join(WEB_ROOT, 'src/lib/notext/sidebar.ts'), 'utf8');
     expect(sidebar).toContain("'notext.sidebar'");
+    // §18.3 (UI17-03): the new token-portability module is storage-free —
+    // the custody stays EXACTLY the agentTokens writer family member above
+    const tokenFiles = readFileSync(join(WEB_ROOT, 'src/lib/notext/tokenFiles.ts'), 'utf8');
+    expect(tokenFiles).not.toMatch(/localStorage|sessionStorage/);
+    // and the export/import helpers really live there (not vacuous)
+    expect(tokenFiles).toMatch(/export function tokenFileName/);
+    expect(tokenFiles).toMatch(/export function readImportedToken/);
+    expect(tokenFiles).toMatch(/AGENT_TOKEN_RE/);
   });
 
   it('no raw hex in the notext .svelte components either (the §2.4 audit above covers all of src/ — pinned non-vacuously for notext)', () => {

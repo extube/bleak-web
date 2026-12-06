@@ -918,25 +918,29 @@ export const en = {
   'nt.agents.danger.gone': 'That agent is gone already.',
 
   /* --- nt.settings (DESIGN §6.2, §8.5 adds — the Settings page: token
-   * --- custody (masked display, renew/revoke/forget), the live
+   * --- custody (masked display, Export/Import/Restore/Revoke — §18.3:
+   * --- Export/Import are the file portability pair, Renew→Restore is the
+   * --- §18.3c re-value, Forget is DELETED with its keys), the live
    * --- connection panel and the subdomain card; §13.2 amends — the
    * --- paste-restore field is REMOVED (its four keys with it), Revoke is
    * --- relabeled, the site-language setting is added) --- */
   'nt.settings.token.title': 'Agent token',
   'nt.settings.token.masked_label': 'Stored in this browser.',
   'nt.settings.token.masked_note':
-    'It can never be shown in full again — copy happened once at issue (or Renew issues a fresh one).',
+    'It can never be shown in full again — copy happened once at issue (or Restore issues a fresh one).',
   'nt.settings.token.none': 'No token in this browser.',
-  'nt.settings.renew': 'Renew',
-  'nt.settings.renew.confirm.title': 'Renew the token?',
+  'nt.settings.token.export': 'Export token',
+  'nt.settings.token.import': 'Import token',
+  'nt.settings.token.import_invalid':
+    "That file doesn't contain a valid agent token — it must start with a2h_.",
+  'nt.settings.renew': 'Restore',
+  'nt.settings.renew.confirm.title': 'Restore the token?',
   'nt.settings.renew.confirm.body':
-    'Renewing invalidates the current token immediately — agents using it stop working until you update them.',
+    'Restoring invalidates the current token immediately — agents using it stop working until you update them.',
   'nt.settings.revoke': 'Revoke',
   'nt.settings.revoke.confirm': 'The agent cannot act until a new token is issued.',
   'nt.settings.revoke.done':
     'Invalidated on the server — renew a token to reconnect.',
-  'nt.settings.forget': 'Forget token',
-  'nt.settings.forget.confirm': 'This browser loses the agent connection. Other devices keep theirs.',
   'nt.settings.connection.title': 'Connection',
   'nt.settings.connection.ok': 'Connected — the agent answers.',
   'nt.settings.connection.invalid': 'Token invalid — renew it.',

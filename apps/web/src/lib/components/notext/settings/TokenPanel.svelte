@@ -1,15 +1,21 @@
 <script lang="ts">
   /**
-   * TokenPanel (DESIGN §4.6 §1, §10, §13.2, TZ §8.5): the agent-token
-   * custody card — the masked display (`a2h_` + dots ONLY, via the kit
-   * MaskedToken; the caption's once-only note) and the LIVE lifecycle
-   * row: Renew (green, confirm) / Revoke (danger, confirm) / Forget
-   * token (danger, confirm — local-only). The paste-restore field is
-   * REMOVED (§13.2.2); the /harness/token deep-link focus retargets to
-   * the Renew button (the panel's primary action). The confirm dialogs
-   * are the kit ConfirmDialog (focus-trapped, Esc, focus return). The
-   * parent owns the API calls and passes a mapped inline error back;
-   * this component never fetches and never touches storage (TZ §I3).
+   * TokenPanel (DESIGN §4.6 §1, §10, §13.2, TZ §8.5; §18.3): the
+   * agent-token custody card — the masked display (`a2h_` + dots ONLY, via
+   * the kit MaskedToken; the caption's once-only note) and the LIVE
+   * lifecycle row: Export · Import · Restore (green, confirm) · Revoke
+   * (danger, confirm) in that order (destructive last; the ≤480px column
+   * stack applies). Export/Import are the file-based portability pair
+   * (§18.3a/b): the panel is presentational — it reads the picked file's
+   * text in-component (DOM I/O only) and hands it to the parent, which
+   * owns the custody (the download Blob and the save live in
+   * SettingsView/lib/notext). The paste-restore field AND the Forget
+   * button are REMOVED (§13.2.2, §18.3d); the /harness/token deep-link
+   * focus retargets to the Restore button (the panel's primary action —
+   * the internal id keeps its `renew` spelling). The confirm dialogs are
+   * the kit ConfirmDialog (focus-trapped, Esc, focus return). The parent
+   * owns the API calls and passes a mapped inline error back; this
+   * component never fetches and never touches storage (TZ §I3).
    */
   import { tick } from 'svelte';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
@@ -29,10 +35,16 @@
     /** The parent's mapped inline error (404 → gone copy; network →
      * generic; unexpected → the server's human message + code). */
     error: { message: string; code: string } | null;
+    /** §18.3a: the parent (which owns custody) downloads the token as a
+     * browser-local Blob — NO network call, no saving flip. */
+    onexport: () => void;
+    /** §18.3b: the parent reads + validates + saves the token text
+     * (trimmed, AGENT_TOKEN_RE) → 'saved' bumps the custody re-reads;
+     * 'invalid' renders the inline alert. NO token reveal on either. */
+    onimport: (text: string) => 'saved' | 'invalid';
     onrenew: () => void;
     onrevoke: () => void;
-    onforget: () => void;
-    /** Deep-link focus (/harness/token): the Renew button — the panel's
+    /** Deep-link focus (/harness/token): the Restore button — the panel's
      * primary remaining action (§13.2.2) — takes focus once. */
     focusRenew?: boolean;
   }
@@ -42,9 +54,10 @@
     serverInvalidated,
     saving,
     error,
+    onexport,
+    onimport,
     onrenew,
     onrevoke,
-    onforget,
     focusRenew = false
   }: Props = $props();
 
@@ -54,22 +67,37 @@
   const maskedNote = $derived(translate($locale, 'nt.settings.token.masked_note' as MessageKey));
   const noneLabel = $derived(translate($locale, 'nt.settings.token.none' as MessageKey));
   const revokedLabel = $derived(translate($locale, 'nt.settings.revoke.done' as MessageKey));
+  const exportLabel = $derived(translate($locale, 'nt.settings.token.export' as MessageKey));
+  const importLabel = $derived(translate($locale, 'nt.settings.token.import' as MessageKey));
+  const importInvalidLabel = $derived(
+    translate($locale, 'nt.settings.token.import_invalid' as MessageKey)
+  );
   const renewLabel = $derived(translate($locale, 'nt.settings.renew' as MessageKey));
   const renewTitle = $derived(translate($locale, 'nt.settings.renew.confirm.title' as MessageKey));
   const renewBody = $derived(translate($locale, 'nt.settings.renew.confirm.body' as MessageKey));
   const revokeLabel = $derived(translate($locale, 'nt.settings.revoke' as MessageKey));
   const revokeBody = $derived(translate($locale, 'nt.settings.revoke.confirm' as MessageKey));
-  const forgetLabel = $derived(translate($locale, 'nt.settings.forget' as MessageKey));
-  const forgetBody = $derived(translate($locale, 'nt.settings.forget.confirm' as MessageKey));
   const cancelLabel = $derived(translate($locale, 'nt.common.cancel' as MessageKey));
 
+  // --- §18.3b: the hidden file input (presentational DOM I/O only) ----------
+  let fileInput: HTMLInputElement | null = $state(null);
+  let importInvalid = $state(false);
+
+  async function handleImportChange(event: Event): Promise<void> {
+    const inputEl = event.currentTarget as HTMLInputElement;
+    const file = inputEl.files?.[0];
+    inputEl.value = ''; // allow re-picking the same file
+    if (!file) return;
+    importInvalid = false;
+    const text = await file.text();
+    importInvalid = onimport(text) === 'invalid';
+  }
+
   // --- the confirm dialogs -----------------------------------------------------
-  type ConfirmKind = 'renew' | 'revoke' | 'forget' | null;
+  type ConfirmKind = 'renew' | 'revoke' | null;
   let confirmOpen = $state(false);
   let confirmKind: ConfirmKind = $state(null);
-  const confirmBody = $derived(
-    confirmKind === 'renew' ? renewBody : confirmKind === 'revoke' ? revokeBody : forgetBody
-  );
+  const confirmBody = $derived(confirmKind === 'renew' ? renewBody : revokeBody);
 
   function openConfirm(kind: Exclude<ConfirmKind, null>): void {
     confirmKind = kind;
@@ -81,10 +109,9 @@
     confirmKind = null;
     if (kind === 'renew') onrenew();
     else if (kind === 'revoke') onrevoke();
-    else if (kind === 'forget') onforget();
   }
 
-  // --- deep-link focus: the Renew button takes focus once (/harness/token,
+  // --- deep-link focus: the Restore button takes focus once (/harness/token,
   // --- §13.2.2 — the paste field it retargets away from is gone) -----------
   let renewBtn: HTMLButtonElement | null = $state(null);
   let focusedOnce = false;
@@ -121,6 +148,22 @@
   {/if}
 
   <div class="lifecycle">
+    <!-- §18.3a: Export — the browser-local custody download; disabled with
+         no token stored (nothing to export) and while saving; NO network
+         call, no saving flip (the parent does the Blob download). -->
+    <button
+      type="button"
+      class="btn default"
+      onclick={onexport}
+      disabled={saving || !tokenPresent}
+    >
+      {exportLabel}
+    </button>
+    <!-- §18.3b: Import — the file-based successor of the removed paste
+         field; a real button opens the hidden file input. -->
+    <button type="button" class="btn default" onclick={() => fileInput?.click()} disabled={saving}>
+      {importLabel}
+    </button>
     <button
       type="button"
       id="nt-settings-renew"
@@ -134,23 +177,29 @@
     <button type="button" class="btn danger" onclick={() => openConfirm('revoke')} disabled={saving}>
       {revokeLabel}
     </button>
-    <button type="button" class="btn danger" onclick={() => openConfirm('forget')} disabled={saving}>
-      {forgetLabel}
-    </button>
   </div>
+  <!-- §18.3b: the hidden .txt picker (the PortabilityPanel-style hidden
+       input; the value resets on every change so the same file re-picks) -->
+  <input
+    bind:this={fileInput}
+    class="file-input"
+    type="file"
+    accept=".txt,text/plain"
+    onchange={handleImportChange}
+    hidden
+  />
+  {#if importInvalid}
+    <p class="import-error" role="alert">{importInvalidLabel}</p>
+  {/if}
 </section>
 
 <ConfirmDialog
   bind:open={confirmOpen}
   title={renewTitle}
   body={confirmBody}
-  confirmLabel={confirmKind === 'renew'
-    ? renewLabel
-    : confirmKind === 'revoke'
-      ? revokeLabel
-      : forgetLabel}
+  confirmLabel={confirmKind === 'renew' ? renewLabel : revokeLabel}
   cancelLabel={cancelLabel}
-  danger={confirmKind === 'revoke' || confirmKind === 'forget'}
+  danger={confirmKind === 'revoke'}
   onconfirm={runConfirm}
   oncancel={() => (confirmKind = null)}
 />
@@ -223,6 +272,27 @@
   }
   .renew:hover:not(:disabled) {
     background: var(--accent-green-hover);
+  }
+  /* §18.3: the Export/Import buttons — the default bordered §2.4 button */
+  .default {
+    background: transparent;
+    border: 1px solid var(--border-default);
+    color: var(--text-primary);
+  }
+  .default:hover:not(:disabled) {
+    background: var(--bg-overlay);
+  }
+  /* §18.3b: the hidden .txt picker */
+  .file-input {
+    display: none;
+  }
+  /* §18.3b: the invalid-file inline alert, under the row */
+  .import-error {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--danger);
+    line-height: 1.5;
   }
   .danger {
     background: transparent;

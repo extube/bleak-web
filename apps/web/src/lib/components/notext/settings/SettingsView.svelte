@@ -1,17 +1,25 @@
 <script lang="ts">
   /**
-   * SettingsView (DESIGN §4.6, §13.2, TZ §8.5): the connection cockpit —
-   * shared by BOTH routes (/harness/settings and the /harness/token
-   * deep-link, which renders in place with no redirect). Three panels in
-   * order: token (custody: masked display, renew/revoke/forget — the
-   * paste-restore field is REMOVED per §13.2.2) → connection (live
-   * health, entry + token-change + manual only — no idle polling) →
-   * subdomain (address + Agent Card URL); then the site-language panel
-   * and the Log out button (§13.2.3–13.2.4).
+   * SettingsView (DESIGN §4.6, §13.2, TZ §8.5; §18.3): the connection
+   * cockpit — shared by BOTH routes (/harness/settings and the
+   * /harness/token deep-link, which renders in place with no redirect).
+   * Three panels in order: token (custody: masked display, Export/Import/
+   * Restore/Revoke — the paste-restore field and the Forget button are
+   * REMOVED per §13.2.2/§18.3d) → connection (live health, entry +
+   * token-change + manual only — no idle polling) → subdomain (address +
+   * Agent Card URL); then the site-language panel and the Log out button
+   * (§13.2.3–13.2.4).
    *
    * Custody (TZ §I4/§I5): tokens are read/written ONLY through
-   * lib/notext/agentTokens; a token never appears in an error message,
-   * a URL or a log. The renew flow auto-saves the fresh token (owning
+   * lib/notext/agentTokens; a token never appears in an error message, a
+   * URL or a log. Export (§18.3a) downloads the stored token as a
+   * browser-local Blob named `a2h_<slug>-<Date.now() ms>.txt` — an
+   * explicit owner decision (the §12.u override): no network call, the
+   * token never logged, never in URLs, on-screen masking unchanged.
+   * Import (§18.3b) trims + validates the picked file's text with the
+   * SAME client-side rule the former paste field used and saves into the
+   * CURRENT agent's custody — NO token reveal (import is a restore, not
+   * an issuance). The renew flow auto-saves the fresh token (owning
    * module) BEFORE the §8.3 TokenReveal renders it once (a fresh reveal
    * per issuance — the copied-state resets). renew/revoke are
    * session-scoped: 401 → the store clears + the login redirect with
@@ -25,11 +33,8 @@
   import { session, refreshSession, logoutSession } from '#lib/notext/session';
   import { activeAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
-  import {
-    getAgentToken,
-    saveAgentToken,
-    clearAgentToken
-  } from '#lib/notext/agentTokens';
+  import { getAgentToken, saveAgentToken } from '#lib/notext/agentTokens';
+  import { tokenFileName, readImportedToken } from '#lib/notext/tokenFiles';
   import { clearChats } from '#lib/notext/chatState';
   import TokenPanel from './TokenPanel.svelte';
   import ConnectionPanel, { type ConnectionStatus } from './ConnectionPanel.svelte';
@@ -39,7 +44,7 @@
   import type { NotextApiError, OwnedAgent } from '@bleak/api-client/notext';
 
   interface Props {
-    /** /harness/token: scroll #token into view + focus the Renew button
+    /** /harness/token: scroll #token into view + focus the Restore button
      * once; the URL stays as-is (RENDER, not redirect). */
     focusToken?: boolean;
   }
@@ -69,7 +74,7 @@
    * the connection. */
   let tokenVersion = $state(0);
   const tokenPresent = $derived.by(() => {
-    void tokenVersion; // re-read after save/renew/revoke/forget
+    void tokenVersion; // re-read after save/import/renew/revoke
     return agent !== null && getAgentToken(agent.id) !== null;
   });
   let serverInvalidated = $state(false);
@@ -170,11 +175,36 @@
     }
   }
 
-  function forget(): void {
+  // --- §18.3a: Export token — the browser-local custody download (NO
+  // --- network call, no saving flip; the §12.u owner-discipline override:
+  // --- the token goes to a plaintext LOCAL file, never logged, never in
+  // --- URLs — the object URL is a blob: reference, not token material).
+  function exportToken(): void {
     if (agent === null) return;
-    clearAgentToken(agent.id); // local only — NEVER the API
-    serverInvalidated = false;
-    tokenVersion += 1;
+    const token = getAgentToken(agent.id); // custody read via the owning module
+    if (token === null) return; // the disabled button guards this
+    const blob = new Blob([token], { type: 'text/plain' }); // the RAW token, nothing else
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = tokenFileName(agent.slug); // EXACTLY a2h_<slug>-<Date.now() ms>.txt
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // --- §18.3b: Import token — the file-based successor of the removed
+  // --- paste field. Trim + validate with the SAME client-side rule
+  // --- (readImportedToken → AGENT_TOKEN_RE), save via saveAgentToken
+  // --- (the custody module validates again and is the only writer).
+  // --- NO token reveal (import is a restore, not an issuance), no toast
+  // --- — the masked row + the connection re-check carry the feedback.
+  // --- The active agent is NOT changed by an import.
+  function importToken(text: string): 'saved' | 'invalid' {
+    if (agent === null) return 'invalid';
+    const token = readImportedToken(text);
+    if (token === null || !saveAgentToken(agent.id, token)) return 'invalid';
+    tokenVersion += 1; // the masked row + the connection panel re-check update
+    return 'saved';
   }
 
   // --- log out (§13.2.4): exactly the sidebar logout flow — POST
@@ -223,7 +253,7 @@
   });
 
   // --- deep-link: scroll #token into view once (/harness/token) -------------------
-  // (the focus itself moved to the Renew button — TokenPanel focusRenew)
+  // (the focus itself moved to the Restore button — TokenPanel focusRenew)
   onMount(() => {
     if (!focusToken) return;
     document.getElementById('token')?.scrollIntoView({ block: 'start' });
@@ -251,9 +281,10 @@
       {serverInvalidated}
       {saving}
       error={lifecycleError}
+      onexport={exportToken}
+      onimport={importToken}
       onrenew={() => void renew()}
       onrevoke={() => void revoke()}
-      onforget={forget}
       focusRenew={focusToken}
     />
     <ConnectionPanel

@@ -1,19 +1,21 @@
 /**
  * /harness/settings + the shared SettingsView (TZ §8.5, DESIGN §4.6,
- * §13.2): the masked display never leaks token characters, the LIVE
- * renew (confirm → POST → the §8.3 once-only reveal with auto-save +
- * fresh copied-state), the revoke-vs-forget semantics (server DELETE +
- * dead-token line vs local-only clear, never the API), the connection
- * mapping 200/401/403/none with the entry/token-change/manual triggers
- * (no idle polling) and the 404 → gone copy + me-refresh. §13.2 amends
- * the page: the paste-restore field is REMOVED (field + helper copy —
- * and the deep-link focus retargets to the Renew button), "Revoke on
- * server" is relabeled to "Revoke" (same destructive action + confirm),
- * a site-language panel (EN/RU radiogroup wired to setLocale →
- * localStorage bleak.locale, instant switch) sits after Subdomain and
- * the Log out button (logoutSession → POST /api/auth/logout + clear
- * local state → /login, no confirm) closes the column. The transport is
- * a controllable fake — no real network, tokens never asserted into
+ * §13.2; §18.3): the masked display never leaks token characters, the LIVE
+ * restore (confirm → POST → the §8.3 once-only reveal with auto-save +
+ * fresh copied-state), the revoke semantics (server DELETE + dead-token
+ * line, never the API), the connection mapping 200/401/403/none with the
+ * entry/token-change/manual triggers (no idle polling) and the 404 → gone
+ * copy + me-refresh. §13.2 removed the paste-restore field (the deep-link
+ * focus retargets to the Restore button) and relabeled "Revoke on server"
+ * to "Revoke". §18.3 amends the panel: Export token downloads the browser-
+ * local custody as a Blob named EXACTLY a2h_<agent-slug>-<Date.now() ms>.txt
+ * (NO network call — the §12.u owner-discipline override), Import token
+ * reads a .txt file, trims and validates it with the SAME AGENT_TOKEN_RE
+ * rule the paste field used (valid → saveAgentToken, no reveal; invalid →
+ * the inline role="alert" message, nothing written), Renew→Restore is the
+ * re-valued copy (the key NAMES stay), and the Forget button is DELETED
+ * (its keys gone; clearAgentToken stays for agent deletion). The transport
+ * is a controllable fake — no real network, tokens never asserted into
  * logs/URLs.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
@@ -114,9 +116,12 @@ import {
   saveAgentToken,
   clearAgentToken,
   agentTokenKey,
-  maskAgentLine
+  maskAgentLine,
+  AGENT_TOKEN_RE
 } from '../src/lib/notext/agentTokens';
+import { tokenFileName, readImportedToken } from '../src/lib/notext/tokenFiles';
 import { en } from '../src/lib/i18n/en';
+import { ru } from '../src/lib/i18n/ru';
 import { locale, setLocale } from '#lib/i18n/locale';
 
 // TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
@@ -131,6 +136,46 @@ const TOKEN = 'a2h_storedtoken1234567890';
 const t = (key: keyof typeof en): string => en[key];
 const agentGets = (): Array<{ method: string; path: string; auth: string | null }> =>
   calls.filter((c) => c.path === '/api/agents/a1' && c.method === 'GET');
+
+/** Installs the download interception for the §18.3a export: the object-URL
+ * stubs + the document.createElement spy that captures the <a download>
+ * anchors (their click is stubbed — a real click NAVIGATES the happy-dom
+ * window to the blob: URL and destroys `location` for the whole file). */
+function interceptDownload(): {
+  created: Blob[];
+  anchors: HTMLAnchorElement[];
+  restore: () => void;
+} {
+  const created: Blob[] = [];
+  const anchors: HTMLAnchorElement[] = [];
+  const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+  URL.createObjectURL = ((blob: Blob) => {
+    created.push(blob);
+    return `blob:fake-${created.length}`;
+  }) as typeof URL.createObjectURL;
+  URL.revokeObjectURL = vi.fn() as typeof URL.revokeObjectURL;
+  const originalCreate = document.createElement.bind(document);
+  const createSpy = vi
+    .spyOn(document, 'createElement')
+    .mockImplementation(((tag: string, options?: ElementCreationOptions) => {
+      const el = originalCreate(tag, options);
+      if (tag === 'a') {
+        const anchor = el as HTMLAnchorElement;
+        anchors.push(anchor);
+        anchor.click = vi.fn(); // never navigate
+      }
+      return el;
+    }) as typeof document.createElement);
+  return {
+    created,
+    anchors,
+    restore: () => {
+      URL.createObjectURL = original.create;
+      URL.revokeObjectURL = original.revoke;
+      createSpy.mockRestore();
+    }
+  };
+}
 
 beforeEach(() => {
   localStorage.clear();
@@ -220,7 +265,29 @@ describe('§13.2 removals + relabels', () => {
 /* (c) renew: confirm → POST → the once-only reveal → auto-save          */
 /* ------------------------------------------------------------------ */
 
-describe('renew (the live lifecycle)', () => {
+describe('restore (the live lifecycle — the §18.3c re-value, key names stay)', () => {
+  it('the re-valued copy is served: Restore / "Restore the token?" (EN) — Восстановить (RU); key NAMES unchanged', () => {
+    // EN values re-valued per §18.8…
+    expect(t('nt.settings.renew')).toBe('Restore');
+    expect(t('nt.settings.renew.confirm.title')).toBe('Restore the token?');
+    // …the key NAMES stay (no key churn — consumers are untouched)
+    expect(Object.hasOwn(en, 'nt.settings.renew')).toBe(true);
+    expect(Object.hasOwn(en, 'nt.settings.renew.confirm.title')).toBe(true);
+    expect(Object.hasOwn(en, 'nt.settings.renew.confirm.body')).toBe(true);
+    // the RU re-values ride the same keys
+    expect(ru['nt.settings.renew']).toBe('Восстановить');
+    expect(ru['nt.settings.renew.confirm.title']).toBe('Восстановить токен?');
+  });
+
+  it('the masked_note re-value says "Restore" (EN) / «Восстановить» (RU)', () => {
+    expect(t('nt.settings.token.masked_note')).toBe(
+      'It can never be shown in full again — copy happened once at issue (or Restore issues a fresh one).'
+    );
+    expect(ru['nt.settings.token.masked_note']).toBe(
+      'Он больше никогда не будет показан целиком — копирование произошло один раз при выдаче (или «Восстановить» выдаст новый).'
+    );
+  });
+
   it('confirm → POST renew → the §8.3 reveal with the fresh token auto-saved', async () => {
     render(Page);
     await waitFor(() => screen.getByText(t('nt.settings.renew')));
@@ -263,10 +330,10 @@ describe('renew (the live lifecycle)', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* (d) revoke vs forget semantics                                       */
+/* (d) revoke + the forget deletion (§18.3d)                            */
 /* ------------------------------------------------------------------ */
 
-describe('revoke vs forget token', () => {
+describe('revoke + the forget deletion (§18.3d)', () => {
   it('revoke: confirm → DELETE (204) → the dead-token line; the local copy is kept', async () => {
     state.agentStatus = 401; // the re-check with the dead token maps to invalid
     render(Page);
@@ -289,21 +356,191 @@ describe('revoke vs forget token', () => {
     await waitFor(() => screen.getByText(t('nt.settings.connection.invalid')));
   });
 
-  it('forget: confirm → clears the localStorage key ONLY — never the API', async () => {
+  it('"Forget token" renders nowhere; its keys are absent from BOTH dictionaries; clearAgentToken stays for agent deletion', async () => {
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.settings.forget')));
-    await fireEvent.click(screen.getByText(t('nt.settings.forget')));
-    const dialog = await waitFor(() => screen.getByRole('dialog'));
-    expect(within(dialog).getByText(t('nt.settings.forget.confirm'))).toBeTruthy();
-    await fireEvent.click(within(dialog).getByRole('button', { name: t('nt.settings.forget') }));
-    await waitFor(() => {
-      expect(screen.getByText(t('nt.settings.token.none'))).toBeTruthy();
+    await waitFor(() => screen.getByText(t('nt.settings.token.title')));
+    // the button and its confirm copy are gone from the page…
+    expect(screen.queryByText('Forget token')).toBeNull();
+    expect(screen.queryByText('Забыть токен')).toBeNull();
+    // …the keys are gone from the dictionaries…
+    expect(Object.hasOwn(en, 'nt.settings.forget')).toBe(false);
+    expect(Object.hasOwn(en, 'nt.settings.forget.confirm')).toBe(false);
+    expect(Object.hasOwn(ru, 'nt.settings.forget')).toBe(false);
+    expect(Object.hasOwn(ru, 'nt.settings.forget.confirm')).toBe(false);
+    // …the local-clear duty still exists for the agent-deletion flow
+    // (agents/+page.svelte) — the module function is untouched
+    saveAgentToken('fx', TOKEN);
+    clearAgentToken('fx');
+    expect(localStorage.getItem(agentTokenKey('fx'))).toBeNull();
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (d2) §18.3: Export token (browser-local Blob, exact filename)         */
+/* ------------------------------------------------------------------ */
+
+describe('Export token (§18.3a — browser-local, exact filename, no network)', () => {
+  it('downloads the RAW token as a Blob named EXACTLY a2h_<slug>-<Date.now() ms>.txt — browser-local, NO network call', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.connection.ok'))); // the entry check is done
+    expect(screen.getByRole('button', { name: t('nt.settings.token.export') })).toBeTruthy();
+
+    const nowMs = 1765000000000;
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(nowMs);
+    const { created, anchors, restore } = interceptDownload();
+    try {
+      calls.length = 0; // nothing the download path does may hit the network
+      await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.token.export') }));
+      await waitFor(() => expect(created.length).toBe(1));
+      // the exact filename: a2h_<agent-slug>-<Date.now() ms>.txt
+      expect(anchors[0]?.getAttribute('download')).toBe(`a2h_ada-${nowMs}.txt`);
+      // the object URL is revoked (the PortabilityPanel.download() construction)
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:fake-1');
+      // the content is the RAW stored token and nothing else
+      const blob = created[0];
+      expect(blob?.type).toBe('text/plain');
+      expect(await blob?.text()).toBe(TOKEN);
+      // browser-local: NOT ONE network call fired
+      expect(calls).toEqual([]);
+      // no saving flip, no confirm dialog, no reveal
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByText(t('nt.reveal.title'))).toBeNull();
+      expect(
+        (screen.getByRole('button', { name: t('nt.settings.token.export') }) as HTMLButtonElement)
+          .disabled
+      ).toBe(false);
+    } finally {
+      restore();
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('the export button is disabled when no token is stored (nothing to export)', async () => {
+    localStorage.clear(); // no custody key at all
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.token.none')));
+    const exportBtn = screen.getByRole('button', {
+      name: t('nt.settings.token.export')
+    }) as HTMLButtonElement;
+    expect(exportBtn.disabled).toBe(true);
+    // Import stays available (the restore-from-file path)…
+    expect(
+      (screen.getByRole('button', { name: t('nt.settings.token.import') }) as HTMLButtonElement)
+        .disabled
+    ).toBe(false);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (d3) §18.3: Import token (the paste field's file-based successor)     */
+/* ------------------------------------------------------------------ */
+
+describe('Import token (§18.3b — trim + AGENT_TOKEN_RE, save, no reveal)', () => {
+  /** The hidden .txt picker (the PortabilityPanel-style hidden input). */
+  const fileInput = (): HTMLInputElement =>
+    document.querySelector('input[type="file"]') as HTMLInputElement;
+  const pick = async (contents: string): Promise<void> => {
+    const input = fileInput();
+    Object.defineProperty(input, 'files', {
+      value: [new File([contents], 'a2h_ada-1765000000000.txt', { type: 'text/plain' })],
+      configurable: true
     });
-    expect(localStorage.getItem(agentTokenKey('a1'))).toBeNull();
-    // no lifecycle call went out — forget is purely local
-    expect(calls.find((c) => c.method === 'DELETE' || c.method === 'POST')).toBeUndefined();
-    // the connection maps the missing token to the neutral state
+    await fireEvent.change(input);
+  };
+
+  it('a valid file is saved into the CURRENT agent custody (trimmed) — masked row + connection re-check update, NO reveal', async () => {
+    localStorage.clear(); // import into an empty browser (the carry-over purpose)
+    render(Page);
     await waitFor(() => screen.getByText(t('nt.settings.connection.none')));
+    expect(screen.queryByLabelText('Agent token (masked)')).toBeNull();
+
+    await pick(`  ${TOKEN}\n`); // the file content may carry whitespace — it is trimmed
+    await waitFor(() => {
+      // the masked row re-appears (the custody re-read bumped)
+      expect(screen.getByLabelText('Agent token (masked)')).toBeTruthy();
+      // the token landed in the CURRENT agent's key under its own module
+      expect(localStorage.getItem(agentTokenKey('a1'))).toBe(TOKEN);
+    });
+    // the masked row shows the a2h_ + dots line ONLY — the token itself
+    // never renders (import is a restore, not an issuance: NO reveal)
+    expect(document.body.textContent).not.toContain('storedtoken');
+    expect(screen.queryByText(t('nt.reveal.title'))).toBeNull();
+    // no alert on the success path
+    expect(screen.queryByRole('alert')).toBeNull();
+    // the connection panel re-checked with the imported token
+    await waitFor(() => {
+      expect(agentGets().at(-1)?.auth).toBe(`Bearer ${TOKEN}`);
+    });
+  });
+
+  it('an invalid file shows the inline role="alert" message and writes NOTHING', async () => {
+    render(Page); // a token is already stored — an invalid import must not touch it
+    await waitFor(() => screen.getByLabelText('Agent token (masked)'));
+    const before = agentGets().length;
+
+    await pick('not a token at all');
+    const alert = await waitFor(() => screen.getByRole('alert'));
+    expect(alert.textContent).toBe(t('nt.settings.token.import_invalid'));
+    // nothing was written: the stored token is untouched…
+    expect(localStorage.getItem(agentTokenKey('a1'))).toBe(TOKEN);
+    // …no reveal, no connection re-check (the custody did not change)
+    expect(screen.queryByText(t('nt.reveal.title'))).toBeNull();
+    expect(agentGets().length).toBe(before);
+    // and the masked row is still the stored one
+    expect(screen.getByLabelText('Agent token (masked)')).toBeTruthy();
+  });
+
+  it('round-trip: export from browser A → import in browser B → the connection panel reports Connected', async () => {
+    // browser A: export (the download intercepted — a real anchor click
+    // would navigate the happy-dom window to the blob: URL)
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.connection.ok')));
+    const { created, restore } = interceptDownload();
+    try {
+      await fireEvent.click(
+        screen.getByRole('button', { name: t('nt.settings.token.export') })
+      );
+      await waitFor(() => expect(created.length).toBe(1));
+    } finally {
+      restore();
+    }
+    const exported = await created[0]?.text();
+    cleanup();
+
+    // browser B: an empty browser imports the exported file
+    localStorage.clear();
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.connection.none')));
+    await pick(exported ?? '');
+    await waitFor(() => {
+      expect(screen.getByLabelText('Agent token (masked)')).toBeTruthy();
+      expect(localStorage.getItem(agentTokenKey('a1'))).toBe(TOKEN);
+    });
+    await waitFor(() => screen.getByText(t('nt.settings.connection.ok')));
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (d4) §18.3: the lib/notext portability helpers (pure units)           */
+/* ------------------------------------------------------------------ */
+
+describe('tokenFiles (§18.3 — pure helpers, no storage, no network)', () => {
+  it('tokenFileName is EXACTLY a2h_<slug>-<ms>.txt (the slug — not the display name — and Date.now() ms)', () => {
+    expect(tokenFileName('ada', 1765000000000)).toBe('a2h_ada-1765000000000.txt');
+    expect(tokenFileName('ada-2', 1765000000001)).toBe('a2h_ada-2-1765000000001.txt');
+    // the default pins Date.now() at click time
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1765000000002);
+    expect(tokenFileName('ada')).toBe('a2h_ada-1765000000002.txt');
+    nowSpy.mockRestore();
+  });
+
+  it('readImportedToken trims and applies the SAME AGENT_TOKEN_RE rule the paste field used', () => {
+    expect(readImportedToken(`  ${TOKEN}\n`)).toBe(TOKEN);
+    expect(readImportedToken('not a token')).toBeNull();
+    expect(readImportedToken('')).toBeNull();
+    // the same shape rule: the paste field's regex, verbatim
+    expect(AGENT_TOKEN_RE.test('a2h_short')).toBe(false);
+    expect(AGENT_TOKEN_RE.source).toBe('^a2h_[A-Za-z0-9_-]{8,}$');
   });
 });
 
@@ -595,16 +832,17 @@ describe('component smoke', () => {
     );
   });
 
-  it('TokenPanel alone renders the no-token state with Renew as the primary action; no paste field remains', async () => {
+  it('TokenPanel alone renders the no-token state with Restore as the primary action; no paste field remains', async () => {
     render(TokenPanel, {
       props: {
         tokenPresent: false,
         serverInvalidated: false,
         saving: false,
         error: null,
+        onexport: vi.fn(),
+        onimport: vi.fn(() => 'saved' as const),
         onrenew: vi.fn(),
-        onrevoke: vi.fn(),
-        onforget: vi.fn()
+        onrevoke: vi.fn()
       }
     });
     expect(screen.getByText(t('nt.settings.token.none'))).toBeTruthy();
@@ -613,16 +851,78 @@ describe('component smoke', () => {
     expect(document.querySelectorAll('input[type="text"]')).toHaveLength(0);
   });
 
-  it('TokenPanel deep-link focus (focusRenew) moves focus to the Renew button', async () => {
+  it('TokenPanel renders the lifecycle row Export · Import · Restore · Revoke in that order (destructive last)', async () => {
+    render(TokenPanel, {
+      props: {
+        tokenPresent: true,
+        serverInvalidated: false,
+        saving: false,
+        error: null,
+        onexport: vi.fn(),
+        onimport: vi.fn(() => 'saved' as const),
+        onrenew: vi.fn(),
+        onrevoke: vi.fn()
+      }
+    });
+    const exportBtn = screen.getByRole('button', { name: t('nt.settings.token.export') });
+    const importBtn = screen.getByRole('button', { name: t('nt.settings.token.import') });
+    const renewBtn = screen.getByRole('button', { name: t('nt.settings.renew') });
+    const revokeBtn = screen.getByRole('button', { name: t('nt.settings.revoke') });
+    expect(
+      exportBtn.compareDocumentPosition(importBtn) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      importBtn.compareDocumentPosition(renewBtn) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      renewBtn.compareDocumentPosition(revokeBtn) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // no Forget button remains anywhere
+    expect(screen.queryByText('Forget token')).toBeNull();
+  });
+
+  it('TokenPanel: Export is disabled with no token stored; Import renders the invalid verdict inline (role="alert")', async () => {
     render(TokenPanel, {
       props: {
         tokenPresent: false,
         serverInvalidated: false,
         saving: false,
         error: null,
+        onexport: vi.fn(),
+        onimport: vi.fn(() => 'invalid' as const),
+        onrenew: vi.fn(),
+        onrevoke: vi.fn()
+      }
+    });
+    expect(
+      (screen.getByRole('button', { name: t('nt.settings.token.export') }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+    // the hidden .txt picker exists (Import reads the file in-component)
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input?.getAttribute('accept')).toBe('.txt,text/plain');
+    // an invalid verdict renders the parent's inline alert under the row
+    Object.defineProperty(input, 'files', {
+      value: [new File(['garbage'], 'a2h_ada-1.txt', { type: 'text/plain' })],
+      configurable: true
+    });
+    await fireEvent.change(input);
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe(t('nt.settings.token.import_invalid'));
+    });
+  });
+
+  it('TokenPanel deep-link focus (focusRenew) moves focus to the Restore button', async () => {
+    render(TokenPanel, {
+      props: {
+        tokenPresent: false,
+        serverInvalidated: false,
+        saving: false,
+        error: null,
+        onexport: vi.fn(),
+        onimport: vi.fn(() => 'saved' as const),
         onrenew: vi.fn(),
         onrevoke: vi.fn(),
-        onforget: vi.fn(),
         focusRenew: true
       }
     });
