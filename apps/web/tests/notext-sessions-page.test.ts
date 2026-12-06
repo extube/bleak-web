@@ -414,32 +414,40 @@ describe('state C — sessions exist', () => {
     expect(scroller!.scrollTop).toBe(scroller!.scrollHeight);
   });
 
-  it('the header link is ONE link with the pinned Agent Card URL (never recomposed)', async () => {
+  it('§18.5a: the header link is recomposed to the agent subdomain — https://<slug>.notext.me from A2A_BASE_DOMAIN', async () => {
     seedChats();
     pageMock.url = new URL('http://localhost/harness?chat=c1');
     render(Page);
     await waitFor(() => {
       const link = document.querySelector('a.agent') as HTMLAnchorElement | null;
       expect(link).not.toBeNull();
-      expect(link!.getAttribute('href')).toBe('https://a2a.notext.me/ada');
+      expect(link!.getAttribute('href')).toBe('https://ada.notext.me');
       expect(link!.getAttribute('target')).toBe('_blank');
       expect(link!.getAttribute('rel')).toBe('external');
-      expect(link!.getAttribute('title')).toBe('https://a2a.notext.me/ada');
+      expect(link!.getAttribute('title')).toBe('https://ada.notext.me');
       expect(link!.getAttribute('aria-label')).toBe(
         en['nt.chat.header.open'].replace('{name}', 'Ada')
       );
     });
   });
 
-  it('when the Agent Card is missing the OwnedAgent public_url is the fallback', async () => {
+  it('§18.5a: the served Agent Card / public_url no longer drive the header — the recomposed subdomain stands and NO card fetch fires', async () => {
     seedChats();
-    state.cardStatus = 404;
+    // the card endpoint still serves a DIFFERENT pinned url (200) — the
+    // header must ignore it (the §18.5a owner override of the §9.5
+    // never-recompose rule: the subdomain form is the owner canonical)
+    state.cardUrl = 'https://served.example.com/ada';
     pageMock.url = new URL('http://localhost/harness?chat=c1');
     render(Page);
     await waitFor(() => {
       const link = document.querySelector('a.agent') as HTMLAnchorElement | null;
-      expect(link?.getAttribute('href')).toBe('https://a2a.notext.me/ada');
+      expect(link).not.toBeNull();
+      expect(link!.getAttribute('href')).toBe('https://ada.notext.me');
+      expect(link!.getAttribute('title')).toBe('https://ada.notext.me');
     });
+    // the header's Agent Card fetch is GONE from the /harness page —
+    // the card machinery remains on the agents page (IdentityCard) only
+    expect(calls.some((c) => c.path.includes('.well-known/agent-card.json'))).toBe(false);
   });
 });
 
@@ -989,5 +997,112 @@ describe('§15 — the greeting is retired (empty thread, backdrop caption only)
     const overlayAgain = document.querySelector('.empty-overlay') as HTMLElement | null;
     expect(overlayAgain).not.toBeNull();
     expect(overlayAgain?.querySelectorAll('button')).toHaveLength(0);
+  });
+});
+
+/* --- §17.5 pass-4 mobile pins (DESIGN §18.5b–§18.5d) --------------------- */
+/* happy-dom cannot evaluate media queries, so the mobile geometry is
+ * pinned on the component SOURCES — the established pass-3 pattern
+ * (notext-markdown.test.ts §17.6 pins). The helper extracts a component's
+ * ONLY `@media (max-width: 767px)` block body with brace matching, so the
+ * pins cannot accidentally match a desktop rule after the block. */
+describe('§17.5 mobile pins (DESIGN §18.5b–d) — source pins', () => {
+  const MESSAGE_TURN_PATH = join(WEB_ROOT, 'src/lib/components/notext/sessions/MessageTurn.svelte');
+  const TOOL_CALL_ROW_PATH = join(WEB_ROOT, 'src/lib/components/notext/sessions/ToolCallRow.svelte');
+
+  /** The body of the component's single `@media (max-width: 767px)` block. */
+  function mobileBlock(src: string, file: string): string {
+    const start = src.indexOf('@media (max-width: 767px)');
+    expect(start, `no mobile media block in ${file}`).toBeGreaterThan(-1);
+    const open = src.indexOf('{', start);
+    let depth = 0;
+    for (let i = open; i < src.length; i++) {
+      if (src[i] === '{') depth++;
+      else if (src[i] === '}') {
+        depth--;
+        if (depth === 0) return src.slice(open + 1, i);
+      }
+    }
+    return '';
+  }
+
+  /** The FIRST `{rule} {…}` occurrence in the source — the base (desktop)
+   * declaration block, wherever it sits relative to the media block. */
+  function firstRule(src: string, selector: string): string {
+    const match = new RegExp(`${selector}\\s*\\{([^}]*)\\}`).exec(src);
+    expect(match, `no rule for ${selector}`).not.toBeNull();
+    return match![1] ?? '';
+  }
+
+  it('§18.5b: on mobile the agent avatar leaves the row (display:none + gap:0) so the text starts at the avatar\u2019s former x; desktop keeps avatar + gap', () => {
+    const src = readFileSync(MESSAGE_TURN_PATH, 'utf8');
+    const mobile = mobileBlock(src, 'MessageTurn.svelte');
+    // the avatar leaves the row; the gap collapses with it
+    expect(mobile).toMatch(/\.agent \.avatar\s*\{[^}]*display:\s*none/);
+    expect(mobile).toMatch(/\.agent\s*\{[^}]*gap:\s*0/);
+    // desktop is UNCHANGED: the base rules keep the flex row geometry —
+    // 20px avatar, purple ring, flex:none, the --nt-space-2 gap — and the
+    // avatar drop lives ONLY in the mobile block
+    const agentRule = firstRule(src, '\\.agent');
+    expect(agentRule).toMatch(/display:\s*flex/);
+    expect(agentRule).toMatch(/gap:\s*var\(--nt-space-2\)/);
+    const avatarRule = firstRule(src, '\\.agent \\.avatar');
+    expect(avatarRule).toMatch(/flex:\s*none/);
+    expect(avatarRule).not.toMatch(/display:\s*none/);
+    expect(src).toMatch(/<GradientLogo size=\{20\} \/>/);
+    expect(src).toMatch(/--accent-purple/);
+  });
+
+  it('§18.5c: on mobile .md pre gains max-width:100% (the code scrolls inside the block); the desktop pre carries no width cap', () => {
+    const src = readFileSync(MESSAGE_TURN_PATH, 'utf8');
+    const mobile = mobileBlock(src, 'MessageTurn.svelte');
+    expect(mobile).toMatch(/\.md :global\(pre\)\s*\{[^}]*max-width:\s*100%/);
+    // the §17.6 pin holds: overflow-x: auto is ON the pre (inside the
+    // block, per Concept §17.5.3 — the block narrows, the CODE scrolls)
+    // There are exactly TWO pre rules — the base (desktop) and the mobile
+    // cap; the base one carries the scroll and NO width cap.
+    const preRules = [...src.matchAll(/\.md :global\(pre\)\s*\{([^}]*)\}/g)].map(
+      (m) => m[1] ?? ''
+    );
+    expect(preRules).toHaveLength(2);
+    const basePre = preRules.find((body) => !/max-width/.test(body));
+    expect(basePre).toBeTruthy();
+    expect(basePre ?? '').toMatch(/overflow-x:\s*auto/);
+    // the cap lives ONLY in the mobile rule
+    expect(preRules.filter((body) => /max-width/.test(body))).toHaveLength(1);
+  });
+
+  it('§18.5d: on mobile ToolCallRow scrolls horizontally in its own row (overflow-x:auto + min-width:0) with NO visual restyle; desktop keeps the ellipsis clamp', () => {
+    const src = readFileSync(TOOL_CALL_ROW_PATH, 'utf8');
+    const mobile = mobileBlock(src, 'ToolCallRow.svelte');
+    // the pinned scroll affordance — exactly the three releases
+    expect(mobile).toMatch(/\.toolrow\s*\{[^}]*overflow-x:\s*auto/);
+    expect(mobile).toMatch(/\.toolrow\s*\{[^}]*min-width:\s*0/);
+    expect(mobile).toMatch(/\.head\s*\{[^}]*max-width:\s*none/);
+    expect(mobile).toMatch(/\.summary\s*\{[^}]*overflow:\s*visible/);
+    expect(mobile).toMatch(/\.summary\s*\{[^}]*text-overflow:\s*clip/);
+    // style-neutrality assertion: the mobile block changes ONLY the
+    // overflow behavior — no color/font-face/background/padding/border/
+    // cursor/outline/shadow declaration may appear in it ("without
+    // changing their styles in any way", Concept §17.5.4)
+    expect(mobile).not.toMatch(/color|font-|background|padding|border|cursor|outline|shadow/);
+    // the desktop clamp + visual styles are untouched (the FIRST rule
+    // occurrence for each selector is the base declaration block)
+    const headRule = firstRule(src, '\\.head');
+    expect(headRule).toMatch(/max-width:\s*100%/);
+    expect(headRule).toMatch(/font-family:\s*var\(--nt-font-mono\)/);
+    expect(headRule).toMatch(/font-size:\s*13px/);
+    expect(headRule).toMatch(/padding:\s*2px var\(--nt-space-2\)/);
+    expect(headRule).toMatch(/cursor:\s*pointer/);
+    const summaryRule = firstRule(src, '\\.summary');
+    expect(summaryRule).toMatch(/overflow:\s*hidden/);
+    expect(summaryRule).toMatch(/text-overflow:\s*ellipsis/);
+    expect(summaryRule).toMatch(/white-space:\s*nowrap/);
+    expect(firstRule(src, '\\.head:hover')).toMatch(/background:\s*var\(--bg-overlay\)/);
+    expect(firstRule(src, '\\.head:focus-visible')).toMatch(
+      /outline:\s*2px solid var\(--accent-blue\)/
+    );
+    // the expanded raw panel keeps its own scroll (unchanged, §18.5d)
+    expect(firstRule(src, '\\.panel pre')).toMatch(/overflow:\s*auto/);
   });
 });

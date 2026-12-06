@@ -7,6 +7,11 @@
    * Enter/Space (native button semantics). Collapsed by default. Fallback
    * rows (unparseable/absent metadata) render the raw string under the
    * `nt.chat.toolcall.fallback` label.
+   *
+   * §17.5 (pass 4, mobile <768px — DESIGN §18.5d): an overflowing
+   * one-line command scrolls horizontally inside its own row
+   * (overflow-x: auto; the ellipsis clamp is released on mobile only) —
+   * no visual restyle; desktop keeps the clamp.
    */
   import { locale, translate } from '#lib/i18n/locale';
 
@@ -95,6 +100,27 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     min-width: 0;
+  }
+  /* §17.5 (DESIGN §18.5d): on mobile an overflowing one-line system
+   * command (search_contacts · {…}) scrolls horizontally inside its OWN
+   * row — the row is the scroll container (the min-width: 0 chain from
+   * .turn/.transcript keeps the scroll from leaking wider). NO visual
+   * restyle: the 13px monospace face, colors, chevron, padding, hover
+   * and focus are untouched — only the overflow behavior changes (a
+   * clamped line cannot scroll; the clamp release IS the affordance,
+   * disclosed). Desktop keeps today's ellipsis clamp exactly. */
+  @media (max-width: 767px) {
+    .toolrow {
+      overflow-x: auto;
+      min-width: 0;
+    }
+    .head {
+      max-width: none;
+    }
+    .summary {
+      overflow: visible;
+      text-overflow: clip;
+    }
   }
   .panel {
     margin: var(--nt-space-1) 0 var(--nt-space-1) var(--nt-space-5);

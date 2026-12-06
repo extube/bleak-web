@@ -40,6 +40,7 @@
   import { notext } from '#lib/notext/api';
   import { NotextApiError } from '@bleak/api-client/notext';
   import { getAgentToken } from '#lib/notext/agentTokens';
+  import { A2A_BASE_DOMAIN } from '#lib/config';
   import {
     chats,
     chatsStatus,
@@ -241,7 +242,7 @@
     activeChatId === null || (activeChatId !== null && knownEmpty.has(activeChatId))
   );
 
-  // --- connection chip + the pinned header link ------------------------------------
+  // --- connection chip + the recomposed header link (§18.5a) --------
 
   type Connection = 'connected' | 'invalid' | 'suspended' | 'none';
   let connection = $state<Connection>('none');
@@ -277,21 +278,14 @@
     // §14.4.2: the known-empty set belongs to the agent's sessions —
     // cleared on agent switch
     knownEmpty.clear();
-    // the OwnedAgent public_url is the immediate fallback; the Agent Card's
-    // supportedInterfaces[0].url overrides it once fetched (both are
-    // server-provided — never recomposed client-side)
-    headerUrl = currentAgent.public_url ?? null;
+    // §17.5 (DESIGN §18.5a, owner override of the §9.5 never-recompose
+    // rule): the header link IS the agent's subdomain address — recomposed
+    // client-side from the shared A2A_BASE_DOMAIN constant. The served
+    // public_url / Agent Card URL no longer drive the header (the card
+    // stays on the agents page, IdentityCard).
+    headerUrl = `https://${currentAgent.slug}.${A2A_BASE_DOMAIN}`;
     connection = 'none';
     void checkConnection();
-    notext
-      .agentCard(currentAgent.slug)
-      .then((card) => {
-        const pinned = card.supportedInterfaces?.[0]?.url;
-        if (typeof pinned === 'string' && pinned !== '') headerUrl = pinned;
-      })
-      .catch(() => {
-        /* the public_url fallback stands */
-      });
   });
 
   // --- send + the create-first flow ----------------------------------------------

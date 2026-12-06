@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
-   * SubdomainPanel (DESIGN §4.6 §3, §10, TZ §8.5): the address card —
-   * `{slug}.notext.me` (18px monospace + copy), the Agent Card URL
+   * SubdomainPanel (DESIGN §4.6 §3, §10, TZ §8.5; §18.5a): the address card —
+   * `{slug}.notext.me` (18px monospace + copy, composed from the shared
+   * A2A_BASE_DOMAIN constant), the Agent Card URL
    * (absolute, 13px monospace + copy + external Open) and the caption.
    * Settings keeps address actions only — no url_mode display anywhere
    * (the identity card's chip is removed by DESIGN §14.1.1). No fetch, no storage (TZ §I3); the copy
@@ -10,6 +11,7 @@
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import IconCopyButton from '#lib/components/notext/kit/IconCopyButton.svelte';
+  import { A2A_BASE_DOMAIN } from '#lib/config';
 
   interface Props {
     slug: string;
@@ -26,7 +28,9 @@
   const copyLabel = $derived(translate($locale, 'nt.common.copy' as MessageKey));
   const copiedLabel = $derived(translate($locale, 'nt.settings.copied' as MessageKey));
 
-  const domain = $derived(`${slug}.notext.me`);
+  /** §18.5a: the subdomain composes from the ONE shared base-domain
+   * constant (same source as the Sessions header link). */
+  const domain = $derived(`${slug}.${A2A_BASE_DOMAIN}`);
   /** The hub serves the card at the canonical path — the absolute URL
    * (same origin) is what the user copies and opens elsewhere. */
   const cardPath = $derived(`/a2a/${encodeURIComponent(slug)}/.well-known/agent-card.json`);

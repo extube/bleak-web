@@ -22,6 +22,12 @@
    * pre-wrap is REMOVED on the markdown container — `breaks: true`
    * replaces it (a single \n breaks, a blank line starts a new
    * paragraph).
+   *
+   * §17.5 (pass 4, mobile <768px — DESIGN §18.5b/§18.5c): the agent
+   * avatar leaves the row (avatar + gap dropped) so the message text
+   * starts flush at the turn's left content edge — the avatar's former
+   * x; and `.md pre` gains max-width: 100% so a fenced block never
+   * exceeds the screen (the code scrolls inside it). Desktop unchanged.
    */
   import GradientLogo from '#lib/components/notext/kit/GradientLogo.svelte';
   import IconCopyButton from '#lib/components/notext/kit/IconCopyButton.svelte';
@@ -127,6 +133,24 @@
   @media (max-width: 767px) {
     .user .text.md {
       max-width: 85%;
+    }
+    /* §17.5 (DESIGN §18.5b): on mobile the agent avatar LEAVES the row —
+     * the message text starts flush at the turn's left content edge, the
+     * exact x-position the 20px avatar occupied (the text cannot start at
+     * the avatar's x while the avatar stays in the flex row). Desktop is
+     * UNCHANGED: avatar + gap stay. Tool rows already start at that edge. */
+    .agent .avatar {
+      display: none;
+    }
+    .agent {
+      gap: 0;
+    }
+    /* §17.5 (DESIGN §18.5c): a fenced code block never exceeds the screen —
+     * it narrows to 100% and the CODE scrolls horizontally INSIDE the
+     * block (overflow-x: auto is already on the pre; nothing else
+     * changes). Desktop untouched. */
+    .md :global(pre) {
+      max-width: 100%;
     }
   }
 

@@ -1,9 +1,10 @@
 <script lang="ts">
   /**
-   * AgentHeader (DESIGN §10, §4.3 state C): the compact 48px header — left:
-   * the agent's icon + name as ONE clickable HTTP link to the canonical
-   * interaction address (pinned: the Agent Card's supportedInterfaces[0].url,
-   * falling back to the OwnedAgent public_url — never recomposed here;
+   * AgentHeader (DESIGN §10, §4.3 state C; §18.5a): the compact 48px
+   * header — left: the agent's icon + name as ONE clickable HTTP link to
+   * the agent's subdomain address https://<slug>.notext.me (recomposed by
+   * the /harness page from the shared A2A_BASE_DOMAIN constant — the
+   * §18.5a owner override of the §9.5 never-recompose rule;
    * target="_blank" rel="external" + the full URL as the title). Right:
    * the connection status chip (nt.chat.status.*), linked to
    * /harness/settings#token in the two problem states.
@@ -15,7 +16,7 @@
 
   interface Props {
     name: string;
-    /** The pinned interaction URL (may be null — renders a plain block). */
+    /** The recomposed subdomain URL (§18.5a; may be null — plain block). */
     url: string | null;
     status: 'connected' | 'invalid' | 'suspended' | 'none';
   }

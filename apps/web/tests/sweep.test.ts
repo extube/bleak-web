@@ -583,3 +583,74 @@ describe('sweep: bundle-import retention boundary (Concept §17.2, DESIGN §18.2
     expect(noComments(src)).not.toMatch(/notext\/bundle/);
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* §18.5a (pass 4, owner §17.5): the A2A base domain — ONE constant in    */
+/* lib/config.ts; the Sessions header link and SubdomainPanel compose    */
+/* https://<slug>.notext.me from it (the owner override of the §9.5      */
+/* never-recompose rule — recorded verbatim in DESIGN §18.5a).           */
+/* ------------------------------------------------------------------ */
+describe('sweep: the A2A base domain constant (Concept §17.5, DESIGN §18.5a)', () => {
+  /** Comment-stripped source — prose may name the domain, only code counts. */
+  const noComments = (src: string): string =>
+    src
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('//'))
+      .join('\n');
+
+  /** A domain-literal occurrence: `notext.me` as a string/URL fragment —
+   * NOT the `notext.me(…)` API method call (`notext` client, session.me). */
+  const DOMAIN_LITERAL = /['"`]notext\.me|\.notext\.me/;
+
+  it("the domain literal lives in EXACTLY ONE source file — lib/config.ts as A2A_BASE_DOMAIN (i18n copy templates are translation copy, not construction; the agents IdentityCard literal converts with its own card owner, §18.10 slicing)", () => {
+    const config = readFileSync(join(WEB_ROOT, 'src/lib/config.ts'), 'utf8');
+    expect(config).toMatch(/export const A2A_BASE_DOMAIN = 'notext\.me'/);
+    const offenders = ALL_SOURCE.filter((f) => rel(f) !== 'src/lib/config.ts')
+      .filter((f) => !rel(f).startsWith('src/lib/i18n/'))
+      .filter((f) => !rel(f).startsWith('src/lib/components/notext/agents/'))
+      .filter((f) => DOMAIN_LITERAL.test(noComments(readFileSync(f, 'utf8'))))
+      .map(rel);
+    expect(offenders, `hardcoded notext.me domain in: ${offenders.join(', ')}`).toEqual([]);
+    // not vacuous: the excluded surfaces really do (still) carry the form —
+    // i18n carries it inside {slug}.notext.me / a2a.notext.me copy ONLY
+    for (const dict of ['src/lib/i18n/en.ts', 'src/lib/i18n/ru.ts']) {
+      const lines = readFileSync(join(WEB_ROOT, dict), 'utf8')
+        .split('\n')
+        .filter((l) => DOMAIN_LITERAL.test(l));
+      expect(lines.length, `${dict} copy templates`).toBeGreaterThan(0);
+      for (const line of lines) {
+        expect(line, `bare notext.me in ${dict}: ${line}`).toMatch(
+          /(\{slug\}|a2a)\.notext\.me/
+        );
+      }
+    }
+    // (the excluded `src/lib/components/notext/agents/` surface —
+    // IdentityCard's own `{agent.slug}.notext.me` construction — converts
+    // with the agents card owner, §18.10 slicing; agents scope is
+    // off-limits to the sessions card, so it is exempted here rather than
+    // pinned either way.)
+  });
+
+  it('the Sessions header link composes https://<slug>.<A2A_BASE_DOMAIN> — the public_url / agentCard driver is GONE from the /harness page; SubdomainPanel composes from the same constant', () => {
+    const pageSrc = noComments(
+      readFileSync(join(WEB_ROOT, 'src/routes/harness/+page.svelte'), 'utf8')
+    );
+    expect(pageSrc).toMatch(/import \{ A2A_BASE_DOMAIN \} from '#lib\/config'/);
+    expect(pageSrc).toMatch(/https:\/\/\$\{currentAgent\.slug\}\.\$\{A2A_BASE_DOMAIN\}/);
+    // the served-card machinery no longer feeds the header link
+    expect(pageSrc).not.toMatch(/\.agentCard\(/);
+    expect(pageSrc).not.toMatch(/public_url/);
+    // AC 15: SubdomainPanel renders the same domain from the same constant
+    const panelSrc = noComments(
+      readFileSync(
+        join(WEB_ROOT, 'src/lib/components/notext/settings/SubdomainPanel.svelte'),
+        'utf8'
+      )
+    );
+    expect(panelSrc).toMatch(/import \{ A2A_BASE_DOMAIN \} from '#lib\/config'/);
+    expect(panelSrc).toMatch(/\$\{slug\}\.\$\{A2A_BASE_DOMAIN\}/);
+    expect(noComments(panelSrc)).not.toMatch(DOMAIN_LITERAL);
+  });
+});
