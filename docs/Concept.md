@@ -814,6 +814,14 @@ tests per endpoint in `internal/api`.
   Token-discipline override (plaintext token file export) is owner-
   directed (§17.3). Blanket pre-approval applies; routing via the process
   agent, design-first.
+- **§12.v UI/UX revision pass 5** (owner, 2026-12-06): Sessions bugfix
+  round — (1) horizontal overflow: no page-level horizontal scroll ever,
+  code blocks exactly the screen's inner width, plain text wraps (never
+  scrolls), inner horizontal scroll only inside command/code blocks; (2)
+  double vertical scrolling: main screen exactly viewport-height, scrolling
+  only in the messages area, root-cause fix (no overflow:hidden masking)
+  — recorded in full as §18. No backend/API changes. Blanket pre-approval
+  applies; routing via the process agent, design-first.
 
 ---
 
@@ -1215,3 +1223,62 @@ URLs, and the on-screen masking rules (§14.3) are unchanged.
 - Routing changes are frontend-only; no backend/API changes.
 - The token file name format is
   `a2h_<agent-name>-<date_in_milliseconds>.txt` exactly.
+
+---
+
+## 18. Owner UI/UX revision pass 5 (2026-12-06) — Sessions bugfix round
+
+Bugfix round on the Sessions (chat) screen: two reported bugs, mobile
+Sessions layout. **No backend/API changes.** Acceptance notes in §18.3.
+
+### 18.1 BUG: horizontal overflow still not fully fixed
+
+Pass 4's width fix (§17.5.3–4) is incomplete — the agent's regular text
+AND its Markdown code blocks (``` ``` ```) still exceed the screen width
+on the phone version, and the overflow currently creates a **horizontal
+scroll of the WHOLE message screen**, which is wrong.
+
+Requirements:
+
+1. The message screen must have **NO horizontal page-level scroll under
+   any circumstances** (the page itself never scrolls horizontally).
+2. A Markdown code block must be **exactly the screen's inner width**
+   (accounting for the existing side margins/paddings) — never wider.
+3. The agent's regular (plain) text must also **never overflow** the
+   screen width and must **never have a horizontal scroll** — it **wraps**
+   instead.
+4. Horizontal scrolling is allowed **ONLY inside** agent command blocks
+   (e.g. `search_contacts {}`, `networking {}`) and Markdown code blocks —
+   as an **inner scroll of that block itself**, keeping the pass-4
+   behavior (the block narrows to the screen's inner width and its content
+   scrolls horizontally inside).
+5. Keep the pass-4 rule: system-command blocks keep their styles
+   unchanged; they only gain the inner horizontal scroll.
+
+### 18.2 BUG: double vertical scrolling in long chats
+
+In a session with an agent, once the chat is long enough, TWO vertical
+scrollbars appear:
+
+1. the vertical scroll of the **messages area** — correct, **keep it**;
+2. a vertical scroll of the **whole main screen** — **BUG**.
+
+Requirements:
+
+1. The main screen must have **NO vertical scrollbars at all** — the page
+   body and main layout must be **exactly viewport-height** (no page-level
+   scroll), with scrolling confined to the **messages area only**.
+2. **Verify the root cause** (e.g. heights not constrained by the flex
+   container, `min-height`/`overflow` settings, or the composer pushing
+   the layout beyond 100vh) and **fix it properly** — not by masking with
+   `overflow: hidden`.
+3. Check on **both desktop and phone** viewports.
+
+### 18.3 Acceptance notes (pass 5)
+
+- Both bugs verified at a **phone viewport with a long chat history**.
+- The fix must not regress the pass-4 items (agent message left-edge
+  alignment, code-block inner horizontal scroll, system-command block
+  scroll with unchanged styles).
+- No layout impact on other screens.
+- No backend/API changes.

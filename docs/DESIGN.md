@@ -4122,6 +4122,9 @@ override of the §9.5 never-recompose rule — recorded).**
   screen and the CODE scrolls horizontally INSIDE the block
   (`overflow-x: auto` already on the pre; nothing else changes).
   Desktop untouched (no new rule at ≥768px).
+  *(Pass-5 note — amended by §19.1: this cap is RETAINED but was
+  verified insufficient alone — the overflow's root cause is
+  container-level, §19.0.1; the §19.1 width fix is required with it.)*
 
 **(d) Mobile system commands — their own horizontal scroll, no style
 changes.**
@@ -4144,7 +4147,9 @@ changes.**
   Desktop keeps today's ellipsis behavior exactly. The scroll never
   leaks: the row is the scroll container (`min-width: 0` chain from
   `.turn`/`.transcript`), so no transcript-wide or page horizontal
-  scroll appears.
+  scroll appears. *(Pass-5 note — amended by §19.1: unchanged and
+  retained; §19.1/§19.3 pin these rows as one of the only two
+  permitted horizontal scrolls.)*
 
 ### 18.6 Routing — `/record`, sign-in without losing the form, landing CTAs, register redirect (owner §17.6)
 
@@ -4545,3 +4550,495 @@ the actual TZ split):**
 A, B, C, D, F are mutually independent once A's file set is agreed;
 E follows A. Single CI gate per feat branch as usual; land on
 handover.
+
+---
+
+## 19. UI/UX revision amendment pass 5 (owner §18, 2026-12-06)
+
+> Source: Concept §18 (2026-12-06) — the Sessions bugfix round: two
+> reported bugs on the mobile Sessions layout. **Frontend-only — NO
+> backend/API changes, no new dependencies** (§18 preamble, §18.3);
+> acceptance notes in §18.3. **§18 supersedes §13–§18 where the two
+> conflict** (the superseded points carry one-line notes in place —
+> the pass-4 §18.5c/§18.5d sufficiency claims are amended by §19.1).
+> Every §19.0 finding was verified against the live dev tip
+> (**dbafec6**) by this design instance — note: this design instance
+> has no shell/git tooling, so the verification used read/grep over
+> the working tree (dev checked out clean at dbafec6 per the reflog).
+> Acceptance criteria: §19.3 (tester-verifiable, inline per the
+> §14.8 convention). Test strategy: §19.4. i18n delta: none. Design
+> instance `b77cd464`, 2026-12-06.
+
+### 19.0 Verification record — the two root causes, with file:line evidence
+
+#### 19.0.1 BUG 1 (§18.1) — horizontal overflow: root cause CONFIRMED
+
+**The layout chain (outermost → innermost), quoted from the live
+sources:**
+`.shell` (`harness/+layout.svelte:355–361`, `display: flex;
+height: 100dvh`) → `.pane` (`+layout.svelte:362–372`, `flex: 1;
+min-width: 0; display: flex; flex-direction: column;
+overflow-y: auto; position: relative`) → `.dialog`
+(`harness/+page.svelte:665–670`, `flex: 1; min-height: 0; display:
+flex; flex-direction: column`) → `.transcript-area`
+(`+page.svelte:674–681`, `flex: 1; min-height: 0; min-width: 0`) →
+`.transcript` (`Transcript.svelte:77–87`, `flex: 1; min-height: 0;
+min-width: 0`) → `.scroller` (`Transcript.svelte:88–97`, `flex: 1;
+min-height: 0; overflow-y: auto; display: flex; flex-direction:
+column; gap; padding: var(--nt-space-4)`) → `.turn`
+(`Transcript.svelte:103–105`, `min-width: 0`) → `.agent`
+(`MessageTurn.svelte:95–100`, `display: flex;
+align-items: flex-start; gap: var(--nt-space-2); min-width: 0`) →
+`.text-col` (`MessageTurn.svelte:111–117`, `flex: 1; min-width: 0;
+display: flex; flex-direction: column; **align-items: flex-start**`)
+→ `.text.md` (`MessageTurn.svelte:118–127` — **no width property**;
+`white-space: normal; overflow-wrap: break-word; min-width: 0`).
+
+**The exact mechanism — three links, all present at dev tip:**
+
+1. **`.text-col`'s `align-items: flex-start` (MessageTurn.svelte:116)
+   makes `.agent .text.md` a NON-stretched flex item.** In the
+   column-direction `.text-col`, the `.md` block's cross size (its
+   width) is not the stretch width — it is its **fit-content width**,
+   whose floor is the **min-content width** (fit-content =
+   min(max-content, max(min-content, available)); when min-content
+   exceeds the available width the item is exactly min-content wide
+   and overflows its parent). The `min-width: 0` on `.md` (…:126)
+   does not help: nothing ever shrinks it — the width is *computed*
+   too large, not clamped by a shrink.
+2. **The `.md` container's min-content width is inflated by BOTH
+   content classes the owner reports:**
+   - **Markdown code blocks:** every fenced block renders a `<pre>`
+     with the UA-default `white-space: pre` — its min-content width
+     is its LONGEST line (hundreds of px for a long line);
+     `overflow-x: auto` (…:213) makes the pre an inner scroll
+     container but does NOT remove its min-content contribution (a
+     scroll container's intrinsic contribution is still its content's
+     min-content). So ONE long code line inflates the whole
+     `.text.md` container.
+   - **Unbreakable strings in plain text:** a long URL/token has
+     min-content == its full rendered length. The container's
+     `overflow-wrap: break-word` (…:125) does **not** fix this — per
+     CSS Text 3, `break-word`'s break opportunities are NOT considered
+     when calculating intrinsic (min-content) sizes; only
+     `overflow-wrap: anywhere` reduces min-content.
+   - With the container inflated by the pre, **the regular text
+     overflows too** — every paragraph in that message lays out at the
+     inflated width: exactly the owner's "the agent's regular text AND
+     its Markdown code blocks still exceed the screen width".
+3. **The overflow reaches a scroll container and becomes the
+   screen-level horizontal scroll:** `.md` overflows `.text-col` →
+   `.agent` → `.turn` (all `overflow: visible`); the nearest scroll
+   ancestor is `.scroller`, whose `overflow-y: auto` makes the unset
+   `overflow-x` **compute to `auto`** (CSS Overflow: a visible value
+   next to a non-visible one computes to auto) — the SCROLLER (the
+   messages area, visually the whole message screen) becomes
+   horizontally scrollable across its full width. The `.pane`
+   likewise computes `overflow-x: auto` (`+layout.svelte:369`) as a
+   second, further-out backstop. **The pass-4 fix could not work:**
+   `.md :global(pre) { max-width: 100% }` (…:152–154, the §18.5c pin)
+   is relative to the BUBBLE container — the already-inflated
+   `.text.md` — so it caps nothing (owner's candidate 2, confirmed).
+   The avatar drop (…:142–147, §18.5b) is unrelated to the overflow —
+   it only changes the row's left geometry.
+
+**Candidate disposition (the owner's list):**
+(1) *flex children missing min-width: 0* — NOT the cause: every link
+in the chain already carries it (`.user` :75, `.agent` :99,
+`.text-col` :113, `.turn` Transcript.svelte:104, `.transcript` :82;
+`.user .text.md` :93 and `.agent .text.md` :126 too).
+(2) *the pre's max-width relative to a bubble that itself grows* —
+CONFIRMED, the mechanism above.
+(3) *an ancestor creating page scroll / which container scrolls* — the
+innermost computed-auto container (`.scroller`) scrolls first; its own
+box stays bounded (stretch of the min-width: 0 chain), so the `.pane`'s
+computed `overflow-x: auto` never engages when the scroller contains
+the overflow — the owner's "horizontal scroll of the WHOLE message
+screen" IS the messages area's own horizontal scroll.
+(4)/(5) *width vs max-width / width:100%+padding box-sizing* — no
+instance on the chain (box-sizing: border-box is global,
+base.css:4–8; no width+padding pair on any chain element).
+
+**Plain-text verdict:** agent plain text wraps correctly for normal
+words (a paragraph's min-content is its widest word — small), and
+overflows exactly when an unbreakable string (URL, token) appears —
+via the mechanism above. `overflow-wrap: break-word` would wrap it in
+a fixed-width box, but cannot prevent the intrinsic-width inflation
+that makes the box itself oversized. The user branch CONFORMS:
+`.user .text.md` is a row-flex item (`.user` :72–76) with
+`min-width: 0` (:93) — flex shrink bounds it to the 70%/85% max-width
+(:79/:134–136), and `break-word` then wraps inside the bounded bubble;
+no change needed there beyond the §19.1 min-content upgrade.
+
+**Desktop conformance status (BUG 1): NOT conformant.** The mechanism
+is viewport-independent — the `.agent` chain (align-items:
+flex-start → fit-content flooring) is identical at ≥768px (the avatar
+only adds a 28px offset); a long token or long code line overflows on
+desktop too. The owner noticed it at the phone viewport (§18.3);
+no-page-scroll is universal — §19.1 fixes both viewports with one
+rule.
+
+#### 19.0.2 BUG 2 (§18.2) — double vertical scroll: root cause
+
+**The height chain, link by link (verified present at dev tip):**
+
+- html/body: margin/padding 0 (`base.css:10–14`); the only in-flow
+  content is `.app-shell`.
+- `.app-shell { min-height: 100dvh; display: flex; flex-direction:
+  column }` (`routes/+layout.svelte:110–114`) — in notext mode its
+  only in-flow child on /harness is `.shell` (the toast layer is
+  `position: fixed`, :115–129; the TabBar is bleak-only, :95; legacy
+  routes are gated, `flags.ts:58`).
+- `.shell { display: flex; height: 100dvh }`
+  (`harness/+layout.svelte:355–361`).
+- `.pane { flex: 1; min-width: 0; display: flex; flex-direction:
+  column; overflow-y: auto; position: relative }` (…:362–372) —
+  cross-axis stretch of the definite 100dvh shell → the pane is
+  exactly viewport-height. **The pane is the scroll container
+  (§13.3.1) and must STAY one** — Agents/Settings are long pages that
+  scroll it; §19.2 does not touch it.
+- `.dialog { flex: 1; min-height: 0; … }`
+  (`harness/+page.svelte:665–670`) — the sessions page IS a bounded
+  column: flex-basis 0% + grow fills the pane exactly, and
+  `min-height: 0` removes the automatic minimum, so it can never
+  exceed the pane.
+- `.transcript-area { flex: 1; min-height: 0; min-width: 0 }`
+  (…:674–681); `.transcript { flex: 1; min-height: 0 }`
+  (`Transcript.svelte:77–87`); `.scroller { flex: 1; min-height: 0;
+  overflow-y: auto }` (…:88–97) — the messages area is the one inner
+  vertical scroll.
+- `.composer-area { flex: none }` (…:759–762) — the composer is
+  pinned as the last flex:none row of the bounded column;
+  AgentHeader (`min-height: 48px`, AgentHeader.svelte:54–63) and
+  SessionChipRow (`.chips`, SessionChipRow.svelte:60–66) are
+  content-sized above it.
+- The retired mobile dock clearance (§14.2/§16.2) is gone: the
+  §14.2.5 dock was deleted; the mobile drawer is off-canvas
+  (`position: fixed`, HarnessSidebar.svelte:360–380); the §18.4
+  title-row clearance is `padding-left` only
+  (`+layout.svelte:428–432`) — no vertical residue anywhere.
+
+**Candidate disposition (the owner's §18.2 hypotheses):**
+(1) *the sessions page grows unbounded inside the pane* — NOT
+reproducible at dev tip: `.dialog { flex: 1; min-height: 0 }` +
+`.transcript-area { flex: 1; min-height: 0 }` exist and bound the
+column (evidence above).
+(2) *the composer in normal flow after a content-height transcript* —
+NOT reproducible: the transcript is not content-height; it is the
+flex:1/min-height:0 remainder of the bounded column.
+(3) *min-height: auto on a flex child again* — the only links that
+could break the chain are `.dialog`/`.transcript-area`/
+`.transcript`/`.scroller`, and ALL FOUR carry `min-height: 0`.
+
+**Static verdict: at dev tip dbafec6 the sessions page is statically
+an exactly-viewport-height column — neither the document nor the pane
+has vertical overflow to scroll on /harness — at BOTH viewports.**
+The v45 sweep's source pins (verification-v45.md items 15–18) passed
+for the same reason: happy-dom asserts source text, not computed
+layout. The owner's live reproduction is therefore phone-side, and
+the surviving root cause is the one link class the static chain
+cannot see:
+
+**Root cause (named): the shell chain is keyed entirely to
+DYNAMIC-viewport units with NO keyboard/visual-viewport handling on
+the harness.** `.shell` is `height: 100dvh` and the document pin is
+`.app-shell`'s `min-height: 100dvh` — both track the dynamic
+viewport, which on real phone browsers re-resolves under the user at
+exactly the long-chat moment: opening the composer keyboard. iOS does
+NOT resize the layout viewport when the on-screen keyboard opens
+(repo-documented: `docs/bugs/ios-keyboard-viewport-1.md:14–29` — the
+identical `.app-shell { min-height: 100dvh }` shell was already
+diagnosed as this bug family's root cause on the creation chat): the
+document stays full-height, the visual viewport shrinks behind the
+keyboard, and iOS pans the document to reveal the focused composer —
+a vertical scroll of the WHOLE main screen on top of the messages
+area's own scroll. A long chat is precisely the state where the user
+is deep-scrolled in the messages area and typing (the composer
+focused), which is why the report reads "once the chat is long
+enough"; at a desktop viewport — and in devtools phone emulation,
+where no keyboard exists and `dvh ≡ vh` is constant — the chain
+conforms, matching the v45 sweep's all-PASS result. The harness has
+NONE of the join flow's machinery for this
+(`JoinFlow.svelte:503–560` — creation-scoped by design).
+
+**Worker note (honest-verification fallback):** §19.2's first action
+is a live reproduction at a phone viewport with a long chat (the
+owner's §18.2.2 "verify the root cause"). If that reproduction shows
+the PANE (not the document) scrolling vertically where no keyboard is
+involved, then one of the §19.0.2 chain links has regressed — the
+§19.4 chain pins name each link so the regressed one is identifiable
+immediately, and the fix is then that link itself (the chain, never
+the pane: `.pane`'s `overflow-y: auto` stays for Agents/Settings).
+
+### 19.1 BUG 1 fix spec — the exact minimal CSS set (element-by-element)
+
+All changes live in
+`apps/web/src/lib/components/notext/sessions/MessageTurn.svelte`
+only. No component changes elsewhere; ToolCallRow is untouched
+(the §18.5d pins preserved byte-for-byte).
+
+1. **`.agent .text.md` gains `width: 100%`** (keep `min-width: 0`,
+   `overflow-wrap`, all typography). The definite width kills the
+   fit-content/min-content flooring at the source: the container
+   becomes exactly `.text-col`'s width (bounded by the
+   `.agent`/`.turn`/`.scroller` `min-width: 0` chain), every paragraph
+   wraps at the real width, and the fenced `pre` (a block with
+   `width: auto`) becomes exactly the container's inner width — the
+   screen's inner width (the scroller's 16px paddings each side) —
+   with its code scrolling INSIDE via the standing `overflow-x: auto`.
+   **Universal — both viewports:** desktop has the same latent
+   mechanism (§19.0.1); the visible desktop delta is none (agent text
+   has no box/background: a full-width text container starts at the
+   same left edge; the §18.5b copy icon stays under the text at its
+   left edge). The mobile `.md :global(pre) { max-width: 100% }`
+   (pass-4, §18.5c) is RETAINED — now truly relative to a bounded
+   container (and asserted by its existing pin).
+2. **`overflow-wrap: break-word` → `overflow-wrap: anywhere` on BOTH
+   `.user .text.md` and `.agent .text.md`.** `anywhere` — unlike
+   `break-word` — reduces the min-content intrinsic size: the
+   structural guarantee that NO string (URL, token, code span) can
+   inflate intrinsic widths anywhere up the chain, even if a future
+   rule reintroduces a fit-content context. Normal-text wrapping
+   behavior is unchanged.
+3. **NO `overflow-x: hidden` anywhere — no masking.** Horizontal
+   containment is structural: the ONLY horizontal scroll containers on
+   the page are the two already permitted (§18.1.4) — `.md pre` (the
+   inner code scroll) and ToolCallRow's mobile `.toolrow` (the
+   command-row scroll). Everything else wraps. The `.pane`'s computed
+   `overflow-x: auto` (from `overflow-y: auto`, +layout.svelte:369)
+   stays untouched as a never-engaging backstop — §19.3 AC 1 asserts
+   `scrollWidth == clientWidth` on the pane and the scroller under the
+   worst-case fixtures.
+4. **Pass-4 behavior preserved:** the agent message's left-edge
+   alignment (mobile avatar drop + `gap: 0`, :142–147 — byte-unchanged),
+   the code block narrowing to the inner width + the inner scroll, and
+   system-command blocks style-neutral with their own row scroll. The
+   `.copy-row` (fit-content by design, :129–132) is unaffected —
+   `align-items: flex-start` STAYS on `.text-col` (the width fix makes
+   it harmless).
+
+### 19.2 BUG 2 fix spec — the bounded-height column + the dynamic-viewport shell
+
+Scoped to the sessions page's inner column and the harness shell's
+viewport keying. **The pane is NOT touched** — `overflow-y: auto`
+stays (Agents/Settings keep scrolling it as before); **no
+`overflow: hidden` masking anywhere.**
+
+1. **The bounded column chain — pin, don't rebuild.** Every link is
+   present and correct at dev tip (§19.0.2):
+   `.dialog { flex: 1; min-height: 0 }` →
+   `.transcript-area { flex: 1; min-height: 0 }` →
+   `.transcript { flex: 1; min-height: 0 }` →
+   `.scroller { flex: 1; min-height: 0; overflow-y: auto }`, with
+   `.composer-area { flex: none }` pinning the composer at the bottom
+   of the viewport column and AgentHeader/SessionChipRow content-sized
+   above it. No CSS change is required for the static chain; the fix
+   codifies it as source pins (§19.4) so the reported regression
+   cannot reappear silently.
+2. **The dynamic-viewport fix (the root cause): hoist ONE shared
+   `--app-height` driver and consume it on the harness shell.**
+   - Extract the join flow's persona-step viewport machinery
+     (`JoinFlow.svelte:531–560`: the `visualViewport` resize/scroll
+     listeners, the `--app-height` write on `documentElement`, the
+     overflow locks, the full teardown) into a shared module
+     `lib/notext/appHeight.ts` — ONE writer of `--app-height`
+     app-wide (sweep-pinned: exactly one `setProperty('--app-height')`
+     site). JoinFlow consumes the module unchanged — its pinned
+     suites (keyboard-viewport.test.ts; join-flow.test.ts) stay green;
+     no behavior change on the creation flow.
+   - The harness layout mounts the driver while the shell is rendered
+     and adds ONE gate to its styles:
+     `.app-shell:has(> .shell)` → the height trio
+     `height: 100vh; height: 100dvh; height: var(--app-height,
+     100dvh);` **+ `min-height: 0`** (the fallback-then-dvh-then-
+     dynamic-px ordering is the keyboard-viewport.test.ts:112–134 pin
+     pattern; the `:has(> …)` gate pattern is the repo precedent,
+     JoinFlow.svelte:640/672; the `min-height: 0` is the 2026-11-23
+     iOS correction — the layout's 100dvh min-height would otherwise
+     pin the shell un-shrunk, ios-keyboard-viewport-1.md:21–33).
+   - Effect: on a phone the harness shell is EXACTLY the currently
+     visible viewport — when the composer keyboard opens, the shell
+     shrinks to the remaining height, the composer stays visible above
+     the keyboard, and the document has no overflow to pan: the
+     reported second vertical scroll disappears structurally. On
+     desktop (and whenever no keyboard is present) `--app-height`
+     equals the viewport height — the rendering is byte-identical to
+     today.
+   - The gate keys on `> .shell`, so it covers every /harness/* page
+     uniformly (Agents/Settings keep their pane scroll — the gate
+     changes only the shell's height KEYING, not the pane's overflow);
+     the join flow (`.app-shell > .join`) does not match it.
+   - The iOS pan suppression follows the accepted task-134 pattern
+     (documentElement overflow lock + window scroll pin during the
+     pan, fully restored on teardown — `JoinFlow.svelte:545–560`,
+     ios-keyboard-viewport-1.md fix items 2–3), applied while the
+     harness shell is mounted. This is NOT the structural fix and
+     never does layout work — the structural fix is the height gate
+     (no document overflow exists to pan); the lock only suppresses
+     iOS's transient pan jitter. If the worker's live re-test shows
+     the pan fully cured by the gate alone, the lock may be omitted —
+     record the outcome either way in the handover report.
+3. **Both viewports:** desktop unchanged (identity above); phone = the
+   fix. Both re-verified per §19.3 AC 6–7 (the owner's §18.2.3).
+4. **No API change, no new dependency** — the driver is a refactor of
+   existing repo code.
+
+### 19.3 Acceptance criteria (pass 5 — tester-verifiable)
+
+**BUG 1 (§18.1) — horizontal overflow:**
+1. At a phone viewport AND at desktop, with an agent message
+   containing a 200-character unbroken string AND a fenced code block
+   with a 200-column line: the document, the `.pane` and the messages
+   `.scroller` all have `scrollWidth == clientWidth` — NO horizontal
+   page-level scroll under any circumstances; the horizontal
+   scrollbars exist ONLY on the `.md pre` and (mobile) the
+   ToolCallRow.
+2. The code block's box is exactly the screen's inner width (the
+   turn's full content width — the scroller's 16px paddings each
+   side): its scrollbar sits at the screen's inner edge; the code
+   scrolls horizontally INSIDE the block; the block never scrolls the
+   page or the transcript.
+3. Plain agent text (including long URLs/tokens) wraps — it never
+   overflows the screen width and never scrolls horizontally.
+4. System-command rows (ToolCallRow) are unchanged: mobile inner row
+   scroll with NO visual restyle (13px mono face, colors, chevron,
+   hover/focus); desktop keeps the ellipsis clamp; the expanded raw
+   panel is unchanged (pass-4 §18.5d byte-preserved).
+5. Pass-4 items preserved: mobile agent text starts flush at the
+   turn's left edge (avatar dropped, gap 0); desktop keeps avatar +
+   gap; the copy icon sits under the text at its left edge in both
+   layouts.
+
+**BUG 2 (§18.2) — vertical scrolling:**
+6. With a long chat history (enough turns that the messages area
+   scrolls): the document is NOT scrollable (`scrollHeight ==
+   clientHeight` on html/body) and the `.pane` has
+   `scrollHeight == clientHeight` on /harness — NO vertical scrollbar
+   outside the messages area — at BOTH desktop and phone viewports.
+7. The ONLY vertical scroll on the sessions page is the messages
+   `.scroller`; the composer stays pinned at the bottom of the
+   viewport column — visible above the on-screen keyboard when it
+   opens (the shell shrinks to the remaining visible height; no
+   keyboard pan of the document).
+8. Other screens unaffected: Agents and Settings still scroll the pane
+   vertically as before; the landing, join flow and gated legacy
+   routes are untouched; the drawer (open/close/scrim/Esc/focus
+   trap/persistence) is unchanged.
+
+**Cross-cutting:**
+9. **No API endpoint added/changed/removed; no new dependency.** The
+   sessions surfaces keep exactly the notext-node A2A Conversations
+   Hub API 1.1.0 contract (unchanged): `GET /api/me`,
+   `GET/POST /api/agents/{id}/chats`,
+   `GET/POST/DELETE /api/agents/{id}/chats/{chat_id}`,
+   `GET /api/agents/{id}`, `GET /api/health` (the round's input
+   swagger `/mount/bleak-node/docs/swagger.json` is the legacy bleak
+   API — the live contract the SPA calls is
+   `/mount/notext-node/internal/swagger/openapi.json`, read-only).
+10. Regression guards all green: the pass-3 markdown/XSS safety suite
+    (notext-markdown — 16 items incl. copy parity = raw source); the
+    pass-2 optimistic render + empty-state backdrop gates
+    (§14.4.2/§14.4.3); the pass-4 drawer/title-row/UserChip suite; the
+    §18.5a–d sessions pins (with the sanctioned §19.4 additions).
+11. The §19.4 pins land with this round: the new sessions describe
+    blocks (MessageTurn width/overflow-wrap + the bounded-chain and
+    app-height gate pins), the single-writer app-height sweep, and the
+    join flow's pinned suites staying green byte-for-byte (the driver
+    refactor is behavior-neutral there).
+
+### 19.4 Test strategy — source pins + structural DOM pins (the happy-dom limitation documented)
+
+Follows the repo's documented patterns: the `firstRule()` source-pin
+style of `tests/notext-sessions-page.test.ts` (the §18.5b–d describes,
+:1037–1072), the height-trio ordering pins of
+`tests/keyboard-viewport.test.ts` (:112–134), and the one-shot method
+of verification-v45 §25 — **live-browser smoke is the pre-event manual
+checklist's domain**.
+
+**Documented limitation (assert in the suite's header comment):**
+happy-dom cannot compute media queries or layout — `scrollWidth`/
+`scrollHeight` are not derivable, so both-viewport and long-content
+geometric truths are pinned as SOURCE rules (the CSS the browser will
+apply); the live geometric verification is the pre-event manual smoke
+at a phone viewport with a long chat (the owner's §18.3 protocol).
+
+1. **Source-CSS pins (MessageTurn):** `.agent .text.md` contains
+   `width: 100%`; BOTH `.md` containers match
+   `overflow-wrap:\s*anywhere` and NOT `break-word`; the mobile block
+   still matches `.md :global(pre)\s*\{[^}]*max-width:\s*100%` and the
+   base pre still matches `overflow-x:\s*auto`; the §18.5b avatar/gap
+   mobile rules byte-unchanged; the desktop pre carries no width cap.
+2. **Source-CSS pins (ToolCallRow):** the §18.5d mobile block
+   byte-unchanged (a regression guard, not a new rule).
+3. **Source-CSS pins (the bounded column chain — BUG 2, per link):**
+   `harness/+page.svelte`: `.dialog { flex: 1; min-height: 0 }`,
+   `.transcript-area { flex: 1; min-height: 0; min-width: 0 }`,
+   `.composer-area { flex: none }`; `Transcript.svelte`:
+   `.transcript { flex: 1; min-height: 0 }`,
+   `.scroller { flex: 1; min-height: 0; overflow-y: auto }`;
+   `harness/+layout.svelte`: `.pane` keeps `overflow-y: auto` (the
+   §13.3.1 pin) and the new `.app-shell:has(> .shell)` gate carries
+   the ordered trio `100vh → 100dvh → var(--app-height, 100dvh)` +
+   `min-height: 0` (ordering asserted per the
+   keyboard-viewport.test.ts pattern).
+4. **Driver pins:** `lib/notext/appHeight.ts` exists; a sweep asserts
+   exactly ONE `setProperty('--app-height'` site app-wide;
+   JoinFlow's persona machinery delegates to it (grep pins) — its
+   suites green.
+5. **Structural DOM pins (happy-dom render):** the sessions dialog
+   renders the ancestor chain
+   `section.dialog > div.transcript-area > div.transcript >
+   div.scroller > div.turn` around a MessageTurn (classList
+   assertions — structure, not computed layout); the composer area is
+   the dialog's last flow child.
+6. **Long-content fixtures:** MessageTurn rendered with (a) a
+   200-character unbroken string and (b) a fenced block with a
+   200-column line — the pins above are asserted against the component
+   source that renders them (the geometric assertion itself is the
+   manual smoke); the fixtures live in the test file as constants.
+
+### 19.5 Summary + recommended task slicing
+
+**The two ROOT CAUSES (one sentence each):**
+- **BUG 1:** `.text-col`'s `align-items: flex-start`
+  (MessageTurn.svelte:116) sizes `.agent .text.md` to fit-content,
+  whose floor is the min-content width — inflated by the fenced
+  `pre`'s longest line and by any unbreakable string (because
+  `overflow-wrap: break-word` does not reduce min-content) — so the
+  container, its text AND its code blocks exceed the screen and the
+  messages scroller (computed `overflow-x: auto`) scrolls
+  horizontally; the pass-4 pre cap was relative to the already-
+  oversized container and capped nothing.
+- **BUG 2:** the sessions page's bounded flex column is statically
+  complete at dev tip (`.dialog`/`.transcript-area`/`.transcript`/
+  `.scroller` all `flex: 1; min-height: 0`, evidence §19.0.2) — the
+  surviving root cause is the shell's dynamic-viewport keying
+  (`height: 100dvh` shell + `min-height: 100dvh` document pin, no
+  keyboard handling): on a real phone the keyboard-open state leaves
+  the document taller than the visible viewport and iOS pans it — the
+  reported second vertical scroll (the repo-documented
+  ios-keyboard-viewport family).
+
+**The fix set:** BUG 1 = `width: 100%` on `.agent .text.md` +
+`overflow-wrap: anywhere` on both `.md` containers (MessageTurn only,
+universal, no masking); BUG 2 = pin the (already-correct) bounded
+chain + hoist the shared `--app-height` driver (`lib/notext/
+appHeight.ts`) + the `.app-shell:has(> .shell)` height-trio gate with
+`min-height: 0` (+ the task-134 pan-suppression pattern); no
+API/dependency changes.
+
+**Desktop conformance:** BUG 1 — desktop does NOT conform today (the
+mechanism is viewport-independent) and is fixed by the same universal
+rule; BUG 2 — the static chain conforms at both viewports, the live
+symptom is phone-side, and the fix's desktop rendering is identity.
+
+**Recommended task slicing (for the worker round — the architect owns
+the actual TZ split):** **ONE worker task for both bugs + the sweep**
+— `feat/<hash>-sessions-pass5-overflow-bugs`: (a) the MessageTurn
+width/overflow-wrap fix; (b) the appHeight hoist + harness gate
+(+ JoinFlow delegation); (c) all §19.4 pins (sessions describes, chain
+pins, driver sweep). Both bugs touch the same small file set
+(MessageTurn + harness layout/page) and share the long-content
+fixtures — splitting them would force two CI rounds over the same
+chain. Single CI gate pre-merge as usual; the live phone/desktop
+re-verification (AC 1–7) is the pre-event manual smoke item.
