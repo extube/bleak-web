@@ -135,30 +135,38 @@ describe('Keyboard viewport (Concept §44.4, DESIGN §4.31.1) — the dynamic vi
     }
   });
 
-  it('SSR-safe: no window access at module init — the visualViewport wiring lives INSIDE the mount effect behind the undefined guards', () => {
+  it('SSR-safe: no window access at module init — the visualViewport wiring lives INSIDE the shared driver start (lib/notext/appHeight.ts, DESIGN §19.2 hoist) behind the undefined guards; JoinFlow\u2019s persona effect DELEGATES to it behind its own guards', () => {
     // Comments stripped: comment MENTIONS of the mechanism are not code.
+    // (a) THE DRIVER — the machinery home since the §19.2 hoist: the
+    // guard line (no window/document access when both are absent) opens
+    // BEFORE any visualViewport touch, the teardown returns the listener
+    // removal (no module-init access anywhere).
+    const driver = stripComments(source('src/lib/notext/appHeight.ts'));
+    const driverGuardAt = driver.indexOf("typeof window === 'undefined'");
+    expect(driverGuardAt).toBeGreaterThan(-1);
+    const driverViewportAt = driver.indexOf('visualViewport');
+    expect(driverViewportAt).toBeGreaterThan(driverGuardAt);
+    // The listeners are REMOVED on teardown (no leaks — both types).
+    expect(driver).toMatch(/removeEventListener\('resize', applyAppHeight\)/);
+    expect(driver).toMatch(/removeEventListener\('scroll', pinWindow\)/);
+    // The documentElement overflow is LOCKED and restored (iOS panning).
+    expect(driver).toMatch(/root\.style\.overflow = 'hidden'/);
+    expect(driver).toMatch(/root\.style\.overflow = prevRootOverflow/);
+    // (b) JOINFLOW — the persona-scoped effect keeps its own guard and
+    // DELEGATES to the driver (behavior-neutral: the effect returns the
+    // driver's stop function as its teardown).
     const src = stripComments(source('src/lib/components/join/JoinFlow.svelte'));
-    // The guard line (no window/document access when both are absent).
     expect(src).toMatch(
       /if \(typeof window === 'undefined' \|\| typeof document === 'undefined'\) return;/
     );
-    // The wiring is inside an $effect body: the guard's effect opens
-    // BEFORE any visualViewport touch, and the teardown returns the
-    // listener removal (no module-init access anywhere).
     const guardAt = src.indexOf("typeof window === 'undefined'");
-    const viewportAt = src.indexOf('visualViewport');
+    const delegateAt = src.indexOf('return startAppHeight();');
     expect(guardAt).toBeGreaterThan(-1);
-    expect(viewportAt).toBeGreaterThan(guardAt);
-    // The effect that carries the wiring is the persona-scoped one.
+    expect(delegateAt).toBeGreaterThan(guardAt);
+    // The delegation sits INSIDE the persona-scoped effect.
     const effectAt = src.indexOf("$effect(() => {\n    if (flow.step !== 'persona') return;");
     expect(effectAt).toBeGreaterThan(-1);
-    expect(viewportAt).toBeGreaterThan(effectAt);
-    // The listeners are REMOVED on teardown (no leaks — both types).
-    expect(src).toMatch(/removeEventListener\('resize', applyAppHeight\)/);
-    expect(src).toMatch(/removeEventListener\('scroll', pinWindow\)/);
-    // The documentElement overflow is LOCKED and restored (iOS panning).
-    expect(src).toMatch(/root\.style\.overflow = 'hidden'/);
-    expect(src).toMatch(/root\.style\.overflow = prevRootOverflow/);
+    expect(delegateAt).toBeGreaterThan(effectAt);
   });
 
   it('min-height: 0 on BOTH .app-shell gates (§44.4.2 iOS correction): the layout pins .app-shell { min-height: 100dvh } and height = max(min-height, height) — iOS does not resize the layout viewport on keyboard, so the gates must lift the pin or the keyboard-shrunk --app-height never applies', () => {
@@ -179,16 +187,27 @@ describe('Keyboard viewport (Concept §44.4, DESIGN §4.31.1) — the dynamic vi
     }
   });
 
-  it('scope: --app-height and the visualViewport mechanism appear ONLY in the creation wrapper (JoinFlow) — no other surface, /chats included', () => {
+  it('scope: ONE --app-height writer app-wide — the shared driver module (DESIGN §19.2 hoist); the consumers read it via var() (JoinFlow\u2019s gates + the harness shell gate); the visualViewport machinery lives ONLY in the driver; /chats included in the negatives', () => {
     const files = srcFiles();
-    const withVar = files.filter((f) =>
-      stripComments(readFileSync(f, 'utf8')).includes('--app-height')
+    const withVar = files
+      .filter((f) => stripComments(readFileSync(f, 'utf8')).includes('--app-height'))
+      .sort();
+    expect(withVar).toEqual(
+      [
+        join(WEB_ROOT, 'src/lib/notext/appHeight.ts'),
+        join(WEB_ROOT, 'src/lib/components/join/JoinFlow.svelte'),
+        join(WEB_ROOT, 'src/routes/harness/+layout.svelte')
+      ].sort()
     );
-    expect(withVar).toEqual([join(WEB_ROOT, 'src/lib/components/join/JoinFlow.svelte')]);
-    const withViewport = files.filter((f) =>
-      stripComments(readFileSync(f, 'utf8')).includes('visualViewport')
+    // the WRITER: exactly one file app-wide carries setProperty('--app-height' — the driver.
+    const writerFiles = files.filter((f) =>
+      stripComments(readFileSync(f, 'utf8')).includes(`setProperty('--app-height'`)
     );
-    expect(withViewport).toEqual([join(WEB_ROOT, 'src/lib/components/join/JoinFlow.svelte')]);
+    expect(writerFiles).toEqual([join(WEB_ROOT, 'src/lib/notext/appHeight.ts')]);
+    const withViewport = files
+      .filter((f) => stripComments(readFileSync(f, 'utf8')).includes('visualViewport'))
+      .sort();
+    expect(withViewport).toEqual([join(WEB_ROOT, 'src/lib/notext/appHeight.ts')]);
     // /chats negatives: no --app-height gating and no body scroll-lock
     // anywhere in the chats route or its components.
     for (const f of files.filter((f) => f.includes(`${sep}chats${sep}`))) {

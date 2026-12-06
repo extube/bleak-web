@@ -47,6 +47,7 @@
   import { NotextNetworkError } from '@bleak/api-client/notext';
   import { Poller } from '#lib/polling/poller';
   import { readSidebarPref, writeSidebarPref } from '#lib/notext/sidebar';
+ import { startAppHeight } from '#lib/notext/appHeight';
   import HarnessSidebar from '#lib/components/notext/shell/HarnessSidebar.svelte';
   import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
@@ -233,6 +234,29 @@
     void loadChats(id);
   });
 
+  // --- §19.2 (DESIGN §19.2, Concept §18.2): the shared --app-height driver
+  // runs while the harness SHELL is mounted (the boot screens don't key the
+  // gate below). The visualViewport listener writes the currently visible
+  // viewport px into --app-height on the document root; the
+  // `.app-shell:has(> .shell)` height gate consumes it — on a phone the
+  // shell is EXACTLY the visible viewport, so when the composer keyboard
+  // opens the shell shrinks to the remaining height, the composer stays
+  // visible above the keyboard and the document has no overflow to pan
+  // (the reported second vertical scroll disappears structurally). On
+  // desktop — and whenever no keyboard is present — visualViewport.height
+  // equals the layout viewport height: the rendering is byte-identical to
+  // the plain 100dvh. The driver also carries the task-134 pan-suppression
+  // locks (body + documentElement overflow hidden, the window pinned
+  // during the pan) — NOT layout work, only iOS pan-jitter suppression;
+  // fully restored on teardown. The lock applies while the shell is
+  // mounted: no document overflow exists on any /harness page (each page
+  // scrolls its own inner region — the pane on Agents/Settings, the
+  // messages scroller on Sessions), so the lock changes no behavior there.
+  $effect(() => {
+    if (bootFailed || !ready) return;
+    return startAppHeight();
+  });
+
   // --- session switching / deletion / logout --------------------------------
 
   function selectChat(id: string): void {
@@ -352,9 +376,45 @@
 {/if}
 
 <style>
+  /* §19.2 (DESIGN §19.2, Concept §18.2): the dynamic-viewport shell gate —
+   * the harness root page wrapper is EXACTLY the currently visible
+   * viewport. The trio is the keyboard-viewport.test.ts ordering pin
+   * pattern (the later supported declaration wins): `100vh` for engines
+   * without dvh, then `100dvh` (the dynamic viewport unit), then the
+   * visualViewport-driven `--app-height` px the shared driver
+   * (lib/notext/appHeight.ts) writes on the document root — the
+   * keyboard-shrunk bound; unset elsewhere → the dvh fallback stands.
+   * `min-height: 0` is the 2026-11-23 iOS correction (the layout pins
+   * .app-shell { min-height: 100dvh } in routes/+layout.svelte and height
+   * computes as max(min-height, height): iOS does NOT resize the layout
+   * viewport on keyboard, so the pin would keep the shell un-shrunk and
+   * the keyboard-shrunk --app-height would never apply).
+   * The gate keys on `> .shell`, so it covers every /harness/* page
+   * uniformly — it changes only the SHELL's height KEYING, not any page's
+   * scroll containers (Agents/Settings keep scrolling the pane; the
+   * Sessions messages area keeps its own scroller). The join flow
+   * (`.app-shell > .join`) does not match it. */
+  :global(.app-shell:has(> .shell)) {
+    min-height: 0;
+    height: 100vh;
+    height: 100dvh;
+    height: var(--app-height, 100dvh);
+  }
   .shell {
     display: flex;
+    /* §19.2 (DESIGN §19.2): the shell is EXACTLY the currently visible
+     * viewport — the same trio ordering as the :has(> .shell) gate above
+     * (and the join flow's wrapper gate, the repo precedent): the
+     * keyboard-shrunk --app-height px wins when present; the plain 100dvh
+     * is byte-identical whenever no keyboard is present (desktop and
+     * devtools emulation — dvh ≡ vh there). Without this consumption the
+     * shell's own 100dvh would stay full-height on iOS (the layout
+     * viewport does not resize on keyboard — the exact mechanism the
+     * min-height: 0 correction addresses) and the shrunk app-shell could
+     * not shrink the shell (min-height: auto floors it at the content). */
+    height: 100vh;
     height: 100dvh;
+    height: var(--app-height, 100dvh);
     background: var(--bg-canvas);
     color: var(--text-primary);
     font-family: var(--nt-font-sans);

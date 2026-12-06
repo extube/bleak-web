@@ -80,6 +80,7 @@
   // (group, key) pair keeps the server contract.
   import { interestApiTitle, INTEREST_CATALOG } from '#lib/interests/catalog';
   import { api } from '#lib/api/client';
+  import { startAppHeight } from '#lib/notext/appHeight';
   import { appendVaultEntry, listVaultEntries, type VaultEntry } from '#lib/stores/tokenVault';
   import {
     codeErrorOf,
@@ -502,64 +503,42 @@
 
   // --- §44.4.2 (owner amendment, 2026-11-23, DESIGN §4.31.1): the mobile
   // keyboard viewport fix — CREATION-SCOPED ----------------------------------
-  // The persona step IS the creation wizard (the seeded create route
-  // /invite/[code]/create opens the flow directly in it), so the
-  // dynamic viewport behavior below runs ONLY while the creation chat is
-  // mounted: a window.visualViewport RESIZE listener tracks the on-screen
-  // keyboard — every visualViewport.height change (keyboard opens/closes)
-  // writes the remaining visible px into the --app-height custom property
-  // on the document root, which the wrapper/shell height gates in the
-  // stylesheet consume as `height: var(--app-height, 100dvh)` (the
-  // fallback-then-dvh pair stays). The DOCUMENT scroll is locked
-  // (body overflow hidden) while the creation flow runs, so the browser
-  // can never push the page upward off-screen when the keyboard opens —
-  // the container shrinks to the remaining visible viewport instead,
-  // keeping BOTH the top area (messages) and the bottom area (input)
-  // visible (the §24–§29 two-fixed-areas contract, now bound to the
-  // dynamic visualViewport height). iOS correction (2026-11-23 bug
-  // round, DESIGN §4.31.2): iOS does NOT resize the layout viewport on
-  // keyboard, so the shell gates carry min-height: 0 (the layout's
-  // 100dvh min-height would pin the shell un-shrunk), the
-  // documentElement overflow is locked TOO (body-only does not stop the
-  // iOS panning) and the window is pinned during the pan (a viewport
-  // scroll listener scrolls the window back to the top). SSR-safe: no
-  // window/document access at module init — everything is wired inside
-  // this effect; the listeners, the locks and the variable are fully
-  // restored on teardown (no leaks).
+  // §19.2 (DESIGN §19.2, pass 5): the persona-step viewport machinery —
+  // the visualViewport resize/scroll listeners, the --app-height write on
+  // the document root, the overflow locks and the full teardown — is
+  // HOISTED VERBATIM into the shared driver `lib/notext/appHeight.ts`
+  // (ONE writer of --app-height app-wide); this effect DELEGATES to it.
+  // The behavior is unchanged: the dynamic viewport behavior below runs
+  // ONLY while the creation chat is mounted (the persona step IS the
+  // creation wizard — the seeded create route /invite/[code]/create
+  // opens the flow directly in it): a window.visualViewport RESIZE
+  // listener tracks the on-screen keyboard — every visualViewport.height
+  // change (keyboard opens/closes) writes the remaining visible px into
+  // the --app-height custom property on the document root, which the
+  // wrapper/shell height gates in the stylesheet consume as
+  // `height: var(--app-height, 100dvh)` (the fallback-then-dvh pair
+  // stays). The DOCUMENT scroll is locked (body overflow hidden) while
+  // the creation flow runs, so the browser can never push the page
+  // upward off-screen when the keyboard opens — the container shrinks to
+  // the remaining visible viewport instead, keeping BOTH the top area
+  // (messages) and the bottom area (input) visible (the §24–§29
+  // two-fixed-areas contract, now bound to the dynamic visualViewport
+  // height). iOS correction (2026-11-23 bug round, DESIGN §4.31.2): iOS
+  // does NOT resize the layout viewport on keyboard, so the shell gates
+  // carry min-height: 0 (the layout's 100dvh min-height would pin the
+  // shell un-shrunk), the documentElement overflow is locked TOO
+  // (body-only does not stop the iOS panning) and the window is pinned
+  // during the pan (a viewport scroll listener scrolls the window back
+  // to the top). SSR-safe: no window/document access at module init —
+  // the guards below keep the effect inert without a DOM, and the
+  // driver's listeners, locks and variable are fully restored on
+  // teardown (no leaks).
   // /chats never mounts JoinFlow (and no other surface runs the persona
   // step) — behavior-neutral shared components (negative-tested).
   $effect(() => {
     if (flow.step !== 'persona') return;
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
-    const viewport = window.visualViewport;
-    const root = document.documentElement;
-    const body = document.body;
-    const prevOverflow = body.style.overflow;
-    const prevRootOverflow = root.style.overflow;
-    const prevAppHeight = root.style.getPropertyValue('--app-height');
-    const applyAppHeight = (): void => {
-      if (viewport) root.style.setProperty('--app-height', `${viewport.height}px`);
-    };
-    applyAppHeight();
-    viewport?.addEventListener('resize', applyAppHeight);
-    body.style.overflow = 'hidden';
-    // §44.4.2 iOS correction (2026-11-23 bug round): the BODY lock alone
-    // does not stop iOS keyboard panning — the documentElement is locked
-    // too, and the window is pinned during the pan (every visualViewport
-    // scroll event scrolls the window back to the top; iOS pans the
-    // document up to reveal the focused input instead of resizing the
-    // layout viewport). Both restored on teardown, same no-leaks contract.
-    root.style.overflow = 'hidden';
-    const pinWindow = (): void => window.scrollTo(0, 0);
-    viewport?.addEventListener('scroll', pinWindow);
-    return () => {
-      viewport?.removeEventListener('resize', applyAppHeight);
-      viewport?.removeEventListener('scroll', pinWindow);
-      if (prevAppHeight === '') root.style.removeProperty('--app-height');
-      else root.style.setProperty('--app-height', prevAppHeight);
-      body.style.overflow = prevOverflow;
-      root.style.overflow = prevRootOverflow;
-    };
+    return startAppHeight();
   });
 </script>
 

@@ -89,7 +89,12 @@
      * renderer replaces it (single \n → <br>, blank line → new <p>);
      * deliberate style delta, recorded in DESIGN §17.6. */
     white-space: normal;
-    overflow-wrap: break-word;
+    /* §19.1 (pass 5): `anywhere` — unlike `break-word` — reduces the
+     * min-content INTRINSIC size (break-word's break opportunities are
+     * not considered when calculating min-content), so no unbreakable
+     * string (URL, token, code span) can inflate intrinsic widths up the
+     * chain. Normal-text wrapping behavior is unchanged. */
+    overflow-wrap: anywhere;
     min-width: 0;
   }
   .agent {
@@ -117,12 +122,31 @@
   }
   .agent .text.md {
     margin: 0;
+    /* §19.1 (pass 5): the DEFINITE width kills the fit-content/min-content
+     * flooring at the source — .text-col's align-items: flex-start makes
+     * this a NON-stretched flex item whose cross size is its fit-content
+     * width, flooring at the min-content width (inflated by a fenced
+     * pre's longest line and by any unbreakable string, because
+     * overflow-wrap: break-word does not reduce min-content). width: 100%
+     * pins the container to .text-col's width (bounded by the
+     * .agent/.turn/.scroller min-width: 0 chain): every paragraph wraps at
+     * the real width, and the fenced pre (a width: auto block) becomes
+     * EXACTLY the screen's inner width with its code scrolling INSIDE via
+     * the standing overflow-x: auto. Universal — both viewports (desktop
+     * has the same latent mechanism); the visible desktop delta is none
+     * (agent text has no box/background: a full-width text container
+     * starts at the same left edge; the copy icon stays under the text).
+     * The mobile pre cap (§18.5c) is retained below — now truly relative
+     * to a bounded container. */
+    width: 100%;
     font-family: var(--nt-font-sans);
     font-size: 15px;
     line-height: 1.5;
     color: var(--text-primary);
     white-space: normal; /* §17.6 — pre-wrap removed, breaks:true replaces it */
-    overflow-wrap: break-word;
+    /* §19.1 (pass 5): `anywhere` — the min-content upgrade, see the user
+     * bubble above. */
+    overflow-wrap: anywhere;
     min-width: 0;
   }
   /* §17.5: the icon's own hit area supplies the visual padding. */

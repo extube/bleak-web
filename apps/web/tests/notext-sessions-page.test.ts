@@ -188,6 +188,7 @@ vi.mock('#lib/notext/api', async () => {
 });
 
 import Page from '../src/routes/harness/+page.svelte';
+import MessageTurn from '../src/lib/components/notext/sessions/MessageTurn.svelte';
 import { session } from '../src/lib/notext/session';
 import { setActiveAgent } from '../src/lib/notext/activeAgent';
 import { chats, chatsStatus } from '../src/lib/notext/chatState';
@@ -1104,5 +1105,168 @@ describe('§17.5 mobile pins (DESIGN §18.5b–d) — source pins', () => {
     );
     // the expanded raw panel keeps its own scroll (unchanged, §18.5d)
     expect(firstRule(src, '\\.panel pre')).toMatch(/overflow:\s*auto/);
+  });
+});
+
+/* --- §19 pass-5 pins (DESIGN §19.0–§19.4) -------------------------------- */
+/* happy-dom cannot compute media queries or layout — scrollWidth/
+ * scrollHeight are not derivable, so both-viewport and long-content
+ * geometric truths (§19.3 AC 1–7) are pinned as SOURCE rules (the CSS the
+ * browser will apply); the live geometric verification is the pre-event
+ * manual smoke at a phone viewport with a long chat (the owner's §18.3
+ * protocol). The BUG 1 root cause (§19.0.1): .text-col's align-items:
+ * flex-start sizes .agent .text.md to fit-content, flooring at the
+ * min-content width (inflated by the fenced pre's longest line and by any
+ * unbreakable string — break-word does not reduce min-content); the fix
+ * is the definite width: 100% + the anywhere min-content upgrade. The
+ * BUG 2 root cause (§19.0.2): the bounded flex column is statically
+ * complete — pinned per link so it cannot reappear silently; the shell's
+ * dynamic-viewport keying is the surviving link class (the driver + gate
+ * pins live in tests/app-height.test.ts). */
+describe('§19 pass-5 pins (DESIGN §19.4) — overflow root causes + the bounded chain', () => {
+  const MESSAGE_TURN_PATH = join(WEB_ROOT, 'src/lib/components/notext/sessions/MessageTurn.svelte');
+  const TOOL_CALL_ROW_PATH = join(WEB_ROOT, 'src/lib/components/notext/sessions/ToolCallRow.svelte');
+  const TRANSCRIPT_PATH = join(WEB_ROOT, 'src/lib/components/notext/sessions/Transcript.svelte');
+  const PAGE_PATH = join(WEB_ROOT, 'src/routes/harness/+page.svelte');
+  const LAYOUT_PATH = join(WEB_ROOT, 'src/routes/harness/+layout.svelte');
+
+  /** The FIRST `{rule} {…}` occurrence in the source. */
+  function firstRule(src: string, selector: string): string {
+    const match = new RegExp(`${selector}\\s*\\{([^}]*)\\}`).exec(src);
+    expect(match, `no rule for ${selector}`).not.toBeNull();
+    return match![1] ?? '';
+  }
+
+  it('§19.1: the agent .md container carries the DEFINITE width:100% (killing the fit-content/min-content flooring from .text-col align-items:flex-start) and BOTH .md containers wrap anywhere (break-word gone)', () => {
+    const src = readFileSync(MESSAGE_TURN_PATH, 'utf8');
+    // comments stripped: the pins read RULES, and the fix rationale
+    // comments legitimately MENTION the superseded value.
+    const css = src.replace(/\/\*[\s\S]*?\*\//g, '');
+    // the definite width is ON the agent .md rule (and min-width: 0 stays)
+    const agentMd = firstRule(css, '\\.agent \\.text\\.md');
+    expect(agentMd).toMatch(/(?<![-\w])width:\s*100%\s*;/);
+    expect(agentMd).toMatch(/min-width:\s*0/);
+    // BOTH containers: overflow-wrap: anywhere — the min-content upgrade
+    expect(agentMd).toMatch(/overflow-wrap:\s*anywhere/);
+    const userMd = firstRule(css, '\\.user \\.text\\.md');
+    expect(userMd).toMatch(/overflow-wrap:\s*anywhere/);
+    // break-word is GONE (the anywhere upgrade replaced it everywhere)
+    expect(css).not.toMatch(/overflow-wrap:\s*break-word/);
+    // the documented mechanism stays in place: .text-col keeps
+    // align-items: flex-start (§19.1 item 4 — the width fix makes it
+    // harmless; the copy-row stays fit-content by design)
+    const textCol = firstRule(css, '\\.text-col');
+    expect(textCol).toMatch(/align-items:\s*flex-start/);
+    // the §18.5c mobile pre cap is RETAINED — now truly relative to a
+    // bounded container (its own pin above asserts the two-rule structure)
+  });
+
+  it('§19.1/§19.3 AC 1: NO overflow-x:hidden masking anywhere in the sessions chain — the ONLY horizontal scrolls are the sanctioned inner ones (.md pre, ToolCallRow toolrow, chips row), all overflow-x:auto', () => {
+    const chain = [
+      MESSAGE_TURN_PATH,
+      TRANSCRIPT_PATH,
+      TOOL_CALL_ROW_PATH,
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/Composer.svelte'),
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/SessionChipRow.svelte'),
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/AgentHeader.svelte'),
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/ThinkingIndicator.svelte'),
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
+      PAGE_PATH,
+      LAYOUT_PATH
+    ];
+    for (const path of chain) {
+      expect(readFileSync(path, 'utf8'), path).not.toMatch(/overflow-x:\s*hidden/);
+    }
+    // the sanctioned inner scrolls keep their auto (never hidden):
+    // the fenced pre (code scrolls inside the block)…
+    expect(readFileSync(MESSAGE_TURN_PATH, 'utf8')).toMatch(
+      /\.md :global\(pre\)\s*\{[^}]*overflow-x:\s*auto/
+    );
+    // …the mobile command row…
+    expect(readFileSync(TOOL_CALL_ROW_PATH, 'utf8')).toMatch(/overflow-x:\s*auto/);
+    // …and the session chip row.
+    expect(readFileSync(join(WEB_ROOT, 'src/lib/components/notext/sessions/SessionChipRow.svelte'), 'utf8')).toMatch(
+      /overflow-x:\s*auto/
+    );
+  });
+
+  it('§19.2: the bounded column chain is pinned PER LINK — .dialog/.transcript-area/.transcript/.scroller all flex:1 + min-height:0, .composer-area flex:none — and the pane keeps its scroll (§13.3.1, untouched)', () => {
+    const page = readFileSync(PAGE_PATH, 'utf8');
+    const dialog = firstRule(page, '\\.dialog');
+    expect(dialog).toMatch(/(?<![-\w])flex:\s*1/);
+    expect(dialog).toMatch(/min-height:\s*0/);
+    const area = firstRule(page, '\\.transcript-area');
+    expect(area).toMatch(/(?<![-\w])flex:\s*1/);
+    expect(area).toMatch(/min-height:\s*0/);
+    expect(area).toMatch(/min-width:\s*0/);
+    const composer = firstRule(page, '\\.composer-area');
+    expect(composer).toMatch(/(?<![-\w])flex:\s*none/);
+    const transcript = readFileSync(TRANSCRIPT_PATH, 'utf8');
+    const tRule = firstRule(transcript, '\\.transcript');
+    expect(tRule).toMatch(/(?<![-\w])flex:\s*1/);
+    expect(tRule).toMatch(/min-height:\s*0/);
+    const scroller = firstRule(transcript, '\\.scroller');
+    expect(scroller).toMatch(/(?<![-\w])flex:\s*1/);
+    expect(scroller).toMatch(/min-height:\s*0/);
+    expect(scroller).toMatch(/overflow-y:\s*auto/);
+    // the pane stays the scroll container (Agents/Settings scroll it) —
+    // §19.2 does not touch it, and NO overflow:hidden masking appears
+    const layout = readFileSync(LAYOUT_PATH, 'utf8');
+    expect(firstRule(layout, '\\.pane')).toMatch(/overflow-y:\s*auto/);
+  });
+
+  it('§19.4 item 5 (structural DOM pin): the dialog renders the bounded ancestor chain section.dialog > div.transcript-area > div.transcript > div.scroller > div.turn around a MessageTurn, and the composer area is the dialog\u2019s LAST flow child', async () => {
+    // the state-C seed (the store is the layout/list source of truth) +
+    // the ?chat= deep link that loads the fixed transcript
+    state.chats = [chat('c1', '2026-12-02T10:00:00Z')];
+    chats.set(state.chats);
+    chatsStatus.set('ready');
+    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText('what is the weather?')).toBeTruthy();
+    });
+    const dialog = document.querySelector('section.dialog');
+    expect(dialog).toBeTruthy();
+    const area = dialog?.querySelector(':scope > div.transcript-area');
+    expect(area).toBeTruthy();
+    const transcript = area?.querySelector(':scope > div.transcript');
+    expect(transcript).toBeTruthy();
+    const scroller = transcript?.querySelector(':scope > div.scroller');
+    expect(scroller).toBeTruthy();
+    const turn = scroller?.querySelector(':scope > div.turn');
+    expect(turn).toBeTruthy();
+    expect(turn?.querySelector(':scope .text.md')).toBeTruthy();
+    // the composer area is pinned at the column's bottom — the LAST flow
+    // child of the dialog (after transcript-area / banner / thinking)
+    const composerArea = dialog?.querySelector(':scope > div.composer-area');
+    expect(composerArea).toBeTruthy();
+    const flowChildren = [...(dialog?.children ?? [])];
+    expect(flowChildren[flowChildren.length - 1]).toBe(composerArea);
+  });
+
+  it('§19.4 item 6a (long-content fixture): a 200-character unbreakable string renders INSIDE the pinned .agent .text.md container — the source rules rendering it are the §19.1 set (the geometry itself is the manual smoke)', () => {
+    render(MessageTurn, { kind: 'agent', content: `token ${'x'.repeat(200)} end` });
+    const md = document.querySelector('.agent > .text-col > .text.md');
+    expect(md).toBeTruthy();
+    expect(md?.textContent).toContain('x'.repeat(200));
+    // the container the fixture rendered into is the one the §19.1 rules
+    // style (width: 100% + anywhere — asserted on the component SOURCE,
+    // since happy-dom derives no computed layout)
+    const src = readFileSync(MESSAGE_TURN_PATH, 'utf8');
+    const agentMd = firstRule(src, '\\.agent \\.text\\.md');
+    expect(agentMd).toMatch(/(?<![-\w])width:\s*100%\s*;/);
+    expect(agentMd).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
+  it('§19.4 item 6b (long-content fixture): a fenced block with a 200-column line renders INSIDE the pre whose inner scroll is pinned — the block narrows to the container and the code scrolls inside', () => {
+    render(MessageTurn, { kind: 'agent', content: `\`\`\`\n${'c'.repeat(200)}\n\`\`\`` });
+    const pre = document.querySelector('.agent > .text-col > .text.md pre');
+    expect(pre).toBeTruthy();
+    expect(pre?.textContent).toContain('c'.repeat(200));
+    // the pre the fixture rendered into is the one with the pinned inner
+    // scroll (the source rule; the geometry is the manual smoke)
+    const src = readFileSync(MESSAGE_TURN_PATH, 'utf8');
+    expect(src).toMatch(/\.md :global\(pre\)\s*\{[^}]*overflow-x:\s*auto/);
   });
 });
