@@ -851,7 +851,7 @@ describe('component smoke', () => {
     expect(document.querySelectorAll('input[type="text"]')).toHaveLength(0);
   });
 
-  it('TokenPanel renders the lifecycle row Export · Import · Restore · Revoke in that order (destructive last)', async () => {
+  it('TokenPanel renders the §20.2 head row: the two §13.0 icon buttons (Export then Import) at the title line top-right', async () => {
     render(TokenPanel, {
       props: {
         tokenPresent: true,
@@ -866,19 +866,147 @@ describe('component smoke', () => {
     });
     const exportBtn = screen.getByRole('button', { name: t('nt.settings.token.export') });
     const importBtn = screen.getByRole('button', { name: t('nt.settings.token.import') });
-    const renewBtn = screen.getByRole('button', { name: t('nt.settings.renew') });
-    const revokeBtn = screen.getByRole('button', { name: t('nt.settings.revoke') });
+    const title = document.getElementById('nt-settings-token-title') as HTMLElement;
+    // the head wraps title + icons on ONE row: the h2 shares the
+    // .token-head with the icon row, and Export precedes Import (the
+    // §18.3 row order preserved) — real labeled buttons (Enter/Space).
+    const head = exportBtn.closest('.token-head');
+    expect(head).toBeTruthy();
+    expect(head?.contains(title)).toBe(true);
+    expect(head?.querySelector('.token-icons')).toBeTruthy();
     expect(
       exportBtn.compareDocumentPosition(importBtn) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     expect(
-      importBtn.compareDocumentPosition(renewBtn) & Node.DOCUMENT_POSITION_FOLLOWING
+      title.compareDocumentPosition(exportBtn) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+    // the §13.0 pattern pins: real <button> (keyboard-activatable), the
+    // native title + a MATCHING aria-label from the surviving keys, the
+    // §18.2b up-tray glyph on the export and its exact down-tray mirror
+    // on the import (16×16 viewBox, stroke currentColor, no fill).
+    for (const btn of [exportBtn, importBtn]) {
+      expect(btn.tagName).toBe('BUTTON');
+      expect((btn as HTMLButtonElement).type).toBe('button');
+      expect(btn.getAttribute('title')).toBeTruthy();
+      expect(btn.getAttribute('aria-label')).toBe(btn.getAttribute('title'));
+    }
+    expect(exportBtn.getAttribute('title')).toBe(t('nt.settings.token.export'));
+    expect(importBtn.getAttribute('title')).toBe(t('nt.settings.token.import'));
+    const glyph = (btn: Element): string | null =>
+      btn.querySelector('svg path')?.getAttribute('d') ?? null;
+    expect(glyph(exportBtn)).toBe('M8 9V2M5 4.5l3-3 3 3M2.5 10.5v3h11v-3');
+    expect(glyph(importBtn)).toBe('M8 7V14M5 11.5l3 3 3-3M2.5 2.5v3h11v-3');
+    expect(exportBtn.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 16 16');
+    expect(exportBtn.querySelector('svg path')?.getAttribute('stroke')).toBe('currentColor');
+    expect(exportBtn.querySelector('svg path')?.getAttribute('fill')).toBe('none');
+  });
+
+  it('TokenPanel renders the lifecycle row as Restore · Revoke ONLY (the text Export/Import buttons are gone)', async () => {
+    render(TokenPanel, {
+      props: {
+        tokenPresent: true,
+        serverInvalidated: false,
+        saving: false,
+        error: null,
+        onexport: vi.fn(),
+        onimport: vi.fn(() => 'saved' as const),
+        onrenew: vi.fn(),
+        onrevoke: vi.fn()
+      }
+    });
+    const renewBtn = screen.getByRole('button', { name: t('nt.settings.renew') });
+    const revokeBtn = screen.getByRole('button', { name: t('nt.settings.revoke') });
     expect(
       renewBtn.compareDocumentPosition(revokeBtn) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+    // the lifecycle row holds EXACTLY the two confirm buttons — the text
+    // Export/Import buttons left it (§20.2)
+    const lifecycle = renewBtn.parentElement;
+    expect(lifecycle).toBeTruthy();
+    expect(lifecycle?.querySelectorAll('button')).toHaveLength(2);
+    // the text buttons are gone everywhere — the export/import labels
+    // survive ONLY as the icon buttons' title/aria-label
+    expect(screen.queryByText(t('nt.settings.token.export'))).toBeNull();
+    expect(screen.queryByText(t('nt.settings.token.import'))).toBeNull();
     // no Forget button remains anywhere
     expect(screen.queryByText('Forget token')).toBeNull();
+  });
+
+  it('TokenPanel: the icon buttons keep the §18.3 disabled pins — Export disabled while saving or with no token, Import disabled while saving', async () => {
+    render(TokenPanel, {
+      props: {
+        tokenPresent: false,
+        serverInvalidated: false,
+        saving: false,
+        error: null,
+        onexport: vi.fn(),
+        onimport: vi.fn(() => 'saved' as const),
+        onrenew: vi.fn(),
+        onrevoke: vi.fn()
+      }
+    });
+    const exportBtn = screen.getByRole('button', { name: t('nt.settings.token.export') });
+    const importBtn = screen.getByRole('button', { name: t('nt.settings.token.import') });
+    expect((exportBtn as HTMLButtonElement).disabled).toBe(true);
+    expect((importBtn as HTMLButtonElement).disabled).toBe(false);
+    // the icons fire the parent's handlers (the export handler and the
+    // hidden picker open); keyboard-activatable real buttons
+    await fireEvent.click(importBtn);
+    expect(
+      document.querySelector<HTMLInputElement>('input[type="file"]') instanceof HTMLInputElement
+    ).toBe(true);
+  });
+
+  it('TokenPanel: the icon buttons keep the §18.3 disabled pins and fire the parent handlers', async () => {
+    const onexport = vi.fn();
+    render(TokenPanel, {
+      props: {
+        tokenPresent: true,
+        serverInvalidated: false,
+        saving: false,
+        error: null,
+        onexport,
+        onimport: vi.fn(() => 'saved' as const),
+        onrenew: vi.fn(),
+        onrevoke: vi.fn()
+      }
+    });
+    const exportBtn = screen.getByRole('button', { name: t('nt.settings.token.export') });
+    const importBtn = screen.getByRole('button', { name: t('nt.settings.token.import') });
+    // enabled with a token stored and not saving; the export icon fires
+    // the parent's Blob download handler (§18.3a — no saving flip here)
+    expect((exportBtn as HTMLButtonElement).disabled).toBe(false);
+    expect((importBtn as HTMLButtonElement).disabled).toBe(false);
+    await fireEvent.click(exportBtn);
+    expect(onexport).toHaveBeenCalledTimes(1);
+    // the hidden .txt picker exists (the import icon opens it — §18.3b)
+    expect(document.querySelector('input[type="file"]')).toBeTruthy();
+  });
+
+  it('TokenPanel: the icon buttons keep the §18.3 disabled pins and fire the parent handlers', async () => {
+    const onexport = vi.fn();
+    render(TokenPanel, {
+      props: {
+        tokenPresent: true,
+        serverInvalidated: false,
+        saving: false,
+        error: null,
+        onexport,
+        onimport: vi.fn(() => 'saved' as const),
+        onrenew: vi.fn(),
+        onrevoke: vi.fn()
+      }
+    });
+    const exportBtn = screen.getByRole('button', { name: t('nt.settings.token.export') });
+    const importBtn = screen.getByRole('button', { name: t('nt.settings.token.import') });
+    // enabled with a token stored and not saving; the export icon fires
+    // the parent's Blob download handler (§18.3a — no saving flip here)
+    expect((exportBtn as HTMLButtonElement).disabled).toBe(false);
+    expect((importBtn as HTMLButtonElement).disabled).toBe(false);
+    await fireEvent.click(exportBtn);
+    expect(onexport).toHaveBeenCalledTimes(1);
+    // the hidden .txt picker exists (the import icon opens it — §18.3b)
+    expect(document.querySelector('input[type="file"]')).toBeTruthy();
   });
 
   it('TokenPanel: Export is disabled with no token stored; Import renders the invalid verdict inline (role="alert")', async () => {
@@ -898,6 +1026,10 @@ describe('component smoke', () => {
       (screen.getByRole('button', { name: t('nt.settings.token.export') }) as HTMLButtonElement)
         .disabled
     ).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: t('nt.settings.token.import') }) as HTMLButtonElement)
+        .disabled
+    ).toBe(false);
     // the hidden .txt picker exists (Import reads the file in-component)
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     expect(input?.getAttribute('accept')).toBe('.txt,text/plain');

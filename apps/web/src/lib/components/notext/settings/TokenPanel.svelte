@@ -1,21 +1,26 @@
 <script lang="ts">
   /**
-   * TokenPanel (DESIGN §4.6 §1, §10, §13.2, TZ §8.5; §18.3): the
+   * TokenPanel (DESIGN §4.6 §1, §10, §13.2, TZ §8.5; §18.3; §20.2): the
    * agent-token custody card — the masked display (`a2h_` + dots ONLY, via
-   * the kit MaskedToken; the caption's once-only note) and the LIVE
-   * lifecycle row: Export · Import · Restore (green, confirm) · Revoke
-   * (danger, confirm) in that order (destructive last; the ≤480px column
-   * stack applies). Export/Import are the file-based portability pair
-   * (§18.3a/b): the panel is presentational — it reads the picked file's
-   * text in-component (DOM I/O only) and hands it to the parent, which
-   * owns the custody (the download Blob and the save live in
+   * the kit MaskedToken; the caption's once-only note), the §20.2 head
+   * row (the panel title left, the Export/Import ICON buttons right —
+   * two inline §13.0-pattern 28px ghost icon buttons, native title +
+   * aria-label from the surviving `nt.settings.token.export/import`
+   * keys, §18.2b up-tray glyph + its down-tray mirror, Export first) and
+   * the LIVE lifecycle row: Restore (green, confirm) · Revoke (danger,
+   * confirm) — destructive last; the ≤480px column stack applies to the
+   * row (NOT to the head). Export/Import are the file-based portability
+   * pair (§18.3a/b): the panel is presentational — it reads the picked
+   * file's text in-component (DOM I/O only) and hands it to the parent,
+   * which owns the custody (the download Blob and the save live in
    * SettingsView/lib/notext). The paste-restore field AND the Forget
    * button are REMOVED (§13.2.2, §18.3d); the /harness/token deep-link
    * focus retargets to the Restore button (the panel's primary action —
-   * the internal id keeps its `renew` spelling). The confirm dialogs are
-   * the kit ConfirmDialog (focus-trapped, Esc, focus return). The parent
-   * owns the API calls and passes a mapped inline error back; this
-   * component never fetches and never touches storage (TZ §I3).
+   * the icon row does not take the focus; the internal id keeps its
+   * `renew` spelling). The confirm dialogs are the kit ConfirmDialog
+   * (focus-trapped, Esc, focus return). The parent owns the API calls
+   * and passes a mapped inline error back; this component never fetches
+   * and never touches storage (TZ §I3).
    */
   import { tick } from 'svelte';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
@@ -125,7 +130,61 @@
 </script>
 
 <section class="panel" id="token" aria-labelledby="nt-settings-token-title">
-  <h2 class="panel-title" id="nt-settings-token-title">{title}</h2>
+  <!-- §20.2: the head row — the title stays left-aligned, the two 28px
+       icon buttons sit right-aligned on the same row (Export first, the
+       §18.3 row order preserved); real buttons (Enter/Space), the §7
+       focus ring, native title + aria-label tooltips. -->
+  <div class="token-head">
+    <h2 class="panel-title" id="nt-settings-token-title">{title}</h2>
+    <div class="token-icons">
+      <!-- §18.3a: Export — the browser-local custody download; disabled
+           with no token stored (nothing to export) and while saving; NO
+           network call, no saving flip (the parent does the Blob
+           download). §20.2 glyph: the §18.2b owner-pinned
+           arrow-UP-out-of-tray path. -->
+      <button
+        type="button"
+        class="icon-btn"
+        title={exportLabel}
+        aria-label={exportLabel}
+        onclick={onexport}
+        disabled={saving || !tokenPresent}
+      >
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <path
+            d="M8 9V2M5 4.5l3-3 3 3M2.5 10.5v3h11v-3"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+      <!-- §18.3b: Import — the file-based successor of the removed paste
+           field; a real button opens the hidden file input. §20.2 glyph:
+           the exact down-tray mirror of the export path. -->
+      <button
+        type="button"
+        class="icon-btn"
+        title={importLabel}
+        aria-label={importLabel}
+        onclick={() => fileInput?.click()}
+        disabled={saving}
+      >
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <path
+            d="M8 7V14M5 11.5l3 3 3-3M2.5 2.5v3h11v-3"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+    </div>
+  </div>
 
   {#if tokenPresent && !serverInvalidated}
     <div class="masked-row">
@@ -148,22 +207,8 @@
   {/if}
 
   <div class="lifecycle">
-    <!-- §18.3a: Export — the browser-local custody download; disabled with
-         no token stored (nothing to export) and while saving; NO network
-         call, no saving flip (the parent does the Blob download). -->
-    <button
-      type="button"
-      class="btn default"
-      onclick={onexport}
-      disabled={saving || !tokenPresent}
-    >
-      {exportLabel}
-    </button>
-    <!-- §18.3b: Import — the file-based successor of the removed paste
-         field; a real button opens the hidden file input. -->
-    <button type="button" class="btn default" onclick={() => fileInput?.click()} disabled={saving}>
-      {importLabel}
-    </button>
+    <!-- §18.3c: Restore — the panel's primary action; the /harness/token
+         deep-link focus lands HERE (the icon row does not take it). -->
     <button
       type="button"
       id="nt-settings-renew"
@@ -220,6 +265,48 @@
     font-weight: 600;
     color: var(--text-secondary);
   }
+  /* §20.2: the head row — title left, icon buttons right, at every
+       viewport (the ≤480px column stack does NOT apply to the head). */
+  .token-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .token-icons {
+    display: flex;
+    align-items: center;
+    gap: var(--nt-space-1);
+  }
+  /* §13.0: the inline ghost icon-button contract, exactly as
+       PortabilityPanel implements it (28px hit area on a 16px SVG,
+       transparent bg, hover bg + brighter text, §7 focus ring). */
+  .icon-btn {
+    width: 28px;
+    height: 28px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: var(--nt-radius-input);
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .icon-btn:hover:not(:disabled) {
+    background: var(--bg-overlay);
+    color: var(--text-primary);
+  }
+  .icon-btn:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
+  }
+  .icon-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
   .masked-row {
     display: grid;
     gap: var(--nt-space-1);
@@ -272,15 +359,6 @@
   }
   .renew:hover:not(:disabled) {
     background: var(--accent-green-hover);
-  }
-  /* §18.3: the Export/Import buttons — the default bordered §2.4 button */
-  .default {
-    background: transparent;
-    border: 1px solid var(--border-default);
-    color: var(--text-primary);
-  }
-  .default:hover:not(:disabled) {
-    background: var(--bg-overlay);
   }
   /* §18.3b: the hidden .txt picker */
   .file-input {
