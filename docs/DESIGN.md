@@ -1670,7 +1670,9 @@ the pretty-printed JSON. Feedback per §13.0.
 
   > Superseded by §14.1.2 (pass 2, 2026-12-05): the no-agent state
   > renders NO portability controls — both icons hidden (owner §14.1.2;
-  > the import-entry loss is flagged in §14.1.2).
+  > the import-entry loss is flagged in §14.1.2). Superseded further by
+  > §18.2 (pass 4, 2026-12-06): the with-agent Import icon button is
+  > removed outright — the panel is export-only.
 - New in-flight state: each icon button shows a 16px spinner in place of
   the icon while its operation runs (both disabled during either
   operation).
@@ -2219,6 +2221,11 @@ from these, not from assumptions:
   tested for the with-agent persona-panel header (where it renders and
   blocks), and for a future relaxation; testers must not expect an
   import path in the zero-agent state.
+
+> Superseded in part by §18.2 (pass 4, 2026-12-06): the with-agent
+> import entry is removed too (the panel is export-only); the
+> `lib/notext/bundle.ts` import machinery's retention is re-pinned in
+> §18.2.
 - Unchanged: for an existing agent the export/import icon buttons stay
   in the persona panel's header row exactly as §13.1(f) pinned
   (tooltips, spinner-in-flight, both-disable-during-either).
@@ -2318,6 +2325,11 @@ from these, not from assumptions:
   (they are inside the panel, not an overlay).
 - Desktop: the existing bottom `UserChip` (avatar + login + logout) is
   unchanged and remains the desktop user surface.
+
+> Superseded by §18.4 (pass 4, 2026-12-06): the mobile user block
+> becomes an EXACT copy of the desktop UserChip (avatar + nickname +
+> log-out, same component/styles/positions); the avatar→Settings tap
+> and the circle arrangement retire.
 
 #### 14.2.5 `UserDock` — dissolved (deleted)
 
@@ -3178,6 +3190,10 @@ New structure (both modals, identical):
   `UserChip` and the `.chip-slot`/`.user-block` breakpoint visibility
   are untouched.
 
+> Superseded by §18.4 (pass 4, 2026-12-06): the phone drawer's user
+> block is replaced by the exact desktop UserChip copy (nickname
+> included) — this one-row 36px-circle arrangement retires.
+
 **(b) The panel's "Sessions" button → "New chat".**
 
 - **Key resolution (no blind re-value):** the button's label key
@@ -3626,3 +3642,906 @@ A/B/C/D are independent and can run in parallel; E is the only
 dependency-bearing round (it needs markdown-it authorized — already
 granted) and should land last. Single CI gate per feat branch as
 usual; land on handover.
+
+---
+
+## 18. UI/UX revision amendment pass 4 (owner §17, 2026-12-06)
+
+> Source: Concept §17 (2026-12-06) — polish + small-feature round on
+> passes 1–3, remaining unchecked items only; **§17 supersedes §13–§17
+> where the two conflict** (the superseded points carry one-line notes
+> in place — the §14.1(f)/§14.1.2 import-entry note, §14.2.4's mobile
+> user block and §17.2a's circle row are the reversals). **Frontend-only
+> (including the routing changes of §18.6) — NO backend/API changes
+> anywhere in this amendment; no new dependencies.** Every §18.0 finding
+> was verified against the live dev tip (20da554) by this design pass —
+> note: this design instance has no shell/git tooling, so the
+> verification used read/grep over the working tree (the uncommitted
+> checkout read as-is). Acceptance criteria: §18.9 (tester-verifiable,
+> inline per the §14.8 convention). i18n delta: §18.8. Design instance
+> `dd2ee25d`, 2026-12-06.
+
+### 18.0 Verification record (what the live surfaces look like at dev tip 20da554)
+
+Evidence-based starting points — the worker starts from these, not from
+assumptions:
+
+1. **The remaining TEXT "Copy" buttons (§18.1).** The notext kit
+   `CopyButton.svelte` renders a bordered TEXT button —
+   `<button class="copy">{copied ? copiedLabel : label}</button>`
+   (`kit/CopyButton.svelte:34`; min-height `--nt-control-h`, label =
+   `nt.common.copy` "Copy"). Its consumers, exhaustively (grep-verified —
+   these four are ALL of them):
+   - `settings/SubdomainPanel.svelte:45` — the domain row's copy;
+   - `settings/SubdomainPanel.svelte:55` — the Agent Card URL copy;
+   - `agents/IdentityCard.svelte:203` — the username chip copy;
+   - `agents/IdentityCard.svelte:219` — the domain block copy.
+   The icon pattern is already in place at `kit/JsonModal.svelte:78`,
+   `agents/PromptPreviewModal.svelte:113` and
+   `sessions/MessageTurn.svelte:59` (all kit `IconCopyButton` — 28px
+   ghost, 16px glyph, green check ~1.5 s + one `role="status"` announce,
+   `IconCopyButton.svelte:30–78`). The TokenReveal's green "Copy" text
+   button (its own machine, `lib/notext/reveal.ts`) is NOT a straggler —
+   see §18.1's exclusion pin. The legacy `lib/components/CopyButton.svelte`
+   (used by `CopyField:21`, `ShareKit:69`, `InviteRow:54,63`) is the
+   build-gated old product — out of scope.
+2. **The portability icons (§18.2).** `agents/PortabilityPanel.svelte`:
+   the EXPORT button's glyph is the arrow-DOWN-into-tray path
+   `M8 2v7M5 6.5l3 3 3-3M2.5 10.5v3h11v-3` (lines 196–205); the IMPORT
+   button's glyph is the arrow-UP-out-of-tray path
+   `M8 9V2M5 4.5l3-3 3 3M2.5 10.5v3h11v-3` (lines 220–229) — the owner
+   pins the import glyph as the correct one for Export. The panel's
+   import side: hidden `.json` input (233–242), `pickFile`/`handleFile`/
+   `applyResult` (96–168), props `runImport/owned/onimported` (38–44).
+   The page wires it at `routes/harness/agents/+page.svelte:445–451`
+   (`runImport`, `handleImported`, the
+   `nt.agents.portability.imported_partial` note at :79). The "New file"
+   button is `agents/PersonaFiles.svelte:358` (`.new` in the
+   `.footer`), with its whole flow at 186–241, the form at 320–355, and
+   the footer at 356–363 (the ghost "Preview persona prompt" button
+   shares the footer). Bundle-module consumers: `parseBundle` and
+   `isWithinBundleLimit` are used ONLY by the panel's import handler
+   (panel lines 26–27, 112, 120); `isBundlePathValid` by the new-file
+   flow (`PersonaFiles:18,193`) and internally by `parseBundle`
+   (`bundle.ts:200`); `bundleFileName` by the export download
+   (`PortabilityPanel:82`) — export does NOT touch the parsing code.
+   The no-agent state renders no panel at all (§14.1.2 — verified,
+   `agents/+page.svelte:400–404`), so the `exportable` prop is always
+   true at its single call site.
+3. **The token panel (§18.3).** `settings/TokenPanel.svelte` renders
+   three buttons in `.lifecycle`: **Renew** (green,
+   `nt.settings.renew`, confirm = `nt.settings.renew.confirm.title` +
+   `.body`, lines 124–133), **Revoke** (danger bordered,
+   `nt.settings.revoke` + `nt.settings.revoke.confirm`, 134–136) and
+   **Forget token** (danger bordered, `nt.settings.forget` +
+   `nt.settings.forget.confirm`, 137–139; the `ConfirmKind` union at :67,
+   the dialog at 143–156). The parent (`SettingsView.svelte`) owns the
+   calls: `forget()` = `clearAgentToken(agent.id)` — LOCAL ONLY, never
+   the API (SettingsView:173–178). Custody: `lib/notext/agentTokens.ts` —
+   key `notext.agentToken.<agentId>` (:15), the shape regex
+   `AGENT_TOKEN_RE = /^a2h_[A-Za-z0-9_-]{8,}$/` (:20) — **the exact
+   validation the removed paste field used** (`saveAgentToken` validates
+   the shape before writing, :51–59); `getAgentToken` reads with the same
+   check (:40–47). The storage sweep test forbids localStorage access
+   outside `lib/notext` and pins the writer set to `agentTokens.ts +
+   activeAgent.ts + sidebar.ts` (`tests/sweep.test.ts:309–317`) —
+   TokenPanel itself never touches storage (header comment :12; the
+   parent wires `onrenew/onrevoke/onforget`, SettingsView:249–258).
+   The Blob-download precedent for a browser-local file export is the
+   panel's own `download()` (`PortabilityPanel.svelte:77–85`).
+4. **The title-row overlap + the drawer user block (§18.4).** The open
+   toggle is absolutely positioned at the pane's top-left WHILE CLOSED —
+   `harness/+layout.svelte:316–335`,
+   `.pane-toggle { position: absolute; top: var(--nt-space-3);
+   left: var(--nt-space-3) }` (:380–396) → it occupies **x 12–40px,
+   y 12–40px**. Content pages: `.page { padding: var(--nt-space-4) }`
+   below 768px (`agents/+page.svelte:489–491`,
+   `settings/+page.svelte:25–27`) → the page titles start at
+   **(16px, 16px) — under the toggle at phone width** (at ≥768px titles
+   start at x = 64px > 40px, so the visible overlap is the mobile one).
+   The Sessions page's mechanism: the shell's conditional clearance
+   `.shell.sidebar-closed :global(.dialog .header/.chips)
+   { padding-left: calc(var(--nt-space-4) + 40px) }`
+   (`+layout.svelte:428–431`). The mobile drawer user block:
+   `shell/HarnessSidebar.svelte:217–249` renders TWO 36px circles
+   (avatar + log-out, NO nickname; styles 403–452), while the desktop
+   reference is `shell/UserChip.svelte:21–48` — ONE flex row: 24px
+   avatar (radius 6px) + `user.login` (14px, ellipsis) + a 28px ghost
+   log-out at the right end. **The nickname is `user.login`** — the
+   required GitHub login of the session user (`NotextUser.login`,
+   `packages/api-client/src/notext/types.ts:29–34`), passed as the
+   layout's `user` prop (`harness/+layout.svelte:62,300` —
+   `$session.user`).
+5. **The Sessions header link + mobile geometry (§18.5).**
+   `AgentHeader.svelte:29–50` renders the agent icon + name as ONE link
+   to the `url` prop — computed at `routes/harness/+page.svelte:270–295`:
+   `headerUrl = OwnedAgent.public_url ?? null`, then overridden by the
+   Agent Card's `supportedInterfaces[0].url` (both server-provided —
+   the §9.5 "never recomposed" construction; the test fixture shows the
+   served shape `https://a2a.notext.me/ada`,
+   `tests/notext-sessions-page.test.ts:216,424–441`). **No public env
+   var carries a base domain in the web app** (verified: `lib/config.ts`
+   has only `VITE_BLEAK_NODE_URL`; `flags.ts` only
+   `PUBLIC_PRODUCT`/`PUBLIC_NODE_ENV`; `.env.example` lists no domain
+   var — the hub-side `A2A_HUB_A2A_BASE_URL` is a notext-node env the
+   SPA cannot read). The web's only existing source of the domain is
+   the hardcoded literal `notext.me` — `SubdomainPanel.svelte:28`
+   (`` `${slug}.notext.me` ``) and the register helper copy. Mobile
+   agent turns: `.agent` is a flex row — 20px avatar + 8px gap → the
+   text starts ~28px right of the turn's left edge; the turn's left
+   edge sits at the scroller's 16px padding
+   (`MessageTurn.svelte:89–121`, `Transcript.svelte:88–97`). The `.md`
+   fenced-block rule already carries `overflow-x: auto`
+   (`MessageTurn.svelte:181–190`) but no explicit `max-width`. System
+   commands render as `ToolCallRow` one-line monospace summaries —
+   currently ELLIPSIS-CLAMPED, not scrollable:
+   `.head { max-width: 100% }` + `.summary { overflow: hidden;
+   text-overflow: ellipsis; white-space: nowrap }`
+   (`ToolCallRow.svelte:56–98`; the parser truncates arguments at
+   ~64 chars, `toolcalls.ts:47,99–102`); the expanded `.panel pre`
+   already scrolls (`:109–118`).
+6. **Routing (§18.6).** `/harness/register` lives at
+   `routes/harness/register/+page.svelte` INSIDE the harness layout —
+   the layout's `boot()` guard redirects unauthenticated `/harness/*`
+   to `/login?next=…` (`harness/+layout.svelte:187–214`). The login
+   flow: `/login` runs `LoginMachine` (popup + 1.5 s cookie-based
+   `GET /api/me` poll, 180 s) and navigates to
+   `safeNext(?next)` — which accepts ONLY `^/harness(/|$)` and falls
+   back to `/harness` (`lib/notext/login.ts:29–44`; the
+   `HarnessRoute` union at :34–39 includes `/harness/register`); DEV
+   mode adds the in-app simulated GitHub authorize screen →
+   `POST /api/auth/dev-login` (`login/+page.svelte:105–139`,
+   `flags.ts`). Session resolution for a standalone page exists as the
+   `/login` pattern: `refreshSession()` on mount then read the store
+   (`login/+page.svelte:161–170`). The register form's state is
+   serializable: slug/name/description strings + the three picked slots,
+   whose `PickedPersonaFile` carries `content` as a STRING
+   (`registration.ts:103–109`; note its header comment "no
+   IndexedDB/localStorage for files" — the TZ §8.3 constraint the owner
+   now overrides, §18.6). Landing entry: THREE buttons call one
+   `enter()` → `/login` (`routes/+page.svelte:87–91`): the hero
+   `.cta-main` "GET STARTED" (:355), the mascot card's `.talk`
+   "REGISTER YOURS" (:378) and the join card's `.cta-register`
+   "REGISTER YOUR AGENT" (:599). Internal links to the register page:
+   `harness/+page.svelte:62,483` (state A), `SettingsView.svelte:52,246`,
+   `agents/+page.svelte` (`registerHref`, :403); the register page's own
+   401 return path is the literal `'/harness/register'`
+   (`register/+page.svelte:45–46`). Guard tests: no literal internal
+   hrefs (`tests/sweep.test.ts:349–359`), backend links `rel="external"`
+   pinned by name incl. AgentHeader (`sweep.test.ts:361–379`).
+
+### 18.1 Copy-icon sweep — the straggler list + replacements (owner §17.1)
+
+**Rule:** every remaining TEXT "Copy" button in the notext app becomes
+the kit `IconCopyButton` — same §13.0 contract (28px ghost, 16px glyph,
+native `title` + `aria-label`, green check ~1.5 s + ONE
+`role="status"` announce, blocked clipboard fails silently, §7 focus
+ring). The sweep list (complete — verified item 1 of §18.0):
+
+| # | Site | Current | Replacement |
+| --- | --- | --- | --- |
+| 1 | `settings/SubdomainPanel.svelte:45` (domain row) | kit `CopyButton` (text) | `<IconCopyButton value={domain} label={copyLabel} copiedLabel={copiedLabel} />` |
+| 2 | `settings/SubdomainPanel.svelte:55` (card URL row) | kit `CopyButton` (text) | `<IconCopyButton value={cardUrl} label={copyLabel} copiedLabel={copiedLabel} />` |
+| 3 | `agents/IdentityCard.svelte:203` (username chip) | kit `CopyButton` (text) | `<IconCopyButton value={agent.slug} label={copyLabel} copiedLabel={copiedLabel} />` |
+| 4 | `agents/IdentityCard.svelte:219` (domain row) | kit `CopyButton` (text) | `<IconCopyButton value={domain} label={copyLabel} copiedLabel={copiedLabel} />` |
+
+- **Placement pinned:** each icon takes the text button's place in its
+  row (the same flex/grid slot, right end of the value). The rows keep
+  their alignment; the 28px hit area simply replaces the 36px-high text
+  button (the row heights tighten accordingly — no reserved space, no
+  new wrappers; these rows do not scroll, so no §17.1 pinning wrapper
+  is needed).
+- **Labels:** unchanged — the callers already pass `nt.common.copy` /
+  `nt.settings.copied` (SubdomainPanel:25–26, IdentityCard's props);
+  no key changes.
+- **Dead-code pin:** after the swap the notext kit
+  `kit/CopyButton.svelte` has ZERO consumers → **the file is deleted**
+  (the legacy `lib/components/CopyButton.svelte` is a different file
+  serving the gated old product and stays).
+- **Exclusion pin (recorded decision):** the TokenReveal's green
+  "Copy" button is NOT part of the sweep. Pass 3 (§17.3a–b) just
+  re-pinned the reveal's two-CTA row ("Copy" + "Go to chat") and its
+  unmask semantics — pass 4 does not amend them — and the token line
+  already carries the §14.3.4 inline copy-icon→green-check affordance,
+  so the surface exhibits the pattern. The owner's "remaining"
+  sweep reads as the four stragglers above.
+- **Scope pin:** the sweep covers the notext surfaces (the passes 1–3
+  scope). The legacy bleak product (`lib/components/*` CopyButtons)
+  keeps its design — it is build-gated (§7 delivery) and no pass has
+  ever amended it.
+
+### 18.2 Agent detail page — export-only portability, icon swap, "New file" deleted (owner §17.2)
+
+**(a) "Import bundle" button — removed outright.** The with-agent
+persona-panel header keeps ONE icon button: Export.
+
+- **`PortabilityPanel.svelte` slims to export-only:** the import button
+  (209–231), the hidden `.json` file input (233–242), the
+  `pickFile`/`handleFile`/`applyResult`/`rejectText` machinery
+  (96–168), the `importMessage`/`importing`/`fileInput` state (88–90),
+  the `runImport`/`owned`/`onimported`/`exportable` props (38–47 —
+  `exportable` is dead with the import gone; the no-agent state never
+  renders the panel, §14.1.2) and the `importLabel`/`blocked` deriveds
+  (54–55) are ALL removed. Remaining props: `{ onexport }` (+ the
+  existing spinner/disabled mechanics; `busy` collapses to
+  `exporting`). The header comment is rewritten (§18.2).
+- **The page's import wiring dies with it:** the `runImport` handler,
+  `handleImported`, the `nt.agents.portability.imported_partial` note
+  (`agents/+page.svelte:79,445–451`) and the page-side import deps are
+  removed — no orphaned props, handlers, messages or keys anywhere in
+  the UI layer.
+- **The A2A bundle import now has NO UI entry** — the §14.1 ratified
+  consequence stands, extended by the owner to the with-agent state.
+- **The bundle-parsing machinery — retention pin (recorded decision):**
+  `lib/notext/bundle.ts`'s import machinery (`parseBundle`,
+  `isWithinBundleLimit`, `isBundlePathValid`, the import runner, the
+  `A2aBundle` types) is **RETAINED as tested pure library code** — the
+  §14.1.2 ratified consequence ("intact and tested … for a future
+  relaxation"), which the owner's §17.2.1 does not revoke (it removes
+  the UI entry, not the capability). It is NOT dead UI code: zero
+  components/routes import it after this change, and its test suite
+  (`tests/notext-bundle.test.ts`) stays green. A sweep test pins the
+  boundary: no file outside `lib/notext/bundle.ts` imports
+  `parseBundle`/`isWithinBundleLimit`. `isBundlePathValid` loses its
+  last UI consumer (the New-file flow, (c)) but remains used
+  internally by `parseBundle` (`bundle.ts:200`). `bundleFileName`
+  stays (the export download uses it).
+
+**(b) The Export icon — the owner-pinned swap.** The Export button's
+glyph becomes the icon the Import button used today — the
+arrow-UP-out-of-tray path `M8 9V2M5 4.5l3-3 3 3M2.5 10.5v3h11v-3`
+(the previous iterations' icons were swapped; THIS one is correct per
+§17.2.2). The import tray glyph is deleted with the import button.
+Tooltip/aria-label unchanged: `nt.agents.portability.export`
+("Export A2A bundle"). Size/style/spinner mechanics unchanged (§13.0).
+
+**(c) "New file" — deleted (UI-only; the backend files API is
+untouched).** In `PersonaFiles.svelte`: the `.new` button (:358) and
+the entire new-file flow are removed — the form (320–355), the flow
+state/functions (`newMode`, `newPath`, `newContent`, `newPathError`,
+`newError`, `newPending`, `openNew`, `startNew`, `closeNew`,
+`saveNew`, `newPathValid`, 186–241), the `isBundlePathValid` import
+(:18) and the now-unused scoped styles of the form (`.new-file` and
+friends). The footer keeps exactly ONE control: the ghost
+"Preview persona prompt" button (its `.ghost` styles stay). The
+unsaved-changes guard stays for the EDITOR (row switching +
+beforeunload); its `newPending` branch (the confirm→startNew path,
+:387) simplifies away with the flow. The list/edit/delete/preview
+behavior is unchanged.
+
+### 18.3 Settings > Agent token — Export/Import token, Renew→Restore, Forget deleted (owner §17.3)
+
+**(a) "Export token" — browser-local file download.**
+
+- **Button:** a bordered default §2.4-style button labeled
+  `nt.settings.token.export` (NEW key — EN "Export token" / RU
+  "Экспортировать токен"), first in the lifecycle row; disabled while
+  `saving` and disabled when no token is stored (`tokenPresent` false —
+  nothing to export). It performs NO network call and does not flip
+  `saving`.
+- **Mechanism (pinned):** the parent (`SettingsView`, which owns
+  custody) reads `getAgentToken(agent.id)` and downloads a Blob —
+  `new Blob([token], { type: 'text/plain' })` → object URL →
+  `<a download>` click → `revokeObjectURL` (the exact
+  `PortabilityPanel.download()` construction). **Filename EXACTLY:
+  `a2h_${agent.slug}-${Date.now()}.txt`** — `<agent-name>` = the
+  agent's SLUG (the address label the subdomain and the bundle
+  filename use; display names carry spaces/case and would break the
+  contract — recorded interpretation), the date = `Date.now()` in
+  milliseconds at click time (e.g. `a2h_ada-1765000000000.txt`). The
+  file content is the RAW token string and nothing else (Import trims
+  whitespace before validating, so either form round-trips).
+- **Token-discipline note (owner override, §12.u, recorded verbatim):**
+  exporting the token to a plaintext local file is an explicit owner
+  decision — the download is browser-local (no network call); the
+  token is never logged, never in URLs, and the on-screen masking
+  rules (§14.3 / the kit `MaskedToken` display) are UNCHANGED. The
+  storage custody is unchanged: the token is read through
+  `getAgentToken` only (agentTokens.ts stays the sole `notext.*`
+  writer family member).
+
+**(b) "Import token" — the file-based successor of the removed paste
+field.**
+
+- **Button:** a bordered default button labeled
+  `nt.settings.token.import` (NEW key — EN "Import token" / RU
+  "Импортировать токен"), second in the row; a real `<button>` opens a
+  hidden file input (`accept=".txt,text/plain"`, the
+  `PortabilityPanel` visually-hidden pattern).
+- **Flow (pinned):** read the picked file's text → **trim** → validate
+  the `a2h_` shape client-side with the **SAME rule the old paste
+  field used**: `AGENT_TOKEN_RE = /^a2h_[A-Za-z0-9_-]{8,}$/`
+  (`agentTokens.ts:20` — `saveAgentToken`'s own shape check, :51–59;
+  the paste field surfaced its own message and never wrote an invalid
+  value). Invalid → an inline `role="alert"` message under the row —
+  NEW key `nt.settings.token.import_invalid` (EN "That file doesn't
+  contain a valid agent token — it must start with a2h_." / RU "В этом
+  файле нет действительного токена агента — он должен начинаться с
+  a2h_.") — and **nothing is written**. Valid → `saveAgentToken(agent.id,
+  token)` (the custody module validates again and is the only writer)
+  → `tokenVersion += 1` → the masked row + the connection panel
+  re-check update through the existing mechanisms.
+- **Post-save flow (pinned):** NO token reveal (import is a restore,
+  not an issuance — the §14.3 reveal renders only for
+  registration/import-bundle/renew issuance); no toast — the masked
+  display and the connection re-check carry the feedback. The token is
+  saved under the CURRENT agent's custody key (the same-as-paste
+  semantics; the file's `<agent-name>` in the filename is
+  informational — the server accepts/rejects the bearer, recorded
+  interpretation). The active agent is NOT changed by an import.
+- **Wiring:** TokenPanel stays storage-free and fetch-free (TZ §I3) —
+  it gains two page-wired props (`onexport`, `onimport(text) →
+  'saved' | 'invalid'`), reads the file in-component (presentational
+  DOM I/O), renders the parent's verdict inline, and the parent keeps
+  every storage touch inside `agentTokens`.
+
+**(c) "Renew" → "Restore" (EN and RU).** The key NAMES stay
+(`nt.settings.renew`, `nt.settings.renew.confirm.*` — no key churn);
+the VALUES re-value: "Restore" / "Восстановить"; the confirm dialog
+copy re-values with it (exact values in §18.8). The green style, the
+confirm flow and the `renew()` mechanics (auto-save before the reveal)
+are unchanged. The `/harness/token` deep-link focus (§13.2.2) lands on
+this button as before (the panel's primary action; behavior pinned,
+internal prop/id names may keep their `renew` spelling — testers
+verify behavior, not identifiers). The button copy that references
+"Renew" by name — `nt.settings.token.masked_note` — re-values to say
+"Restore"/«Восстановить» (§18.8); the lowercase generic "renew it" in
+`nt.settings.connection.invalid` / `nt.settings.revoke.done` reads as
+a verb, not a button label, and stays.
+
+**(d) "Forget token" — deleted.** The button (TokenPanel:137–139), its
+`ConfirmKind` branch, the `onforget` prop, the parent's `forget()`
+(SettingsView:173–178) and the keys `nt.settings.forget` +
+`nt.settings.forget.confirm` are removed. What it did — clearing the
+LOCAL token only (`clearAgentToken`, never the API) — retires from the
+UI; `clearAgentToken` itself STAYS (the agent-deletion flow in
+`agents/+page.svelte:342` still calls it). **"Revoke" keeps its
+§13.2 relabel and confirm semantics** (danger bordered, confirm
+dialog, `DELETE`-semantics via the existing call) — untouched.
+
+**(e) Row layout:** `.lifecycle` renders Export · Import · Restore ·
+Revoke in that order (destructive last); the existing ≤480px column
+stack applies to the whole row unchanged.
+
+### 18.4 Global layout — title-row clearance + the drawer user block (owner §17.4)
+
+**(a) The title-row overlap on Agents/Settings — replicate the
+Sessions mechanism exactly.**
+
+- **Root cause (§18.0 item 4):** the open toggle (rendered only while
+  the panel is closed) occupies x 12–40px / y 12–40px; the content
+  pages' titles start at (16px, 16px) below 768px — under the toggle.
+- **Fix, pinned (the SAME construction the Sessions header already
+  uses):** the shell's existing closed-clearance block
+  (`harness/+layout.svelte:428–431`) gains the content pages' title
+  rows:
+  `.shell.sidebar-closed :global(.page .page-title) {
+  padding-left: calc(var(--nt-space-4) + 40px) }` — identical
+  mechanism, identical calc, applied while the panel is closed at BOTH
+  breakpoints (the Sessions header behaves identically; the desktop
+  40px shift while closed mirrors its sanctioned §14.2.2 asymmetry —
+  the title row reserves the toggle slot, the body keeps the §14.2.1
+  margins).
+- **Applies to the pages that exist post-routing:** Agents and
+  Settings (the two pages with the reported overlap). The Sessions
+  view already conforms (its header rule IS the pattern).
+  **`/record` is exempt by construction** — it is a standalone
+  top-level page outside the harness shell (§18.6): no drawer, no
+  toggle, nothing to reserve. The `/harness/register` route ceases to
+  be a page (redirect only).
+
+**(b) The phone drawer's user block — an EXACT copy of the desktop
+design (owner §17.4.2; supersedes §14.2.4 + §17.2a).**
+
+- The panel's bottom zone renders the SAME `UserChip` component at
+  BOTH breakpoints — avatar (24px, radius 6px) + **nickname =
+  `user.login`** (the session user's GitHub login, the `user` prop the
+  layout already passes; `NotextUser.name?` exists but the chip — and
+  therefore the copy — shows `login`) + the 28px ghost log-out at the
+  right end. Same styles, same positions: a full copy of the desktop
+  design, guaranteed by rendering the same component.
+- **Implementation pin (no dead code):** the separate mobile
+  `.user-block` markup, its `.block-avatar`/`.block-logout`/
+  `.block-avatar-fallback` styles and the `.chip-slot`/`.user-block`
+  breakpoint visibility toggles (HarnessSidebar:212–251, 394–452) are
+  DELETED — the bottom zone becomes
+  `{#if user !== null}<UserChip {user} {onlogout} />{/if}` for both
+  breakpoints. The layout's `onsettings`/`goSettings` wiring (which
+  existed only for the mobile block's avatar tap, layout:273–276,300)
+  is removed with it.
+- **Behavior delta (recorded):** the mobile block's avatar→Settings
+  tap retires with the block (the desktop chip's avatar is not a
+  button; the exact copy has no extra behavior). Settings remains
+  reachable on mobile through the drawer's labeled "Settings" nav
+  item. Logout behavior unchanged (instant `logoutSession()`, no
+  confirm).
+
+### 18.5 Sessions — the header link override + mobile geometry/scroll pins (owner §17.5)
+
+**(a) The username link → `https://<agent-name>.notext.me` (owner
+override of the §9.5 never-recompose rule — recorded).**
+
+- **New construction (pinned):** the Sessions header's link href is
+  recomposed client-side as `https://<agent-slug>.notext.me` —
+  precisely `https://` + the agent's **slug** (the address label; the
+  same interpretation as §18.3's filename) + `.` + the base domain.
+  `<agent-name>` = the slug; the Owner override of Concept §9.5 /
+  §12.m ("read from card / public_url, never recomposed") is recorded
+  verbatim: the subdomain form is the owner-chosen canonical.
+- **The base domain — verification result + pin:** NO public config/env
+  carrying the domain exists in the web app (§18.0 item 5; the
+  hub-side `A2A_HUB_A2A_BASE_URL` is not readable from the SPA). The
+  existing source is the hardcoded literal `notext.me`
+  (`SubdomainPanel.svelte:28`). **Pin: hoist ONE shared constant —
+  `export const A2A_BASE_DOMAIN = 'notext.me'` in `lib/config.ts`
+  (next to `API_BASE`)** — consumed by BOTH the recomposed header URL
+  and `SubdomainPanel`'s domain string; a sweep test pins
+  `notext.me` appears as a literal in exactly one source file
+  (`config.ts`). Recorded deviation: the owner's premise "the base
+  domain comes from the existing public config/env" has no existing
+  env to read — the centralized constant is the existing single
+  source, and if a public env is ever added only `config.ts` changes.
+- **The header machinery:** the `headerUrl` driver
+  (`harness/+page.svelte:248,270–295`) simplifies to the recomposed
+  string — the `public_url` fallback and the header's
+  `notext.agentCard(slug)` fetch (whose ONLY consumer was the header
+  link) are removed; `notext.agentCard` remains on the agents page
+  (IdentityCard). `AgentHeader` itself is unchanged mechanically
+  (href = a computed prop, `target="_blank" rel="external"`, the full
+  URL as `title`, `nt.chat.header.open` aria-label — the
+  `tests/sweep.test.ts:361–379` rel="external" pin still passes).
+  The link opens the agent card at the subdomain domain.
+- **Sanctioned test rewrites:** the header-link assertions in
+  `tests/notext-sessions-page.test.ts` (424–441, the Agent-Card-URL
+  fixture) are rewritten to the recomposed subdomain URL (a sanctioned
+  spec change — the owner override).
+
+**(b) Mobile agent messages start at the LEFT edge (owner §17.5.2).**
+
+- **Geometry pin (interpretation recorded):** "at the left edge of the
+  agent icon's current position" = the message text starts at the
+  x-position the avatar occupies today — the turn's left content edge
+  (the scroller's 16px padding). The only faithful reading: **on
+  mobile (<768px) the avatar leaves the row** — in `MessageTurn`'s
+  agent branch, `@media (max-width: 767px) { .agent .avatar {
+  display: none } .agent { gap: 0 } }` — so the `.text-col` starts
+  flush at the turn's left edge, exactly where the avatar sat (the
+  text cannot start at the avatar's x while the avatar remains in the
+  flex row without overlapping it). The copy icon (§17.5, below the
+  text, left-aligned to the text edge) follows automatically. Desktop
+  is UNCHANGED (avatar + gap stay). Tool rows already start at that
+  edge — the thread becomes one consistent left rail on phones.
+
+**(c) Mobile markdown code blocks — never wider than the screen.**
+
+- **Verified:** `.md :global(pre)` already carries `overflow-x: auto`
+  (`MessageTurn.svelte:181–190` — the §17.6 pin held) but no explicit
+  width cap. **Mobile enforcement pin:** inside
+  `@media (max-width: 767px)` in `MessageTurn`:
+  `.md :global(pre) { max-width: 100% }` — the block narrows to the
+  screen and the CODE scrolls horizontally INSIDE the block
+  (`overflow-x: auto` already on the pre; nothing else changes).
+  Desktop untouched (no new rule at ≥768px).
+
+**(d) Mobile system commands — their own horizontal scroll, no style
+changes.**
+
+- **What renders them (verified):** the tool-call rows —
+  `ToolCallRow`'s one-line monospace summary (`search_contacts · {…}` —
+  the parser truncates arguments at ~64 chars), currently
+  ellipsis-clamped by `.head { max-width: 100% }` +
+  `.summary { overflow: hidden; text-overflow: ellipsis }`
+  (ToolCallRow:56–98). The expanded raw panel already scrolls.
+- **Pin (mobile <768px, inside a `@media (max-width: 767px)` block in
+  `ToolCallRow`):** `.toolrow { overflow-x: auto; min-width: 0 }`,
+  `.head { max-width: none }`, `.summary { overflow: visible;
+  text-overflow: clip }` — the one-line command renders at its natural
+  width and scrolls horizontally INSIDE its own row. "Without changing
+  their styles in any way" is honored as: no visual restyle — the
+  13px monospace face, colors, chevron, padding, hover and focus are
+  untouched; only the overflow behavior changes (a clamped line cannot
+  scroll — the clamp release is the requested affordance, disclosed).
+  Desktop keeps today's ellipsis behavior exactly. The scroll never
+  leaks: the row is the scroll container (`min-width: 0` chain from
+  `.turn`/`.transcript`), so no transcript-wide or page horizontal
+  scroll appears.
+
+### 18.6 Routing — `/record`, sign-in without losing the form, landing CTAs, register redirect (owner §17.6)
+
+**(a) The `/record` route — the register implementation moves.**
+
+- New top-level route `routes/record/+page.svelte` — the
+  `/harness/register` page implementation MOVED there and adapted. It
+  renders OUTSIDE the harness shell (no drawer, no guard, the same
+  `--bg-canvas` standalone page pattern as `/login`) — which is what
+  makes it accessible without a session.
+- **Accessibility by default (pinned):** on mount the page runs
+  `refreshSession()` and reads the session store (the exact `/login`
+  pattern, `login/+page.svelte:161–170`); `session === null` → the
+  unauthenticated view; `session !== null` → the authenticated view.
+  While the check is in flight the form renders fully and the ACTION
+  SLOT is empty (a reserved row — no wrong-button flash for either
+  audience).
+- **Unauthenticated view:** the full agent form is visible and
+  editable (identical fields/validation — §13.4 stands), and the
+  create-agent submit button is REPLACED in the same slot by a
+  **"Sign in with GitHub" button repeating the `/login` button design —
+  same component/props**. Pin: extract the `/login` GitHub button
+  (the blue-filled `.github` construction — 16px inline mark SVG +
+  `nt.login.button` "Sign in with GitHub"/"Войти через GitHub" —
+  `login/+page.svelte:233–247,287–318`) into a small kit component
+  (`lib/components/notext/login/GithubSignInButton.svelte`) consumed
+  by BOTH `/login` and `/record` — byte-identical rendering, no key
+  changes.
+- **The sign-in round-trip (pinned):** the button performs a plain
+  client navigation to `${resolve('/login')}?next=%2Frecord` — the
+  `/login` page runs its full existing machine (popup flow; in DEV the
+  in-app simulated GitHub authorize screen — unchanged), and on
+  success `safeNext` routes back to `/record` (see (d)). No session
+  logic is duplicated on `/record`.
+- **Authenticated view:** the form renders with the create-agent
+  submit button (green, `nt.register.submit`) exactly as today; the
+  already-own-an-agent note + Agents link render above the form as
+  today (`nt.errors.agent_limit`).
+- **The rest of the register page is unchanged:** the MODE url-mode
+  rule, the required files, the bio cap/counter, the pinned submit
+  sequence, the 401 → `/login?next=…` redirect — with the return
+  path literal updated to `'/record'`.
+
+**(b) The form survives the sign-in round-trip — persistence
+mechanism (pinned).**
+
+- **New custody module:** `lib/notext/registerDraft.ts` —
+  `saveRegisterDraft(draft)` / `readRegisterDraft()` /
+  `clearRegisterDraft()`; localStorage key **`notext.registerDraft`**;
+  shape `{ slug, name, description, files: Record<'SOUL.md' |
+  'SKILL.md' | 'IDENTITY.md', { content, fileName, size } | null> }`
+  (the picked slots persist their `content` STRINGS — `PickedPersonaFile`
+  is fully serializable, §18.0 item 6). Reads validate minimally
+  (strings / known slot keys; malformed → ignored). The module is the
+  ONLY writer (the storage-custody rule — the sweep test's writer set
+  gains `registerDraft.ts`, a sanctioned test update).
+- **Write timing:** saved on EVERY form change (each field input and
+  each slot pick/clear) — "persist whenever the form changes" —
+  best-effort: a quota/write failure drops the update silently and
+  never blocks the form.
+- **Restore timing:** on `/record` mount, BEFORE first render of the
+  fields, the draft (if any) is restored into the page state; the live
+  slug availability check re-runs through the existing debounced
+  `SlugField` mechanics. The draft survives the sign-in round-trip AND
+  any navigation away; it is kept after returning (per the owner: the
+  data must still be there).
+- **Clear timing:** cleared ONLY after a SUCCESSFUL agent creation
+  (the `created` result — alongside the reveal swap). No explicit
+  "abandon" control is added (the owner's mechanism names success as
+  the clearing event; recorded).
+- **Sanctioned spec change (recorded):** `registration.ts:101–102`'s
+  TZ §8.3 constraint "no IndexedDB/localStorage for files; the content
+  dies with the page" is superseded by owner §17.6.2 — the draft
+  carries the three slot contents so the whole form survives.
+
+**(c) The landing Start buttons (owner §17.6.3; interpretation
+recorded).** The landing's entry action splits: the hero **"GET
+STARTED"** button (`.cta-main`, `routes/+page.svelte:355`) opens
+**`/record`**; the second Start — the join card's **"REGISTER YOUR
+AGENT"** (`.cta-register`, :599) — opens **`/login`**. The mascot
+card's "REGISTER YOURS" (`.talk`, :378) keeps the existing `/login`
+entry (it is the mascot card's flavor CTA, not one of the owner's two
+Start buttons — flagged to the owner via concept in case a different
+pair was meant). `enter()` splits into two named actions
+(`enterRecord()` / `enterLogin()`); all navigations stay
+`resolve()`-ed (the sweep guard).
+
+**(d) `safeNext` — the validated return-target widening.**
+`HARNESS_NEXT_RE` accepts `^/harness(/|$)` OR the exact literal
+`/record`; the `HarnessRoute` union gains `'/record'` (`login.ts:29–44`).
+The fallback stays `/harness`; still no open redirect (one more
+validated literal — security-preserving widening, recorded).
+
+**(e) Internal links re-pointed to `/record`:** the Sessions state-A
+"Create your agent" button (`harness/+page.svelte:62,483`), the
+Settings no-agent link (`SettingsView.svelte:52,246`) and the agents
+no-agent card's Register link (`agents/+page.svelte`) all navigate to
+`resolve('/record')`.
+
+**(f) Housekeeping — `/harness/register` becomes a redirect (default
+decision, disclosed per owner §17.6.4):** the route keeps its address
+as `routes/harness/register/+page.ts` — a universal `load` that throws
+`redirect(307, resolve('/record'))` (temporary redirect; SPA- and
+SSR-safe; 307 keeps the method/semantics neutral for old links) — and
+the old `+page.svelte` is DELETED (the implementation moved). Old
+links and bookmarks land on `/record`; the sweep guard against
+literal internal hrefs is unaffected.
+
+**(g) No API change:** registration still POSTs the same endpoints
+(`POST /api/me/agents`, files, slug-available) from the moved page;
+the login flow's endpoints are untouched; `/record` performs no new
+fetches beyond the session refresh (`GET /api/me` — the existing
+session resolution).
+
+### 18.7 Cross-cutting §6 additions (Concept §6 pattern codification)
+
+- **Copy-icon totality (§18.1):** in the notext app every copy
+  affordance is the icon pattern (kit `IconCopyButton`, or the
+  TokenReveal's pinned inline icon row) — text "Copy" buttons no
+  longer exist in notext surfaces; the legacy build-gated product is
+  exempt. Feedback/announce/keyboard = the standing §13.0 contract.
+- **Browser-local token portability (§18.3):** the agent token
+  leaves/enters the browser ONLY as a local file through the Settings
+  token panel (Export/Import); the export is plaintext by explicit
+  owner override (§12.u), browser-local, never logged, never in URLs;
+  the on-screen masking and the `agentTokens` custody are unchanged.
+- **Toggle-slot reservation (§18.4):** a harness page with a title row
+  reserves the drawer-open toggle's slot with the same conditional
+  `padding-left: calc(var(--nt-space-4) + 40px)` the Sessions header
+  uses, while the panel is closed — identical on all such pages.
+- **Return-target allowlist (§18.6):** `?next=` accepts the validated
+  `^/harness(/|$)` prefixes OR the exact `/record` literal — no other
+  widening; the fallback stays `/harness`.
+
+### 18.8 i18n delta table (§6.2 addition)
+
+Status: NEW / RE-VALUED / REMOVED (both dictionaries, one commit — the
+parity test covers new + re-valued; consumers of removed keys die in
+the same change).
+
+| Key | Status | EN | RU |
+| --- | --- | --- | --- |
+| `nt.settings.token.export` | NEW | Export token | Экспортировать токен |
+| `nt.settings.token.import` | NEW | Import token | Импортировать токен |
+| `nt.settings.token.import_invalid` | NEW | That file doesn't contain a valid agent token — it must start with a2h_. | В этом файле нет действительного токена агента — он должен начинаться с a2h_. |
+| `nt.settings.renew` | RE-VALUED | Restore | Восстановить |
+| `nt.settings.renew.confirm.title` | RE-VALUED | Restore the token? | Восстановить токен? |
+| `nt.settings.renew.confirm.body` | RE-VALUED | Restoring invalidates the current token immediately — agents using it stop working until you update them. | Восстановление немедленно делает текущий токен недействительным — агенты, которые его используют, перестанут работать, пока вы их не обновите. |
+| `nt.settings.token.masked_note` | RE-VALUED | It can never be shown in full again — copy happened once at issue (or Restore issues a fresh one). | Он больше никогда не будет показан целиком — копирование произошло один раз при выдаче (или «Восстановить» выдаст новый). |
+| `nt.settings.forget` | REMOVED | — ("Forget token") | — («Забыть токен») |
+| `nt.settings.forget.confirm` | REMOVED | — | — |
+| `nt.agents.portability.import` | REMOVED | — ("Import bundle") | — («Импортировать бандл») |
+| `nt.agents.portability.import.too_big` | REMOVED | — | — |
+| `nt.agents.portability.import.bad_json` | REMOVED | — | — |
+| `nt.agents.portability.import.bad_shape` | REMOVED | — | — |
+| `nt.agents.portability.import.bad_version` | REMOVED | — | — |
+| `nt.agents.portability.import.bad_kind` | REMOVED | — | — |
+| `nt.agents.portability.import.bad_slug` | REMOVED | — | — |
+| `nt.agents.portability.import.bad_file_path` | REMOVED | — | — |
+| `nt.agents.portability.blocked` | REMOVED | — | — |
+| `nt.agents.portability.imported_partial` | REMOVED | — | — |
+| `nt.agents.files.new` | REMOVED | — ("New file") | — («Новый файл») |
+| `nt.agents.files.new_path` | REMOVED | — | — |
+| `nt.agents.files.new_content` | REMOVED | — | — |
+| `nt.agents.files.new_path_hint` | REMOVED | — | — |
+| `nt.agents.files.path_invalid` | REMOVED | — | — |
+
+- **Kept / reused (no change):** `nt.agents.files.save` (FileEditor
+  still consumes it), `nt.agents.portability.export` +
+  `.export_error` (the export-only panel keeps them), `nt.common.copy`
+  / `nt.settings.copied` (the swapped icon buttons' labels),
+  `nt.login.button` ("Sign in with GitHub" — reused by the /record
+  button via the extracted component), `nt.shell.user.logout`,
+  `nt.settings.revoke` + `nt.settings.revoke.confirm` (§13.2 stands),
+  `nt.register.*` (the moved form's keys are unchanged),
+  `nt.settings.connection.invalid` / `nt.settings.revoke.done`
+  (lowercase generic "renew" reads as a verb — stays).
+- **Count: 3 new · 4 re-valued · 16 removed.**
+
+### 18.9 Acceptance criteria (pass 4 — tester-verifiable)
+
+**Copy-icon sweep (§18.1):**
+1. No text "Copy" button renders anywhere in the notext app: the four
+   sites (SubdomainPanel domain + card URL, IdentityCard username +
+   domain) render the 28px `IconCopyButton` with the §13.0 contract
+   (tooltip + aria-label, green check ~1.5 s + one "Copied" announce,
+   Enter/Space, §7 ring); the copied values are unchanged (domain,
+   card URL, slug, domain). A sweep test pins no kit `CopyButton`
+   usage in notext components.
+2. `lib/components/notext/kit/CopyButton.svelte` no longer exists; the
+   legacy `lib/components/CopyButton.svelte` (old product) is
+   untouched.
+3. The TokenReveal is unchanged: green "Copy" + blue "Go to chat" on
+   one row (§17.3b), the inline icon→check on the token line, the
+   unmask behavior (§14.3).
+
+**Agents (§18.2):**
+4. The persona panel's header row renders exactly ONE icon button —
+   Export — whose glyph is the arrow-up-out-of-tray path the Import
+   button used (`M8 9V2M5 4.5l3-3 3 3M2.5 10.5v3h11v-3`), tooltip
+   "Export A2A bundle", spinner-in-flight, §13.0 style; export
+   downloads `{slug}-a2a-bundle.json` as before.
+5. No import control exists anywhere in the app (button, file input,
+   blocked message, partial message); the `nt.agents.portability.import*`
+   / `.blocked` / `.imported_partial` keys are absent from BOTH
+   dictionaries; no file outside `lib/notext/bundle.ts` imports
+   `parseBundle`/`isWithinBundleLimit` (sweep-pinned), and
+   `tests/notext-bundle.test.ts` stays green (the machinery is
+   retained per §18.2).
+6. The "New file" button and its whole flow are gone (no form, no
+   path-validation UI, no `nt.agents.files.new*`/`.path_invalid`
+   keys); the files list keeps rows, the editor, custom-only Delete
+   and the "Preview persona prompt" button; the backend files API is
+   untouched.
+
+**Token panel (§18.3):**
+7. The lifecycle row reads Export · Import · Restore · Revoke (in that
+   order; the ≤480px column stack applies). Restore is green, opens
+   the confirm dialog with the re-valued copy ("Restore the token?" /
+   «Восстановить токен?»), and the renew mechanics are unchanged
+   (auto-save before the reveal); Revoke is unchanged (§13.2).
+8. "Forget token" renders nowhere; its keys are absent from both
+   dictionaries; `clearAgentToken` still exists for agent deletion.
+9. Export token downloads a browser-local file named EXACTLY
+   `a2h_<agent-slug>-<Date.now() ms>.txt` (e.g.
+   `a2h_ada-1765000000000.txt`) whose content is the raw stored token
+   and nothing else; no network request fires; the token never appears
+   in a URL or log; with no token stored the button is disabled.
+10. Import token accepts a `.txt` file: a valid `a2h_…` token (the
+    `/^a2h_[A-Za-z0-9_-]{8,}$/` rule) is saved into the current
+    agent's custody (masked row + connection re-check update; NO token
+    reveal); an invalid file shows the inline `role="alert"` message
+    and writes nothing. Round-trip: export from browser A → import in
+    browser B → the connection panel reports Connected.
+11. Masking unchanged: the panel still shows the `a2h_••••…` masked
+    line only; the §14.3 unmask rules and §17.3 reveal behavior are
+    untouched (regression).
+
+**Layout (§18.4):**
+12. With the panel CLOSED, the Agents and Settings page titles start
+    clear of the drawer-open toggle at BOTH breakpoints — the same
+    `calc(var(--nt-space-4) + 40px)` reservation the Sessions header
+    uses; with the panel open there is no reservation; verified at
+    desktop and narrow phone viewports.
+13. Below 768px the drawer's bottom user block is the EXACT desktop
+    UserChip: 24px avatar (radius 6px) + the login nickname (from
+    `GET /api/me`'s `user.login`) + the 28px ghost log-out — same
+    component, styles and positions as desktop; logout works; no
+    leftover `.user-block`/`.block-*` markup or styles; the desktop
+    UserChip is unchanged.
+14. `/record` renders with NO drawer toggle (standalone page) and is
+    reachable without a session.
+
+**Sessions (§18.5):**
+15. Clicking the agent name in the Sessions header opens
+    `https://<agent-slug>.notext.me` (the subdomain form; base domain
+    from the single `A2A_BASE_DOMAIN` constant in `lib/config.ts` —
+    the literal `notext.me` exists in exactly one source file,
+    sweep-pinned); `SubdomainPanel` renders the same domain from the
+    same constant; the header link keeps `target="_blank"
+    rel="external"` and the full URL as its title.
+16. At a phone viewport, agent message text starts flush at the turn's
+    left content edge — the x-position the 20px avatar occupied
+    before (the avatar is not rendered in the mobile row); desktop
+    keeps the avatar + gap; tool rows start at the same edge; the
+    §17.5 copy icon stays left-aligned with the text edge in both
+    layouts.
+17. At a phone viewport, a markdown fenced code block never exceeds
+    the screen width — long code scrolls horizontally INSIDE the block
+    (`max-width: 100%` + the existing `overflow-x: auto`); desktop is
+    unchanged; no transcript-wide or page horizontal scroll.
+18. At a phone viewport, a long system-command row (e.g.
+    `search_contacts · {…}`) scrolls horizontally within its own row
+    (13px mono face, colors, chevron, hover/focus unchanged); desktop
+    keeps the ellipsis clamp; the expanded raw panel behavior is
+    unchanged.
+
+**Routing (§18.6):**
+19. `/record` renders the full agent form for an unauthenticated
+    visitor with a "Sign in with GitHub" button (the extracted
+    component — byte-identical to `/login`'s, label
+    "Sign in with GitHub"/«Войти через GitHub») in the submit slot;
+    the create-agent button renders only for authenticated users
+    (while the session check is in flight the slot is empty).
+20. The form state (username, agent name, bio, all three picked
+    persona files) survives the sign-in round-trip: fill the form →
+    sign in via GitHub → return to `/record` → every field and file
+    slot is still filled (draft persisted under
+    `localStorage["notext.registerDraft"]` by
+    `lib/notext/registerDraft.ts` — the only writer, sweep-pinned);
+    the draft is cleared after a successful agent creation; the sweep
+    test's storage-writer set includes `registerDraft.ts`.
+21. A signed-in user completing `/record` creates the agent through
+    the unchanged pinned sequence and lands on the token reveal; the
+    already-own-an-agent note still renders for agents with an agent.
+22. The landing's "GET STARTED" opens `/record`; "REGISTER YOUR
+    AGENT" (join card) opens `/login`; "REGISTER YOURS" keeps `/login`
+    (flagged interpretation — owner may re-pair).
+23. `/harness/register` redirects to `/record` (307) — old links keep
+    working; no literal internal hrefs appear in sources (sweep
+    guard); `safeNext` accepts `?next=/record` and still rejects
+    everything outside `^/harness(/|$)` and `/record`.
+24. All internal links to the register page (Sessions state A,
+    Settings no-agent, Agents no-agent) navigate to `/record`.
+
+**Cross-cutting + regressions (§18.7–§18.8 + §17.7 notes):**
+25. Mobile verified at a phone viewport (token row stack, drawer user
+    chip, title-row clearance, agent-message edge, code/command
+    scrolling); button layout verified at both desktop and narrow
+    phone viewports.
+26. The §18.8 key delta (3 new · 4 re-valued · 16 removed) lands in
+    BOTH dictionaries in one commit (parity test green); no consumer
+    of a removed key survives.
+27. **No API endpoint added/changed/removed; no new dependency;**
+    routing changes are frontend-only.
+28. Regression guards all green: the pass-3 suites (pinned modal copy
+    icons + scroll-pin assertions; the 16-item markdown safety suite
+    incl. copy parity = raw source; the full-width token field +
+    button-row tests; the §17.4 empty-state copy tests), the pass-2
+    unmask rules, the drawer mechanics (§14.2/§17.2b New-chat label,
+    focus trap, scrim, persistence), the greeting-free empty state +
+    backdrop (§15/§17.4), and the first-message optimistic render
+    (§14.4.3). Sanctioned test rewrites this pass: the header-link
+    assertions (§18.5a), the storage-writer set (§18.6b), and any
+    suite touching the deleted import/New-file UI or the
+    `/harness/register` route.
+
+### 18.10 Summary + recommended task slicing
+
+**Key decisions (compact):**
+- **§18.1 straggler list (complete):** FOUR text copy buttons —
+  `SubdomainPanel.svelte:45,55` and `IdentityCard.svelte:203,219` →
+  kit `IconCopyButton`, same slots, no key changes; the notext kit
+  `CopyButton.svelte` is deleted; the TokenReveal's green "Copy" is
+  excluded (pass-3-pinned two-CTA row; the token line already carries
+  the inline icon→check); the legacy product is out of scope.
+- **§18.2:** PortabilityPanel becomes export-only (import button +
+  input + handler + props + `exportable` die); Export adopts the
+  Import button's arrow-up glyph (owner pin); "New file" deleted with
+  its flow/keys; `bundle.ts` import machinery retained as tested
+  pure library (sweep-pinned zero UI importers) — no orphaned UI
+  wiring anywhere.
+- **§18.3:** Export token = Blob download, filename EXACTLY
+  `a2h_<agent-slug>-<Date.now() ms>.txt`, browser-local, never
+  logged/URLs (owner §12.u override recorded); Import token = `.txt`
+  file → trim → the SAME `AGENT_TOKEN_RE` rule the old paste field
+  used → `saveAgentToken` into the current agent's key, no reveal;
+  Renew→Restore re-valued in place (key names stay; masked_note
+  follows); Forget deleted (local-clear only, `clearAgentToken` kept
+  for agent deletion); Revoke untouched.
+- **§18.4:** title rows of Agents/Settings reserve the toggle slot
+  with the Sessions header's exact conditional
+  `padding-left: calc(var(--nt-space-4) + 40px)` while the panel is
+  closed (both breakpoints); `/record` exempt (no drawer); the phone
+  drawer's user block = the EXACT desktop UserChip (nickname =
+  `user.login`), `.user-block` + the avatar→Settings wiring deleted.
+- **§18.5:** the Sessions header link is recomposed as
+  `https://<agent-slug>.notext.me` — the recorded owner override of
+  the §9.5 never-recompose rule; base domain = ONE new shared constant
+  `A2A_BASE_DOMAIN = 'notext.me'` in `lib/config.ts` (no public env
+  exists — verified and disclosed); the header's public_url/agentCard
+  driver removed; mobile agent turns drop the avatar so text starts
+  at the avatar's current x (flush left); `.md pre` gains
+  `max-width: 100%` on mobile (overflow-x already existed); tool-call
+  command rows scroll horizontally on mobile with no visual restyle.
+- **§18.6:** `/record` = the moved register page, top-level, no guard;
+  unauthenticated → the form + the extracted `/login` GitHub button
+  navigating to `/login?next=%2Frecord`; form survival via
+  `lib/notext/registerDraft.ts` (key `notext.registerDraft`, saved on
+  every change, restored on mount, cleared on successful creation —
+  the TZ §8.3 files-in-memory constraint superseded by owner §17.6.2);
+  landing: GET STARTED → `/record`, REGISTER YOUR AGENT → `/login`,
+  REGISTER YOURS keeps `/login` (flagged); `/harness/register` → a
+  307 redirect to `/record`; `safeNext` accepts the `/record` literal.
+- **i18n delta:** 3 new · 4 re-valued · 16 removed (§18.8).
+- **No API changes; no new dependencies.**
+
+**Recommended task slicing (for the worker round — the architect owns
+the actual TZ split):**
+1. **Task A — copy-icon sweep (§18.1):** the four swaps + kit
+   CopyButton deletion; no i18n; sweep test for zero kit-CopyButton
+   usage.
+2. **Task B — agents panel (§18.2):** export-only PortabilityPanel +
+   icon swap + New-file deletion + the portability/files key removals
+   (+ the bundle-importer sweep pin).
+3. **Task C — token panel (§18.3):** Export/Import/Restore/Forget +
+   the token key delta (+ the deep-link focus retarget verification).
+4. **Task D — layout (§18.4):** title-row clearance + the UserChip
+   drawer copy (+ the layout wiring cleanup).
+5. **Task E — sessions (§18.5):** the `A2A_BASE_DOMAIN` constant +
+   header-link recompose (+ sanctioned test rewrites) + the mobile
+   geometry/scroll pins. **Depends on A** (both touch
+   SubdomainPanel/IdentityCard) — run after A lands.
+6. **Task F — routing (§18.6):** the `/record` move + draft module +
+   safeNext + landing CTAs + internal links + the register redirect
+   (+ the sweep/storage test updates).
+
+A, B, C, D, F are mutually independent once A's file set is agreed;
+E follows A. Single CI gate per feat branch as usual; land on
+handover.

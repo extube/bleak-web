@@ -802,6 +802,18 @@ tests per endpoint in `internal/api`.
   Markdown rendering of chat messages with copy-raw-source + safety rules
   — recorded in full as §16. No backend/API changes. Blanket pre-approval
   applies; routing via the process agent, design-first.
+- **§12.u UI/UX revision pass 4** (owner, 2026-12-06): polish + small
+  feature round — app-wide copy-icon sweep, agent-files button cleanup
+  (import/new-file removed, export icon swap), token Export/Import file
+  buttons + Renew→Restore rename + Forget removed (Revoke kept), title-row
+  alignment + exact desktop user block on mobile drawer, Sessions header
+  link → `<agent-name>.notext.me`, mobile agent-message edge alignment +
+  code/command horizontal scrolls, and the `/record` route replacing
+  `/harness/register` (sign-in-without-losing-form, landing Start buttons)
+  — recorded in full as §17. Frontend-only; no backend/API changes.
+  Token-discipline override (plaintext token file export) is owner-
+  directed (§17.3). Blanket pre-approval applies; routing via the process
+  agent, design-first.
 
 ---
 
@@ -1102,3 +1114,104 @@ backend/API changes.** Shared acceptance notes in §16.5.
 - Markdown rendering must not break existing message styles or the
   message-bubble layout, and must be safe (escaped HTML, no injection).
 - No backend/API changes.
+
+---
+
+## 17. Owner UI/UX revision pass 4 (2026-12-06) — polish + small feature
+
+Polish + small feature round on passes 1–3: remaining unchecked items
+only. **Frontend-only (incl. routing changes); no backend/API changes.**
+Shared acceptance notes in §17.7.
+
+### 17.1 General (app-wide)
+
+Replace every remaining **text "Copy" button** in the app with a **copy
+icon** that switches to a **checkmark** once the text has been copied
+(the §6 copy-feedback pattern / kit `IconCopyButton` everywhere; sweep the
+app for stragglers).
+
+### 17.2 Agent detail page (`/harness/agents`)
+
+1. **"Agent files"**: delete the **"Import bundle" button** (everywhere on
+   this page; pass 2 already hid it in the no-agent state — now it is
+   removed outright, so A2A bundle import has no UI entry; the §14.1
+   ratified consequence stands).
+2. **"Agent files"**: for the remaining **"Export" button, reuse the icon
+   the "Import bundle" button used** — previous iterations used incorrect
+   import/export icons; THIS icon is the correct one to keep.
+3. **"Agent files"**: delete the **"New file" button** (UI-only; the
+   backend files API is untouched).
+
+### 17.3 Settings > Agent token
+
+1. Add an **"Export token"** button: downloads the token from the browser
+   (localStorage) as an **`a2h_<agent-name>-<date_in_milliseconds>.txt`**
+   file.
+2. Add an **"Import token"** button: accepts an
+   **`a2h_<agent-name>-<date_in_milliseconds>.txt`** file — purpose:
+   carrying the access token over from other browsers (the file-based
+   successor of the removed "Paste another token" field; validate the
+   `a2h_` shape client-side before saving, same as that field did).
+3. Rename **"Renew" (Продлить) → "Restore" (Восстановить)** (EN and RU).
+4. Delete the **"Forget token"** button. **Keep "Revoke"** (the §13.2
+   relabel and its confirm semantics stand).
+
+Token-discipline note (owner override, §12.u): exporting the token to a
+plaintext local file is an explicit owner decision — the download is
+browser-local (no network call); the token is never logged, never in
+URLs, and the on-screen masking rules (§14.3) are unchanged.
+
+### 17.4 Global layout / left panel
+
+1. On the **"Agents" and "Settings"** pages, the slide-panel-open button
+   **overlaps the section titles** — look at how it is laid out on the
+   **"Sessions"** page and do it the **same way there** (identical title
+   row layout on all three pages).
+2. On the **phone version**, replicate the desktop slide-out panel's
+   **user icon, nickname and log-out button exactly** (same styles, same
+   positions — a full copy of the desktop design).
+
+### 17.5 Sessions (chat)
+
+1. Clicking the **username in the Sessions header** must open the agent
+   card at the domain **`<agent-name>.notext.me`**, instead of
+   `server:8080/a2a/<agent-name>`. (Owner override of the §9.5
+   "never recompose" rule: the subdomain form is the owner-chosen
+   canonical; the base domain comes from the existing public
+   config/env — no API change.)
+2. Mobile layout: **agent messages must start at the LEFT edge** — at the
+   left edge of the agent icon's current position.
+3. Mobile layout, Markdown **code blocks**: a code block must **never
+   exceed the screen width**. If it would, narrow the block and add a
+   **horizontal scroll for the code inside it**.
+4. Mobile layout, **system commands**: if the agent's system commands
+   (not code) such as `search_contacts {}` or `networking {}` don't fit
+   the screen width, give their block its own **horizontal scroll** as
+   well — **without changing their styles in any way**.
+
+### 17.6 Routing
+
+1. Create a new route **`/record`** instead of `/harness/register`.
+2. `/record` must be **accessible by default without registration**: if
+   the user is not registered (no session), show a **"Sign in with
+   GitHub"** button instead of the create-agent button — **repeating the
+   design of the button from `/login`** — so the user can **sign in
+   without losing the data already entered in the agent form** (the form
+   state survives the sign-in round-trip).
+3. On the landing page, **one "Start" button must open `/record`** and
+   the **second one `/login`**.
+4. Housekeeping (default decision, disclose in the DESIGN amendment):
+   keep `/harness/register` working as a redirect to `/record` so old
+   links don't die.
+
+### 17.7 Acceptance notes (pass 4)
+
+- Copy icons follow the §6 pattern (tooltip, keyboard, green-check
+  feedback).
+- Mobile behavior must be verified at phone viewport (token row, agent
+  messages, code-block/command scrolling, drawer user block).
+- Button layout must be verified at both desktop and narrow phone
+  viewports.
+- Routing changes are frontend-only; no backend/API changes.
+- The token file name format is
+  `a2h_<agent-name>-<date_in_milliseconds>.txt` exactly.
