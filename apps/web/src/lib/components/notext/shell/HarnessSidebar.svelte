@@ -63,11 +63,19 @@
     icon: 'sessions' | 'agents' | 'settings';
   }
 
-  const nav: NavItem[] = [
+  /**
+   * REACTIVE nav labels (the locale-switch bug fix): a plain `const`
+   * captured `translate($locale, …)` ONCE at mount, so switching the
+   * language left «Новый Чат» / «Агенты» / «Настройки» untranslated
+   * until a page reload. `$derived` re-runs on every `$locale` write —
+   * the labels follow the switch live, like every other label in the
+   * shell.
+   */
+  const nav = $derived<NavItem[]>([
     { href: sessionsHref, label: translate($locale, 'nt.shell.nav.newchat'), icon: 'sessions' },
     { href: agentsHref, label: translate($locale, 'nt.shell.nav.agents'), icon: 'agents' },
     { href: settingsHref, label: translate($locale, 'nt.shell.nav.settings'), icon: 'settings' }
-  ];
+  ]);
 
   const path = $derived(page.url.pathname);
   const sessionsActive = $derived(path === sessionsHref);
@@ -132,10 +140,10 @@
 
   <nav aria-label={ariaLabel}>
     {#each nav as item (item.href)}
-      <a
-        class="nav-item"
-        class:active={isActive(item.href)}
-        href={item.href}
+      <!-- item.href IS a resolve() result (sessionsHref/agentsHref/settingsHref
+           above); the rule cannot trace through the $derived — disabled here. -->
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+      <a class="nav-item" class:active={isActive(item.href)} href={item.href}
         aria-current={isActive(item.href) ? 'page' : undefined}
         onclick={() => onnavigate()}
       >

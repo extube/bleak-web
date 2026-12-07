@@ -793,4 +793,24 @@ describe('§17.2: the panel nav item is "New chat" (UI16-02)', () => {
   it('the rename is behavior-neutral: the item stays the plain <a href="/harness"> with the aria-current mechanics (§17.2b pin, verified above)', () => {
     expect(SIDEBAR_SRC).toMatch(/\{\s*href:\s*sessionsHref,\s*label:\s*translate\(\$locale,\s*'nt\.shell\.nav\.newchat'\),\s*icon:\s*'sessions'\s*\}/);
   });
+
+  it('the nav labels are LOCALE-REACTIVE — the items are a $derived (re-run on every $locale write), never a plain const captured once at mount (the language-switch bug fix: «Новый Чат»/«Агенты»/«Настройки» follow the switch without a reload)', () => {
+    // the nav array is declared WITH the $derived rune…
+    expect(SIDEBAR_SRC).toMatch(/const nav = \$derived<NavItem\[\]>\(\[/);
+    // …and NO plain-const capture of the translated labels remains
+    expect(SIDEBAR_SRC).not.toMatch(/const nav:\s*NavItem\[\]\s*=\s*\[/);
+    // every other label in the shell is $derived too (the sweep)
+    for (const key of [
+      'nt.shell.aria',
+      'nt.shell.sessions.label',
+      'nt.shell.sessions.empty.noagent',
+      'nt.shell.sessions.empty.nochat',
+      'nt.harness.sessions.error',
+      'nt.shell.drawer.close'
+    ]) {
+      expect(
+        SIDEBAR_SRC.includes(`$derived(translate($locale, '${key}')`)
+      ).toBe(true);
+    }
+  });
 });

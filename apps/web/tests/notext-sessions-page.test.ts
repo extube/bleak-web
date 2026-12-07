@@ -1441,7 +1441,7 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
     // §22.4.4: the reworded head renders VERBATIM with the agent display
     // name ({name} reinstated — name else slug; the page passes 'Ada')
     expect(nodes[0]?.textContent).toBe(
-      "Hi! I'm Ada. I can help you quickly find useful contacts, new acquaintances or suitable business partners! "
+      "Hi! I'm Ada. Ask me to find useful contacts, new acquaintances or suitable business partners! "
     );
     // §22.4.2: the glue is a real DOM span — ONE .glue wrapping the lead
     // AND the rotator (both question face buttons); the lead carries the
@@ -1459,6 +1459,12 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
       'utf8'
     );
     expect(emptyStateSrc).toMatch(/class="empty-caption">\{head\}<span class="glue">\{lead\}<span/);
+    // the owner's 2026-12-07 line-break directive: «Например:» /
+    // "For example:" ends the intro line (the line ABOVE) — the
+    // question starts its OWN line below (the rotator is a block
+    // inside the glue span)
+    const rotatorRule = emptyStateSrc.match(/(?<=^|\n)\s*\.rotator\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(rotatorRule).toMatch(/(?<![-\w])display:\s*block;/);
     // the caption is real readable text (not aria-hidden)
     expect(caption.getAttribute('aria-hidden')).toBeNull();
   });
@@ -1483,7 +1489,7 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
         parts.head + parts.lead + frontQuestion + foldedQuestion + parts.outro
       );
       expect(caption.textContent?.startsWith('Привет! Я Ada.')).toBe(true);
-      expect(caption.textContent).toContain('Помогу тебе быстрее найти полезные контакты');
+      expect(caption.textContent).toContain('Попроси меня найти полезные контакты');
       // the glue lead in RU
       const glue = caption.querySelector('span.glue');
       expect(glue?.textContent?.startsWith('Например: ')).toBe(true);
@@ -1853,10 +1859,11 @@ describe('§22.4.1 — the 3D cube question rotation (10 s Poller, visibility-sk
     // of the two questions' natural heights (zero layout shift)
     expect(css).toMatch(/\.face\s*\{[^}]*grid-area:\s*1\s*\/\s*1/);
     expect(css).toMatch(/\.face\s*\{[^}]*backface-visibility:\s*hidden/);
-    // the perspective wrapper sits INLINE in the flowing caption
-    expect(css).toMatch(/\.rotator\s*\{[^}]*display:\s*inline-block/);
+    // the perspective wrapper is a BLOCK inside the flowing caption (the
+    // owner's 2026-12-07 line-break directive: «Например:» / "For
+    // example:" ends the intro line — the question starts its own line)
+    expect(css).toMatch(/\.rotator\s*\{[^}]*display:\s*block/);
     expect(css).toMatch(/\.rotator\s*\{[^}]*perspective:\s*600px/);
-    expect(css).toMatch(/\.rotator\s*\{[^}]*vertical-align:\s*baseline/);
     // the one-frame suppression class
     expect(css).toMatch(/\.faces\.no-anim\s*\{[^}]*transition:\s*none/);
     // the fold radius is measured (half the face height, plain DOM)

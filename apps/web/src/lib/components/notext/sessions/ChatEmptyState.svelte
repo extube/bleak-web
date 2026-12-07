@@ -67,18 +67,17 @@
    *   transcript 1, `isolation: isolate`, pointer-events pattern) are
    *   untouched.
    *
-   * §22.4.2 THE STRUCTURAL GLUE (supersedes the pass-7 U+2060 joiner):
-   * the caption renders `{head}<span class="glue">{lead}<rotator/>…` —
-   * the `.glue` span carries `white-space: nowrap` and wraps the LEAD
-   * (`For example: ` / `Например: `) + the rotator, so the question's
-   * first word is ONE unbreakable DOM unit with the lead (no
-   * text-node↔inline-element boundary outside the span) and the trailing
-   * colon can never wrap alone (it lives inside the nowrap lead). The
-   * question resets to `white-space: normal` INSIDE (`.rotator` +
-   * `.face`), so long questions still wrap at ~320px; the head stays
-   * OUTSIDE the span (free wrapping). NO U+2060 anywhere. The question
-   * renders BARE — no quotes in either locale (owner directive
-   * 2026-12-07).
+   * §22.4.2 THE STRUCTURAL GLUE (amended by the owner's 2026-12-07
+   * line-break directive): the caption renders
+   * `{head}<span class="glue">{lead}<rotator/>…` — the `.glue` span
+   * wraps the LEAD (`For example: ` / `Например: `) + the rotator, and
+   * the ROTATOR IS A BLOCK: the lead sits at the END of the intro line
+   * (the line ABOVE — «Например:» never dangles mid-flow) and the
+   * question starts its OWN line below it. The question resets to
+   * `white-space: normal` INSIDE (`.rotator` + `.face`), so long
+   * questions still wrap at ~320px; the head stays OUTSIDE the span
+   * (free wrapping). NO U+2060 anywhere. The question renders BARE — no
+   * quotes in either locale (owner directive 2026-12-07).
    */
   import BleakMascot from '#lib/components/BleakMascot.svelte';
   import { randomQuestion } from '#lib/notext/questions';
@@ -323,24 +322,30 @@
     text-align: center;
     white-space: pre-line;
   }
-  /* §22.4.2 THE STRUCTURAL GLUE: the DOM-level nowrap unit — the lead
-   * (`For example: ` / `Например: `) + the rotator are ONE unbreakable
-   * span: no engine can break between the colon and the question's
-   * first word (there IS no text-node↔inline-element boundary outside
-   * the span), and the trailing colon can never wrap alone (it lives
-   * inside the nowrap lead; a break can occur only BEFORE the lead —
-   * allowed and correct). The U+2060 joiner is retired. */
+  /* §22.4.2 THE STRUCTURAL GLUE (amended 2026-12-07): the DOM-level
+   * unit — the lead (`For example: ` / `Например: `) + the rotator are
+   * ONE span, and the rotator is display: block: the lead sits at the
+   * END of the intro line (the line ABOVE the question — the owner's
+   * «Например:» directive), and the question starts its OWN line below,
+   * wrapping normally inside the block. A break can occur only BEFORE
+   * the lead (the flowing intro wraps freely; the exact break position
+   * is the engine's — allowed and correct). The U+2060 joiner is
+   * retired; the .glue nowrap is kept as belt-and-braces for the lead
+   * itself (it can never force the question onto the same line — the
+   * block break wins). */
   .glue {
     white-space: nowrap;
   }
-  /* §22.4.1: the perspective wrapper sits INLINE in the flowing caption;
-   * the white-space reset INSIDE the glue span keeps the long questions
-   * wrapping normally at ~320px (§20.2's premise survives). */
+  /* §22.4.1 + the 2026-12-07 line-break directive: the perspective
+   * wrapper is a BLOCK inside the flowing caption — the question is
+   * rendered on its OWN line below the lead («Например:» / "For
+   * example:" ends the line above). The white-space reset INSIDE keeps
+   * the long questions wrapping normally at ~320px (§20.2's premise
+   * survives). */
   .rotator {
-    display: inline-block;
+    display: block;
     perspective: 600px;
     white-space: normal;
-    vertical-align: baseline;
   }
   /* §22.4.1: the invisible solid — a grid with BOTH faces sharing ONE
    * cell (grid-area: 1/1), so the container's height is the MAX of the

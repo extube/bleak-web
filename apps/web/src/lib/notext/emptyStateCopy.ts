@@ -38,19 +38,22 @@
  * soft-wrap opportunity, so the WJ's LB12/LB12a prohibition never guarded
  * the join; char-level glue is also one `overflow-wrap: anywhere`
  * relaxation away from defeat. The DOM-level fix lives in the COMPONENT
- * (a `white-space: nowrap` .glue span wrapping the lead + the rotator);
+ * (a .glue span wrapping the lead + the rotator; amended by the owner's
+ * 2026-12-07 line-break directive — the component's rotator is display:
+ * block, so the lead sits at the END of the intro line, the line ABOVE
+ * the question, and the question starts its own line below);
  * this module guarantees it structurally by SPLITTING the template so
  * the lead (`For example: ` / `Например: `) is its OWN part — the
- * trailing colon AND the opening quote live inside the lead, the same
- * nowrap unit the component wraps around the question. No U+2060
+ * trailing colon lives inside the lead, the same unit the component
+ * wraps around the question. No U+2060
  * anywhere.
  */
 
 export const CAPTION_EN =
-  'Hi! I\'m {name}. I can help you quickly find useful contacts, new acquaintances or suitable business partners! For example: {question}';
+  'Hi! I\'m {name}. Ask me to find useful contacts, new acquaintances or suitable business partners! For example: {question}';
 
 export const CAPTION_RU =
-  'Привет! Я {name}. Помогу тебе быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: {question}';
+  'Привет! Я {name}. Попроси меня найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: {question}';
 
 export type EmptyStateLocale = 'en' | 'ru';
 

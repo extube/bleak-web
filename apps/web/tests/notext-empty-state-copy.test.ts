@@ -1,7 +1,8 @@
 /**
  * The §22.4.4 empty-state caption module (lib/notext/emptyStateCopy.ts —
  * pass 8; Concept §21.4.4): the OWNER'S VERBATIM re-worded templates
- * ({name} REINSTATED — name, else slug; "I can help you quickly…";
+ * ({name} REINSTATED — name, else slug; "Попроси меня найти…" /
+ * "Ask me to find…" — the 2026-12-07 owner wording;
  * "For example:"/"Например:") as {name}+{question} templates in ONE
  * place, hardcoded OUTSIDE the nt.* i18n table (the parity exemption
  * carried over, §15.3/§21.6), ZERO hyphens/dashes/mid-dots in both
@@ -39,10 +40,10 @@ const WEB_ROOT = process.cwd().endsWith(`${join('apps', 'web')}`)
 /** The §22.4.4 re-worded templates VERBATIM (the three owner deltas
  * applied; RU keeps the owner's «партнеров» spelling — do not polish). */
 const EN_EXACT =
-  'Hi! I\'m {name}. I can help you quickly find useful contacts, new acquaintances or suitable business partners! For example: {question}';
+  'Hi! I\'m {name}. Ask me to find useful contacts, new acquaintances or suitable business partners! For example: {question}';
 
 const RU_EXACT =
-  'Привет! Я {name}. Помогу тебе быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: {question}';
+  'Привет! Я {name}. Попроси меня найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: {question}';
 
 /** The §17.4 rule carried over (§21.2 keeps it for the CAPTION): NO
  * hyphen `-`, en/em dash, mid-dot `·` (or any other dash-family
@@ -58,22 +59,24 @@ describe('§22.4.4 — the caption module carries the re-worded owner wording VE
     expect(CAPTION_RU).toBe(RU_EXACT);
   });
 
-  it('the three owner deltas are in effect ({name} reinstated; "I can help you quickly…"; "For example:"/"Например:" — the digital-twin sentence and "To start, ask:" are gone)', () => {
+  it('the owner deltas are in effect ({name} reinstated; "Попроси меня найти…" / "Ask me to find…" — the 2026-12-07 owner wording; "For example:"/"Например:" — the digital-twin sentence and "To start, ask:" are gone)', () => {
     // {name} REINSTATED in both templates
     expect(CAPTION_EN).toContain("{name}");
     expect(CAPTION_RU).toContain('{name}');
     // the digital-twin sentence is gone
     expect(CAPTION_EN).not.toContain('digital twin');
     expect(CAPTION_RU).not.toContain('цифровой двойник');
-    // the owner's help wording
-    expect(CAPTION_EN).toContain("I can help you quickly find useful contacts");
-    expect(CAPTION_RU).toContain('Помогу тебе быстрее найти полезные контакты');
+    // the owner's wording (2026-12-07)
+    expect(CAPTION_EN).toContain('Ask me to find useful contacts');
+    expect(CAPTION_RU).toContain('Попроси меня найти полезные контакты');
     // the new lead, replacing "To start, ask:"/"А для начала спроси:"
     expect(CAPTION_EN).toContain('For example: {question}');
     expect(CAPTION_RU).toContain('Например: {question}');
     expect(CAPTION_EN).not.toContain('To start, ask');
     expect(CAPTION_RU).not.toContain('А для начала');
-    // the rest of the sentence is preserved; RU «партнеров» verbatim
+    // the old "Помогу тебе быстрее" lead-in is gone
+    expect(CAPTION_RU).not.toContain('Помогу тебе');
+    // RU «партнеров» verbatim
     expect(CAPTION_RU).toContain('партнеров по бизнесу');
   });
 
@@ -106,7 +109,7 @@ describe('§22.4.4 — the caption module carries the re-worded owner wording VE
     const rendered = emptyStateCaption(ruQuestion, 'ru', 'ada');
     expect((rendered.match(/\?/g) ?? []).length).toBe(1);
     expect(rendered).toBe(
-      'Привет! Я ada. Помогу тебе быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: С кем обсудить мой стартап?'
+      'Привет! Я ada. Попроси меня найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: С кем обсудить мой стартап?'
     );
     // a ?-less question renders without one being added either
     const enRendered = emptyStateCaption('no mark here', 'en', 'ada');
@@ -153,8 +156,8 @@ describe('§22.4.4 — the caption module carries the re-worded owner wording VE
       // the head ends at the lead (everything before "For example:")
       expect(parts.head).toBe(
         locale === 'ru'
-          ? 'Привет! Я ada. Помогу тебе быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! '
-          : "Hi! I'm ada. I can help you quickly find useful contacts, new acquaintances or suitable business partners! "
+          ? 'Привет! Я ada. Попроси меня найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! '
+          : "Hi! I'm ada. Ask me to find useful contacts, new acquaintances or suitable business partners! "
       );
     }
   });
