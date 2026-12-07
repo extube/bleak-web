@@ -341,8 +341,10 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     // §18.6b: the /record form draft key is owned by the registerDraft module
     const draft = readFileSync(join(WEB_ROOT, 'src/lib/notext/registerDraft.ts'), 'utf8');
     expect(draft).toContain("'notext.registerDraft'");
-    // §22.6: the per-user intro flag is owned by the introSeen module — the
-    // layout reads it, the intro page's exit paths write it, nobody else
+    // §22.6 + §22.11: the per-user intro flag is owned by the introSeen
+    // module — the intro page's exit paths write it; §22.11 DISABLED the
+    // funnel, so NO navigation reader exists anymore (the module is kept
+    // inert custody for the future rebuild — disclosed in the page tests)
     const intro = readFileSync(join(WEB_ROOT, 'src/lib/notext/introSeen.ts'), 'utf8');
     expect(intro).toContain("'notext.introSeen.'");
     // §18.3 (UI17-03): the new token-portability module is storage-free —

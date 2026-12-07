@@ -2,11 +2,13 @@
  * introSeen custody-module unit tests (DESIGN §22.6, Concept §21.6): the
  * per-user `notext.introSeen.<userId>` = '1' flag — the ONLY writer is
  * this module (the storage-inventory sweep rule, pinned in
- * notext-storage-inventory.test.ts + sweep.test.ts); the harness layout
- * boot READS it (absent → redirect to /harness/intro), the intro page's
- * skip button and the finale's "Start chatting" WRITE it. Best-effort
- * try/catch — storage failures never block the app (on failure the intro
- * simply re-shows).
+ * notext-storage-inventory.test.ts + sweep.test.ts); the intro page's
+ * skip button and the finale's "Start chatting" WRITE it. §22.11 (owner
+ * §12.z / Concept §23) DISABLED the intro funnel: the pass-8 layout-boot
+ * reader is GONE (no navigation consumer — the module is kept inert
+ * custody for the future rebuild), but the write custody rules are
+ * unchanged. Best-effort try/catch — storage failures never block the
+ * app.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import {

@@ -125,10 +125,11 @@ const AGENT = { id: 'a1', slug: 'ada', name: 'Ada' };
 
 beforeEach(() => {
   localStorage.clear();
-  // §22.6: the per-user intro flag — the shell tests pin the pre-intro
-  // behavior (the boot redirect fires only while the flag is ABSENT; the
-  // redirect itself is pinned in notext-intro-page.test.ts). 'u1' is the
-  // fixture user id.
+  // §22.11: the intro funnel is DISABLED — the per-user intro flag drives
+  // nothing anymore (the layout-boot redirect is REMOVED; the flag stays
+  // inert custody for the future rebuild). The shell never reads it; the
+  // set below is purely the pre-existing storage hygiene ('u1' is the
+  // fixture user id).
   localStorage.setItem('notext.introSeen.u1', '1');
   session.set(null);
   chats.set([]);

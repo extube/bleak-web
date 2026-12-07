@@ -4,17 +4,17 @@
  * scoping is deliberate — a shared browser does not re-trap the same user
  * after a logout/login cycle.
  *
- * The harness layout's boot sequence is the READER: after the guard passes
- * (`ready === true`), an absent flag for the current user redirects any
- * harness entry to `/harness/intro` (the first-run funnel — the
- * post-registration landing and deep links included). The ONLY writer is
- * this module (the storage-inventory sweep rule): the intro page's skip
- * button and the finale's "Start chatting" both call `markIntroSeen`
- * (§22.6 "the exit paths"); no other page writes the flag.
+ * §22.11 (DESIGN — owner §12.z / Concept §23, 2026-12-07): the intro funnel
+ * is DISABLED. The pass-8 layout-boot reader is GONE — no navigation is
+ * driven by this module anymore (the route itself redirects to /harness;
+ * the page tests pin the unreachability). The module stays in the repo as
+ * INERT CUSTODY for the future rebuild: the ONLY writer remains the intro
+ * page's exit paths (the skip button and the finale's "Start chatting"
+ * call `markIntroSeen` — §22.6 "the exit paths"); no other page writes the
+ * flag.
  *
  * Best-effort try/catch like registerDraft.ts — storage failures never
- * block the app; on failure the intro simply re-shows (the flag stays
- * absent).
+ * block the app.
  */
 
 /** The family prefix — the key is `notext.introSeen.<userId>`. */

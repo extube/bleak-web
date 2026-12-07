@@ -1,20 +1,24 @@
 /**
- * /harness/intro page + the layout-boot redirect (DESIGN §22.6–§22.7,
- * Concept §21.6–§21.7): the introSeen trigger (absent flag → /harness/intro
- * on any harness entry; flag present → never; skip/finish write the flag
- * and land on /harness), the 3 INTERACTIVE steps (chips → live agent brief;
- * the A2A match demo; the typewriter mock composer + mock reply), the 3px
- * progressbar, the skip button FIRST in tab order from step 1, the
- * hand-rolled CSS confetti/fireworks finale ("Start chatting" → /harness),
- * keyboard accessibility (focus-to-heading on step changes) and the ZERO
- * network-call contract (a fetch spy). Pass-5 scroll guard pinned at source
- * level (no page-level scroll surprises — the pane stays the scroll
- * container). The notext transport is a controllable fake client.
+ * /harness/intro page (DESIGN §22.7) + the §22.11 DISABLE state (owner §12.z /
+ * Concept §23): the intro flow is turned OFF — the pass-8 layout-boot
+ * introSeen redirect is REMOVED (no navigation to /harness/intro ever fires
+ * on harness open or registration; the flag drives nothing) and the route is
+ * UNREACHABLE (any direct visit redirects 307 → /harness through the
+ * +page.ts stub). The intro code itself stays INERT for the future rebuild:
+ * the page is still tested here (the 3 INTERACTIVE steps — chips → live
+ * agent brief; the A2A match demo; the typewriter mock composer + mock
+ * reply), the 3px progressbar, the skip button FIRST in tab order from
+ * step 1, the hand-rolled CSS confetti/fireworks finale ("Start chatting" →
+ * /harness), keyboard accessibility (focus-to-heading on step changes), the
+ * ZERO network-call contract (a fetch spy) and the 24 nt.intro.* keys (inert
+ * copy, parity green). Pass-5 scroll guard pinned at source level (no
+ * page-level scroll surprises — the pane stays the scroll container). The
+ * notext transport is a controllable fake client.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 
 const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)
@@ -71,6 +75,7 @@ vi.mock('#lib/notext/api', async () => {
 });
 
 import IntroPage from '../src/routes/harness/intro/+page.svelte';
+import { load as introLoad } from '../src/routes/harness/intro/+page.ts';
 import HarnessIntroFixture from './fixtures/HarnessIntroFixture.svelte';
 import { session } from '../src/lib/notext/session';
 import { hasSeenIntro } from '../src/lib/notext/introSeen';
@@ -125,45 +130,125 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// --- the layout-boot redirect (§22.6 — the introSeen trigger) ----------------
+// --- §22.11: the intro funnel is DISABLED (owner §12.z / Concept §23) --------
 
-describe('§22.6 the layout-boot redirect (the introSeen trigger)', () => {
-  it('an ABSENT flag → the boot redirects to /harness/intro (replaceState) — the first-run funnel fires on every harness entry', async () => {
+describe('§22.11 the intro funnel is DISABLED — provable unreachability', () => {
+  /** No goto call EVER carries the intro path (any argument shape). */
+  function expectNoIntroNavigation(): void {
+    for (const call of gotoMock.mock.calls) {
+      expect(String(call[0])).not.toContain('/harness/intro');
+    }
+    expect(gotoMock).not.toHaveBeenCalledWith('/harness/intro', expect.anything());
+  }
+
+  it('harness open with the flag ABSENT → NO navigation to /harness/intro ever fires (the layout-boot redirect is gone)', async () => {
     render(HarnessIntroFixture);
-    await waitFor(() => {
-      expect(gotoMock).toHaveBeenCalledWith('/harness/intro', { replaceState: true });
-    });
+    await tick();
+    await new Promise((r) => setTimeout(r, 50));
+    expectNoIntroNavigation();
   });
 
-  it('the flag PRESENT → the redirect never fires (the layout reads via the custody module)', async () => {
+  it('harness open with the flag PRESENT → likewise no intro navigation (the flag drives nothing)', async () => {
     localStorage.setItem('notext.introSeen.u1', '1');
     render(HarnessIntroFixture);
     await tick();
-    await new Promise((r) => setTimeout(r, 20));
-    expect(gotoMock).not.toHaveBeenCalledWith('/harness/intro', expect.anything());
+    await new Promise((r) => setTimeout(r, 50));
+    expectNoIntroNavigation();
   });
 
-  it('already ON /harness/intro with the flag absent → no redirect (no loop)', async () => {
-    pageMock.url = new URL('http://localhost/harness/intro');
-    render(HarnessIntroFixture);
-    await tick();
-    await new Promise((r) => setTimeout(r, 20));
-    expect(gotoMock).not.toHaveBeenCalledWith('/harness/intro', expect.anything());
+  it('direct visit to /harness/intro → the +page.ts load redirects 307 to /harness (the route is unreachable)', () => {
+    const stub = readFileSync(join(WEB_ROOT, 'src/routes/harness/intro/+page.ts'), 'utf8');
+    expect(stub).toMatch(/redirect\(\s*307\s*,\s*resolve\('\/harness'\)\s*\)/);
+    try {
+      introLoad();
+      expect.unreachable('the intro load must always redirect');
+    } catch (error) {
+      const redirect_ = error as { status: number; location: string };
+      expect(redirect_.status).toBe(307);
+      expect(redirect_.location).toBe('/harness');
+    }
   });
 
-  it('the layout boot check is a source pin: reads via hasSeenIntro, redirects with replaceState, never touches storage directly', () => {
-    expect(LAYOUT_SRC).toContain("from '#lib/notext/introSeen'");
-    expect(LAYOUT_SRC).toContain("hasSeenIntro(userId)");
-    expect(LAYOUT_SRC).toContain("goto(resolve('/harness/intro'), { replaceState: true })");
-    // the sweep custody rule: no localStorage in the layout (§22.6)
+  it('the layout-boot redirect is a source pin: REMOVED entirely — no introSeen consumer, no intro goto in the boot', () => {
+    expect(LAYOUT_SRC).not.toContain('introSeen');
+    expect(LAYOUT_SRC).not.toContain("resolve('/harness/intro')");
+    // the sweep custody rule stays: the layout never touches storage directly
     expect(LAYOUT_SRC).not.toMatch(/localStorage/);
   });
 
-  it('skip (through the composed layout) writes the flag and lands on /harness — the exit path', async () => {
+  it('the inert custody (§22.11 item 3): introSeen.ts stays in the repo but drives NO navigation — the reader API has zero consumers, the writer stays on the (unreachable) page only', () => {
+    const srcRoot = join(WEB_ROOT, 'src');
+    const referencing: string[] = [];
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+        } else if (/\.(svelte|ts|js)$/.test(entry.name)) {
+          const content = readFileSync(full, 'utf8');
+          if (content.includes('introSeen')) {
+            referencing.push(full.slice(srcRoot.length + 1).split(sep).join('/'));
+          }
+        }
+      }
+    };
+    walk(srcRoot);
+    expect(existsSync(join(srcRoot, 'lib', 'notext', 'introSeen.ts'))).toBe(true);
+    // The module itself + the intro page (the inert exit-path writer — the
+    // page imports `markIntroSeen`, kept untouched for the future rebuild)
+    // are the ONLY mentions: the layout no longer references the flag
+    // module at all (no import, no reader, not even a comment token).
+    expect(referencing.sort()).toEqual([
+      'lib/notext/introSeen.ts',
+      'routes/harness/intro/+page.svelte'
+    ]);
+    // The READER API (`hasSeenIntro` — the old navigation driver) has NO
+    // consumer anywhere in src: the module keeps it, but nothing navigates
+    // on it anymore (the pass-8 layout-boot reader is gone).
+    const readConsumers = referencing.filter(
+      (file) =>
+        file !== 'lib/notext/introSeen.ts' &&
+        readFileSync(join(srcRoot, ...file.split('/')), 'utf8').includes('hasSeenIntro')
+    );
+    expect(readConsumers).toEqual([]);
+  });
+
+  it('no navigation writer targets /harness/intro anywhere in src (registration and harness open never navigate there)', () => {
+    const srcRoot = join(WEB_ROOT, 'src');
+    const offenders: string[] = [];
+    const NAV_CALL = /\b(goto|replaceState|pushState|redirect)\s*\(/;
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+        } else if (/\.(svelte|ts|js)$/.test(entry.name)) {
+          const content = readFileSync(full, 'utf8');
+          // any goto/redirect/…*resolve('/harness/intro')* call shape
+          if (/goto\([^)]*resolve\('\/harness\/intro'\)/.test(content)) {
+            offenders.push(full.slice(srcRoot.length + 1).split(sep).join('/'));
+            continue;
+          }
+          // or a navigation call on the same line as the intro path (the
+          // login.ts typed route union + comments mention the path — NOT
+          // navigation writers)
+          for (const line of content.split('\n')) {
+            if (line.includes('harness/intro') && NAV_CALL.test(line)) {
+              offenders.push(full.slice(srcRoot.length + 1).split(sep).join('/'));
+              break;
+            }
+          }
+        }
+      }
+    };
+    walk(srcRoot);
+    expect(offenders).toEqual([]);
+  });
+
+  it('skip (through the composed layout) writes the flag and lands on /harness — the inert exit path still works when the page is directly rendered', async () => {
     render(HarnessIntroFixture);
-    await waitFor(() => {
-      expect(gotoMock).toHaveBeenCalledWith('/harness/intro', { replaceState: true });
-    });
+    await tick();
+    await new Promise((r) => setTimeout(r, 50));
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     await waitFor(() => {
       expect(gotoMock).toHaveBeenCalledWith('/harness');

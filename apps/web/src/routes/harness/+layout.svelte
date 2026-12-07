@@ -47,7 +47,6 @@
   import { NotextNetworkError } from '@bleak/api-client/notext';
   import { Poller } from '#lib/polling/poller';
   import { readSidebarPref, writeSidebarPref } from '#lib/notext/sidebar';
-  import { hasSeenIntro } from '#lib/notext/introSeen';
  import { startAppHeight } from '#lib/notext/appHeight';
   import HarnessSidebar from '#lib/components/notext/shell/HarnessSidebar.svelte';
   import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
@@ -222,25 +221,15 @@
     }
     initActiveAgent();
     ready = true;
-    // --- §22.6 (DESIGN): the introSeen trigger --------------------------------
-    // The first-run funnel, checked in the harness layout boot AFTER the
-    // guard passed (the user exists): a per-user `notext.introSeen.<userId>`
-    // flag absent (read through the custody module — the layout never
-    // touches storage directly) AND the current path not already
-    // /harness/intro → replaceState-redirect to the intro. Fires on EVERY
-    // harness entry while the flag is absent — the post-registration
-    // landing (/harness and /harness/agents both pass through this boot)
-    // and any deep link. After skip/finish the flag is set (the intro
-    // page's exit paths are the ONLY writers) and this never fires again.
-    const userId = get(session)?.user.id ?? null;
-    if (
-      userId !== null &&
-      !hasSeenIntro(userId) &&
-      page.url.pathname !== resolve('/harness/intro')
-    ) {
-      void goto(resolve('/harness/intro'), { replaceState: true });
-    }
-    // the 15 s session-list poll while the tab is visible (paused hidden)
+    // --- §22.11 (DESIGN): the intro funnel is DISABLED ------------------------
+    // The pass-8 first-run intro redirect was REMOVED (owner §12.z): no
+    // harness entry (post-registration landing, harness open, deep link)
+    // ever navigates to the intro route — the harness behaves exactly as
+    // before pass 8 in this respect. The intro code stays in the repo
+    // inert (the flag module no longer drives any navigation); the route
+    // itself redirects to /harness (routes/harness/intro/+page.ts).
+    // Then the 15 s session-list poll while the tab is visible (paused
+    // hidden):
     if (poller === null) {
       poller = new Poller({ intervalMs: 15000, tick: refreshChatsIfVisible });
       poller.start();
