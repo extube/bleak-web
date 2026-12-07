@@ -1,13 +1,21 @@
 <script lang="ts">
   /**
-   * ChatEmptyState (DESIGN §20.3, superseding §17.4's caption-only prop;
-   * Concept §19.3): the empty-state BACKDROP in the state-C transcript
+   * ChatEmptyState (DESIGN §21.1, superseding §20.3's z-order; Concept
+   * §20): the empty-state BACKDROP in the state-C transcript
    * region — the BleakMascot pixel figure (96px, idle, aria-hidden
    * decorative) + the caption with the RANDOM QUESTION as its single
-   * interactive element, rendered BEFORE/UNDER the transcript (z-index 0
-   * under the transcript's relative z-index 1 — every turn paints above
-   * it) and visible only while the active session is known-empty (the
-   * caller's `knownEmpty` gate).
+   * interactive element, rendered BEFORE the transcript but ABOVE it
+   * in the stacking (z-index 2 over the transcript's relative
+   * z-index 1, §21.1 — the pass-6 z-index 0 was the CLICK BUG's root
+   * cause: the transparent-but-positioned transcript captured every
+   * real hit-tested click before the pointer-events:auto button could
+   * be considered) and visible only while the active session is
+   * known-empty (the caller's `knownEmpty` gate). The overlay is
+   * unmounted the moment any turn exists (the page's emptyStateVisible:
+   * turns.length === 0 && pendingUser === null), so the raised z-index
+   * can never cover a turn; `isolation: isolate` on the page's
+   * .transcript-area keeps the raised z-index inside the transcript
+   * region.
    *
    * The random mechanism (pinned, §20.3): the question is picked ONCE at
    * component INIT (`randomQuestion($locale)`) — each MOUNT is a fresh
@@ -22,20 +30,23 @@
    * The caption text itself stays purely presentational — the ONLY
    * interactive element is the inline question <button> (re-enabled
    * pointer-events, §20.4 pattern): clicking it (and ONLY it) fires
-   * `onask` with the FULL rendered text (question + ?) — the page wires
-   * that into its normal send() flow. Everything else in the overlay
-   * stays click-through (pointer-events: none on the wrapper).
+   * `onask` with the question VERBATIM (it carries its own trailing ?
+   * per §21.3; the template supplies NO extra ?) — the page wires that
+   * into its normal send() flow. Everything else in the overlay stays
+   * click-through (pointer-events: none on the wrapper).
    */
   import BleakMascot from '#lib/components/BleakMascot.svelte';
   import { randomQuestion } from '#lib/notext/questions';
   import { locale } from '#lib/i18n/locale';
 
   interface Props {
-    /** The §20.3.1 intro part — everything through the opening quote
-     * (…To start, ask: ' / …спроси: ') from emptyStateCaptionParts. */
+    /** The §21.2 intro part — everything through the opening quote plus
+     * the U+2060 word-joiner glue (…To start, ask: "⁠ / …спроси: "⁠ —
+     * the quote + first word are one unbreakable unit) from
+     * emptyStateCaptionParts. */
     intro: string;
-    /** The closing quote — the ? between the question and it belongs to
-     * the button's text. */
+    /** The closing quote — the questions carry their own trailing ?
+     * (§21.3), no `?` belongs to either part. */
     outro: string;
     /** Clicking the question (and ONLY it) sends it as the first
      * message through the page's normal send flow (§20.3). */
@@ -65,25 +76,32 @@
 <div class="empty-overlay">
   <div class="empty-inner">
     <BleakMascot size={96} idle />
-    <!-- The click sends the FULL rendered button text — the question
-     * WITH the trailing ? (the ? is part of the clickable text;
-     * §20.6 AC 14: the payload equals the rendered text incl. the ?). -->
+    <!-- The click sends the question VERBATIM — it already ends with ?
+     * (§21.3: the questions carry their own trailing ?; the template
+     * must NOT double it, §21.2a). -->
     <p class="empty-caption">{intro}<button
         type="button"
         class="empty-question"
-        onclick={() => onask(question + '?')}>{question}?</button>{outro}</p>
+        onclick={() => onask(question)}>{question}</button>{outro}</p>
   </div>
 </div>
 
 <style>
-  /* §14.4.2: the centered backdrop — absolutely positioned inside the
-   * transcript's relative wrapper, pointer-events none, z-index 0 (UNDER
-   * the transcript's relative z-index 1 — every turn paints above it);
-   * the layout beneath stays pixel-identical with and without it. */
+  /* §21.1: the centered backdrop — absolutely positioned inside the
+   * transcript's relative wrapper, pointer-events none, z-index 2 (ABOVE
+   * the transcript's relative z-index 1 — the pass-6 z-index 0 lost the
+   * hit test to the transparent-but-positioned transcript pane, so the
+   * question button was never clickable on device; the overlay mounts
+   * ONLY while the thread is known-empty, has no background and is
+   * pointer-events-none everywhere but the button — the raise changes no
+   * visuals and cannot cover a turn); the page's .transcript-area
+   * carries `isolation: isolate` so the raised z-index can never escape
+   * the transcript region; the layout beneath stays pixel-identical with
+   * and without it. */
   .empty-overlay {
     position: absolute;
     inset: 0;
-    z-index: 0;
+    z-index: 2;
     display: grid;
     place-items: center;
     pointer-events: none;

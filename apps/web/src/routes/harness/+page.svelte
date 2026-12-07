@@ -541,19 +541,21 @@
         </div>
       </div>
     {:else}
-      <!-- §14.4.2: the relative wrapper hosts the purely-presentational
-       * empty-state backdrop — rendered BEFORE the transcript (and at
-       * z-index 0 under the transcript's relative z-index 1), so every
-       * turn always paints ABOVE it. -->
+      <!-- §21.1: the relative wrapper hosts the purely-presentational
+       * empty-state backdrop — rendered BEFORE the transcript in DOM
+       * order but stacked ABOVE it (z-index 2 over the transcript's
+       * relative z-index 1, §21.1) so the hit test resolves to the
+       * question button while the thread is known-empty; the overlay
+       * unmounts the moment any turn exists. -->
       <div class="transcript-area">
         <!-- §20.3: the backdrop instance is KEYED on the active session —
          * every empty-state appearance (including a switch between two
          * empty sessions, and the no-session 'none' view) remounts the
          * component and re-rolls the random question. The onask wiring
          * is the page's NORMAL send flow (createFirst when no session is
-         * active, the optimistic pendingUser path otherwise) — the full
-         * rendered question text INCLUDING the trailing ? is what is
-         * sent; the composer is untouched. -->
+         * active, the optimistic pendingUser path otherwise) — the
+         * clicked question VERBATIM (it carries its own trailing ?,
+         * §21.3) is what is sent; the composer is untouched. -->
         {#key activeChatId ?? 'none'}
           {#if emptyStateVisible}
             <ChatEmptyState
@@ -687,11 +689,16 @@
     display: flex;
     flex-direction: column;
   }
-  /* §14.4.2: the transcript region's relative wrapper — the host of the
-   * empty-state backdrop (absolute, z-index 0, never shifts anything;
-   * the transcript paints above it via its own relative z-index 1). */
+  /* §21.1: the transcript region's relative wrapper — the host of the
+   * empty-state backdrop (absolute, z-index 2 above the transcript's
+   * relative z-index 1, never shifts anything; `isolation: isolate`
+   * makes this wrapper a real stacking context so the raised backdrop
+   * z-index can never escape the transcript region and paint above
+   * page-level chrome — header, composer, thinking indicator — under
+   * future edits). */
   .transcript-area {
     position: relative;
+    isolation: isolate;
     flex: 1;
     min-height: 0;
     min-width: 0;

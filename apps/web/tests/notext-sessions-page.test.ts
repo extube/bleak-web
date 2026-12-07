@@ -225,13 +225,14 @@ const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)
   ? process.cwd()
   : join(process.cwd(), 'apps', 'web');
 
-/* The §20.3 caption is intro + random question + ? + outro — the
- * testing-library getByText text matcher cannot match multi-sentence
- * strings with special chars, so the caption is pinned through its
- * .empty-caption element's textContent: the helper asserts the rendered
- * text equals the module's verbatim full-string rendering with a REAL
- * question from the locale's list and returns the question (without
- * the template's trailing ?). */
+/* The §21.2 caption is intro (through the opening " + the U+2060 glue)
+ * + random question + outro (the closing ") — the testing-library
+ * getByText text matcher cannot match multi-sentence strings with
+ * special chars, so the caption is pinned through its .empty-caption
+ * element's textContent: the helper asserts the rendered text equals the
+ * module's verbatim full-string rendering with a REAL question from the
+ * locale's list and returns the question (which carries its own
+ * trailing ? — §21.3; the template adds none). */
 const queryCaption = (): HTMLElement | null => document.querySelector('.empty-caption');
 
 function readQuestion(locale: 'en' | 'ru' = 'en'): string {
@@ -241,10 +242,12 @@ function readQuestion(locale: 'en' | 'ru' = 'en'): string {
   const text = caption?.textContent ?? '';
   expect(text.startsWith(parts.intro), text).toBe(true);
   expect(text.endsWith(parts.outro), text).toBe(true);
-  const withMark = text.slice(parts.intro.length, text.length - parts.outro.length);
-  expect(withMark.endsWith('?'), text).toBe(true);
-  const question = withMark.slice(0, -1);
+  const question = text.slice(parts.intro.length, text.length - parts.outro.length);
   expect(locale === 'ru' ? QUESTIONS_RU : QUESTIONS_EN).toContain(question);
+  expect(question.endsWith('?'), question).toBe(true);
+  // no double punctuation: the caption carries exactly the question's
+  // own one ? (the template appends none, §21.2a)
+  expect((text.match(/\?/g) ?? []).length).toBe(1);
   expect(text).toBe(emptyStateCaption(question, locale));
   return question;
 }
@@ -700,8 +703,16 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
       Array.prototype.indexOf.call(area.children, transcript)
     );
     // z-order pinned at source level (happy-dom does not compute Svelte
-    // scoped styles): the backdrop sits at z-index 0, the transcript at
-    // relative z-index 1 — every turn paints ABOVE it
+    // scoped styles): the backdrop sits at z-index 2, the transcript at
+    // relative z-index 1 — the backdrop is ABOVE the transcript in the
+    // stacking so the real hit test resolves to the question button
+    // (§21.1: the pass-6 z-index 0 was the click bug's root cause —
+    // happy-dom's document.elementFromPoint was PROBED at
+    // implementation time and ALWAYS returns null — Document.js "Always
+    // returns null since Happy DOM does not render elements" — so
+    // hit-testing cannot be simulated in this environment and the
+    // source pins + the numeric comparison below are the
+    // machine-checkable guarantee)
     const emptyStateSrc = readFileSync(
       join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
       'utf8'
@@ -709,13 +720,35 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*position:\s*absolute/);
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*inset:\s*0/);
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*pointer-events:\s*none/);
-    expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*z-index:\s*0/);
+    expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*z-index:\s*2/);
     const transcriptSrc = readFileSync(
       join(WEB_ROOT, 'src/lib/components/notext/sessions/Transcript.svelte'),
       'utf8'
     );
     expect(transcriptSrc).toMatch(/\.transcript\s*\{[^}]*position:\s*relative/);
     expect(transcriptSrc).toMatch(/\.transcript\s*\{[^}]*z-index:\s*1/);
+    // §21.1: the NUMERIC comparison — both z-index values read from the
+    // two style blocks and compared, so a future edit cannot silently
+    // re-stack them (the overlay must stay STRICTLY above the transcript)
+    const overlayZ = Number(
+      (emptyStateSrc.match(/\.empty-overlay\s*\{[^}]*z-index:\s*(\d+)/) ?? [])[1]
+    );
+    const transcriptZ = Number(
+      (transcriptSrc.match(/\.transcript\s*\{[^}]*z-index:\s*(\d+)/) ?? [])[1]
+    );
+    expect(Number.isFinite(overlayZ)).toBe(true);
+    expect(Number.isFinite(transcriptZ)).toBe(true);
+    expect(overlayZ).toBe(2); // §21.1 pinned value
+    expect(transcriptZ).toBe(1); // the pass-5/pass-2 ordering unchanged
+    expect(overlayZ).toBeGreaterThan(transcriptZ);
+    // §21.1: the belt-and-braces guard — .transcript-area is a real
+    // stacking context (isolation: isolate), so the raised overlay
+    // z-index can never escape the transcript region
+    const pageSrc = readFileSync(
+      join(WEB_ROOT, 'src/routes/harness/+page.svelte'),
+      'utf8'
+    );
+    expect(pageSrc).toMatch(/\.transcript-area\s*\{[^}]*isolation:\s*isolate/);
     // content: the mascot figure at 96px (decorative; §17.4 — 56px → 96px)
     // + the §17.4 caption; the §13.6c onboarding block is DISSOLVED
     const mascot = overlay.querySelector('svg');
@@ -1332,17 +1365,17 @@ describe('§19 pass-5 pins (DESIGN §19.4) — overflow root causes + the bounde
 });
 
 /* ------------------------------------------------------------------ */
-/* DESIGN §20.3 (pass 6; Concept §19.3): the owner's verbatim caption   */
+/* DESIGN §21 (pass 7; Concept §20): the owner's verbatim caption       */
 /* with the RANDOM QUESTION — picked ONCE per ChatEmptyState mount (the */
 /* page keys the backdrop on the active session so every empty-state    */
 /* appearance re-rolls), rendered as a real inline <button> with        */
 /* pointer-events:auto (the ONLY interactive element in the decorative  */
 /* overlay), accent token ONLY, never underlined; clicking it (and ONLY */
-/* it) sends the full rendered text INCLUDING the trailing ? through    */
-/* the page's normal send flow.                                        */
+/* it) sends the question VERBATIM (its own trailing ? — the template    */
+/* adds none) through the page's normal send flow.                     */
 /* ------------------------------------------------------------------ */
 
-describe('§20.3 — the random question (per-mount pick, button wiring, click-outside guard)', () => {
+describe('§21 — the random question (per-mount pick, button wiring, click-outside guard)', () => {
   beforeEach(() => {
     chats.set([chat('c-empty', '2026-12-02T12:00:00Z', 'Empty')]);
     state.detailByChat['c-empty'] = [];
@@ -1351,23 +1384,23 @@ describe('§20.3 — the random question (per-mount pick, button wiring, click-o
 
   it('§20.6 AC 13: each ChatEmptyState MOUNT picks FRESH (mocked rng) — two mounts with different picks render DIFFERENT questions, and the pick does NOT change while the backdrop stays mounted (not per user/session)', async () => {
     pickQueue.enabled = true;
-    pickQueue.queue = ['find a boxing coach near me'];
+    pickQueue.queue = ['Who can I discuss my startup with?'];
     render(Page);
     await waitFor(() => {
-      expect(queryQuestionButton()?.textContent).toBe('find a boxing coach near me?');
+      expect(queryQuestionButton()?.textContent).toBe('Who can I discuss my startup with?');
     });
     // while the backdrop stays mounted the pick does NOT change — a
     // later scripted pick sits unused and an unrelated update re-render
     // keeps the same question
-    pickQueue.queue = ['find a piano tuner in my area'];
+    pickQueue.queue = ['Who can recommend a marketer?'];
     await tick();
-    expect(queryQuestionButton()?.textContent).toBe('find a boxing coach near me?');
+    expect(queryQuestionButton()?.textContent).toBe('Who can I discuss my startup with?');
     cleanup();
     // the second mount re-rolls (a fresh pick per render)
-    pickQueue.queue = ['find a piano tuner in my area'];
+    pickQueue.queue = ['Who can recommend a marketer?'];
     render(Page);
     await waitFor(() => {
-      expect(queryQuestionButton()?.textContent).toBe('find a piano tuner in my area?');
+      expect(queryQuestionButton()?.textContent).toBe('Who can recommend a marketer?');
     });
   });
 
@@ -1381,14 +1414,15 @@ describe('§20.3 — the random question (per-mount pick, button wiring, click-o
     expect(pageSrc).toMatch(/\{#key\s+activeChatId \?\? 'none'\s*\}\s*\{#if emptyStateVisible\}/);
   });
 
-  it('§20.6 AC 11 (EN): the caption renders the §20.3.1 copy VERBATIM with the question slot filled — intro through the opening quote, the question + ? inside the closing quote', async () => {
+  it('§20.6 AC 11 (EN): the caption renders the §21.2 copy VERBATIM with the question slot filled — intro through the opening " + glue, the question (its own ?) inside the closing "', async () => {
     render(Page);
     await waitFor(() => {
       readQuestion();
     });
     const button = queryQuestionButton() as HTMLButtonElement;
-    // the button's text is the question + ? (the ? is part of the
-    // clickable text; everything else in the caption stays plain text)
+    // the button's text is the question VERBATIM (it ends with its own
+    // ?; the template adds none — §21.2a); everything else in the
+    // caption stays plain text
     expect(button.textContent).toMatch(/^\S.*\?$/s);
     // the intro/outro text nodes flank the button inside the caption
     const caption = queryCaption() as HTMLElement;
@@ -1399,6 +1433,17 @@ describe('§20.3 — the random question (per-mount pick, button wiring, click-o
       emptyStateCaptionParts('en').intro,
       emptyStateCaptionParts('en').outro
     ]);
+    // §21.4.3(ii): the caption's leading text node ends with quote + WJ
+    // immediately before the button — the quote + first word are one
+    // unbreakable unit (the glue asserted through the codepoint)
+    expect(nodes[0]?.textContent?.endsWith('"\u2060')).toBe(true);
+    // §21.4.3(iii): the markup has NO whitespace interpolation between
+    // {intro} and the <button tag (an adjacent boundary only)
+    const emptyStateSrc = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
+      'utf8'
+    );
+    expect(emptyStateSrc).toMatch(/class="empty-caption">\{intro\}<button/);
     // the caption is real readable text (not aria-hidden)
     expect(caption.getAttribute('aria-hidden')).toBeNull();
   });
@@ -1414,16 +1459,63 @@ describe('§20.3 — the random question (per-mount pick, button wiring, click-o
       const caption = queryCaption() as HTMLElement;
       expect(caption.textContent).toBe(emptyStateCaption(question, 'ru'));
       expect(caption.textContent?.startsWith('Привет! Я твой цифровой двойник.')).toBe(true);
-      expect(caption.textContent).toContain("А для начала спроси: '" + question + "?'");
+      expect(caption.textContent).toContain('А для начала спроси: "' + '\u2060' + question + '"');
     } finally {
       setLocale('en');
     }
   });
 
-  it('§20.6 AC 14: clicking the question sends its FULL rendered text INCLUDING the trailing ? through the normal send flow (the POST payload pin); the composer textarea stays empty', async () => {
+  it('§21.1 AC 2 (the LIVE-WIRING test): a NATIVE button.click() on the rendered question fires the send through the REAL DOM event path — the POST payload equals the clicked question VERBATIM (its own trailing ?); the composer textarea stays empty', async () => {
     render(Page);
     const question = await waitFor(() => readQuestion());
-    const expected = question + '?';
+    // NATIVE HTMLElement.click() — a real, bubbling click event through
+    // the actual DOM event path (resolving Svelte 5's delegated handler
+    // from the live target chain), NOT a direct dispatchEvent on the
+    // element (the pass-6 divergence: dispatch bypasses nothing here —
+    // the handler chain itself is what the device also resolves once
+    // the stacking is fixed, §21.1)
+    (queryQuestionButton() as HTMLButtonElement).click();
+    await waitFor(() => {
+      expect(
+        calls.some((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c-empty')
+      ).toBe(true);
+    });
+    const post = calls.find(
+      (c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c-empty'
+    );
+    expect((post?.body as { message?: string })?.message).toBe(question); // VERBATIM
+    // the composer textarea is NOT filled by the click
+    expect((screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement).value).toBe('');
+    // the question went through the optimistic first-message flight:
+    // the pending bubble renders immediately (the backdrop hides)
+    expect(screen.getByText(question)).toBeTruthy();
+    expect(document.querySelector('.empty-overlay')).toBeNull();
+  });
+
+  it('§21.1 AC 2 (create-first): with NO session active a NATIVE button.click() runs the SAME createFirst flight a typed message would (POST /chats with the question as the title, verbatim)', async () => {
+    chats.set([]);
+    state.chats = [];
+    pageMock.url = new URL('http://localhost/harness');
+    render(Page);
+    const question = await waitFor(() => readQuestion());
+    (queryQuestionButton() as HTMLButtonElement).click();
+    await waitFor(() => {
+      const create = calls.find((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats');
+      expect(create).toBeTruthy();
+      expect((create?.body as { title?: string })?.title).toBe(question);
+      const post = calls.find(
+        (c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c-new'
+      );
+      expect((post?.body as { message?: string })?.message).toBe(question);
+    });
+    await waitFor(() => {
+      expect(gotoMock).toHaveBeenCalledWith('/harness?chat=c-new', { replaceState: true });
+    });
+  });
+
+  it('§21.1 (supplementary): the dispatch-level pin is RETAINED — fireEvent.click (a direct dispatch on the button, the pass-6 style) also sends the question VERBATIM (it pins the handler chain; the native click above pins the live wiring)', async () => {
+    render(Page);
+    const question = await waitFor(() => readQuestion());
     fireEvent.click(queryQuestionButton() as HTMLButtonElement);
     await waitFor(() => {
       expect(
@@ -1433,35 +1525,7 @@ describe('§20.3 — the random question (per-mount pick, button wiring, click-o
     const post = calls.find(
       (c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c-empty'
     );
-    expect((post?.body as { message?: string })?.message).toBe(expected); // the FULL text incl. ?
-    // the composer textarea is NOT filled by the click
-    expect((screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement).value).toBe('');
-    // the question went through the optimistic first-message flight:
-    // the pending bubble renders immediately (the backdrop hides)
-    expect(screen.getByText(expected)).toBeTruthy();
-    expect(document.querySelector('.empty-overlay')).toBeNull();
-  });
-
-  it('§20.6 AC 14 (create-first): with NO session active the click runs the SAME createFirst flight a typed message would (POST /chats with the question as the title)', async () => {
-    chats.set([]);
-    state.chats = [];
-    pageMock.url = new URL('http://localhost/harness');
-    render(Page);
-    const question = await waitFor(() => readQuestion());
-    const expected = question + '?';
-    fireEvent.click(queryQuestionButton() as HTMLButtonElement);
-    await waitFor(() => {
-      const create = calls.find((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats');
-      expect(create).toBeTruthy();
-      expect((create?.body as { title?: string })?.title).toBe(expected);
-      const post = calls.find(
-        (c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c-new'
-      );
-      expect((post?.body as { message?: string })?.message).toBe(expected);
-    });
-    await waitFor(() => {
-      expect(gotoMock).toHaveBeenCalledWith('/harness?chat=c-new', { replaceState: true });
-    });
+    expect((post?.body as { message?: string })?.message).toBe(question);
   });
 
   it('§20.6 AC 15: clicking anywhere OUTSIDE the question (the intro/outro caption text, the mascot, the overlay) does NOT send a message — the overlay keeps pointer-events:none and the question button is the only pointer-events:auto element', async () => {
@@ -1492,8 +1556,8 @@ describe('§20.3 — the random question (per-mount pick, button wiring, click-o
     const button = queryQuestionButton() as HTMLButtonElement;
     expect(button.getAttribute('type')).toBe('button');
     expect(button.getAttribute('aria-hidden')).toBeNull();
-    // the accessible name is the question text (incl. ?)
-    expect(button.textContent).toBe(readQuestion() + '?');
+    // the accessible name is the question text (verbatim — its own ?)
+    expect(button.textContent).toBe(readQuestion());
     // the §20.3.3 style pins at source level (happy-dom computes no
     // Svelte scoped styles)
     const src = readFileSync(

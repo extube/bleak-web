@@ -1,13 +1,17 @@
 /**
- * The §20.3.2 questions module (lib/notext/questions.ts — pass 6;
- * Concept §19.3): EXACTLY 128 EN + 128 RU domestic everyday-search
- * pairs in ONE named module (the §15 single-copy-source rule extended),
- * parity-test exempt like emptyStateCopy (deliberately outside the
- * nt.* table), NO dashes/hyphens/mid-dots, NO trailing `?`, lowercase
- * first letter, and the pure injectable-rng randomQuestion(locale,
- * rng?) — always-0 → the first question, always→0.999… → the last;
- * a future API-provided list replaces ONLY this module's internals
- * (the seam — zero rendering-path changes).
+ * The §21.3 questions module (lib/notext/questions.ts — pass 7; Concept
+ * §20.3): EXACTLY 48 EN + 48 RU business-networking pairs in ONE named
+ * module (the §15 single-copy-source rule extended), parity-test exempt
+ * like emptyStateCopy (deliberately outside the nt.* table), the RU list
+ * the OWNER'S Concept §20.3 list VERBATIM (machine-diffed per item —
+ * this file embeds the verbatim array so the diff is permanent), every
+ * entry CAPITALIZED and ending with its own trailing `?` (the caption
+ * template supplies NO extra `?`, §21.2's reconciliation; the pass-6
+ * no-dash/no-?/lowercase pins are superseded — the owner's verbatim
+ * items 19/43 carry hyphens), and the pure injectable-rng
+ * randomQuestion(locale, rng?) — always-0 → the first question,
+ * always→0.999… → the last; a future API-provided list replaces ONLY
+ * this module's internals (the seam — zero rendering-path changes).
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -23,46 +27,96 @@ const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)
   ? process.cwd()
   : join(process.cwd(), 'apps', 'web');
 
-const DASH_LIKE = /[\u002D\u058A\u1806\u2010-\u2015\u2043\u2212\u2796\uFE58\u00B7]/;
+/** The Concept §20.3 owner list VERBATIM (48 items, embedded — the
+ * §21.3 "source pin making the check permanent"): QUESTIONS_RU must
+ * equal this array item-by-item. */
+const CONCEPT_20_3_VERBATIM: readonly string[] = [
+  'С кем обсудить мой стартап?',
+  'Кто посоветует маркетолога?',
+  'Кто работает в зелёной энергетике?',
+  'С кем обсудить зарубежные рынки?',
+  'Кто недавно запустил бизнес?',
+  'Кто станет партнёром в EdTech?',
+  'С кем обсудить продуктовый дизайн?',
+  'Кто разбирается в инвестициях?',
+  'Кто интересуется искусственным интеллектом?',
+  'Кто поможет запустить подкаст?',
+  'Кто развивает стартап на ранней стадии?',
+  'Где найти технического сооснователя?',
+  'Кто работает в здравоохранении?',
+  'С кем обсудить карьеру в консалтинге?',
+  'Кто поможет продвинуть продукт?',
+  'Кто занимается исследованиями пользователей?',
+  'Кто работает с машинным обучением?',
+  'С кем обсудить найм команды?',
+  'Кто посоветует бизнес-юриста?',
+  'Кто разбирается в международных продажах?',
+  'С кем обсудить карьеру в продакт-менеджменте?',
+  'Кто недавно сменил профессию?',
+  'Кто работает в некоммерческом секторе?',
+  'Кто разбирается в финансах бизнеса?',
+  'Кому может быть полезен мой сервис?',
+  'С кем обсудить личный бренд?',
+  'Кто организует профессиональные встречи?',
+  'Кто может стать наставником?',
+  'С кем обсудить карьеру в игровой индустрии?',
+  'Кто поможет подготовиться к собеседованию?',
+  'Кто работает в международной команде?',
+  'Кто разбирается в электронной коммерции?',
+  'Кто поможет с дизайном приложения?',
+  'С кем обсудить партнёрство с университетом?',
+  'Кто знает, как привлечь первых пользователей?',
+  'Кто работает в кибербезопасности?',
+  'С кем обсудить выход на рынок США?',
+  'Кто посоветует PR-специалиста?',
+  'Кто развивает социальные проекты?',
+  'Кто масштабировал свой бизнес?',
+  'Кому интересен проект об устойчивом развитии?',
+  'С кем обсудить автоматизацию бизнеса?',
+  'Кто поможет проверить бизнес-идею?',
+  'Кто занимается венчурными инвестициями?',
+  'Кто разбирается в недвижимости?',
+  'С кем обсудить карьеру в аналитике данных?',
+  'Кто готов провести совместное мероприятие?',
+  'Кто познакомит меня с нужными специалистами?'
+];
 
-describe('§20.3.2 — exactly 128 EN + 128 RU everyday-search pairs', () => {
-  it('QUESTIONS_EN and QUESTIONS_RU each carry EXACTLY 128 entries (the length is the module contract)', () => {
-    expect(QUESTIONS_EN).toHaveLength(128);
-    expect(QUESTIONS_RU).toHaveLength(128);
+describe('§21.3 — exactly 48 EN + 48 RU business-networking pairs', () => {
+  it('QUESTIONS_EN and QUESTIONS_RU each carry EXACTLY 48 entries (the length is the module contract; the pass-6 128 pins are rewritten, sanctioned)', () => {
+    expect(QUESTIONS_EN).toHaveLength(48);
+    expect(QUESTIONS_RU).toHaveLength(48);
   });
 
-  it('no dashes/hyphens/mid-dots and NO `?` anywhere in the strings — the caption template supplies the `?`', () => {
+  it('QUESTIONS_RU equals the Concept §20.3 owner list VERBATIM, item-by-item (the §21.3 machine diff made permanent — the wrapped doc lines re-joined)', () => {
+    expect(QUESTIONS_RU).toEqual(CONCEPT_20_3_VERBATIM);
+  });
+
+  it('every entry is CAPITALIZED and ends with its own trailing `?` (the §20.2/§21.2 reconciliation: the template must not double it)', () => {
     for (const question of [...QUESTIONS_EN, ...QUESTIONS_RU]) {
-      expect(DASH_LIKE.test(question), question).toBe(false);
-      expect(question.includes('?'), question).toBe(false);
+      expect(question, question).toMatch(/^[A-ZА-ЯЁ]/);
+      expect(question.endsWith('?'), question).toBe(true);
       // no leading/trailing whitespace, no empty entries
       expect(question, question).toBe(question.trim());
       expect(question.length).toBeGreaterThan(0);
     }
   });
 
-  it('lowercase first letter; domestic/practical style — no agent-network jargon in any entry', () => {
-    for (const question of [...QUESTIONS_EN, ...QUESTIONS_RU]) {
-      const first = question.charAt(0);
-      expect(first, question).toBe(first.toLowerCase());
-      expect(first, question).not.toBe(first.toUpperCase());
-      // no agent-network jargon (Concept §19.3 item 3) — note "wifi
-      // network" (a domestic search) is fine; the jargon is the A2A
-      // agent-network vocabulary
-      const jargon = /\ba2a\b|agent network|digital twin|doubletwin|handshake|counterparty/i;
-      expect(jargon.test(question), question).toBe(false);
-    }
+  it('no duplicates within a locale and the 48 EN/RU slots pair 1:1 by index', () => {
+    expect(new Set(QUESTIONS_EN).size).toBe(48);
+    expect(new Set(QUESTIONS_RU).size).toBe(48);
+    expect(QUESTIONS_EN.length).toBe(QUESTIONS_RU.length);
   });
 
-  it('no duplicates within a locale and the 128 EN/RU slots pair 1:1 by index', () => {
-    expect(new Set(QUESTIONS_EN).size).toBe(128);
-    expect(new Set(QUESTIONS_RU).size).toBe(128);
-    expect(QUESTIONS_EN.length).toBe(QUESTIONS_RU.length);
+  it('the pass-6 everyday-life style pins are SUPERSEDED: the owner verbatim items carry hyphens (19/43) and the old lowercase/no-?/no-dash rules no longer apply to the list (the no-dash rule STAYS for the CAPTION — pinned in notext-empty-state-copy)', () => {
+    // the superseded shape is asserted POSITIVELY so a future edit that
+    // re-applies the old rules is caught: hyphenated owner items survive
+    expect(QUESTIONS_RU).toContain('Кто посоветует бизнес-юриста?');
+    expect(QUESTIONS_RU).toContain('Кто поможет проверить бизнес-идею?');
   });
 });
 
-describe('§20.3.2 — randomQuestion(locale, rng?) is PURE with an injectable rng', () => {
-  it('rng always 0 → the FIRST question; rng always →0.999… → the LAST question (the pinned floor(rng() × 128) mapping)', () => {
+describe('§21.3 — randomQuestion(locale, rng?) is PURE with an injectable rng', () => {
+  it('rng always 0 → the FIRST question; rng always →0.999… → the LAST question (the pinned floor(rng() × 48) mapping)', () => {
     const zero = (): number => 0;
     const nearOne = (): number => 0.999999;
     expect(randomQuestion('en', zero)).toBe(QUESTIONS_EN[0]);
@@ -71,11 +125,11 @@ describe('§20.3.2 — randomQuestion(locale, rng?) is PURE with an injectable r
     expect(randomQuestion('ru', nearOne)).toBe(QUESTIONS_RU[QUESTIONS_RU.length - 1]);
   });
 
-  it('a mid-range rng maps to QUESTIONS[floor(rng() × 128)] — verifiable against the array for sample values', () => {
+  it('a mid-range rng maps to QUESTIONS[floor(rng() × 48)] — verifiable against the array for sample values', () => {
     const samples = [0.5, 0.25, 0.75, 0.1, 0.01, 0.99, 0.3333, 0.007];
     for (const sample of samples) {
       const rng = (): number => sample;
-      const idx = Math.floor(sample * 128);
+      const idx = Math.floor(sample * 48);
       expect(randomQuestion('en', rng)).toBe(QUESTIONS_EN[idx]);
       expect(randomQuestion('ru', rng)).toBe(QUESTIONS_RU[idx]);
     }
