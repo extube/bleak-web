@@ -2529,6 +2529,11 @@ renew) + its machine `lib/notext/reveal.ts`.
      element, **including the greeting** (layering only; on extremely
      short viewports a decorative overlap is accepted — the backdrop is
      behind and dimmed by nothing).
+      *(Superseded by §21.1, pass 7: the "under the transcript" z-order
+      made the transcript's transparent hit-test box swallow every real
+      click — the backdrop now paints and hit-tests ABOVE the transcript
+      (z-index 2 vs 1); it is unmounted whenever any turn or pending
+      bubble exists, so there is never anything to cover.)*
   4. **Content reduced:** mascot (**BleakMascot, 56px, idle,
      `aria-hidden`**) + the caption `nt.chat.empty.caption` ("No
      messages yet — say something below." / RU unchanged) — the
@@ -3257,7 +3262,10 @@ New structure (both modals, identical):
 > Superseded by §20.3 (pass 6, 2026-12-06): the §17.4 caption copy (the
 > A2A-network framing and the `{name}` interpolation) is REPLACED by the
 > owner's §19.3 caption with the interactive random question slot; the
-> 96px mascot and the overlay mechanics carry over unchanged.
+> 96px mascot and the overlay mechanics carry over unchanged. Pass 7
+> (§21, 2026-12-07) further supersedes the overlay z-order recorded here
+> ("`z-index: 0` under the transcript") — the backdrop now paints and
+> hit-tests ABOVE the transcript (§21.1).
 
 - **Mascot 56px → 96px** (`<BleakMascot size={96} idle />`).
   Justification: the owner asks only "bigger"; 96px (≈1.7×) reads as a
@@ -5269,6 +5277,14 @@ Export-icon → Import-icon → Restore → Revoke.
 
 ### 20.3 Sessions — caption rewrite + the random question slot + the 128-question module (owner §19.3)
 
+> Superseded by §21.2/§21.3 (pass 7, 2026-12-07): the caption template is
+> re-worded to DOUBLE quotes with the questions carrying their own
+> trailing `?` (the `'{question}?'` template, the component's appended
+> `?` and the parts function's `?`-strip hack are retired), the
+> opening quote is glued to the question's first word with a
+> word-joiner, and the 128-question everyday list is REPLACED ENTIRELY
+> by the owner's 48-question business-networking list (verbatim, §21.3).
+
 **New caption copy — the owner's RU wording VERBATIM (do not polish),
 EN reference translation:**
 
@@ -5513,6 +5529,11 @@ prop is SUPERSEDED):**
   presentational contract (no layout impact on other elements). The
   caption is real readable text (not aria-hidden); the button's
   accessible name is the question text.
+   *(The z-index:0 geometry pin is superseded by §21.1, pass 7: the
+   overlay z-index is now 2 — above the transcript's 1 — so the
+   hit-test reaches the button; the purely-presentational contract and
+   the layout-identical rule carry over. The template/quote/question
+   pins of AC 11–14 are superseded by §21.2/§21.3/§21.5.)*
 
 ### 20.4 Cross-cutting §6 additions (pattern codification)
 
@@ -5639,6 +5660,9 @@ parity test covers new + re-valued).
     §17.4; header, composer and any turns are pixel-identical with
     the backdrop present or absent; the sent question never appears
     as a synthetic turn.
+    *(Superseded by §21.1, pass 7: the "z-index 0" geometry pin becomes
+    z-index 2 — above the transcript's 1 — so the real click reaches the
+    button; everything else in this AC carries over.)*
 18. The module seam: the caption lives only in `emptyStateCopy.ts`
     (`CAPTION_EN`/`CAPTION_RU` templates + `emptyStateCaption(question,
     locale)` + `emptyStateCaptionParts(locale)`; the `{name}`
@@ -5716,3 +5740,553 @@ round):
 A single-worker round over all three is acceptable (small total
 surface) but forces one CI round over the union; three tasks keep the
 areas independently revertable. No API, dependency or Concept changes.
+
+## 21. UI/UX revision amendment pass 7 (owner §20, 2026-12-07)
+
+> Source: Concept §20 (2026-12-07) — the owner's Sessions empty-state
+> bugfix + content round: the generated question is NOT clickable on
+> device (§20.1), the caption line-wrapping orphans the opening quote
+> and uses single quotes (§20.2), and the 128-question everyday list is
+> REPLACED by the owner's 48-question business-networking list, used
+> verbatim (§20.3). **§20 supersedes where it conflicts** with §13–§20;
+> the superseded prior points carry one-line pointers in place
+> (§14.4.2.3 → §21.1, §17.4 → §21.1, §20.3 → §21.2/§21.3, §20.6
+> AC 17 → §21.1). **Frontend-only — NO backend/API changes** (owner
+> §20.4); no new runtime dependencies. Design instance `303da270`
+> (feature-scoped, parent process `7ccbca3f`), 2026-12-07, verified
+> against the live dev tip `6c773ff` (working tree read fresh — the
+> owner device report is GROUND TRUTH over any prior pass's claim).
+
+### 21.0 Verification record — the click bug's root cause (at dev tip 6c773ff)
+
+**The live surfaces (file:line evidence):**
+
+- `lib/components/notext/sessions/ChatEmptyState.svelte` — the backdrop
+  overlay `.empty-overlay` (:83–90): `position: absolute; inset: 0;
+  z-index: 0; pointer-events: none`; the question button
+  `.empty-question` (:120–131) has `pointer-events: auto` (the §20.4
+  pattern correctly applied); the handler is attached on the rendered
+  button (`onclick={() => onask(question + '?')}`, :71–74); the `onask`
+  prop is a real component prop wired through `$props()` (:47).
+- `lib/components/notext/sessions/Transcript.svelte` — `.transcript`
+  (:77–87): `flex: 1` (fills the whole transcript region) plus
+  `position: relative; z-index: 1` (:85–86 — the pass-5/pass-2
+  §14.4.2.3 ordering); `.scroller` (:88–102) fills it. Neither
+  `.transcript` nor `.scroller` declares a background — they paint
+  transparent — **but that does not matter for clicks** (below).
+- `routes/harness/+page.svelte` — the wrapper `.transcript-area`
+  (:693–700) is `position: relative` with NO z-index → it is NOT a
+  stacking context, so the overlay's `z-index: 0` and the transcript's
+  `z-index: 1` compete DIRECTLY in the nearest ancestor stacking
+  context. Inside it, `{#key activeChatId ?? 'none'}` (:557) wraps
+  `<ChatEmptyState intro={emptyParts.intro} outro={emptyParts.outro}
+  onask={(q) => void send(q)} />` (:558–563) — and `<Transcript …>`
+  (:566–570) is the overlay's SIBLING. `send` (:329–370) handles the
+  busy gate, the create-first branch and the optimistic pendingUser
+  path; `emptyStateVisible` (:235–244) requires `turns.length === 0 &&
+  pendingUser === null`.
+
+**Root cause (one sentence, evidence-backed):**
+
+> **In the live stacking the transcript pane paints AND hit-tests ABOVE
+> the empty-state overlay — `.transcript` (`Transcript.svelte:85–86`,
+> `position: relative; z-index: 1`, `flex: 1` = the full region) is a
+> sibling of `.empty-overlay` (`ChatEmptyState.svelte:83–90`,
+> `z-index: 0`) inside the same non-stacking-context wrapper
+> (`+page.svelte:693–700`, `position: relative`, z-index auto), and
+> since a positioned element captures pointer events over its entire
+> box regardless of background transparency, every real user click in
+> the empty state lands on `.transcript`/`.scroller` and never reaches
+> the `pointer-events: auto` question button.**
+
+The user SEES the caption (the transcript is transparent, so the
+overlay shows through) but CANNOT click it (the click is hit-tested to
+the topmost box, which is the transcript). Exactly matches the owner
+report: "the text is not clickable at all" while the caption is visible.
+
+**Candidates investigated and eliminated (owner's list + own):**
+
+1. *(Confirmed — the cause.)* The pointer-events/z-order chain: the
+   overlay is BELOW an opaque-for-hit-testing sibling. A transparent
+   background does not pass clicks through in any browser — only
+   `pointer-events: none` or being outside the point's geometry does,
+   and `.transcript` has neither. `pointer-events: auto` on the button
+   is irrelevant when the button's ancestor overlay loses the hit test
+   before the button is ever considered.
+2. *(Eliminated.)* The `onask` prop chain is fully wired:
+   `onask={(q) => void send(q)}` at the page (:562), the component
+   destructures it (:47) and the button's `onclick` calls it (:71–74).
+   The `{#key activeChatId ?? 'none'}` remount is safe: Svelte 5
+   (v5.57.3) delegates `onclick` through root-level listeners resolved
+   against the LIVE DOM target chain at event time — a re-created
+   subtree re-attaches delegation cleanly, no hydration/timing hole.
+3. *(Eliminated.)* The button is `display: inline` with `font: inherit`
+   — its hit box is the full inline box (line-height does not clip a
+   real click to the glyphs); no element sits between the button and
+   its listener.
+4. *(Eliminated.)* There is exactly ONE `ChatEmptyState` call site
+   (page :559); the no-session `activeChatId === null` view is the SAME
+   keyed instance (`key 'none'`) with the same `onask` wiring — there
+   is no second, unwired rendering path.
+5. *(Confirmed — the divergence, below.)* The pass-6 test asserted the
+   wiring through a path that bypasses hit-testing.
+
+**Test-vs-live divergence (why CI was green while the device was dead):**
+
+- The pass-6 pin (`tests/notext-sessions-page.test.ts:1423–1443`, the
+  AC 14 payload test; :1445–1465, the create-first variant) dispatched
+  `fireEvent.click(button)` — testing-library dispatches the event
+  DIRECTLY on the target element (`element.dispatchEvent(new
+  MouseEvent('click', {bubbles: true}))`).
+- `dispatchEvent` does NOT consult the browser's hit-testing: it
+  invokes the listeners found on the target and its ancestors
+  regardless of `pointer-events`, `z-index`, stacking order or what is
+  actually painted at the event's coordinates. Those properties are
+  consulted only by the HIT TESTER — the machinery that turns a real
+  pointer position into an event target (and by
+  `document.elementFromPoint`).
+- So the pass-6 test proved the HANDLER CHAIN (click → onask → send →
+  POST), while a real user click — resolved by hit-testing, topmost
+  box first — was captured by `.transcript` (z-index 1) before the
+  overlay's button (z-index 0) could ever be considered. Both
+  observations were "true" in their own model; the test modeled
+  dispatch, the device models hit-testing. **Every future interactive
+  pin for this surface must therefore combine (a) a dispatch-level
+  behavioral test AND (b) source-level stacking pins that make the
+  real hit-test resolve to the button** (§21.1, §21.4).
+
+### 21.1 BUG 1 fix spec — the question becomes REALLY clickable (owner §20.1)
+
+**The structural fix (pinned):**
+
+1. `ChatEmptyState.svelte` — `.empty-overlay` `z-index: 0` → **`z-index: 2`**
+   (ABOVE the transcript's `z-index: 1`). The overlay keeps `position:
+   absolute; inset: 0; pointer-events: none; display: grid;
+   place-items: center` unchanged.
+2. `+page.svelte` — `.transcript-area` gains ONE line: `isolation:
+   isolate` — a belt-and-braces guard that makes the wrapper a real
+   stacking context, so the raised overlay z-index can never escape
+   `.transcript-area` and paint above page-level chrome (header,
+   composer, thinking indicator) under future edits.
+
+**Why this is the structural (not symptomatic) fix, and the
+alternatives rejected:**
+
+- It repairs the actual broken mechanism — the HIT-TEST chain — rather
+  than re-pinning the symptom (e.g. a bigger click target or a
+  duplicate handler on the transcript would not make the real click
+  path correct and would violate the "ONLY the question" rule).
+- Raising the overlay changes NO visuals: the overlay has no
+  background, and it is pointer-events-none everywhere but the button;
+  paint order above a transparent pane is invisible. More importantly
+  it CANNOT cover a turn: `emptyStateVisible` (page :235–244) mounts
+  the overlay ONLY while `turns.length === 0 && pendingUser === null`
+  — the overlay is unmounted the moment any turn (persisted or
+  optimistic) exists. The §14.4.2.3 "every turn paints above the
+  backdrop" rationale is therefore obsolete, not weakened (pointer
+  recorded at §14.4.2.3).
+- **Rejected:** moving the button (or the whole caption) out of the
+  overlay into the flow — it breaks the centered-backdrop geometry and
+  the §14.4.2 "layout pixel-identical with the backdrop present or
+  absent" contract, and reflows the composer area.
+- **Rejected:** `z-index` on `.empty-question` itself — z-index on a
+  non-positioned element is a no-op; the button would still sit inside
+  the losing overlay stacking.
+- The §20.4 pattern (interactive control inside a pointer-events-none
+  overlay) was NEVER the bug — the pattern is kept byte-identical:
+  container `pointer-events: none`, the button the ONLY
+  `pointer-events: auto` element.
+
+**The live-wiring test requirement (replaces the dispatch-only pin):**
+
+- **Behavioral, at the rendered element:** obtain the rendered
+  `.empty-question` and invoke the NATIVE `button.click()`
+  (`HTMLElement.click()` — a real, bubbling `click` event through the
+  actual DOM event path, resolving Svelte 5's delegated handler from
+  the live target chain) and assert the send fires: the POST
+  `/api/agents/{agentId}/chats/{chatId}` (or the create-first
+  `POST /api/agents/{agentId}/chats` when no session is active) carries
+  `message` EXACTLY equal to the clicked question text verbatim
+  (§21.2: the question already ends with `?`). Keep the existing
+  fireEvent pins as supplementary (they pin the handler chain).
+- **Hit-test-style pin (opportunistic):** `document.elementFromPoint`
+  at the button's center — happy-dom (v21) exposes the API, but its
+  fidelity to z-order stacking must be VERIFIED at implementation time
+  with a two-element stack probe; if it resolves stacking correctly,
+  pin `elementFromPoint(center) === the button or a descendant` (it
+  must fail without the fix and pass with it); if it does not honor
+  z-order, record that in a test comment (hit-testing not simulated)
+  and rely on the source pins below as the machine-checkable
+  guarantee.
+- **Source pins (the mandatory hit-test guarantee):** regex pins that
+  (i) `.empty-overlay` declares `z-index: 2` (the existing
+  `z-index: 0` pin at `notext-sessions-page.test.ts:712` is REWRITTEN),
+  (ii) `.transcript` keeps `position: relative` + `z-index: 1`,
+  (iii) `.transcript-area` declares `isolation: isolate`, and (iv) a
+  NUMERIC comparison reading both style blocks and asserting
+  overlay z-index (2) > transcript z-index (1) — so a future edit
+  cannot silently re-stack them.
+
+**§20.1 acceptance restated (the §20.6 AC 14 semantics, updated):**
+
+- Clicking the question — and ONLY the question — immediately sends it
+  as the first message, exactly as if the user had typed it: the
+  normal flow reuses the input-disabled/busy check, `createFirst` when
+  no session is active, otherwise `postChatMessage` + the optimistic
+  `pendingUser` bubble rendered immediately + the thinking indicator
+  (page :573–577); the composer textarea is untouched (stays empty);
+  the overlay unmounts on send.
+- The payload is the CLICKED QUESTION TEXT (verbatim — it ends with
+  `?` per §21.3; the pass-6 `question + '?'` append formula and its
+  test expectations are rewritten, sanctioned).
+
+### 21.2 BUG 2 fix spec — double quotes, no orphaned opening quote, capital letters (owner §20.2)
+
+**(a) Double quotes in BOTH locales (template re-word):**
+
+- `CAPTION_RU` → `Привет! Я твой цифровой двойник. С помощью меня ты
+  можешь быстрее найти полезные контакты, новые знакомства или
+  подходящих партнеров по бизнесу! А для начала спроси: "{question}"`
+- `CAPTION_EN` → `Hi! I'm your digital twin. With me you can quickly
+  find useful contacts, new acquaintances or suitable business
+  partners! To start, ask: "{question}"`
+- The pass-6 trailing `?` after the slot is REMOVED from both
+  templates — the §20.3 questions ALREADY end with `?` (the Concept
+  §20.3 items are transcribed WITH their `?`), so the pass-6 template
+  (`'{question}?'`) would have doubled every question mark.
+  **Reconciliation pinned:** the questions carry their own trailing
+  `?`; the caption template must NOT append one.
+- `emptyStateCaptionParts` is simplified: split at the `{question}`
+  slot ONLY — `intro` = everything through the opening `"`, `outro` =
+  the closing `"`; the pass-6 `tail.startsWith('?')` strip hack is
+  retired. New module invariant:
+  `emptyStateCaption(q, locale) === intro + q + outro` (the old
+  `…+ '?' +…` invariant is rewritten, sanctioned).
+- The component's button text becomes `{intro}<button …>{question}
+  </button>{outro}` — NO appended `?`; the handler sends `question`
+  verbatim (the button's accessible name stays the question text,
+  which still ends with `?`).
+
+**(b) The opening quote is never orphaned — the glue mechanism (pinned):
+a WORD-JOINER, U+2060, appended to the intro inside
+`emptyStateCaptionParts` (explicit `"\u2060"` escape + comment):**
+
+- `intro = template.slice(0, slot) + "\u2060"` → the rendered caption
+  is `…спроси: "⁠<button>Кто…` — the quote char and the button's first
+  word are joined by U+2060 (line-break class WJ), which forbids soft
+  wraps on BOTH sides per UAX #14, making `"⁠`+first-word ONE
+  unbreakable unit that wraps to the next line as a whole; the rest of
+  the question keeps wrapping normally.
+- **Why WJ over the alternatives:** an NBSP would insert a VISIBLE
+  space between the quote and the question (the owner's verbatim
+  caption hugs them: `ask: "Who…`); a `text-wrap: nowrap` wrapper span
+  around quote + button would forbid wrapping INSIDE the question
+  itself (long questions MUST wrap at ~320px — §20.2's premise). WJ is
+  zero-width (no visual change), honored by all modern engines
+  (Chrome/Safari/Firefox), dynamic-safe (applies regardless of which
+  question is picked and its first word), and identical in both
+  locales. `white-space: pre-line` does not collapse U+2060 (it is not
+  a collapsible white-space character).
+- The glue lives in `emptyStateCaptionParts` (the single seam the
+  component consumes) so it automatically covers the component render,
+  `emptyStateCaption`, and any future consumer.
+
+**(c) Questions ALWAYS start with a capital letter:** pinned with a
+list-wide test over BOTH locales (`^[A-ZА-ЯЁ]` on every entry) — the
+Concept §20.3 RU list is already all-capitalized (Кто…/С кем…/Где…/
+Кому…); the EN translations are written capitalized (§21.3). The old
+module test's "lowercase first letter" pin is REWRITTEN (sanctioned).
+
+**§20.2 acceptance restated:** at narrow phone widths (~320px) the
+opening quote never sits alone at a line end in either locale —
+guaranteed structurally by the WJ glue and verified by the manual
+smoke documented in §21.4 (happy-dom computes no real line breaks).
+
+### 21.3 CONTENT — the 48-question list replaces the 128 list ENTIRELY (owner §20.3)
+
+**`QUESTIONS_RU` — the owner's Concept §20.3 list VERBATIM (48 items,
+each ending with `?`, re-joined across the Concept's doc-line wraps):**
+
+| # | RU (verbatim, Concept §20.3) | EN (matching translation) |
+| --- | --- | --- |
+| 1 | С кем обсудить мой стартап? | Who can I discuss my startup with? |
+| 2 | Кто посоветует маркетолога? | Who can recommend a marketer? |
+| 3 | Кто работает в зелёной энергетике? | Who works in green energy? |
+| 4 | С кем обсудить зарубежные рынки? | Who can I discuss foreign markets with? |
+| 5 | Кто недавно запустил бизнес? | Who has recently launched a business? |
+| 6 | Кто станет партнёром в EdTech? | Who could become a partner in EdTech? |
+| 7 | С кем обсудить продуктовый дизайн? | Who can I discuss product design with? |
+| 8 | Кто разбирается в инвестициях? | Who understands investments? |
+| 9 | Кто интересуется искусственным интеллектом? | Who is interested in artificial intelligence? |
+| 10 | Кто поможет запустить подкаст? | Who can help launch a podcast? |
+| 11 | Кто развивает стартап на ранней стадии? | Who is building an early-stage startup? |
+| 12 | Где найти технического сооснователя? | Where can I find a technical co-founder? |
+| 13 | Кто работает в здравоохранении? | Who works in healthcare? |
+| 14 | С кем обсудить карьеру в консалтинге? | Who can I discuss a consulting career with? |
+| 15 | Кто поможет продвинуть продукт? | Who can help promote a product? |
+| 16 | Кто занимается исследованиями пользователей? | Who does user research? |
+| 17 | Кто работает с машинным обучением? | Who works with machine learning? |
+| 18 | С кем обсудить найм команды? | Who can I discuss team hiring with? |
+| 19 | Кто посоветует бизнес-юриста? | Who can recommend a business lawyer? |
+| 20 | Кто разбирается в международных продажах? | Who understands international sales? |
+| 21 | С кем обсудить карьеру в продакт-менеджменте? | Who can I discuss a product management career with? |
+| 22 | Кто недавно сменил профессию? | Who has recently changed careers? |
+| 23 | Кто работает в некоммерческом секторе? | Who works in the nonprofit sector? |
+| 24 | Кто разбирается в финансах бизнеса? | Who understands business finance? |
+| 25 | Кому может быть полезен мой сервис? | Who could benefit from my service? |
+| 26 | С кем обсудить личный бренд? | Who can I discuss a personal brand with? |
+| 27 | Кто организует профессиональные встречи? | Who organizes professional meetups? |
+| 28 | Кто может стать наставником? | Who could become a mentor? |
+| 29 | С кем обсудить карьеру в игровой индустрии? | Who can I discuss a game industry career with? |
+| 30 | Кто поможет подготовиться к собеседованию? | Who can help prepare for an interview? |
+| 31 | Кто работает в международной команде? | Who works on an international team? |
+| 32 | Кто разбирается в электронной коммерции? | Who understands e-commerce? |
+| 33 | Кто поможет с дизайном приложения? | Who can help with app design? |
+| 34 | С кем обсудить партнёрство с университетом? | Who can I discuss a university partnership with? |
+| 35 | Кто знает, как привлечь первых пользователей? | Who knows how to attract the first users? |
+| 36 | Кто работает в кибербезопасности? | Who works in cybersecurity? |
+| 37 | С кем обсудить выход на рынок США? | Who can I discuss entering the US market with? |
+| 38 | Кто посоветует PR-специалиста? | Who can recommend a PR specialist? |
+| 39 | Кто развивает социальные проекты? | Who is developing social projects? |
+| 40 | Кто масштабировал свой бизнес? | Who has scaled their business? |
+| 41 | Кому интересен проект об устойчивом развитии? | Who is interested in a sustainability project? |
+| 42 | С кем обсудить автоматизацию бизнеса? | Who can I discuss business automation with? |
+| 43 | Кто поможет проверить бизнес-идею? | Who can help validate a business idea? |
+| 44 | Кто занимается венчурными инвестициями? | Who does venture investing? |
+| 45 | Кто разбирается в недвижимости? | Who understands real estate? |
+| 46 | С кем обсудить карьеру в аналитике данных? | Who can I discuss a data analytics career with? |
+| 47 | Кто готов провести совместное мероприятие? | Who is ready to co-host an event? |
+| 48 | Кто познакомит меня с нужными специалистами? | Who can introduce me to the right specialists? |
+
+**List rules (updated pins):**
+
+- The 48-question list REPLACES the previous 128-question list — the
+  old arrays are removed ENTIRELY (no dead code, no commented-out
+  remnants); every 128-count assertion in the tests is rewritten to 48
+  (the §20.6 AC 12 length pins, the module test's `toHaveLength(128)` /
+  `floor(rng() × 128)` mapping in `tests/notext-questions.test.ts`, and
+  the v47 checklist's 128-count item — all sanctioned rewrites).
+- **The no-dash style rule is SUPERSEDED for the list content:** the
+  owner's verbatim items 19 and 43 contain hyphens
+  (бизнес-юриста / бизнес-идею; the EN mirrors them). The §17.4/§20.3.1
+  no-dash rule STAYS for the CAPTION templates (both re-worded
+  templates remain dash-free) — but the module test's "no dashes
+  anywhere in the questions" pin is rewritten to "no dashes in the
+  CAPTION; the questions carry the owner's verbatim text as-is".
+- **The `?` rule flips:** the old "NO `?` in the strings — the caption
+  template supplies it" pin is REWRITTEN to "EVERY question ends with
+  `?`" (sanctioned — §21.2a's reconciliation).
+- Everything else carries over per §20.3: ONE random pick per
+  empty-state MOUNT (`randomQuestion(locale, rng)` — injectable rng,
+  always-0 → first, →0.999… → last, mid-range `floor(rng() × 48)`),
+  the accent-token/no-underline/`pointer-events: auto` affordances,
+  the `#key`-driven re-roll on every empty-state appearance, and the
+  parity-test exemption (the list stays OUTSIDE the `nt.*` table in
+  `lib/notext/questions.ts`).
+- The EN list is the design instance's reference translation (same
+  meaning, business-networking themed, capitalized, `?`-terminated) —
+  48/48, no duplicates.
+
+**Machine verification (node-diff script — performed at design time,
+re-run by the worker):** a throwaway node script (recorded in the
+design report; the worker re-runs it against the real files) that
+reads the Concept §20.3 blockquote, strips the `> ` markers, rejoins
+the doc-line wraps with single spaces, splits on `?, ` boundaries
+(keeping the `?`), and compares PER ITEM against `QUESTIONS_RU` — plus
+count/capital/`?`/duplicate checks for BOTH locales. Design-time
+result: **48/48 per-item verbatim match (RU), 48/48 counts (EN + RU),
+all entries capitalized, all `?`-terminated, zero duplicates**. The
+worker must reproduce this green before handing over (a source pin
+asserting `QUESTIONS_RU` equals the verbatim array from §21.3's table
+makes the check permanent).
+
+### 21.4 Test strategy (pass 7)
+
+1. **Live-wiring click test (the BUG 1 acceptance):** render the page
+   into the empty state, obtain the rendered `.empty-question`, invoke
+   NATIVE `button.click()` (real bubbling event through the DOM event
+   path), and assert (a) the POST fires with `message` === the clicked
+   question verbatim (ends with `?`), (b) the composer textarea stays
+   empty, (c) the optimistic pendingUser bubble renders and the
+   overlay unmounts; the create-first variant asserts the same for
+   `POST /chats` + `POST /chats/{id}` with the question as title and
+   message. The old `fireEvent.click` payload tests are REWRITTEN to
+   the new formula (payload = `question` verbatim, no `+ '?'`).
+2. **Hit-test guarantee:** the source pins of §21.1 — z-index 2
+   (overlay) > z-index 1 (transcript) asserted NUMERICALLY from both
+   style blocks, `isolation: isolate` on `.transcript-area`,
+   `pointer-events: none` on the overlay and `pointer-events: auto` on
+   the button (existing pins, kept). The `elementFromPoint` pin is
+   added ONLY if happy-dom's implementation provably resolves z-order
+   stacking (probe test at implementation time; otherwise recorded as
+   unsupported in a comment — the source pins remain mandatory
+   either way).
+3. **The 320px wrapping approach (BUG 2):** happy-dom cannot compute
+   real line wrapping (no layout engine), so the guarantee is pinned
+   STRUCTURALLY: (i) the module test asserts `intro` ends with `"` +
+   U+2060 for BOTH locales (the glue is present at the exact seam
+   where the orphan could form); (ii) the component test asserts the
+   caption's leading text node ends with quote + WJ immediately before
+   the button; (iii) a source pin asserts the markup has NO whitespace
+   interpolation between `{intro}` and the `<button` tag (an adjacent
+   boundary only); (iv) a documented MANUAL SMOKE (the owner's §20.4
+   "verify at narrow phone widths"): a ~320px-wide viewport, BOTH
+   locales, the longest entries (RU #21 «С кем обсудить карьеру в
+   продакт-менеджменте?», EN #21) — the opening quote is never alone
+   at a line end; the quote+first-word pair moves to the next line
+   together. The smoke is recorded in the feature's verification note,
+   not automated.
+4. **Count/verbatim machine-verification:** the §21.3 node-diff script
+   re-run by the worker against the real `questions.ts` + Concept
+   §20.3 (48/48 per locale, per-item verbatim RU, capitalization,
+   `?`-endings, no duplicates, EN/RU same count) — plus the rewritten
+   module-test length pins (48) and the mapping pin
+   `floor(rng() × 48)`.
+
+### 21.5 Acceptance criteria (pass 7 — tester-verifiable)
+
+**A — BUG 1, the question is really clickable (§21.1):**
+
+1. The stacking is fixed at the source: `.empty-overlay` declares
+   `z-index: 2`, `.transcript` keeps `position: relative` +
+   `z-index: 1`, `.transcript-area` declares `isolation: isolate`, and
+   the test asserts NUMERICALLY overlay z-index > transcript z-index
+   (the old `z-index: 0` pin is rewritten).
+2. A NATIVE `button.click()` on the rendered `.empty-question` fires
+   the send: the POST (message-send or create-first path) carries
+   `message` (respectively `title`) EXACTLY equal to the clicked
+   question text verbatim — ending with `?`.
+3. The send path is the NORMAL flow: the busy/disabled gate is
+   respected, the optimistic `pendingUser` bubble renders immediately
+   in its final place, the thinking indicator shows while busy, the
+   composer textarea stays empty, and the overlay unmounts on send.
+4. The click-outside guard is INTACT: clicking the mascot, the
+   intro/outro text or the overlay sends nothing (`pointer-events:
+   none` overlay, `pointer-events: auto` button — the §20.4 pattern
+   pins unchanged); the question is still the ONLY interactive element.
+5. Keyboard + a11y carried over: a real `<button>` (Enter/Space), the
+   §7 focus ring on `:focus-visible`, accessible name = the question
+   text, accent token `--accent-blue` only, NO underline in any state.
+
+**B — BUG 2, the caption (§21.2):**
+
+6. The caption wraps the question in DOUBLE quotes `"` in BOTH
+   locales; no single-quote rendering remains anywhere in the caption.
+7. The template does NOT append a `?`: the rendered caption contains
+   exactly the question's own one `?`; the module invariant is
+   `emptyStateCaption(q, locale) === intro + q + outro` for both
+   locales (the old `+ '?' +` invariant is rewritten).
+8. The glue is present and structural: for BOTH locales the intro part
+   ends with `"` + U+2060 (machine-asserted), the caption's leading
+   text node ends with quote + WJ immediately before the button, and
+   the markup has no whitespace interpolation between `{intro}` and
+   the `<button` tag — the quote + first word are one unbreakable
+   unit.
+9. Every question in BOTH lists starts with a capital letter
+   (list-wide test over `QUESTIONS_EN` + `QUESTIONS_RU`).
+
+**C — Content (§21.3):**
+
+10. `QUESTIONS_RU` equals the Concept §20.3 list VERBATIM (48/48
+    per-item machine diff against the Concept blockquote, wraps
+    re-joined), and `QUESTIONS_EN` is the matching 48-item translated
+    list — both all-capitalized, all `?`-terminated, zero duplicates,
+    same count per locale.
+11. The old 128-question list is FULLY removed: no 128-length or
+    `floor(rng() × 128)` assertions remain (rewritten to 48 /
+    `floor(rng() × 48)`), no dead strings in `src`, and the random
+    mechanism + injectable-rng pins carry over (rng 0 → first,
+    →0.999… → last, per-mount re-roll via the `#key`).
+
+**D — Regression guards (must NOT change):**
+
+12. Pass-5 scroll fixes intact (§19.4/§20.6 D pins): MessageTurn
+    `.agent .text.md` `width: 100%` + `overflow-wrap: anywhere` on both
+    `.md` containers; the appHeight driver sweep and the `.app-shell`
+    height trio stay green.
+13. Pass-4 items intact: agent-message left-edge alignment, code-block
+    inner horizontal scroll, system-command block scroll with
+    unchanged styles; the §18.5 header-link override and drawer
+    geometry pins stay green.
+14. Pass-6 items intact EXCEPT the replaced list and the two fixes:
+    the 96px mascot, the overlay geometry (`absolute; inset: 0;`
+    grid-centered), the caption typography (14px / 1.6 /
+    `--text-secondary` / centered / `pre-line`), the `#key` remount
+    re-roll, the module seam (`emptyStateCopy.ts` + `questions.ts` as
+    the only copy sources, parity-exempt), the
+    create-first/optimistic drivers and the `knownEmpty` gates are
+    byte-unchanged; §20.6 AC 11's quote characters, AC 12's 128
+    counts, AC 14's `question + '?'` payload formula and AC 17's
+    z-index pin are REWRITTEN per §21 (sanctioned), all other pass-6
+    pins stay green.
+15. §13–§19 pins unaffected: no `nt.*` key changes (§21.6), no
+    dependency changes, no backend/API calls added or altered (the
+    question send uses the exact existing `send`/`createFirst` flows).
+
+### 21.6 i18n delta (§6.2 addition)
+
+- **Table keys: 0 new · 0 re-valued · 0 removed** — pass 7 touches NO
+  `nt.*` key in either dictionary (the parity test is untouched and
+  green).
+- **Module constants RE-VALUED (parity-exempt, outside the table — the
+  §14.5/§15.3/§20.5 rule):** `CAPTION_EN` / `CAPTION_RU` re-worded in
+  `emptyStateCopy.ts` (double quotes, no trailing `?` after the slot);
+  `QUESTIONS_EN` / `QUESTIONS_RU` fully replaced in `questions.ts`
+  (128 everyday items → 48 business-networking items, RU verbatim per
+  Concept §20.3). Both modules stay the ONLY copy sources; the
+  `EmptyStateLocale` type and the `emptyStateCaption` /
+  `emptyStateCaptionParts` / `randomQuestion` signatures keep their
+  shapes (`emptyStateCaptionParts`' intro now carries the WJ glue —
+  §21.2b).
+
+### 21.7 Summary + recommended task slicing
+
+**Key decisions (one line each):**
+
+- **Root cause:** the transcript's `position: relative; z-index: 1`
+  box hit-tests above the overlay's `z-index: 0` box inside the same
+  non-stacking-context wrapper — a positioned element captures clicks
+  over its whole (even transparent) box, so the real user click never
+  reached the `pointer-events: auto` button.
+- **Why the pass-6 test missed it:** `fireEvent.click` dispatches the
+  event directly on the button (dispatchEvent bypasses hit-testing
+  entirely — pointer-events and z-order are hit-tester properties);
+  the test pinned the handler chain, the device click goes through
+  hit-testing and was captured by `.transcript`.
+- **Fix (structural):** overlay `z-index: 0 → 2` (above the
+  transcript) + `isolation: isolate` on `.transcript-area`; safe
+  because the overlay mounts only when `turns.length === 0 &&
+  pendingUser === null`, has no background and is pointer-events-none
+  except the button — zero visual change, the hit-test now resolves to
+  the button.
+- **Test upgrade:** every interactive pin for this surface combines a
+  dispatch-level behavioral test (native `button.click()` → POST
+  payload) with source-level stacking pins asserted numerically; the
+  `elementFromPoint` pin is added only if happy-dom provably resolves
+  z-order (probed at implementation time).
+- **Caption:** templates re-worded to `"…спроси: "{question}"` /
+  `To start, ask: "{question}"` (the questions carry their own `?` —
+  the template must not double it); the opening quote is glued to the
+  question's first word with a zero-width word-joiner (U+2060) in the
+  intro part — invisible, dynamic-safe, both locales; capitals pinned
+  list-wide.
+- **Content:** the 48-question RU list verbatim (machine-diffed
+  48/48 against Concept §20.3 at design time) + the matching 48-item
+  EN translation; the 128 list deleted entirely; count/mapping
+  assertions rewritten 128 → 48 (sanctioned).
+
+**Recommended task slicing (the architect owns the TZ split):** ONE
+worker task — `feat/<hash>-pass7-empty-state-fixes` — covering
+§21.1–§21.4 with its single pre-merge CI round. Justification: the two
+bugs and the content replacement live in ONE tightly-coupled file
+cluster (`ChatEmptyState.svelte` + `+page.svelte` one-line guard +
+`emptyStateCopy.ts` + `questions.ts` + the three test files
+`notext-sessions-page` / `notext-empty-state-copy` /
+`notext-questions`), and the caption template change and the list
+replacement are coupled through the `emptyStateCaptionParts`
+intro/outro contract — splitting them would force a broken intermediate
+state. The risk area is the 48×2 transcription: the worker MUST re-run
+the §21.3 machine-diff before handing over. No sweep agent is needed
+(the process runs the one CI gate); the manual 320px smoke (§21.4.3)
+goes into the feature's verification note. No API, dependency or
+Concept changes.

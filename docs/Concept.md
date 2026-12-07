@@ -831,6 +831,15 @@ tests per endpoint in `internal/api`.
   it as the first message; accent-color token highlight, no underline)
   — recorded in full as §19. No backend/API changes. Blanket pre-approval
   applies; routing via the process agent, design-first.
+- **§12.x UI/UX revision pass 7** (owner, 2026-12-07): Sessions empty
+  state bugfix + content round — (1) BUG: generated question not clickable
+  (root-cause fix required, send must reuse the normal message flow); (2)
+  BUG: caption wrapping — double quotes, no orphaned opening quote
+  (non-breaking glue), question always capitalised; (3) the 128-question
+  everyday list replaced by 48 verbatim business-networking questions
+  (§20.3) + matching EN translations — recorded in full as §20. No
+  backend/API changes. Blanket pre-approval applies; routing via the
+  process agent, design-first.
 
 ---
 
@@ -1361,4 +1370,95 @@ Requirements:
   elements).
 - The accent color must come from the **design-system token**, not a
   hardcoded value.
+- No backend/API changes.
+
+---
+
+## 20. Owner UI/UX revision pass 7 (2026-12-07) — Sessions empty state:
+bugfix + content
+
+Bugfix + content round on the Sessions empty state. **No backend/API
+changes.** Acceptance notes in §20.4.
+
+### 20.1 BUG: the generated question is not clickable
+
+Clicking the generated question does **NOT** start the chat with that
+message — the text is not clickable at all (owner report; pass-6 claimed
+it was wired).
+
+Requirements:
+
+- Clicking the generated question — and **ONLY the question** (per the
+  §19.3 spec) — must **immediately send it as the first message** in the
+  chat, **exactly as if the user had typed it**.
+- **Verify the click handler is actually wired** (pointer-events, event
+  target, and that the clickable area is the question text only) and
+  **fix the root cause** — not just the symptom.
+
+### 20.2 BUG: caption line wrapping
+
+When the question wraps to the next line, the **opening quote character
+stays behind on the previous line** (orphaned quote). Also the caption
+currently uses `'` around the question.
+
+Requirements:
+
+1. Replace the single quote `'` with **double quotes `"`** around the
+   question in the caption.
+2. The opening quote must **never be orphaned** on its own line — **glue
+   it to the first word of the question** (e.g. a non-breaking
+   connection) so the quote and the question wrap together.
+3. The question must **always start with a capital letter**.
+
+### 20.3 New hardcoded question list — 48 business-networking questions
+
+The previous 128-question everyday-life list is **removed entirely** and
+replaced by the following **48 business-networking questions** (used
+**verbatim**, one picked at random per empty-state render):
+
+> С кем обсудить мой стартап?, Кто посоветует маркетолога?, Кто работает
+> в зелёной энергетике?, С кем обсудить зарубежные рынки?, Кто недавно
+> запустил бизнес?, Кто станет партнёром в EdTech?, С кем обсудить
+> продуктовый дизайн?, Кто разбирается в инвестициях?, Кто интересуется
+> искусственным интеллектом?, Кто поможет запустить подкаст?, Кто
+> развивает стартап на ранней стадии?, Где найти технического
+> сооснователя?, Кто работает в здравоохранении?, С кем обсудить карьеру
+> в консалтинге?, Кто поможет продвинуть продукт?, Кто занимается
+> исследованиями пользователей?, Кто работает с машинным обучением?, С
+> кем обсудить найм команды?, Кто посоветует бизнес-юриста?, Кто
+> разбирается в международных продажах?, С кем обсудить карьеру в
+> продакт-менеджменте?, Кто недавно сменил профессию?, Кто работает в
+> некоммерческом секторе?, Кто разбирается в финансах бизнеса?, Кому
+> может быть полезен мой сервис?, С кем обсудить личный бренд?, Кто
+> организует профессиональные встречи?, Кто может стать наставником?, С
+> кем обсудить карьеру в игровой индустрии?, Кто поможет подготовиться к
+> собеседованию?, Кто работает в международной команде?, Кто разбирается
+> в электронной коммерции?, Кто поможет с дизайном приложения?, С кем
+> обсудить партнёрство с университетом?, Кто знает, как привлечь первых
+> пользователей?, Кто работает в кибербезопасности?, С кем обсудить выход
+> на рынок США?, Кто посоветует PR-специалиста?, Кто развивает социальные
+> проекты?, Кто масштабировал свой бизнес?, Кому интересен проект об
+> устойчивом развитии?, С кем обсудить автоматизацию бизнеса?, Кто
+> поможет проверить бизнес-идею?, Кто занимается венчурными
+> инвестициями?, Кто разбирается в недвижимости?, С кем обсудить карьеру
+> в аналитике данных?, Кто готов провести совместное мероприятие?, Кто
+> познакомит меня с нужными специалистами?
+
+Rules:
+
+1. This 48-question list **replaces** the previous 128-question list —
+   the old one is **removed**.
+2. For the **English UI locale**, provide a **matching translated list**
+   of the same 48 questions (business-networking themed, same meaning).
+3. All other pass-6 requirements stay: random pick per render,
+   accent-color highlight without underline, question clickable to send
+   as first message.
+
+### 20.4 Acceptance notes (pass 7)
+
+- The question send path must reuse the **normal message-send flow**
+  (input disabled check, optimistic rendering, "thinking…" state).
+- Verify the caption wrapping at **narrow phone widths** so the quote
+  never sits alone at a line end.
+- Verify in **both UI languages**.
 - No backend/API changes.
