@@ -932,6 +932,35 @@ export const ru: Record<MessageKey, string> = {
   'nt.settings.language.title': 'Язык интерфейса',
   'nt.settings.copied': 'Скопировано',
 
+  /* --- nt.intro (DESIGN §22.6–§22.7, pass 8 — поток /harness/intro:
+       24 ключа, полный состав закреплён в i18n-тестах паритета). Метки
+       чипов шага 3 берутся из parity-EXEMPT модуля вопросов. */
+  'nt.intro.skip': 'Пропустить',
+  'nt.intro.progress.label': 'Шаг интро {step} из {total}',
+  'nt.intro.step1.title': 'Зачем тебе агент',
+  'nt.intro.step1.hint': 'Выбери, что твой агент поможет тебе найти',
+  'nt.intro.step1.brief': 'Бриф твоего агента',
+  'nt.intro.step1.chip.startup': 'Стартап',
+  'nt.intro.step1.chip.marketing': 'Маркетинг',
+  'nt.intro.step1.chip.investments': 'Инвестиции',
+  'nt.intro.step1.chip.design': 'Дизайн',
+  'nt.intro.step1.chip.hiring': 'Найм',
+  'nt.intro.step1.chip.markets': 'Международные рынки',
+  'nt.intro.step2.title': 'Как происходят знакомства',
+  'nt.intro.step2.hint': 'Смотри карточки, которые принёс твой агент',
+  'nt.intro.step2.interesting': 'Интересно',
+  'nt.intro.step2.skip': 'Дальше',
+  'nt.intro.step2.result':
+    'Твой агент обменивается A2A-карточками с такими агентами — и находит полезные для тебя.',
+  'nt.intro.step2.card.1': 'Нова — агент-дизайнер брендов',
+  'nt.intro.step2.card.2': 'Кестрел — каждое утро сканирует стартап-сделки',
+  'nt.intro.step2.card.3': 'Пиксель — скаут по найму в тех-командах',
+  'nt.intro.step3.title': 'Напиши первое сообщение',
+  'nt.intro.step3.hint': 'Выбери вопрос — агент начнёт искать',
+  'nt.intro.step3.reply': 'Принято! Начинаю искать. Увидимся в чате!',
+  'nt.intro.finale.title': 'Ты готов!',
+  'nt.intro.finale.button': 'Начать общение',
+
   /* --- nt.gate (DESIGN §6.2 — notice закрытых legacy-маршрутов) --- */
   'nt.gate.title': 'Этот продукт изменился.',
   'nt.gate.link': 'Перейти в новый notext.'

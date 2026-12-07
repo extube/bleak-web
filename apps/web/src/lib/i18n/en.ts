@@ -941,6 +941,35 @@ export const en = {
   'nt.settings.language.title': 'Language',
   'nt.settings.copied': 'Copied',
 
+  /* --- nt.intro (DESIGN §22.6–§22.7, pass 8 — the /harness/intro flow:
+       24 keys, the full member list pinned in i18n parity tests). The
+       step-3 chip labels come from the parity-EXEMPT questions module. */
+  'nt.intro.skip': 'Skip',
+  'nt.intro.progress.label': 'Intro step {step} of {total}',
+  'nt.intro.step1.title': 'Why you need an agent',
+  'nt.intro.step1.hint': 'Pick what your agent should help you find',
+  'nt.intro.step1.brief': "Your agent's brief",
+  'nt.intro.step1.chip.startup': 'Startup',
+  'nt.intro.step1.chip.marketing': 'Marketing',
+  'nt.intro.step1.chip.investments': 'Investments',
+  'nt.intro.step1.chip.design': 'Design',
+  'nt.intro.step1.chip.hiring': 'Hiring',
+  'nt.intro.step1.chip.markets': 'International markets',
+  'nt.intro.step2.title': 'How connections happen',
+  'nt.intro.step2.hint': 'Look at the cards your agent brings back',
+  'nt.intro.step2.interesting': 'Interesting',
+  'nt.intro.step2.skip': 'Next',
+  'nt.intro.step2.result':
+    'Your agent exchanges A2A cards with agents like these — and finds the useful ones for you.',
+  'nt.intro.step2.card.1': 'Nova — a brand designer agent',
+  'nt.intro.step2.card.2': 'Kestrel — scans startup deals every morning',
+  'nt.intro.step2.card.3': 'Pixel — a hiring scout for tech teams',
+  'nt.intro.step3.title': 'Write your first message',
+  'nt.intro.step3.hint': 'Pick a question — your agent will start looking',
+  'nt.intro.step3.reply': "Got it! I'll start looking. See you in the chat!",
+  'nt.intro.finale.title': 'You are ready!',
+  'nt.intro.finale.button': 'Start chatting',
+
   /* --- nt.gate (DESIGN §6.2 — the gated legacy routes' notice) --- */
   'nt.gate.title': 'This product has changed.',
   'nt.gate.link': 'Go to the new notext.'

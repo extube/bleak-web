@@ -159,11 +159,18 @@ describe('notext token-scope sweep (TZ §I1: only notext tokens in notext compon
     expect(offenders, `hardcoded hex in: ${offenders.join(', ')}`).toEqual([]);
   });
 
-  it('no bleak token family referenced (--color-*, --space-*, --radius-*, --font-*, --touch-target)', () => {
+  it('no bleak token family referenced (--color-*, --space-*, --radius-*, --font-*, --touch-target) — the ONE §22.7 exception: the /harness/intro celebration', () => {
     const offenders = files
       .filter((f) =>
         /--color-|--space-|--radius-|--font-|--touch-target/.test(readFileSync(f, 'utf8'))
       )
+      // §22.7 (pass 8): the intro finale's confetti palette is BY DESIGN
+      // "the five Deepa hues + accent blue/purple" — the owner-specified
+      // celebration palette rides the shared --color-deepa-1..5 family,
+      // exactly like the slide-v2/SummarySheet precedent outside the notext
+      // tree. Pinned here as the sanctioned exception (the rest of the
+      // intro page uses the notext tokens only).
+      .filter((f) => rel(f) !== 'src/routes/harness/intro/+page.svelte')
       .map(rel);
     expect(offenders, `bleak tokens referenced in: ${offenders.join(', ')}`).toEqual([]);
   });

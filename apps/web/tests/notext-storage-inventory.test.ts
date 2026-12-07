@@ -1,8 +1,9 @@
 /** The notext storage-key inventory (TZ §I4, ARCHITECTURE §6/§7): the
  * notext.* localStorage family is EXACTLY `notext.session`,
- * `notext.agentToken.<agentId>`, `notext.activeAgent` and
- * `notext.sidebar` (DESIGN §14.2.2 — the collapsible drawer's desktop
- * preference) — nothing else. The pass-1 `notext.onboarded.<agentId>`
+ * `notext.agentToken.<agentId>`, `notext.activeAgent`,
+ * `notext.sidebar` and `notext.registerDraft` (DESIGN §18.6b — the /record
+ * draft custody) plus the per-user `notext.introSeen.<userId>` flag
+ * (DESIGN §22.6 — the /harness/intro first-run flag, introSeen.ts). The pass-1 `notext.onboarded.<agentId>`
  * onboarding flag is RETIRED (DESIGN §14.4.1/§14.6 — the module and its
  * key are gone). Every write goes through its owning module
  * (agentTokens.ts / activeAgent.ts / sidebar.ts); the test exercises all
@@ -24,6 +25,7 @@ import {
 } from '../src/lib/notext/activeAgent';
 import { readSidebarPref, writeSidebarPref } from '../src/lib/notext/sidebar';
 import { saveRegisterDraft } from '../src/lib/notext/registerDraft';
+import { markIntroSeen } from '../src/lib/notext/introSeen';
 
 const a2u = (): string => `a2u_${'x'.repeat(43)}`;
 const a2h = (): string => `a2h_${'x'.repeat(43)}`;
@@ -43,15 +45,17 @@ beforeEach(() => {
 });
 
 describe('notext storage-key inventory (TZ §I4 — the family is exactly these keys)', () => {
-  it('writing all five stores yields exactly notext.session / notext.agentToken.* / notext.activeAgent / notext.sidebar / notext.registerDraft (§18.6b added the draft custody)', () => {
+  it('writing all six stores yields exactly notext.session / notext.agentToken.* / notext.activeAgent / notext.sidebar / notext.registerDraft / notext.introSeen.* (§18.6b added the draft custody; §22.6 added the per-user intro flag)', () => {
     expect(storeSessionToken(a2u())).toBe(true);
     expect(saveAgentToken('a1', a2h())).toBe(true);
     setActiveAgent('a1');
     writeSidebarPref('open');
     saveRegisterDraft({ slug: 'ada', name: '', description: '', files: { 'SOUL.md': null, 'SKILL.md': null, 'IDENTITY.md': null } });
+    markIntroSeen('u1');
     expect(storageKeys().filter((k) => k.startsWith('notext.'))).toEqual([
       'notext.activeAgent',
       'notext.agentToken.a1',
+      'notext.introSeen.u1',
       'notext.registerDraft',
       'notext.session',
       'notext.sidebar'

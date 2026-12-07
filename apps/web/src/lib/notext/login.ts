@@ -34,9 +34,13 @@ const RECORD_NEXT = '/record';
 /** The harness route ids (no dynamic segments — v1 route tree). safeNext's
  * regex-validated output is always one of these; the union keeps
  * resolve()'s route-typing without widening it. `/harness/register` is the
- * §18.6f redirect stub; `/record` is the §18.6 validated return target. */
+ * §18.6f redirect stub; `/record` is the §18.6 validated return target.
+ * `/harness/intro` joins as the §22.6 intro route — NOT a login `next`
+ * target (safeNext never returns it; the union only keeps the route-tree
+ * typing closed). */
 export type HarnessRoute =
   | '/harness'
+  | '/harness/intro'
   | '/harness/register'
   | '/harness/agents'
   | '/harness/settings'

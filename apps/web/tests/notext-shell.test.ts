@@ -125,6 +125,11 @@ const AGENT = { id: 'a1', slug: 'ada', name: 'Ada' };
 
 beforeEach(() => {
   localStorage.clear();
+  // §22.6: the per-user intro flag — the shell tests pin the pre-intro
+  // behavior (the boot redirect fires only while the flag is ABSENT; the
+  // redirect itself is pinned in notext-intro-page.test.ts). 'u1' is the
+  // fixture user id.
+  localStorage.setItem('notext.introSeen.u1', '1');
   session.set(null);
   chats.set([]);
   chatsStatus.set('idle');
