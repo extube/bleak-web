@@ -11,9 +11,10 @@
  * already-resolved display name) and a `{question}` slot filled with ONE
  * random question from lib/notext/questions.ts; the questions carry
  * their OWN trailing `?` (§21.3) — the template supplies NO extra `?`
- * (it would double every question mark) and wraps the question in DOUBLE
- * quotes `"` in BOTH locales (the pass-6 single quotes are superseded,
- * §21.2a).
+ * (it would double every question mark) and NO quotes around the
+ * question in EITHER locale (the pass-6 single quotes AND the pass-8
+ * double quotes are both retired — owner directive 2026-12-07: the
+ * question renders bare).
  *
  * HARDCODED for now, in ONE place: the copy lives in the CAPTION_EN /
  * CAPTION_RU constants below (owner-directive — deliberately OUTSIDE the
@@ -39,17 +40,17 @@
  * relaxation away from defeat. The DOM-level fix lives in the COMPONENT
  * (a `white-space: nowrap` .glue span wrapping the lead + the rotator);
  * this module guarantees it structurally by SPLITTING the template so
- * the lead (`For example: "` / `Например: "`) is its OWN part — the
+ * the lead (`For example: ` / `Например: `) is its OWN part — the
  * trailing colon AND the opening quote live inside the lead, the same
  * nowrap unit the component wraps around the question. No U+2060
  * anywhere.
  */
 
 export const CAPTION_EN =
-  'Hi! I\'m {name}. I can help you quickly find useful contacts, new acquaintances or suitable business partners! For example: "{question}"';
+  'Hi! I\'m {name}. I can help you quickly find useful contacts, new acquaintances or suitable business partners! For example: {question}';
 
 export const CAPTION_RU =
-  'Привет! Я {name}. Помогу тебе быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: "{question}"';
+  'Привет! Я {name}. Помогу тебе быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: {question}';
 
 export type EmptyStateLocale = 'en' | 'ru';
 
@@ -58,25 +59,27 @@ const QUESTION_SLOT = '{question}';
 
 /** The §22.4.2 LEAD segment — the glue span's text (lead + rotator are
  * ONE nowrap unit in the component): the intro's tail through the
- * opening `"`. The trailing colon AND the opening quote live inside the
- * lead, so "the colon must never wrap alone onto the next line" and
- * "the word must immediately follow the `"`" hold STRUCTURALLY (there
- * IS no text-node↔inline-element boundary outside the span). */
-const LEAD_EN = 'For example: "';
-const LEAD_RU = 'Например: "';
+ * colon. The trailing colon lives inside the lead, so "the colon must
+ * never wrap alone onto the next line" and "the word must immediately
+ * follow it" hold STRUCTURALLY (there IS no text-node↔inline-element
+ * boundary outside the span). */
+const LEAD_EN = 'For example: ';
+const LEAD_RU = 'Например: ';
 
 /** The caption template split at the `{question}` slot into the THREE
  * parts the component renders (§22.4.4 — the pass-7 intro/outro
  * two-part shape is superseded): `head` = everything before the lead
- * (wraps freely, OUTSIDE the glue span), `lead` = `For example: "` /
- * `Например: "` (the glue span's text — the component wraps lead +
- * rotator in the nowrap span), `outro` = the closing `"`. The `{name}`
+ * (wraps freely, OUTSIDE the glue span), `lead` = `For example: ` /
+ * `Например: ` (the glue span's text — the component wraps lead +
+ * rotator in the nowrap span), `outro` = the EMPTY tail (the no-quotes
+ * owner directive 2026-12-07). The `{name}`
  * slot is filled BEFORE the split (the page passes the resolved display
  * name — name, else slug; no name/slug case cannot occur: the empty
  * state renders only with an active agent — no fallback branch). The
  * questions carry their own trailing `?` — NO `?` belongs to any part
  * (the pass-6 strip hack stays retired): the rendered caption is
- * exactly head + lead + question + outro (§21.2a). */
+ * exactly head + lead + question + outro (§21.2a; the outro is EMPTY
+ * since the owner's 2026-12-07 no-quotes directive). */
 export function emptyStateCaptionParts(
   locale: EmptyStateLocale,
   agentName: string

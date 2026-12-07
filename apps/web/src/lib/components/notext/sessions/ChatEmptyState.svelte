@@ -70,13 +70,15 @@
    * §22.4.2 THE STRUCTURAL GLUE (supersedes the pass-7 U+2060 joiner):
    * the caption renders `{head}<span class="glue">{lead}<rotator/>…` —
    * the `.glue` span carries `white-space: nowrap` and wraps the LEAD
-   * (`For example: "` / `Например: "`) + the rotator, so the quote and
-   * the question's first word are ONE unbreakable DOM unit (no
+   * (`For example: ` / `Например: `) + the rotator, so the question's
+   * first word is ONE unbreakable DOM unit with the lead (no
    * text-node↔inline-element boundary outside the span) and the trailing
    * colon can never wrap alone (it lives inside the nowrap lead). The
    * question resets to `white-space: normal` INSIDE (`.rotator` +
    * `.face`), so long questions still wrap at ~320px; the head stays
-   * OUTSIDE the span (free wrapping). NO U+2060 anywhere.
+   * OUTSIDE the span (free wrapping). NO U+2060 anywhere. The question
+   * renders BARE — no quotes in either locale (owner directive
+   * 2026-12-07).
    */
   import BleakMascot from '#lib/components/BleakMascot.svelte';
   import { randomQuestion } from '#lib/notext/questions';
@@ -88,11 +90,13 @@
     /** The §22.4.4 intro head — everything BEFORE the lead (wraps
      * freely, outside the glue span) from emptyStateCaptionParts. */
     head: string;
-    /** The §22.4.2 lead — `For example: "` / `Например: "` — the glue
-     * span's text: the colon AND the opening quote live here, glued to
-     * the rotator inside the nowrap span. */
+    /** The §22.4.2 lead — `For example: ` / `Например: ` — the glue
+     * span's text: the colon lives here, glued to the rotator inside the
+     * nowrap span (the question renders bare after it — no quotes,
+     * owner directive 2026-12-07). */
     lead: string;
-    /** The closing quote — the questions carry their own trailing ?
+    /** The caption's tail after the rotator (EMPTY since the no-quotes
+     * owner directive) — the questions carry their own trailing ?
      * (§21.3), no `?` belongs to any part. */
     outro: string;
     /** Clicking the question (and ONLY it) sends it as the first
@@ -320,8 +324,8 @@
     white-space: pre-line;
   }
   /* §22.4.2 THE STRUCTURAL GLUE: the DOM-level nowrap unit — the lead
-   * (`For example: "` / `Например: "`) + the rotator are ONE unbreakable
-   * span: no engine can break between the quote and the question's
+   * (`For example: ` / `Например: `) + the rotator are ONE unbreakable
+   * span: no engine can break between the colon and the question's
    * first word (there IS no text-node↔inline-element boundary outside
    * the span), and the trailing colon can never wrap alone (it lives
    * inside the nowrap lead; a break can occur only BEFORE the lead —

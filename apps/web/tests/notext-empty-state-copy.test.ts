@@ -5,8 +5,10 @@
  * "For example:"/"Например:") as {name}+{question} templates in ONE
  * place, hardcoded OUTSIDE the nt.* i18n table (the parity exemption
  * carried over, §15.3/§21.6), ZERO hyphens/dashes/mid-dots in both
- * locales, ONE flowing paragraph (no \n), DOUBLE quotes around the
- * question (the pass-6 single quotes are superseded), NO trailing `?`
+ * locales, ONE flowing paragraph (no \n), NO quotes around the
+ * question in either locale (the pass-6 single AND the pass-8 double
+ * quotes are retired — owner directive 2026-12-07: the question renders
+ * bare), NO trailing `?`
  * after the slot (the questions carry their own — the template must not
  * double it, §21.2a), and the emptyStateCaption(question, locale, name)
  * / emptyStateCaptionParts(locale, name) injection seam (the
@@ -14,9 +16,9 @@
  * emptyStateCaption(q, locale, name) === head + lead + q + outro).
  *
  * The GLUE is structural (§22.4.2 — the pass-7 U+2060 word-joiner is
- * RETIRED): the lead (`For example: "` / `Например: "`) is its OWN part,
- * the text of the component's nowrap .glue span — the colon AND the
- * opening quote live inside it; NO U+2060 exists anywhere in src (the
+ * RETIRED): the lead (`For example: ` / `Например: `) is its OWN part,
+ * the text of the component's nowrap .glue span — the colon lives
+ * inside it; NO U+2060 exists anywhere in src (the
  * QUOTE_GLUE constant is gone).
  */
 import { describe, expect, it } from 'vitest';
@@ -37,10 +39,10 @@ const WEB_ROOT = process.cwd().endsWith(`${join('apps', 'web')}`)
 /** The §22.4.4 re-worded templates VERBATIM (the three owner deltas
  * applied; RU keeps the owner's «партнеров» spelling — do not polish). */
 const EN_EXACT =
-  'Hi! I\'m {name}. I can help you quickly find useful contacts, new acquaintances or suitable business partners! For example: "{question}"';
+  'Hi! I\'m {name}. I can help you quickly find useful contacts, new acquaintances or suitable business partners! For example: {question}';
 
 const RU_EXACT =
-  'Привет! Я {name}. Помогу тебе быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: "{question}"';
+  'Привет! Я {name}. Помогу тебе быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: {question}';
 
 /** The §17.4 rule carried over (§21.2 keeps it for the CAPTION): NO
  * hyphen `-`, en/em dash, mid-dot `·` (or any other dash-family
@@ -67,36 +69,44 @@ describe('§22.4.4 — the caption module carries the re-worded owner wording VE
     expect(CAPTION_EN).toContain("I can help you quickly find useful contacts");
     expect(CAPTION_RU).toContain('Помогу тебе быстрее найти полезные контакты');
     // the new lead, replacing "To start, ask:"/"А для начала спроси:"
-    expect(CAPTION_EN).toContain('For example: "{question}"');
-    expect(CAPTION_RU).toContain('Например: "{question}"');
+    expect(CAPTION_EN).toContain('For example: {question}');
+    expect(CAPTION_RU).toContain('Например: {question}');
     expect(CAPTION_EN).not.toContain('To start, ask');
     expect(CAPTION_RU).not.toContain('А для начала');
     // the rest of the sentence is preserved; RU «партнеров» verbatim
     expect(CAPTION_RU).toContain('партнеров по бизнесу');
   });
 
-  it('DOUBLE quotes around the question in BOTH locales — no single-quote rendering remains around the slot (the pass-6 \' quotes are superseded)', () => {
-    expect(CAPTION_EN).toContain('For example: "{question}"');
-    expect(CAPTION_RU).toContain('Например: "{question}"');
-    // the old single-quote shapes are gone
+  it('NO quotes around the question in EITHER locale — the pass-6 single AND the pass-8 double quote shapes are both retired (owner directive 2026-12-07: the question renders bare)', () => {
+    expect(CAPTION_EN).toContain('For example: {question}');
+    expect(CAPTION_RU).toContain('Например: {question}');
+    // no quote of any family touches the slot
+    expect(CAPTION_EN).not.toContain('"{question}');
+    expect(CAPTION_EN).not.toContain('{question}"');
+    expect(CAPTION_RU).not.toContain('"{question}');
+    expect(CAPTION_RU).not.toContain('{question}"');
     expect(CAPTION_EN).not.toContain('\'{question}');
     expect(CAPTION_EN).not.toContain('{question}\'');
     expect(CAPTION_RU).not.toContain('\'{question}');
     expect(CAPTION_RU).not.toContain('{question}\'');
+    expect(CAPTION_EN).not.toContain('“{question}');
+    expect(CAPTION_EN).not.toContain('{question}”');
+    expect(CAPTION_RU).not.toContain('«{question}');
+    expect(CAPTION_RU).not.toContain('{question}»');
   });
 
   it('the template does NOT append a `?` after the slot — the questions carry their own trailing ? (§21.2a reconciliation; the rendered caption contains exactly the question\'s own one ?)', () => {
     expect(CAPTION_EN.endsWith('{question}?"')).toBe(false);
     expect(CAPTION_RU.endsWith('{question}?"')).toBe(false);
-    expect(CAPTION_EN.endsWith('{question}"')).toBe(true);
-    expect(CAPTION_RU.endsWith('{question}"')).toBe(true);
+    expect(CAPTION_EN.endsWith('{question}')).toBe(true);
+    expect(CAPTION_RU.endsWith('{question}')).toBe(true);
     // the rendered caption: a ?-terminated question adds exactly its own
     // one ? and nothing else
     const ruQuestion = 'С кем обсудить мой стартап?';
     const rendered = emptyStateCaption(ruQuestion, 'ru', 'ada');
     expect((rendered.match(/\?/g) ?? []).length).toBe(1);
     expect(rendered).toBe(
-      'Привет! Я ada. Помогу тебе быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: "С кем обсудить мой стартап?"'
+      'Привет! Я ada. Помогу тебе быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: С кем обсудить мой стартап?'
     );
     // a ?-less question renders without one being added either
     const enRendered = emptyStateCaption('no mark here', 'en', 'ada');
@@ -129,14 +139,14 @@ describe('§22.4.4 — the caption module carries the re-worded owner wording VE
     }
   });
 
-  it('emptyStateCaptionParts(locale, name) fills {name} BEFORE the split and splits at the {question} slot: head before the lead, lead = For example: " / Например: " (the glue span\'s text), outro the closing " — the parts reassemble into the exact template', () => {
+  it('emptyStateCaptionParts(locale, name) fills {name} BEFORE the split and splits at the {question} slot: head before the lead, lead = For example:  / Например:  (the glue span\'s text), outro EMPTY (the no-quotes owner directive) — the parts reassemble into the exact template', () => {
     for (const locale of ['en', 'ru'] as const) {
       const parts = emptyStateCaptionParts(locale, 'ada');
       const template = (locale === 'ru' ? RU_EXACT : EN_EXACT).replace('{name}', 'ada');
-      // the lead is the pinned glue text (§22.4.2)
-      expect(parts.lead).toBe(locale === 'ru' ? 'Например: "' : 'For example: "');
-      // outro = the closing " only
-      expect(parts.outro).toBe('"');
+      // the lead is the pinned glue text (§22.4.2) — colon, no quote
+      expect(parts.lead).toBe(locale === 'ru' ? 'Например: ' : 'For example: ');
+      // outro = empty since the 2026-12-07 no-quotes directive
+      expect(parts.outro).toBe('');
       expect(parts.outro).not.toContain('?'); // no ? belongs to any part
       // the parts reassemble into the exact template
       expect(parts.head + parts.lead + '{question}' + parts.outro).toBe(template);

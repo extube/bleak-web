@@ -1417,7 +1417,7 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
     expect(pageSrc).toMatch(/\{#key\s+activeChatId \?\? 'none'\s*\}\s*\{#if emptyStateVisible\}/);
   });
 
-  it('§22.4.4 (EN): the caption renders the re-worded copy VERBATIM — {name} reinstated ("Hi! I\'m Ada."), the glue lead For example: ", the question (its own ?) inside the closing "', async () => {
+  it('§22.4.4 (EN): the caption renders the re-worded copy VERBATIM — {name} reinstated ("Hi! I\'m Ada."), the glue lead For example: , the question (its own ?) rendered bare after it (the no-quotes owner directive 2026-12-07)', async () => {
     render(Page);
     await waitFor(() => {
       readQuestion();
@@ -1427,15 +1427,17 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
     // ?; the template adds none — §21.2a); everything else in the
     // caption stays plain text
     expect(button.textContent).toMatch(/^\S.*\?$/s);
-    // the head/outro text nodes flank the glue span inside the caption
+    // the head text node precedes the glue span inside the caption (the
+    // outro text node is EMPTY since the no-quotes owner directive
+    // 2026-12-07 — it is filtered out by the non-empty check)
     const caption = queryCaption() as HTMLElement;
     const nodes = [...caption.childNodes].filter(
       (n) => n.nodeType === 3 && (n.textContent ?? '').length > 0
     ) as Text[];
     expect(nodes.map((n) => n.textContent ?? '')).toEqual([
-      emptyStateCaptionParts('en', 'Ada').head,
-      emptyStateCaptionParts('en', 'Ada').outro
+      emptyStateCaptionParts('en', 'Ada').head
     ]);
+    expect(emptyStateCaptionParts('en', 'Ada').outro).toBe('');
     // §22.4.4: the reworded head renders VERBATIM with the agent display
     // name ({name} reinstated — name else slug; the page passes 'Ada')
     expect(nodes[0]?.textContent).toBe(
@@ -1443,11 +1445,11 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
     );
     // §22.4.2: the glue is a real DOM span — ONE .glue wrapping the lead
     // AND the rotator (both question face buttons); the lead carries the
-    // colon AND the opening quote (the structural trailing-colon
-    // guarantee)
+    // colon (the structural trailing-colon guarantee; the question
+    // renders bare after it — no quotes, owner directive 2026-12-07)
     const glue = caption.querySelector('span.glue');
     expect(glue).not.toBeNull();
-    expect(glue?.textContent?.startsWith('For example: "')).toBe(true);
+    expect(glue?.textContent?.startsWith('For example: ')).toBe(true);
     expect(glue?.querySelector('.rotator')).not.toBeNull();
     expect(glue?.querySelectorAll('.empty-question')).toHaveLength(2);
     // §22.4.2(iii): the markup adjacency — {head}<span class="glue">{
@@ -1474,7 +1476,7 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
       expect(QUESTIONS_RU).toContain(question);
       // the caption text reads head + lead + the two face questions +
       // outro — the owner's wording character-for-character (the folded
-      // face's question sits between the front one and the closing ")
+      // face's question sits between the front one and the caption's end)
       const caption = queryCaption() as HTMLElement;
       const parts = emptyStateCaptionParts('ru', 'Ada');
       expect(caption.textContent).toBe(
@@ -1484,10 +1486,10 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
       expect(caption.textContent).toContain('Помогу тебе быстрее найти полезные контакты');
       // the glue lead in RU
       const glue = caption.querySelector('span.glue');
-      expect(glue?.textContent?.startsWith('Например: "')).toBe(true);
+      expect(glue?.textContent?.startsWith('Например: ')).toBe(true);
       // the front question follows the lead IMMEDIATELY inside the glue
-      // span (the structural quote+first-word join, §22.4.2)
-      expect(caption.textContent).toContain('Например: "' + frontQuestion);
+      // span (the structural colon+first-word join, §22.4.2)
+      expect(caption.textContent).toContain('Например: ' + frontQuestion);
     } finally {
       setLocale('en');
       pickQueue.enabled = false;
@@ -1669,8 +1671,8 @@ describe('§22.4.1 — the 3D cube question rotation (10 s Poller, visibility-sk
   const renderRotator = (questions: string[]) =>
     render(ChatEmptyState, {
       head: 'Hi! ',
-      lead: 'For example: "',
-      outro: '"',
+      lead: 'For example: ',
+      outro: '',
       onask: () => {},
       questions
     });
@@ -1790,10 +1792,10 @@ describe('§22.4.1 — the 3D cube question rotation (10 s Poller, visibility-sk
       const { unmount } = renderRotator(['Q one?', 'Q two?', 'Q three?']);
       const caption = document.querySelector('.empty-caption') as HTMLElement;
       const before = [...caption.childNodes].filter((n) => n.nodeType === 3) as Text[];
-      expect(before.map((n) => n.textContent)).toEqual(['Hi! ', '"']);
+      expect(before.map((n) => n.textContent)).toEqual(['Hi! ', '']);
       expect(before.length).toBe(2); // the lead lives INSIDE the glue span
       const glueLead = caption.querySelector('.glue')?.childNodes[0] as Text;
-      expect(glueLead.textContent).toBe('For example: "');
+      expect(glueLead.textContent).toBe('For example: ');
       await vi.advanceTimersByTimeAsync(ROTATE_MS + FLIP_MS);
       expect(frontFace()?.textContent).toBe('Q three?');
       const after = [...caption.childNodes].filter((n) => n.nodeType === 3) as Text[];
@@ -1811,8 +1813,8 @@ describe('§22.4.1 — the 3D cube question rotation (10 s Poller, visibility-sk
     const onask = vi.fn();
     render(ChatEmptyState, {
       head: 'Hi! ',
-      lead: 'For example: "',
-      outro: '"',
+      lead: 'For example: ',
+      outro: '',
       onask,
       questions: ['Who can I discuss my startup with?', 'Q two?', 'Q three?']
     });
