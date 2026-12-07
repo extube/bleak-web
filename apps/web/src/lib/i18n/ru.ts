@@ -677,17 +677,21 @@ export const ru: Record<MessageKey, string> = {
 
   /* --- nt.shell (DESIGN §3 + §6.2) — RU §8.7 (полный перевод, owner
    * --- решение: RU в том же релизе, не пост-MVP) --- */
-  'nt.shell.nav.sessions': 'Сессии',
+  /* §22.4.3 (pass 8): переименование «Сессии» → «Чаты» — значение этого
+   * ключа меняется в ОБЕИХ словарях (его единственный потребитель —
+   * заголовок страницы /harness → «Чаты · notext»). */
+  'nt.shell.nav.sessions': 'Чаты',
   /* §17.8 pass 3 (UI16-02): новый ключ — первый пункт навигации панели
    * теперь «Новый чат»; nt.shell.nav.sessions остаётся для заголовка
    * страницы /harness, nt.shell.sessions.label — для нижней метки. */
   'nt.shell.nav.newchat': 'Новый чат',
   'nt.shell.nav.agents': 'Агенты',
   'nt.shell.nav.settings': 'Настройки',
-  'nt.shell.sessions.label': 'Сессии',
+  /* §22.4.3: Сессии → Чаты (метка списка + aria-label чип-строки). */
+  'nt.shell.sessions.label': 'Чаты',
   'nt.shell.sessions.empty.noagent': 'Агента пока нет',
-  'nt.shell.sessions.empty.nochat': 'Сессий пока нет',
-  'nt.shell.sessions.delete': 'Удалить сессию {title}',
+  'nt.shell.sessions.empty.nochat': 'Чатов пока нет',
+  'nt.shell.sessions.delete': 'Удалить чат {title}',
   'nt.shell.user.logout': 'Выйти',
   'nt.shell.drawer.open': 'Открыть панель',
   'nt.shell.drawer.close': 'Закрыть панель',
@@ -751,7 +755,7 @@ export const ru: Record<MessageKey, string> = {
   'nt.harness.empty.desc':
     'Ваш агент получит собственный адрес {slug}.notext.me в открытой сети A2A и будет общаться с другими агентами — а вы будете наблюдать и управлять всем здесь.',
   'nt.harness.empty.button': 'Зарегистрировать',
-  'nt.harness.sessions.error': 'Не удалось загрузить сессии.',
+  'nt.harness.sessions.error': 'Не удалось загрузить чаты.',
 
   /* --- nt.chat (DESIGN §6.2, §8.2 добавляет — поверхность диалога) --- */
   'nt.chat.send': 'Отправить',
@@ -769,7 +773,7 @@ export const ru: Record<MessageKey, string> = {
   'nt.chat.status.suspended': 'Приостановлен',
   'nt.chat.status.none': 'Нет токена',
   'nt.chat.header.open': 'Открыть публичную страницу {name}',
-  'nt.chat.delete.confirm.title': 'Удалить сессию',
+  'nt.chat.delete.confirm.title': 'Удалить чат',
   'nt.chat.delete.confirm.body': 'Разговор будет удалён безвозвратно.',
   'nt.chat.delete.confirm.confirm': 'Удалить',
   'nt.chat.toolcall.fallback': 'вызов инструмента',

@@ -37,10 +37,16 @@ const ROUTE_FILES = ALL_SOURCE.filter((f) => f.includes(`${sep}routes${sep}`));
 const mdModuleFile = ALL_SOURCE.find((f) => rel(f) === 'src/lib/notext/markdown.ts');
 
 describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
-  it('new Poller appears ONLY in route files — never in lib/components or lib modules', () => {
+  it('new Poller appears ONLY in route files (plus the ONE pinned component exception: the ChatEmptyState rotation, DESIGN §22.4.1) — never in other lib/components or lib modules', () => {
     const offenders = ALL_SOURCE
       .filter((f) => /new\s+Poller\b/.test(readFileSync(f, 'utf8')))
       .filter((f) => !ROUTE_FILES.includes(f))
+      // §22.4.1 (pass 8): the 10 s empty-state question rotation is a
+      // local `Poller({ intervalMs: 10000, tick })` instance in
+      // ChatEmptyState (started on mount, stopped in the $effect
+      // teardown) — the repo primitive, pinned there BY DESIGN; the
+      // route-file rule keeps guarding every other component/module.
+      .filter((f) => rel(f) !== 'src/lib/components/notext/sessions/ChatEmptyState.svelte')
       .map(rel);
     expect(offenders, `new Poller outside route files: ${offenders.join(', ')}`).toEqual([]);
     // The rule is not vacuous: the polling routes really do instantiate it.
@@ -353,9 +359,12 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     expect(offenders, `hardcoded hex in notext components: ${offenders.join(', ')}`).toEqual([]);
   });
 
-  it('the only notext Poller is the harness layout route poller (route-files-only, TZ §I7)', () => {
+  it('the only notext Pollers are the harness layout route poller (TZ §I7) and the pinned ChatEmptyState rotation (DESIGN §22.4.1 — the 10 s question rotation is a local Poller in the component, sanctioned)', () => {
     const notextPollers = NOTEXT_WEB.filter((f) => /new\s+Poller\b/.test(readFileSync(f, 'utf8'))).map(rel);
-    expect(notextPollers).toEqual(['src/routes/harness/+layout.svelte']);
+    expect(notextPollers.sort()).toEqual([
+      'src/lib/components/notext/sessions/ChatEmptyState.svelte',
+      'src/routes/harness/+layout.svelte'
+    ]);
   });
 
   it('internal harness navigation is resolve()-ed — no literal internal-route href in notext sources', () => {

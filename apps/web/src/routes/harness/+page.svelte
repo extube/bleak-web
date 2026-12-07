@@ -153,9 +153,11 @@
   // renders ZERO turns, and the only in-dialog guidance is the
   // empty-state backdrop's caption (emptyStateCopy → ChatEmptyState).
 
-  // §20.3: the caption's intro/outro parts (the {question} slot lives in
-  // the component — it picks the random question ONCE per mount)
-  const emptyParts = $derived(emptyStateCaptionParts($locale));
+  // §20.3/§22.4.4: the caption's head/lead/outro parts (the {question}
+  // slot lives in the component — it picks the random question ONCE per
+  // mount and rotates it every 10 s; §22.4.4 reinstates {name} — the
+  // agent display name, name else slug, is filled BEFORE the split)
+  const emptyParts = $derived(emptyStateCaptionParts($locale, agentName));
 
   const visibleTurns = $derived.by<TranscriptTurn[]>(() => {
     if (pendingUser === null) return [...turns];
@@ -559,7 +561,8 @@
         {#key activeChatId ?? 'none'}
           {#if emptyStateVisible}
             <ChatEmptyState
-              intro={emptyParts.intro}
+              head={emptyParts.head}
+              lead={emptyParts.lead}
               outro={emptyParts.outro}
               onask={(q) => void send(q)}
             />

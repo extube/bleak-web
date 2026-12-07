@@ -761,23 +761,23 @@ describe('§17.2: the panel nav item is "New chat" (UI16-02)', () => {
     expect(ru['nt.shell.nav.newchat']).not.toBe(en['nt.shell.nav.newchat']);
   });
 
-  it('NO key collision: nt.shell.nav.sessions STAYS verbatim and keeps its /harness document-title consumer; the sidebar no longer consumes it', () => {
-    expect(en['nt.shell.nav.sessions']).toBe('Sessions');
-    expect(ru['nt.shell.nav.sessions']).toBe('Сессии');
-    // the second consumer survives untouched (LAYOUT_SRC +layout.svelte)
+  it('NO key collision: nt.shell.nav.sessions is RE-VALUED to Chats/Чаты (§22.4.3) and keeps its /harness document-title consumer; the sidebar consumes nt.shell.nav.newchat', () => {
+    expect(en['nt.shell.nav.sessions']).toBe('Chats');
+    expect(ru['nt.shell.nav.sessions']).toBe('Чаты');
+    // the document-title consumer survives untouched (LAYOUT_SRC +layout.svelte)
     expect(LAYOUT_SRC).toMatch(/translate\(\$locale,\s*'nt\.shell\.nav\.sessions'\)/);
-    // the sidebar switched to the new key — the old key has exactly ONE
-    // remaining consumer (the title), so a rename can never corrupt it
+    // the sidebar consumes the new-chat key — the re-valued key has exactly
+    // ONE remaining consumer (the title), so a rename can never corrupt it
     expect(SIDEBAR_SRC).not.toMatch(/'nt\.shell\.nav\.sessions'/);
   });
 
-  it('the lower uppercase list label stays nt.shell.sessions.label ("Sessions" / "Сессии") — untouched, still rendered in the panel', async () => {
-    expect(en['nt.shell.sessions.label']).toBe('Sessions');
-    expect(ru['nt.shell.sessions.label']).toBe('Сессии');
+  it('the lower uppercase list label is nt.shell.sessions.label — RE-VALUED to "Chats" / "Чаты" (§22.4.3), still rendered in the panel', async () => {
+    expect(en['nt.shell.sessions.label']).toBe('Chats');
+    expect(ru['nt.shell.sessions.label']).toBe('Чаты');
     expect(SIDEBAR_SRC).toMatch(/'nt\.shell\.sessions\.label'/);
     renderShell();
     await waitFor(() => {
-      // the panel's area-label still reads "Sessions" (EN locale pinned)
+      // the panel's area-label reads "Chats" (EN locale pinned, §22.4.3)
       expect(document.querySelector('aside.sidebar .area-label')?.textContent).toBe(
         en['nt.shell.sessions.label']
       );

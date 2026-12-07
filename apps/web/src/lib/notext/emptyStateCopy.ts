@@ -1,85 +1,111 @@
 /**
- * The empty-state caption (DESIGN §21.2, pass 7; Concept §20.2): the
+ * The empty-state caption (DESIGN §22.4.4, pass 8; Concept §21.4.4): the
  * ONLY onboarding surface of the sessions dialog — the informational
  * copy under the 96px mascot in the empty-state backdrop. The wording is
  * the OWNER'S VERBATIM caption (RU below is the owner text — do not
  * polish; EN is the reference translation). ONE flowing paragraph, NO
  * `\n` in the constants, dash-free (no `-`, `–`, `—`, no mid-dot `·` —
  * the §17.4 no-dash rule carries over). The caption carries a
- * `{question}` slot filled with ONE random question from
- * lib/notext/questions.ts; the questions carry their OWN trailing `?`
- * (§21.3) — the template supplies NO extra `?` (it would double every
- * question mark) and wraps the question in DOUBLE quotes `"` in BOTH
- * locales (the pass-6 single quotes are superseded, §21.2a). The old
- * `{name}` agent interpolation is RETIRED (the caption does not name the
- * agent).
+ * `{name}` slot (REINSTATED, pass 8 — the agent display name: name, else
+ * the slug; the IdentityCard fallback rule — the caller passes the
+ * already-resolved display name) and a `{question}` slot filled with ONE
+ * random question from lib/notext/questions.ts; the questions carry
+ * their OWN trailing `?` (§21.3) — the template supplies NO extra `?`
+ * (it would double every question mark) and wraps the question in DOUBLE
+ * quotes `"` in BOTH locales (the pass-6 single quotes are superseded,
+ * §21.2a).
  *
  * HARDCODED for now, in ONE place: the copy lives in the CAPTION_EN /
  * CAPTION_RU constants below (owner-directive — deliberately OUTSIDE the
  * `nt.*` i18n table; the i18n parity test exempts this module, DESIGN
  * §14.5/§15.3/§21.6 rule).
  *
- * Injection seam (pinned): `emptyStateCaption(question, locale)` and
- * `emptyStateCaptionParts(locale)` are the ONLY things the rendering
- * path consumes (the page passes the intro/outro parts to
+ * Injection seam (pinned): `emptyStateCaption(question, locale, name)`
+ * and `emptyStateCaptionParts(locale, name)` are the ONLY things the
+ * rendering path consumes (the page passes the head/lead/outro parts to
  * ChatEmptyState — the module's only consumer). When a future API- or
  * persona-provided caption replaces the constants, ONLY this module's
  * internals change (a fetch/config read instead of the constants) —
  * zero rendering-path changes. The caption is NOT persisted, NOT POSTed
  * and not part of server truth (local-only hardcoded copy).
+ *
+ * The GLUE is structural, not character-level (DESIGN §22.4.2, pass 8 —
+ * the pass-7 U+2060 word-joiner is RETIRED): the joiner lived at the end
+ * of the intro TEXT NODE while the question's first word sat inside the
+ * button's INLINE BOX — browsers segment text runs independently and
+ * treat the cross-run text-node↔inline-element boundary as a generic
+ * soft-wrap opportunity, so the WJ's LB12/LB12a prohibition never guarded
+ * the join; char-level glue is also one `overflow-wrap: anywhere`
+ * relaxation away from defeat. The DOM-level fix lives in the COMPONENT
+ * (a `white-space: nowrap` .glue span wrapping the lead + the rotator);
+ * this module guarantees it structurally by SPLITTING the template so
+ * the lead (`For example: "` / `Например: "`) is its OWN part — the
+ * trailing colon AND the opening quote live inside the lead, the same
+ * nowrap unit the component wraps around the question. No U+2060
+ * anywhere.
  */
 
 export const CAPTION_EN =
-  'Hi! I\'m your digital twin. With me you can quickly find useful contacts, new acquaintances or suitable business partners! To start, ask: "{question}"';
+  'Hi! I\'m {name}. I can help you quickly find useful contacts, new acquaintances or suitable business partners! For example: "{question}"';
 
 export const CAPTION_RU =
-  'Привет! Я твой цифровой двойник. С помощью меня ты можешь быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! А для начала спроси: "{question}"';
+  'Привет! Я {name}. Помогу тебе быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: "{question}"';
 
 export type EmptyStateLocale = 'en' | 'ru';
 
+const NAME_SLOT = '{name}';
 const QUESTION_SLOT = '{question}';
 
-/** The §21.2b quote-glue: a WORD-JOINER (U+2060, line-break class WJ
- * per UAX #14) appended to the intro so the opening `"` and the
- * question's FIRST WORD form ONE unbreakable unit — the opening quote
- * is NEVER orphaned at a line end (it wraps to the next line together
- * with the first word; the rest of the question keeps wrapping
- * normally). WJ is zero-width (no visual change — an NBSP would insert
- * a visible space; a nowrap wrapper would forbid wrapping INSIDE the
- * question at ~320px), honored by all modern engines, dynamic-safe
- * (applies regardless of which question is picked), identical in both
- * locales, and NOT collapsed by `white-space: pre-line` (it is not a
- * collapsible white-space character). It lives HERE — the single seam
- * the component consumes — so it automatically covers the render,
- * emptyStateCaption, and any future consumer. */
-const QUOTE_GLUE = '\u2060';
+/** The §22.4.2 LEAD segment — the glue span's text (lead + rotator are
+ * ONE nowrap unit in the component): the intro's tail through the
+ * opening `"`. The trailing colon AND the opening quote live inside the
+ * lead, so "the colon must never wrap alone onto the next line" and
+ * "the word must immediately follow the `"`" hold STRUCTURALLY (there
+ * IS no text-node↔inline-element boundary outside the span). */
+const LEAD_EN = 'For example: "';
+const LEAD_RU = 'Например: "';
 
-/** The caption template split at the `{question}` slot: `intro` is
- * everything through the opening `"` PLUS the U+2060 word-joiner glue
- * (…To start, ask: "⁠ / …спроси: "⁠ — the quote + first word of the
- * question are one unbreakable unit, §21.2b), `outro` is the closing
- * `"`. The questions carry their own trailing `?` — NO `?` belongs to
- * either part (the pass-6 `tail.startsWith('?')` strip hack is
- * retired): the rendered caption is exactly intro + question + outro
- * (§21.2a). */
-export function emptyStateCaptionParts(locale: EmptyStateLocale): {
-  intro: string;
-  outro: string;
-} {
-  const template = locale === 'ru' ? CAPTION_RU : CAPTION_EN;
+/** The caption template split at the `{question}` slot into the THREE
+ * parts the component renders (§22.4.4 — the pass-7 intro/outro
+ * two-part shape is superseded): `head` = everything before the lead
+ * (wraps freely, OUTSIDE the glue span), `lead` = `For example: "` /
+ * `Например: "` (the glue span's text — the component wraps lead +
+ * rotator in the nowrap span), `outro` = the closing `"`. The `{name}`
+ * slot is filled BEFORE the split (the page passes the resolved display
+ * name — name, else slug; no name/slug case cannot occur: the empty
+ * state renders only with an active agent — no fallback branch). The
+ * questions carry their own trailing `?` — NO `?` belongs to any part
+ * (the pass-6 strip hack stays retired): the rendered caption is
+ * exactly head + lead + question + outro (§21.2a). */
+export function emptyStateCaptionParts(
+  locale: EmptyStateLocale,
+  agentName: string
+): { head: string; lead: string; outro: string } {
+  const lead = locale === 'ru' ? LEAD_RU : LEAD_EN;
+  const template = (locale === 'ru' ? CAPTION_RU : CAPTION_EN).replace(
+    NAME_SLOT,
+    () => agentName
+  );
   const slot = template.indexOf(QUESTION_SLOT);
-  if (slot < 0) return { intro: template, outro: '' };
+  if (slot < 0) return { head: template, lead: '', outro: '' };
+  const leadStart = slot - lead.length;
   return {
-    intro: template.slice(0, slot) + QUOTE_GLUE,
+    head: template.slice(0, leadStart),
+    lead: template.slice(leadStart, slot),
     outro: template.slice(slot + QUESTION_SLOT.length)
   };
 }
 
-/** The full plain caption string for one locale with the question
+/** The full plain caption string for one locale with the name + question
  * interpolated (test / parity use and the future non-interactive
  * fallback). Module invariant (§21.2a — the old `…+ '?' +…` invariant
- * is rewritten): emptyStateCaption(q, locale) === intro + q + outro. */
-export function emptyStateCaption(question: string, locale: EmptyStateLocale): string {
-  const { intro, outro } = emptyStateCaptionParts(locale);
-  return intro + question + outro;
+ * stays rewritten; the pass-7 `intro + q + outro` shape is superseded):
+ * emptyStateCaption(q, locale, name) === head + lead + q + outro. */
+export function emptyStateCaption(
+  question: string,
+  locale: EmptyStateLocale,
+  agentName: string
+): string {
+  const { head, lead, outro } = emptyStateCaptionParts(locale, agentName);
+  return head + lead + question + outro;
 }

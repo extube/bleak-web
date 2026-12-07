@@ -1,5 +1,7 @@
 /** Locale + i18n dictionary tests. */
 import { afterEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   DEFAULT_LOCALE,
   storedLocale,
@@ -10,6 +12,10 @@ import {
 } from '../src/lib/i18n/index';
 import { en } from '../src/lib/i18n/en';
 import { ru } from '../src/lib/i18n/ru';
+
+const WEB_ROOT = process.cwd().endsWith(`${join('apps', 'web')}`)
+  ? process.cwd()
+  : join(process.cwd(), 'apps', 'web');
 
 describe('i18n dictionaries (RU primary, EN second)', () => {
   it('ru and en have exactly the same keys', () => {
@@ -1187,8 +1193,8 @@ describe('nt.* RU translation audit (TZ §8.7 — no EN-mirror strings left)', (
     }
   });
 
-  it('spot-checks the RU translation (verbatim §8.7 sweep strings)', () => {
-    expect(ru['nt.shell.nav.sessions']).toBe('Сессии');
+  it('spot-checks the RU translation (verbatim §8.7 sweep strings + the §22.4.3 Chats rename)', () => {
+    expect(ru['nt.shell.nav.sessions']).toBe('Чаты');
     expect(ru['nt.login.button']).toBe('Войти через GitHub');
     expect(ru['nt.chat.send']).toBe('Отправить');
     expect(ru['nt.chat.thinking']).toBe('думает…');
@@ -1210,10 +1216,10 @@ describe('nt.* RU translation audit (TZ §8.7 — no EN-mirror strings left)', (
 /**
  * UI16 pass 3 §17.8 (UI16-02, Concept §16.2.2 / DESIGN §17.2b): the
  * panel's first nav item is relabeled "New chat" via the NEW key
- * `nt.shell.nav.newchat` — the old `nt.shell.nav.sessions` STAYS (its
- * remaining consumer is the /harness document title) and the lower
- * `nt.shell.sessions.label` stays verbatim. One new key, both
- * dictionaries, pinned verbatim + collision guards.
+ * `nt.shell.nav.newchat`; pass 8 (§22.4.3, Concept §21.4.3) renames
+ * "Sessions" → "Chats" by RE-VALUING the six §22.4.3 keys in BOTH
+ * dictionaries (the key NAMES stay — no key churn). Pinned verbatim +
+ * collision guards.
  */
 describe('UI16 §17.8 — the New chat nav key (UI16-02) + collision guards', () => {
   it('nt.shell.nav.newchat exists in BOTH dictionaries with the §17.8 verbatim copy (parity, RU not an EN mirror)', () => {
@@ -1222,19 +1228,92 @@ describe('UI16 §17.8 — the New chat nav key (UI16-02) + collision guards', ()
     expect(ru['nt.shell.nav.newchat']).not.toBe(en['nt.shell.nav.newchat']);
   });
 
-  it('nt.shell.nav.sessions STAYS verbatim in BOTH dictionaries (the /harness document title keeps it — no re-value)', () => {
-    expect(en['nt.shell.nav.sessions']).toBe('Sessions');
-    expect(ru['nt.shell.nav.sessions']).toBe('Сессии');
+  it('nt.shell.nav.newchat is UNCHANGED by the §22.4.3 rename — "New chat" keeps its name (owner §21.4.3)', () => {
+    expect(en['nt.shell.nav.newchat']).toBe('New chat');
+    expect(ru['nt.shell.nav.newchat']).toBe('Новый чат');
   });
 
-  it('nt.shell.sessions.label STAYS verbatim (the lower uppercase list label is untouched — no key collision)', () => {
-    expect(en['nt.shell.sessions.label']).toBe('Sessions');
-    expect(ru['nt.shell.sessions.label']).toBe('Сессии');
+  it('nt.shell.nav.sessions is RE-VALUED to Chats/Чаты (§22.4.3 key 1 — the /harness document title consumes it → "Chats · notext" / «Чаты · notext»)', () => {
+    expect(en['nt.shell.nav.sessions']).toBe('Chats');
+    expect(ru['nt.shell.nav.sessions']).toBe('Чаты');
   });
 
-  it('the delta is exactly +1 key: only nt.shell.nav.newchat was added to the nt.shell.nav.* group (no other nav key added/removed/re-valued)', () => {
+  it('nt.shell.sessions.label is RE-VALUED to Chats/Чаты (§22.4.3 key 2 — the lower uppercase list label + the chip-row aria-label)', () => {
+    expect(en['nt.shell.sessions.label']).toBe('Chats');
+    expect(ru['nt.shell.sessions.label']).toBe('Чаты');
+  });
+
+  it('the delta is exactly +1 key: only nt.shell.nav.newchat was added to the nt.shell.nav.* group (no other nav key added/removed — the §22.4.3 rename re-values VALUES only, key names stay)', () => {
     const navKeys = NT_KEYS.filter((key) => key.startsWith('nt.shell.nav.')).sort();
     expect(navKeys).toEqual(['nt.shell.nav.agents', 'nt.shell.nav.newchat', 'nt.shell.nav.sessions', 'nt.shell.nav.settings']);
+  });
+});
+
+/**
+ * Pass 8 §22.4.3 (Concept §21.4.3): the "Sessions" → "Chats" rename —
+ * the SIX keys re-valued in BOTH dictionaries (key names stay; New chat
+ * keeps its name; the AUTH-session occurrences are explicitly excluded
+ * — they say "login session", not the chats list).
+ */
+describe('§22.4.3 — the Sessions → Chats rename (six keys, both locales)', () => {
+  it('all six keys carry the §22.4.3 verbatim values in BOTH dictionaries (RU not an EN mirror where the copy differs)', () => {
+    // 1 — the /harness document title only
+    expect(en['nt.shell.nav.sessions']).toBe('Chats');
+    expect(ru['nt.shell.nav.sessions']).toBe('Чаты');
+    // 2 — the list label + the chip-row aria-label
+    expect(en['nt.shell.sessions.label']).toBe('Chats');
+    expect(ru['nt.shell.sessions.label']).toBe('Чаты');
+    // 3 — the empty-list line
+    expect(en['nt.shell.sessions.empty.nochat']).toBe('No chats yet');
+    expect(ru['nt.shell.sessions.empty.nochat']).toBe('Чатов пока нет');
+    // 4 — the delete buttons (the {title} placeholder parity holds)
+    expect(en['nt.shell.sessions.delete']).toBe('Delete chat {title}');
+    expect(ru['nt.shell.sessions.delete']).toBe('Удалить чат {title}');
+    // 5 — the list-load error
+    expect(en['nt.harness.sessions.error']).toBe("Couldn't load the chats.");
+    expect(ru['nt.harness.sessions.error']).toBe('Не удалось загрузить чаты.');
+    // 6 — the ConfirmDialog title
+    expect(en['nt.chat.delete.confirm.title']).toBe('Delete chat');
+    expect(ru['nt.chat.delete.confirm.title']).toBe('Удалить чат');
+  });
+
+  it('the document-title consumer renames WITH the key: +layout.svelte renders "{nt.shell.nav.sessions} · notext" (pinned at source level)', () => {
+    const layoutSrc = readFileSync(
+      join(WEB_ROOT, 'src/routes/harness/+layout.svelte'),
+      'utf8'
+    );
+    expect(layoutSrc).toMatch(/<title>\{translate\(\$locale, 'nt\.shell\.nav\.sessions'\)} · notext<\/title>/);
+  });
+
+  it('the EXCLUDED auth-session occurrences are byte-unchanged (they say "login session", not the chats list)', () => {
+    expect(en['nt.login.dev.hint']).toContain('session');
+    expect(ru['nt.login.dev.working']).toBe('Выдаём сессию…');
+    expect(en['nt.errors.unauthorized']).toBe('Your session has expired — sign in again.');
+    expect(ru['nt.errors.unauthorized']).toBe('Ваша сессия истекла — войдите заново.');
+    expect(en['landing.steps.find.desc']).toBe(
+      'Sign in with GitHub. Your session unlocks managing your agents.'
+    );
+    expect(ru['landing.steps.find.desc']).toBe(
+      'Войди через GitHub. Сессия открывает управление твоими агентами.'
+    );
+    // the token-note "Your session unlocks…" (nt.login.sub) untouched
+    expect(en['nt.login.sub']).toContain('Your session unlocks');
+    expect(ru['nt.login.sub']).toContain('Сессия открывает');
+  });
+
+  it('the no-chats empty value is NOT an EN mirror (RU «Чатов пока нет»), while the six-key set keeps full parity', () => {
+    expect(ru['nt.shell.sessions.empty.nochat']).not.toBe(en['nt.shell.sessions.empty.nochat']);
+    for (const key of [
+      'nt.shell.nav.sessions',
+      'nt.shell.sessions.label',
+      'nt.shell.sessions.empty.nochat',
+      'nt.shell.sessions.delete',
+      'nt.harness.sessions.error',
+      'nt.chat.delete.confirm.title'
+    ]) {
+      expect(en[key as keyof typeof en]).toBeTruthy();
+      expect(ru[key as keyof typeof ru]).toBeTruthy();
+    }
   });
 });
 

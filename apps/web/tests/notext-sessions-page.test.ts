@@ -11,8 +11,10 @@
  * knownEmpty mechanism; the skeleton only for unknown emptiness) and the optimistic pendingUser driver (immediate
  * render in both send flows; the first message's bubble is never swapped for the skeleton). §15 (owner follow-up,
  * 2026-12-05): the in-thread greeting is RETIRED — new sessions start with an EMPTY thread (zero turns); the only
- * onboarding content is the backdrop's caption from lib/notext/emptyStateCopy.ts via the intro/outro
- * parts (the {question} slot lives in the component — §20.3).
+ * onboarding content is the backdrop's caption from lib/notext/emptyStateCopy.ts via the head/lead/outro
+ * parts (the {question} slot lives in the component — §20.3). Pass 8 (§22.4, 2026-12-07): the question ROTATES
+ * every 10 s with a CSS 3D cube flip (two faces on one grid cell), the glue is a DOM-level nowrap span,
+ * {name} is reinstated and "Sessions" is renamed "Chats" (the sanctioned pass-6/7 pin rewrites).
  * Pass 3 (§17.4–§17.6, 2026-12-05): the mascot is 96px, the caption is the dash-free §17.4 copy; agent turns carry a
  * copy icon (raw-source copy) and BOTH branches render Markdown through the safe §17.6 renderer.
  * The transport is a controllable fake NotextClient — no real network.
@@ -25,7 +27,6 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import type { ChatSummary } from '@bleak/api-client/notext';
 import {
-  emptyStateCaption,
   emptyStateCaptionParts
 } from '../src/lib/notext/emptyStateCopy';
 import { QUESTIONS_EN, QUESTIONS_RU } from '../src/lib/notext/questions';
@@ -213,6 +214,7 @@ vi.mock('#lib/notext/questions', async () => {
 });
 
 import Page from '../src/routes/harness/+page.svelte';
+import ChatEmptyState from '../src/lib/components/notext/sessions/ChatEmptyState.svelte';
 import MessageTurn from '../src/lib/components/notext/sessions/MessageTurn.svelte';
 import { session } from '../src/lib/notext/session';
 import { setActiveAgent } from '../src/lib/notext/activeAgent';
@@ -225,35 +227,26 @@ const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)
   ? process.cwd()
   : join(process.cwd(), 'apps', 'web');
 
-/* The §21.2 caption is intro (through the opening " + the U+2060 glue)
- * + random question + outro (the closing ") — the testing-library
- * getByText text matcher cannot match multi-sentence strings with
- * special chars, so the caption is pinned through its .empty-caption
- * element's textContent: the helper asserts the rendered text equals the
- * module's verbatim full-string rendering with a REAL question from the
- * locale's list and returns the question (which carries its own
- * trailing ? — §21.3; the template adds none). */
+/* The §22.4.4 caption is head + lead + the FRONT rotating-face question
+ * + outro (the two faces share one grid cell — the folded face's text
+ * is in the DOM but not on screen), so the caption is pinned through its
+ * .empty-caption element and the front face button: the helper asserts
+ * the rendered front question is a REAL question from the locale's list
+ * and returns it (which carries its own trailing ? — §21.3; the template
+ * adds none). */
 const queryCaption = (): HTMLElement | null => document.querySelector('.empty-caption');
 
 function readQuestion(locale: 'en' | 'ru' = 'en'): string {
-  const caption = queryCaption();
-  expect(caption, 'the empty-state caption is not rendered').not.toBeNull();
-  const parts = emptyStateCaptionParts(locale);
-  const text = caption?.textContent ?? '';
-  expect(text.startsWith(parts.intro), text).toBe(true);
-  expect(text.endsWith(parts.outro), text).toBe(true);
-  const question = text.slice(parts.intro.length, text.length - parts.outro.length);
+  const front = queryQuestionButton();
+  expect(front, 'the front question face is not rendered').not.toBeNull();
+  const question = front?.textContent ?? '';
   expect(locale === 'ru' ? QUESTIONS_RU : QUESTIONS_EN).toContain(question);
   expect(question.endsWith('?'), question).toBe(true);
-  // no double punctuation: the caption carries exactly the question's
-  // own one ? (the template appends none, §21.2a)
-  expect((text.match(/\?/g) ?? []).length).toBe(1);
-  expect(text).toBe(emptyStateCaption(question, locale));
   return question;
 }
 
 const queryQuestionButton = (): HTMLButtonElement | null =>
-  document.querySelector('.empty-caption > .empty-question');
+  document.querySelector('.empty-caption .empty-question.front');
 
 // TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
 // gone) — these suites pin the EN locale explicitly (they assert the
@@ -757,10 +750,14 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     expect(mascot?.getAttribute('aria-hidden')).toBe('true');
     expect(overlay.querySelector('.onboard-greeting')).toBeNull();
     // §20.3: the overlay hosts EXACTLY ONE interactive element — the
-    // question <button> (the §20.4 pattern: pointer-events re-enabled on
-    // the control only); the caption's intro/outro stays plain text
-    expect(overlay.querySelectorAll('button')).toHaveLength(1);
-    expect(overlay.querySelector('.empty-question')).not.toBeNull();
+    // §20.3/§22.4.1: the overlay hosts the question button ONLY (the
+    // §20.4 pattern: pointer-events re-enabled on the control only) —
+    // the rotating solid's TWO face slots (one is front, one folded
+    // away, invisible); no other interactive element exists. The
+    // caption's head/lead/outro stay plain text
+    expect(overlay.querySelectorAll('button')).toHaveLength(2);
+    expect(overlay.querySelectorAll('.empty-question')).toHaveLength(2);
+    expect(overlay.querySelectorAll('.face.front')).toHaveLength(1);
     // the §17.4 caption renders verbatim (EN) under the mascot; the
     // thread is empty (no in-turn greeting anymore) and the composer
     // renders normally with the backdrop present (purely presentational)
@@ -989,12 +986,12 @@ describe('§15 — the greeting is retired (empty thread, backdrop caption only)
     expect(localStorage.getItem('notext.onboarded.a1')).toBeNull();
   });
 
-  it('the caption copy lives in ONE module whose intro/outro parts feed the backdrop (the §15.1 seam re-shaped, source-pinned — §20.3)', async () => {
+  it('the caption copy lives in ONE module whose head/lead/outro parts feed the backdrop (the §15.1 seam re-shaped, source-pinned — §20.3/§22.4.4)', async () => {
     render(Page);
     await waitFor(() => {
       readQuestion();
     });
-    // the component receives the caption as intro/outro parts + the
+    // the component receives the caption as head/lead/outro parts + the
     // onask callback (the {question} slot lives in the component) and
     // does NOT call translate for the copy (§15.3 — the copy stays in
     // the hardcoded module, outside the nt.* table)
@@ -1002,20 +999,24 @@ describe('§15 — the greeting is retired (empty thread, backdrop caption only)
       join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
       'utf8'
     );
-    expect(emptyStateSrc).toMatch(/intro:\s*string/);
+    expect(emptyStateSrc).toMatch(/head:\s*string/);
+    expect(emptyStateSrc).toMatch(/lead:\s*string/);
     expect(emptyStateSrc).toMatch(/outro:\s*string/);
     expect(emptyStateSrc).toMatch(/onask:\s*\(question:\s*string\)\s*=>\s*void/);
-    expect(emptyStateSrc).toMatch(/let\s*\{\s*intro,\s*outro,\s*onask/);
+    expect(emptyStateSrc).toMatch(/let\s*\{\s*head,\s*lead,\s*outro,\s*onask/);
     expect(emptyStateSrc).not.toMatch(/empty\.caption/);
     // the page is the module's only consumer: it computes the
-    // intro/outro via emptyStateCaptionParts($locale) and passes them
+    // head/lead/outro via emptyStateCaptionParts($locale, agentName)
+    // (§22.4.4: {name} reinstated — the display name is filled by the
+    // page, name else slug) and passes the parts
     const pageSrc = readFileSync(
       join(WEB_ROOT, 'src/routes/harness/+page.svelte'),
       'utf8'
     );
-    expect(pageSrc).toMatch(/emptyStateCaptionParts\(\$locale\)/);
+    expect(pageSrc).toMatch(/emptyStateCaptionParts\(\$locale,\s*agentName\)/);
+    expect(pageSrc).toMatch(/agentName[^;]*agent\?\.name[^;]*agent\?\.slug/s);
     expect(pageSrc).toMatch(
-      /intro=\{emptyParts\.intro\}\s*outro=\{emptyParts\.outro\}\s*onask=\{\(q\)\s*=>\s*void send\(q\)\}/
+      /head=\{emptyParts\.head\}\s*lead=\{emptyParts\.lead\}\s*outro=\{emptyParts\.outro\}\s*onask=\{\(q\)\s*=>\s*void send\(q\)\}/
     );
     // the typography pins (§15.2, carried over): 14px / weight 400 /
     // line-height 1.6 / --text-secondary / centered / pre-line /
@@ -1084,12 +1085,12 @@ describe('§15 — the greeting is retired (empty thread, backdrop caption only)
       'utf8'
     );
     expect(emptyStateSrc).not.toMatch(/onboard|onchip/i);
-    // §20.3: the backdrop carries exactly ONE button now — the random
-    // question (the §15 pass-1 suggested-question chips stay gone; no
-    // separate chip elements)
+    // §20.3/§22.4.1: the backdrop carries exactly the rotating solid's
+    // TWO face buttons — the random question (the §15 pass-1
+    // suggested-question chips stay gone; no separate chip elements)
     const overlayAgain = document.querySelector('.empty-overlay') as HTMLElement | null;
     expect(overlayAgain).not.toBeNull();
-    expect(overlayAgain?.querySelectorAll('button')).toHaveLength(1);
+    expect(overlayAgain?.querySelectorAll('button')).toHaveLength(2);
     expect(overlayAgain?.querySelectorAll('.onboard-chip')).toHaveLength(0);
   });
 });
@@ -1414,7 +1415,7 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
     expect(pageSrc).toMatch(/\{#key\s+activeChatId \?\? 'none'\s*\}\s*\{#if emptyStateVisible\}/);
   });
 
-  it('§20.6 AC 11 (EN): the caption renders the §21.2 copy VERBATIM with the question slot filled — intro through the opening " + glue, the question (its own ?) inside the closing "', async () => {
+  it('§22.4.4 (EN): the caption renders the re-worded copy VERBATIM — {name} reinstated ("Hi! I\'m Ada."), the glue lead For example: ", the question (its own ?) inside the closing "', async () => {
     render(Page);
     await waitFor(() => {
       readQuestion();
@@ -1424,44 +1425,71 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
     // ?; the template adds none — §21.2a); everything else in the
     // caption stays plain text
     expect(button.textContent).toMatch(/^\S.*\?$/s);
-    // the intro/outro text nodes flank the button inside the caption
+    // the head/outro text nodes flank the glue span inside the caption
     const caption = queryCaption() as HTMLElement;
     const nodes = [...caption.childNodes].filter(
       (n) => n.nodeType === 3 && (n.textContent ?? '').length > 0
     ) as Text[];
     expect(nodes.map((n) => n.textContent ?? '')).toEqual([
-      emptyStateCaptionParts('en').intro,
-      emptyStateCaptionParts('en').outro
+      emptyStateCaptionParts('en', 'Ada').head,
+      emptyStateCaptionParts('en', 'Ada').outro
     ]);
-    // §21.4.3(ii): the caption's leading text node ends with quote + WJ
-    // immediately before the button — the quote + first word are one
-    // unbreakable unit (the glue asserted through the codepoint)
-    expect(nodes[0]?.textContent?.endsWith('"\u2060')).toBe(true);
-    // §21.4.3(iii): the markup has NO whitespace interpolation between
-    // {intro} and the <button tag (an adjacent boundary only)
+    // §22.4.4: the reworded head renders VERBATIM with the agent display
+    // name ({name} reinstated — name else slug; the page passes 'Ada')
+    expect(nodes[0]?.textContent).toBe(
+      "Hi! I'm Ada. I can help you quickly find useful contacts, new acquaintances or suitable business partners! "
+    );
+    // §22.4.2: the glue is a real DOM span — ONE .glue wrapping the lead
+    // AND the rotator (both question face buttons); the lead carries the
+    // colon AND the opening quote (the structural trailing-colon
+    // guarantee)
+    const glue = caption.querySelector('span.glue');
+    expect(glue).not.toBeNull();
+    expect(glue?.textContent?.startsWith('For example: "')).toBe(true);
+    expect(glue?.querySelector('.rotator')).not.toBeNull();
+    expect(glue?.querySelectorAll('.empty-question')).toHaveLength(2);
+    // §22.4.2(iii): the markup adjacency — {head}<span class="glue">{
+    // lead}<span … no whitespace text nodes at the glued seams
     const emptyStateSrc = readFileSync(
       join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
       'utf8'
     );
-    expect(emptyStateSrc).toMatch(/class="empty-caption">\{intro\}<button/);
+    expect(emptyStateSrc).toMatch(/class="empty-caption">\{head\}<span class="glue">\{lead\}<span/);
     // the caption is real readable text (not aria-hidden)
     expect(caption.getAttribute('aria-hidden')).toBeNull();
   });
 
-  it('§20.6 AC 11 (RU): the owner wording renders VERBATIM in RU with a question from the RU list (both locales verified)', async () => {
+  it('§22.4.4 (RU): the owner wording renders VERBATIM in RU with the seeded pair — head + lead + front question + folded question + outro, exactly (both locales verified)', async () => {
+    const frontQuestion = 'Кто может стать наставником?';
+    const foldedQuestion = 'Кто разбирается в недвижимости?';
+    pickQueue.enabled = true;
+    pickQueue.queue = [frontQuestion, foldedQuestion];
     setLocale('ru');
     try {
       render(Page);
       const question = await waitFor(() => readQuestion('ru'));
+      expect(question).toBe(frontQuestion);
       expect(QUESTIONS_RU).toContain(question);
-      // the caption equals the module's full-string rendering for RU —
-      // the owner's wording character-for-character
+      // the caption text reads head + lead + the two face questions +
+      // outro — the owner's wording character-for-character (the folded
+      // face's question sits between the front one and the closing ")
       const caption = queryCaption() as HTMLElement;
-      expect(caption.textContent).toBe(emptyStateCaption(question, 'ru'));
-      expect(caption.textContent?.startsWith('Привет! Я твой цифровой двойник.')).toBe(true);
-      expect(caption.textContent).toContain('А для начала спроси: "' + '\u2060' + question + '"');
+      const parts = emptyStateCaptionParts('ru', 'Ada');
+      expect(caption.textContent).toBe(
+        parts.head + parts.lead + frontQuestion + foldedQuestion + parts.outro
+      );
+      expect(caption.textContent?.startsWith('Привет! Я Ada.')).toBe(true);
+      expect(caption.textContent).toContain('Помогу тебе быстрее найти полезные контакты');
+      // the glue lead in RU
+      const glue = caption.querySelector('span.glue');
+      expect(glue?.textContent?.startsWith('Например: "')).toBe(true);
+      // the front question follows the lead IMMEDIATELY inside the glue
+      // span (the structural quote+first-word join, §22.4.2)
+      expect(caption.textContent).toContain('Например: "' + frontQuestion);
     } finally {
       setLocale('en');
+      pickQueue.enabled = false;
+      pickQueue.queue = [];
     }
   });
 
@@ -1611,5 +1639,278 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
     // message (covered by the storage inventory: no new notext.* key)
     const keys = Object.keys(localStorage);
     expect(keys.filter((k) => k.startsWith('notext.onboarded'))).toEqual([]);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* DESIGN §22.4.1 (pass 8; Concept §21.4.1): the 10 s question ROTATION —*/
+/* a 3D cube flip on the repo Poller (10 s interval, visibility-skip    */
+/* tick, NO queue buildup), the mirrored downward sign pair, the        */
+/* role swap + one-frame transition suppression after each flip, and    */
+/* the instant swap under prefers-reduced-motion. Component-level tests */
+/* with FAKE TIMERS + a seeded `questions` array (production callers    */
+/* omit it); the source pins carry the CSS 3D mechanics happy-dom       */
+/* cannot evaluate.                                                     */
+/* ------------------------------------------------------------------ */
+
+describe('§22.4.1 — the 3D cube question rotation (10 s Poller, visibility-skip, role swap)', () => {
+  const ROTATE_MS = 10_000;
+  const FLIP_MS = 600;
+
+  const renderRotator = (questions: string[]) =>
+    render(ChatEmptyState, {
+      head: 'Hi! ',
+      lead: 'For example: "',
+      outro: '"',
+      onask: () => {},
+      questions
+    });
+
+  const frontFace = (): HTMLButtonElement | null =>
+    document.querySelector('.empty-question.front');
+  const facesEl = (): HTMLElement => document.querySelector('.faces') as HTMLElement;
+
+  /** happy-dom stub of document.visibilityState (a configurable own
+   * getter shadows the prototype's; pass undefined to restore). */
+  const setVisibility = (value: string | null): void => {
+    if (value === null) {
+      delete (document as unknown as Record<string, unknown>).visibilityState;
+      return;
+    }
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => value
+    });
+  };
+
+  afterEach(() => {
+    setVisibility(null);
+  });
+
+  it('the question changes every 10 s while the tab is visible — two intervals → two changes (fake-timer test); each change is a FRESH pick', async () => {
+    vi.useFakeTimers();
+    try {
+      // the mount consumes TWO seeds (both faces); each tick picks fresh
+      const { unmount } = renderRotator([
+        'Q one?',
+        'Q two?',
+        'Q three?',
+        'Q four?',
+        'Q five?'
+      ]);
+      expect(frontFace()?.textContent).toBe('Q one?');
+      // interval 1: the fresh pick ('Q three?') is written into the folded
+      // face and the flip runs; the swap completes 600ms later
+      await vi.advanceTimersByTimeAsync(ROTATE_MS);
+      expect(frontFace()?.textContent).toBe('Q one?'); // mid-flip: the front ROLE has not swapped yet
+      await vi.advanceTimersByTimeAsync(FLIP_MS);
+      expect(frontFace()?.textContent).toBe('Q three?');
+      // interval 2 → the second change
+      await vi.advanceTimersByTimeAsync(ROTATE_MS + FLIP_MS);
+      expect(frontFace()?.textContent).toBe('Q four?');
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the mid-flip mechanics (pinned, §22.4.1): during the 600ms the .faces solid carries the flipping class (the downward rotateX(-90deg) target) and the incoming question sits in the folded face; after the transition the roles swap and the solid resets to rest with the transition suppressed', async () => {
+    vi.useFakeTimers();
+    try {
+      const { unmount } = renderRotator(['Q one?', 'Q two?', 'Q three?']);
+      expect(frontFace()?.textContent).toBe('Q one?');
+      await vi.advanceTimersByTimeAsync(ROTATE_MS);
+      // mid-flip: the solid is flipped, the incoming face holds the new
+      // pick, exactly ONE face still carries the front role
+      expect(facesEl()?.className).toContain('flipping');
+      expect(facesEl()?.className).not.toContain('no-anim');
+      expect(document.querySelectorAll('.empty-question').length).toBe(2);
+      expect(document.querySelectorAll('.empty-question')[1]?.textContent).toBe('Q three?');
+      expect(document.querySelectorAll('.face.front')).toHaveLength(1);
+      // after the swap: rest state — flipping off, the roles swapped
+      // (the incoming face is now .front), no-anim re-enabled for the
+      // next flip
+      await vi.advanceTimersByTimeAsync(FLIP_MS + 50);
+      expect(facesEl()?.className).not.toContain('flipping');
+      expect(facesEl()?.className).not.toContain('no-anim');
+      expect(frontFace()?.textContent).toBe('Q three?');
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('visibility-skip (§21.8, NO queue buildup): while the tab is hidden the ticks SKIP (zero changes), and after the tab returns the next change happens at the first tick ≤10 s later', async () => {
+    vi.useFakeTimers();
+    try {
+      const { unmount } = renderRotator(['Q one?', 'Q two?', 'Q three?']);
+      expect(frontFace()?.textContent).toBe('Q one?');
+      setVisibility('hidden');
+      await vi.advanceTimersByTimeAsync(ROTATE_MS * 3);
+      expect(frontFace()?.textContent).toBe('Q one?'); // zero changes while hidden
+      expect(document.querySelectorAll('.empty-question').length).toBe(2); // no queue — the solid always holds TWO faces
+      // the tab returns: the next change at the first tick ≤10 s later
+      setVisibility('visible');
+      await vi.advanceTimersByTimeAsync(ROTATE_MS);
+      await vi.advanceTimersByTimeAsync(FLIP_MS);
+      expect(frontFace()?.textContent).toBe('Q three?');
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the interval stops on unmount (the Poller start/stop pin) — no ticks, no changes after the component is gone', async () => {
+    vi.useFakeTimers();
+    try {
+      const { unmount } = renderRotator(['Q one?', 'Q two?', 'Q three?']);
+      await vi.advanceTimersByTimeAsync(ROTATE_MS + FLIP_MS);
+      expect(frontFace()?.textContent).toBe('Q three?');
+      unmount();
+      await vi.advanceTimersByTimeAsync(ROTATE_MS * 5);
+      expect(document.querySelector('.empty-question')).toBeNull(); // nothing re-renders
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ONLY the question animates/re-renders (§21.8): the head, lead and outro text nodes keep their DOM IDENTITY across a rotation (the static siblings are never re-rendered)', async () => {
+    vi.useFakeTimers();
+    try {
+      const { unmount } = renderRotator(['Q one?', 'Q two?', 'Q three?']);
+      const caption = document.querySelector('.empty-caption') as HTMLElement;
+      const before = [...caption.childNodes].filter((n) => n.nodeType === 3) as Text[];
+      expect(before.map((n) => n.textContent)).toEqual(['Hi! ', '"']);
+      expect(before.length).toBe(2); // the lead lives INSIDE the glue span
+      const glueLead = caption.querySelector('.glue')?.childNodes[0] as Text;
+      expect(glueLead.textContent).toBe('For example: "');
+      await vi.advanceTimersByTimeAsync(ROTATE_MS + FLIP_MS);
+      expect(frontFace()?.textContent).toBe('Q three?');
+      const after = [...caption.childNodes].filter((n) => n.nodeType === 3) as Text[];
+      // the SAME node objects — a render-count/DOM-identity pin
+      expect(after[0]).toBe(before[0]);
+      expect(after[1]).toBe(before[1]);
+      expect((caption.querySelector('.glue')?.childNodes[0] as Text) === glueLead).toBe(true);
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('at rest exactly ONE face is front-most and the click affordance survives the 3D transform — the NATIVE button.click() on the rendered front face fires onask with the question VERBATIM', async () => {
+    const onask = vi.fn();
+    render(ChatEmptyState, {
+      head: 'Hi! ',
+      lead: 'For example: "',
+      outro: '"',
+      onask,
+      questions: ['Who can I discuss my startup with?', 'Q two?', 'Q three?']
+    });
+    expect(document.querySelectorAll('.face.front')).toHaveLength(1);
+    const question = frontFace()?.textContent ?? '';
+    expect(question).toBe('Who can I discuss my startup with?');
+    (frontFace() as HTMLButtonElement).click(); // NATIVE click (transform-agnostic)
+    await vi.waitFor(() => {
+      expect(onask).toHaveBeenCalledWith(question);
+    });
+  });
+
+  it('the CSS 3D mechanics are pinned at source level (happy-dom evaluates no transforms): the preserve-3d grid solid, the backface-hidden faces on ONE shared grid cell (zero layout shift), the 600ms transition, the perspective wrapper, the MIRRORED downward sign pair and the one-frame suppression class', () => {
+    const src = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
+      'utf8'
+    );
+    const css = src.replace(/\/\*[\s\S]*?\*\//g, '');
+    // the solid
+    expect(css).toMatch(/\.faces\s*\{[^}]*display:\s*grid/);
+    expect(css).toMatch(/\.faces\s*\{[^}]*transform-style:\s*preserve-3d/);
+    expect(css).toMatch(
+      /\.faces\s*\{[^}]*transition:\s*transform 600ms cubic-bezier\(0\.4,\s*0,\s*0\.2,\s*1\)/
+    );
+    // the mirrored DOWNWARD sign pair (§22.4.1 sanctions the mirror: the
+    // literal reference pair read upward — the acceptance is behavioral,
+    // "the outgoing exits downward, the incoming enters from above")
+    expect(css).toMatch(/\.faces\.flipping\s*\{[^}]*transform:\s*rotateX\(-90deg\)/);
+    expect(css).toMatch(
+      /\.face:not\(\.front\)\s*\{[^}]*transform:\s*rotateX\(90deg\)\s*translateZ\(var\(--face-d,\s*0px\)\)/
+    );
+    expect(css).toMatch(
+      /\.face\s*\{[^}]*transform:\s*rotateX\(0deg\)\s*translateZ\(var\(--face-d,\s*0px\)\)/
+    );
+    // the faces share ONE grid cell — the container's height is the MAX
+    // of the two questions' natural heights (zero layout shift)
+    expect(css).toMatch(/\.face\s*\{[^}]*grid-area:\s*1\s*\/\s*1/);
+    expect(css).toMatch(/\.face\s*\{[^}]*backface-visibility:\s*hidden/);
+    // the perspective wrapper sits INLINE in the flowing caption
+    expect(css).toMatch(/\.rotator\s*\{[^}]*display:\s*inline-block/);
+    expect(css).toMatch(/\.rotator\s*\{[^}]*perspective:\s*600px/);
+    expect(css).toMatch(/\.rotator\s*\{[^}]*vertical-align:\s*baseline/);
+    // the one-frame suppression class
+    expect(css).toMatch(/\.faces\.no-anim\s*\{[^}]*transition:\s*none/);
+    // the fold radius is measured (half the face height, plain DOM)
+    expect(src).toMatch(/offsetHeight\s*\/\s*2/);
+    expect(src).toMatch(/--face-d/);
+  });
+
+  it('prefers-reduced-motion: reduce → the swap is instant (the explicit transition:none companion is pinned — base.css covers keyframes only)', () => {
+    const src = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
+      'utf8'
+    );
+    expect(src).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.faces\s*\{[^}]*transition:\s*none/
+    );
+  });
+
+  it('the rotation interval + Poller wiring are pinned at source level (10 s, the repo primitive, started on mount, stopped in the $effect teardown, the visibility-skip tick)', () => {
+    const src = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
+      'utf8'
+    );
+    expect(src).toMatch(/const ROTATE_MS = 10_000/);
+    expect(src).toMatch(/new Poller\(\{\s*intervalMs:\s*ROTATE_MS,\s*tick/);
+    expect(src).toMatch(/poller\.start\(\)/);
+    expect(src).toMatch(/poller\.stop\(\)/);
+    expect(src).toMatch(/document\.visibilityState !== 'visible'/);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* DESIGN §22.4.2 (pass 8; Concept §21.4.2): the STRUCTURAL GLUE — the  */
+/* DOM-level nowrap span supersedes the pass-7 U+2060 joiner (retired:  */
+/* the cross-run text-node↔inline-element boundary defeats WJ, and     */
+/* char-level glue is one overflow-wrap:anywhere away from defeat).     */
+/* ------------------------------------------------------------------ */
+
+describe('§22.4.2 — the structural glue (source pins)', () => {
+  const emptyStateSrc = (): string =>
+    readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
+      'utf8'
+    );
+
+  it('the .glue span carries white-space: nowrap and wraps the lead + the rotator (the quote and the question\'s first word are ONE unbreakable DOM unit)', () => {
+    const css = emptyStateSrc().replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).toMatch(/\.glue\s*\{[^}]*white-space:\s*nowrap/);
+    // the markup: the glue span wraps {lead} AND the .rotator
+    expect(emptyStateSrc()).toMatch(/<span class="glue">\{lead\}<span\s+class="rotator"/);
+    // the rotator closes INSIDE the glue span (the glued unit, then the
+    // outro text node outside it)
+    expect(emptyStateSrc()).toMatch(/<\/span><\/span><\/span>\{outro\}<\/p>/);
+  });
+
+  it('the white-space reset INSIDE the glue span keeps the questions wrapping at ~320px (§20.2\'s premise survives); the head stays OUTSIDE the span', () => {
+    const css = emptyStateSrc().replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).toMatch(/\.rotator\s*\{[^}]*white-space:\s*normal/);
+    expect(css).toMatch(/\.face\s*\{[^}]*white-space:\s*normal/);
+  });
+
+  it('NO U+2060 and NO QUOTE_GLUE remain in the component or the module (the pass-7 mechanism retired, §22.4.2)', () => {
+    expect(emptyStateSrc()).not.toContain('QUOTE_GLUE');
+    expect(emptyStateSrc()).not.toContain('\u2060');
+    const moduleSrc = readFileSync(join(WEB_ROOT, 'src/lib/notext/emptyStateCopy.ts'), 'utf8');
+    expect(moduleSrc).not.toContain('QUOTE_GLUE');
+    expect(moduleSrc).not.toContain('\u2060');
   });
 });

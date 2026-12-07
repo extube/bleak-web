@@ -1,20 +1,27 @@
 /**
- * The §21.2 empty-state caption module (lib/notext/emptyStateCopy.ts —
- * pass 7; Concept §20.2): the OWNER'S VERBATIM wording (RU — do not
- * polish; EN reference translation) as {question} templates in ONE
+ * The §22.4.4 empty-state caption module (lib/notext/emptyStateCopy.ts —
+ * pass 8; Concept §21.4.4): the OWNER'S VERBATIM re-worded templates
+ * ({name} REINSTATED — name, else slug; "I can help you quickly…";
+ * "For example:"/"Например:") as {name}+{question} templates in ONE
  * place, hardcoded OUTSIDE the nt.* i18n table (the parity exemption
  * carried over, §15.3/§21.6), ZERO hyphens/dashes/mid-dots in both
- * locales, ONE flowing paragraph (no \n), the {name} interpolation
- * RETIRED, DOUBLE quotes around the question (the pass-6 single quotes
- * are superseded), NO trailing `?` after the slot (the questions carry
- * their own — the template must not double it, §21.2a), and the
- * emptyStateCaption(question, locale) / emptyStateCaptionParts(locale)
- * injection seam (the single-copy-source rule intact; the module test
- * invariant emptyStateCaption(q, locale) === intro + q + outro). The
- * intro carries the U+2060 WORD-JOINER glue (§21.2b) so the opening
- * quote is never orphaned at a line end.
+ * locales, ONE flowing paragraph (no \n), DOUBLE quotes around the
+ * question (the pass-6 single quotes are superseded), NO trailing `?`
+ * after the slot (the questions carry their own — the template must not
+ * double it, §21.2a), and the emptyStateCaption(question, locale, name)
+ * / emptyStateCaptionParts(locale, name) injection seam (the
+ * single-copy-source rule intact; the module invariant
+ * emptyStateCaption(q, locale, name) === head + lead + q + outro).
+ *
+ * The GLUE is structural (§22.4.2 — the pass-7 U+2060 word-joiner is
+ * RETIRED): the lead (`For example: "` / `Например: "`) is its OWN part,
+ * the text of the component's nowrap .glue span — the colon AND the
+ * opening quote live inside it; NO U+2060 exists anywhere in src (the
+ * QUOTE_GLUE constant is gone).
  */
 import { describe, expect, it } from 'vitest';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import * as emptyStateCopyModule from '../src/lib/notext/emptyStateCopy';
 import {
   emptyStateCaption,
@@ -23,17 +30,17 @@ import {
   CAPTION_RU
 } from '../src/lib/notext/emptyStateCopy';
 
-/** The §21.2a re-worded templates: double quotes, NO trailing ? after
- * the slot (the questions carry their own ?, §21.3). */
+const WEB_ROOT = process.cwd().endsWith(`${join('apps', 'web')}`)
+  ? process.cwd()
+  : join(process.cwd(), 'apps', 'web');
+
+/** The §22.4.4 re-worded templates VERBATIM (the three owner deltas
+ * applied; RU keeps the owner's «партнеров» spelling — do not polish). */
 const EN_EXACT =
-  'Hi! I\'m your digital twin. With me you can quickly find useful contacts, new acquaintances or suitable business partners! To start, ask: "{question}"';
+  'Hi! I\'m {name}. I can help you quickly find useful contacts, new acquaintances or suitable business partners! For example: "{question}"';
 
 const RU_EXACT =
-  'Привет! Я твой цифровой двойник. С помощью меня ты можешь быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! А для начала спроси: "{question}"';
-
-/** The §21.2b word-joiner glue (an explicit escape — the invisible
- * character is asserted through its codepoint, never as a raw glyph). */
-const WJ = '\u2060';
+  'Привет! Я {name}. Помогу тебе быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: "{question}"';
 
 /** The §17.4 rule carried over (§21.2 keeps it for the CAPTION): NO
  * hyphen `-`, en/em dash, mid-dot `·` (or any other dash-family
@@ -43,15 +50,34 @@ const WJ = '\u2060';
  * notext-questions.test.ts.) */
 const DASH_LIKE = /[\u002D\u058A\u1806\u2010-\u2015\u2043\u2212\u2796\uFE58\u00B7]/;
 
-describe('§21.2a — the caption module carries the re-worded owner wording VERBATIM', () => {
-  it('CAPTION_EN / CAPTION_RU carry the exact DESIGN §21.2a copy verbatim (both locales ship at once)', () => {
+describe('§22.4.4 — the caption module carries the re-worded owner wording VERBATIM', () => {
+  it('CAPTION_EN / CAPTION_RU carry the exact DESIGN §22.4.4 copy verbatim (both locales ship at once)', () => {
     expect(CAPTION_EN).toBe(EN_EXACT);
     expect(CAPTION_RU).toBe(RU_EXACT);
   });
 
+  it('the three owner deltas are in effect ({name} reinstated; "I can help you quickly…"; "For example:"/"Например:" — the digital-twin sentence and "To start, ask:" are gone)', () => {
+    // {name} REINSTATED in both templates
+    expect(CAPTION_EN).toContain("{name}");
+    expect(CAPTION_RU).toContain('{name}');
+    // the digital-twin sentence is gone
+    expect(CAPTION_EN).not.toContain('digital twin');
+    expect(CAPTION_RU).not.toContain('цифровой двойник');
+    // the owner's help wording
+    expect(CAPTION_EN).toContain("I can help you quickly find useful contacts");
+    expect(CAPTION_RU).toContain('Помогу тебе быстрее найти полезные контакты');
+    // the new lead, replacing "To start, ask:"/"А для начала спроси:"
+    expect(CAPTION_EN).toContain('For example: "{question}"');
+    expect(CAPTION_RU).toContain('Например: "{question}"');
+    expect(CAPTION_EN).not.toContain('To start, ask');
+    expect(CAPTION_RU).not.toContain('А для начала');
+    // the rest of the sentence is preserved; RU «партнеров» verbatim
+    expect(CAPTION_RU).toContain('партнеров по бизнесу');
+  });
+
   it('DOUBLE quotes around the question in BOTH locales — no single-quote rendering remains around the slot (the pass-6 \' quotes are superseded)', () => {
-    expect(CAPTION_EN).toContain('ask: "{question}"');
-    expect(CAPTION_RU).toContain('спроси: "{question}"');
+    expect(CAPTION_EN).toContain('For example: "{question}"');
+    expect(CAPTION_RU).toContain('Например: "{question}"');
     // the old single-quote shapes are gone
     expect(CAPTION_EN).not.toContain('\'{question}');
     expect(CAPTION_EN).not.toContain('{question}\'');
@@ -67,23 +93,23 @@ describe('§21.2a — the caption module carries the re-worded owner wording VER
     // the rendered caption: a ?-terminated question adds exactly its own
     // one ? and nothing else
     const ruQuestion = 'С кем обсудить мой стартап?';
-    const rendered = emptyStateCaption(ruQuestion, 'ru');
+    const rendered = emptyStateCaption(ruQuestion, 'ru', 'ada');
     expect((rendered.match(/\?/g) ?? []).length).toBe(1);
-    // the WJ glue rides between the opening quote and the question's
-    // first word (§21.2b)
     expect(rendered).toBe(
-      'Привет! Я твой цифровой двойник. С помощью меня ты можешь быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! А для начала спроси: "' + WJ + 'С кем обсудить мой стартап?"'
+      'Привет! Я ada. Помогу тебе быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: "С кем обсудить мой стартап?"'
     );
     // a ?-less question renders without one being added either
-    const enRendered = emptyStateCaption('no mark here', 'en');
+    const enRendered = emptyStateCaption('no mark here', 'en', 'ada');
     expect((enRendered.match(/\?/g) ?? []).length).toBe(0);
   });
 
-  it('ONE flowing paragraph per locale — NO \\n in the constants, exactly ONE {question} slot each', () => {
+  it('ONE flowing paragraph per locale — NO \\n in the constants, exactly ONE {question} slot and ONE {name} slot each', () => {
     expect(CAPTION_EN).not.toContain('\n');
     expect(CAPTION_RU).not.toContain('\n');
     expect((CAPTION_EN.match(/\{question\}/g) ?? []).length).toBe(1);
     expect((CAPTION_RU.match(/\{question\}/g) ?? []).length).toBe(1);
+    expect((CAPTION_EN.match(/\{name\}/g) ?? []).length).toBe(1);
+    expect((CAPTION_RU.match(/\{name\}/g) ?? []).length).toBe(1);
   });
 
   it('ZERO hyphens/dashes/mid-dots in BOTH locales (the §17.4 no-dash rule stays for the CAPTION templates — the questions are exempt per §21.3)', () => {
@@ -91,78 +117,85 @@ describe('§21.2a — the caption module carries the re-worded owner wording VER
     expect(DASH_LIKE.test(CAPTION_RU)).toBe(false);
     // and the rendered caption is dash-free too (with a dash-free
     // question)
-    expect(DASH_LIKE.test(emptyStateCaption('Who can I ask?', 'en'))).toBe(false);
-    expect(DASH_LIKE.test(emptyStateCaption('Кто разбирается?', 'ru'))).toBe(false);
+    expect(DASH_LIKE.test(emptyStateCaption('Who can I ask?', 'en', 'ada'))).toBe(false);
+    expect(DASH_LIKE.test(emptyStateCaption('Кто разбирается?', 'ru', 'ada'))).toBe(false);
   });
 
-  it('the {name} agent interpolation is GONE — the caption does not name the agent (carried over from pass 6)', () => {
-    expect(CAPTION_EN).not.toContain('{name}');
-    expect(CAPTION_RU).not.toContain('{name}');
-    expect(CAPTION_EN).not.toContain('A2A');
-    expect(CAPTION_RU).not.toContain('A2A');
-  });
-
-  it('emptyStateCaption(question, locale) renders the full string with the slot replaced — the module invariant is intro + question + outro (the old …+ \'?\' +… invariant is rewritten, §21.2a)', () => {
+  it('emptyStateCaption(question, locale, name) renders the full string with BOTH slots replaced — the module invariant is head + lead + question + outro (the pass-7 intro + q + outro shape is superseded, sanctioned)', () => {
     for (const locale of ['en', 'ru'] as const) {
-      const { intro, outro } = emptyStateCaptionParts(locale);
+      const { head, lead, outro } = emptyStateCaptionParts(locale, 'ada');
       const question = locale === 'ru' ? 'Кто может стать наставником?' : 'Who could become a mentor?';
-      expect(emptyStateCaption(question, locale)).toBe(intro + question + outro);
+      expect(emptyStateCaption(question, locale, 'ada')).toBe(head + lead + question + outro);
     }
   });
 
-  it('emptyStateCaptionParts(locale) splits at the {question} slot: intro through the opening " PLUS the U+2060 word-joiner glue, outro the closing " — the module invariant holds', () => {
+  it('emptyStateCaptionParts(locale, name) fills {name} BEFORE the split and splits at the {question} slot: head before the lead, lead = For example: " / Например: " (the glue span\'s text), outro the closing " — the parts reassemble into the exact template', () => {
     for (const locale of ['en', 'ru'] as const) {
-      const { intro, outro } = emptyStateCaptionParts(locale);
-      // the glue is present at the exact seam where the orphan could
-      // form (§21.2b — asserted through the codepoint, never as a glyph)
-      expect(intro.endsWith('"' + WJ)).toBe(true);
-      // the opening quote itself is a DOUBLE quote
-      expect(intro.endsWith('"' + WJ) && !intro.endsWith("'" + WJ)).toBe(true);
+      const parts = emptyStateCaptionParts(locale, 'ada');
+      const template = (locale === 'ru' ? RU_EXACT : EN_EXACT).replace('{name}', 'ada');
+      // the lead is the pinned glue text (§22.4.2)
+      expect(parts.lead).toBe(locale === 'ru' ? 'Например: "' : 'For example: "');
       // outro = the closing " only
-      expect(outro).toBe('"');
-      expect(outro).not.toContain(WJ);
-      expect(outro).not.toContain('?'); // no ? belongs to either part
-      // the parts reassemble into the exact template (modulo the glue —
-      // intro minus the WJ + slot + outro === the template)
-      expect(intro.slice(0, -WJ.length) + '{question}' + outro).toBe(
-        locale === 'ru' ? RU_EXACT : EN_EXACT
+      expect(parts.outro).toBe('"');
+      expect(parts.outro).not.toContain('?'); // no ? belongs to any part
+      // the parts reassemble into the exact template
+      expect(parts.head + parts.lead + '{question}' + parts.outro).toBe(template);
+      // the head ends at the lead (everything before "For example:")
+      expect(parts.head).toBe(
+        locale === 'ru'
+          ? 'Привет! Я ada. Помогу тебе быстрее найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! '
+          : "Hi! I'm ada. I can help you quickly find useful contacts, new acquaintances or suitable business partners! "
       );
     }
   });
 
-  it('the glue is IDENTICAL in both locales and dynamic-safe — the same U+2060 codepoint regardless of which question\'s first word follows', () => {
-    const enIntro = emptyStateCaptionParts('en').intro;
-    const ruIntro = emptyStateCaptionParts('ru').intro;
-    expect(enIntro.endsWith(WJ)).toBe(true);
-    expect(ruIntro.endsWith(WJ)).toBe(true);
-    // the character immediately before the question's first word in the
-    // RENDERED string (for any question) is the glue, then the quote —
-    // i.e. quote + first word are one unbreakable unit
-    for (const question of [
-      'Who can I discuss my startup with?',
-      'Кто работает в здравоохранении?',
-      'С кем обсудить карьеру в продакт-менеджменте?'
-    ]) {
-      for (const locale of ['en', 'ru'] as const) {
-        const { intro, outro } = emptyStateCaptionParts(locale);
-        const caption = emptyStateCaption(question, locale);
-        const at = caption.length - question.length - outro.length;
-        expect(caption.slice(0, at)).toBe(intro);
-        expect(caption.charAt(at - 1)).toBe(WJ);
-        expect(caption.charAt(at - 2)).toBe('"');
+  it('the {name} fallback chain is the CALLER\'s (name else slug): the module fills the slot with the passed display name verbatim, with no extra fallback branch (the empty state renders only with an active agent)', () => {
+    // a non-empty name goes in verbatim (the page passes name-else-slug)
+    expect(emptyStateCaptionParts('en', 'Ada Lovelace').head).toContain("I'm Ada Lovelace.");
+    expect(emptyStateCaptionParts('ru', 'Ada Lovelace').head).toContain('Я Ada Lovelace.');
+    // a slug passed as the display name is filled the same way
+    expect(emptyStateCaptionParts('en', 'ada-2').head).toContain("I'm ada-2.");
+  });
+
+  it('the glue is STRUCTURAL — NO U+2060 word-joiner remains anywhere in src and the QUOTE_GLUE constant is gone (the pass-7 mechanism retired, §22.4.2)', () => {
+    // the module's own source carries no WJ and no QUOTE_GLUE
+    const moduleSrc = readFileSync(
+      join(WEB_ROOT, 'src/lib/notext/emptyStateCopy.ts'),
+      'utf8'
+    );
+    expect(moduleSrc).not.toContain('QUOTE_GLUE');
+    // a whole-src sweep over the TEXT sources: no U+2060 anywhere
+    // (binary assets under src/lib/assets are not text and are skipped)
+    const TEXT_EXT = /\.(ts|svelte|css|scss|html|js)$/;
+    const walk = (dir: string): string[] => {
+      const out: string[] = [];
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) out.push(...walk(full));
+        else if (TEXT_EXT.test(full)) out.push(full);
       }
+      return out;
+    };
+    let swept = 0;
+    for (const file of walk(join(WEB_ROOT, 'src'))) {
+      swept += 1;
+      const src = readFileSync(file, 'utf8');
+      expect(src, `${file} still carries U+2060`).not.toContain('\u2060');
     }
+    // the sweep is not vacuous (it covers the caption module itself)
+    expect(swept).toBeGreaterThan(50);
+    // and no rendered part carries the joiner (byte-level)
+    const parts = emptyStateCaptionParts('en', 'ada');
+    expect(parts.head + parts.lead + parts.outro).not.toContain('\u2060');
+    expect(emptyStateCaption('Q?', 'ru', 'ada')).not.toContain('\u2060');
   });
 
   it('locale selection: any non-RU locale falls back to EN (the pinned two-locale shape)', () => {
-    // the rendered caption carries the glue (intro + q + outro), so the
-    // expected string is the template with the WJ injected after the
-    // opening quote
-    expect(emptyStateCaption('Who can I ask?', 'xx' as 'en' | 'ru')).toBe(
-      EN_EXACT.replace('{question}', 'Who can I ask?').replace('ask: "', 'ask: "' + WJ)
+    expect(emptyStateCaption('Who can I ask?', 'xx' as 'en' | 'ru', 'ada')).toBe(
+      EN_EXACT.replace('{name}', 'ada').replace('{question}', 'Who can I ask?')
     );
-    expect(emptyStateCaptionParts('xx' as 'en' | 'ru').intro).toBe(
-      emptyStateCaptionParts('en').intro
+    expect(emptyStateCaptionParts('xx' as 'en' | 'ru', 'ada').head).toBe(
+      emptyStateCaptionParts('en', 'ada').head
     );
   });
 

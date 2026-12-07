@@ -1,103 +1,294 @@
 <script lang="ts">
   /**
-   * ChatEmptyState (DESIGN §21.1, superseding §20.3's z-order; Concept
-   * §20): the empty-state BACKDROP in the state-C transcript
-   * region — the BleakMascot pixel figure (96px, idle, aria-hidden
-   * decorative) + the caption with the RANDOM QUESTION as its single
-   * interactive element, rendered BEFORE the transcript but ABOVE it
-   * in the stacking (z-index 2 over the transcript's relative
-   * z-index 1, §21.1 — the pass-6 z-index 0 was the CLICK BUG's root
-   * cause: the transparent-but-positioned transcript captured every
-   * real hit-tested click before the pointer-events:auto button could
-   * be considered) and visible only while the active session is
-   * known-empty (the caller's `knownEmpty` gate). The overlay is
-   * unmounted the moment any turn exists (the page's emptyStateVisible:
-   * turns.length === 0 && pendingUser === null), so the raised z-index
-   * can never cover a turn; `isolation: isolate` on the page's
-   * .transcript-area keeps the raised z-index inside the transcript
-   * region.
+   * ChatEmptyState (DESIGN §21.1 z-order carried over; the caption is
+   * reworked by §22.4, pass 8; Concept §21.4): the empty-state BACKDROP
+   * in the state-C transcript region — the BleakMascot pixel figure
+   * (96px, idle, aria-hidden decorative) + the caption whose QUESTION
+   * ROTATES every 10 s with a hand-rolled CSS 3D cube flip.
    *
-   * The random mechanism (pinned, §20.3): the question is picked ONCE at
-   * component INIT (`randomQuestion($locale)`) — each MOUNT is a fresh
-   * random pick; it is NOT cached per user or session and NOT re-rolled
-   * on unrelated reactive updates while the backdrop stays mounted. An
-   * effect re-picks when $locale changes while mounted. The page keys
-   * the backdrop instance on the active session ({#key activeChatId ??
-   * 'none'}) so every empty-state appearance remounts and re-rolls.
-   * The optional `question` prop is a TEST override; production callers
-   * omit it.
+   * §22.4.1 THE ROTATION (owner §21.4.1):
+   * - ONLY the question animates: the intro head, the lead and the outro
+   *   are static siblings (they never re-render — no layout shift); the
+   *   rotating solid holds ONLY the question text, and the click
+   *   affordance stays on the question <button>, now INSIDE the rotating
+   *   face.
+   * - Structure (pinned): `.rotator` (inline-block perspective wrapper,
+   *   sits INLINE in the flowing caption) > `.faces` (the invisible
+   *   solid: `display: grid`, `transform-style: preserve-3d`, a 600ms
+   *   transform transition) > two `.face` buttons sharing ONE grid cell
+   *   (`grid-area: 1/1`) with `backface-visibility: hidden` — the
+   *   container's height is the MAX of the two questions' natural
+   *   heights, so a swap never shifts layout (the height changes only
+   *   when a new question PAIR takes the faces, never mid-flip).
+   * - The flip (DOWNWARD = the outgoing question exits below, the
+   *   incoming arrives from above): the incoming face is pre-folded
+   *   ABOVE the top edge (`rotateX(90deg) translateZ(var(--face-d))`,
+   *   the canonical cube top-face recipe) and on each change `.faces`
+   *   transitions to `rotateX(-90deg)`; after the transition the faces
+   *   swap roles and `.faces` resets to `rotateX(0deg)` with the
+   *   transition suppressed for one frame. `--face-d` is half the
+   *   measured face height (`offsetHeight`, plain DOM — set on the
+   *   rotator after every pair change, before paint).
+   *   SIGN PAIR NOTE (§22.4.1 sanctions mirroring both signs on the
+   *   behavioral read): the design's literal reference pair
+   *   (`rotateX(-90deg)` child / `rotateX(+90deg)` parent) resolves —
+   *   per the CSS rotateX matrix and the canonical cube recipe
+   *   (`top = rotateX(90deg) translateZ(d)`) — to the UPWARD read
+   *   (outgoing exits above, incoming from below). The pinned
+   *   acceptance is BEHAVIORAL ("the outgoing exits downward, the
+   *   incoming enters from above"), so the MIRRORED pair
+   *   (`rotateX(+90deg)` child / `rotateX(-90deg)` parent) is what this
+   *   component ships; the §22.9 AC 21 manual smoke re-verifies the
+   *   direction on device.
+   * - Interval — 10 s via the repo Poller primitive, visibility-aware
+   *   with NO queue buildup: the tick is a NO-OP while
+   *   `document.visibilityState !== 'visible'` (hidden tabs accumulate
+   *   NOTHING — on return the next change happens at the first tick
+   *   ≤10 s later; no visibilitychange refresh is wired, per §22.4.1).
+   *   Only TWO questions ever exist at once (the two face slots) — a
+   *   skipped tick can never stack a queue. Started on mount, stopped
+   *   in the $effect teardown.
+   * - The pick mechanism keeps its shape (§20.3/§21.3): ONE random pick
+   *   per MOUNT (`randomQuestion($locale)`); the rotation advances
+   *   through FRESH picks; the page's `#key` remount re-roll and the
+   *   locale-change re-pick stay. The optional `question` prop is the
+   *   existing TEST override of the first pick; `questions` is a TEST
+   *   array seeding both faces and the rotation sequence. Production
+   *   callers omit both.
+   * - prefers-reduced-motion (standing rule): the 600ms transition
+   *   collapses to an instant swap — the explicit
+   *   `@media (prefers-reduced-motion: reduce) { .faces { transition:
+   *   none } }` companion below (base.css covers keyframes, not
+   *   transitions).
+   * - Clicks survive the 3D transform: hit-testing resolves against the
+   *   transformed geometry in real browsers (the front face faces the
+   *   viewer at rest); the native `button.click()` live-wiring test is
+   *   transform-agnostic; the §21.1 stacking pins (overlay z-index 2 >
+   *   transcript 1, `isolation: isolate`, pointer-events pattern) are
+   *   untouched.
    *
-   * The caption text itself stays purely presentational — the ONLY
-   * interactive element is the inline question <button> (re-enabled
-   * pointer-events, §20.4 pattern): clicking it (and ONLY it) fires
-   * `onask` with the question VERBATIM (it carries its own trailing ?
-   * per §21.3; the template supplies NO extra ?) — the page wires that
-   * into its normal send() flow. Everything else in the overlay stays
-   * click-through (pointer-events: none on the wrapper).
+   * §22.4.2 THE STRUCTURAL GLUE (supersedes the pass-7 U+2060 joiner):
+   * the caption renders `{head}<span class="glue">{lead}<rotator/>…` —
+   * the `.glue` span carries `white-space: nowrap` and wraps the LEAD
+   * (`For example: "` / `Например: "`) + the rotator, so the quote and
+   * the question's first word are ONE unbreakable DOM unit (no
+   * text-node↔inline-element boundary outside the span) and the trailing
+   * colon can never wrap alone (it lives inside the nowrap lead). The
+   * question resets to `white-space: normal` INSIDE (`.rotator` +
+   * `.face`), so long questions still wrap at ~320px; the head stays
+   * OUTSIDE the span (free wrapping). NO U+2060 anywhere.
    */
   import BleakMascot from '#lib/components/BleakMascot.svelte';
   import { randomQuestion } from '#lib/notext/questions';
   import { locale } from '#lib/i18n/locale';
+  import { Poller } from '#lib/polling/poller';
+  import { tick } from 'svelte';
 
   interface Props {
-    /** The §21.2 intro part — everything through the opening quote plus
-     * the U+2060 word-joiner glue (…To start, ask: "⁠ / …спроси: "⁠ —
-     * the quote + first word are one unbreakable unit) from
-     * emptyStateCaptionParts. */
-    intro: string;
+    /** The §22.4.4 intro head — everything BEFORE the lead (wraps
+     * freely, outside the glue span) from emptyStateCaptionParts. */
+    head: string;
+    /** The §22.4.2 lead — `For example: "` / `Например: "` — the glue
+     * span's text: the colon AND the opening quote live here, glued to
+     * the rotator inside the nowrap span. */
+    lead: string;
     /** The closing quote — the questions carry their own trailing ?
-     * (§21.3), no `?` belongs to either part. */
+     * (§21.3), no `?` belongs to any part. */
     outro: string;
     /** Clicking the question (and ONLY it) sends it as the first
      * message through the page's normal send flow (§20.3). */
     onask: (question: string) => void;
-    /** TEST override of the random pick; production callers omit it. */
+    /** TEST override of the FIRST random pick; production callers omit it. */
     question?: string;
+    /** TEST sequence seeding both faces + the rotation; production
+     * callers omit it (§22.4.1: the component accepts an optional
+     * questions test array). */
+    questions?: readonly string[];
   }
 
-  let { intro, outro, onask, question: questionOverride }: Props = $props();
+  let {
+    head,
+    lead,
+    outro,
+    onask,
+    question: questionOverride,
+    questions: questionsOverride
+  }: Props = $props();
 
-  // ONE random pick per mount (the §20.3 pinned mechanism): the
-  // override and the locale are deliberately captured at INIT only.
+  /** The pinned flip duration (§22.4.1: `transition: transform 600ms`). */
+  const FLIP_MS = 600;
+  /** The pinned rotation interval (§22.4.1: every 10 seconds). */
+  const ROTATE_MS = 10_000;
+
+  // ONE random pick per MOUNT (the §20.3 pinned mechanism; §22.4.1 keeps
+  // the shape — the rotation advances through FRESH picks).
+  let overrideIndex = 0;
+  function pick(): string {
+    if (questionsOverride !== undefined && questionsOverride.length > 0) {
+      const picked =
+        questionsOverride[overrideIndex % questionsOverride.length] ?? randomQuestion($locale);
+      overrideIndex += 1;
+      return picked;
+    }
+    return randomQuestion($locale);
+  }
+
   // svelte-ignore state_referenced_locally
-  let question = $state(questionOverride ?? randomQuestion($locale));
+  // (the §20.3/§22.4.1 pinned per-mount capture: the override is
+  // deliberately read at INIT only)
+  let faceA = $state(questionOverride ?? pick());
+  let faceB = $state(pick());
+  /** The REST-role faces: the `.front` face carries rotateX(0deg), the
+   * other sits pre-folded above the top edge (rotateX(90deg)). */
+  let frontIsA = $state(true);
+  /** Mid-flip: `.faces` is rotated to the mirrored downward target. */
+  let flipping = $state(false);
+  /** Transition suppressed for the reset frame (class toggle). */
+  let noAnim = $state(false);
+
   let pickedLocale = $locale;
+  let rotating = false;
+  let swapTimer: ReturnType<typeof setTimeout> | null = null;
+  let rafId: number | null = null;
+  let facesEl: HTMLElement | null = null;
+  let rotatorEl: HTMLElement | null = null;
 
   // re-pick ONLY when the locale changes while mounted (never on
-  // unrelated reactive updates; the override skips randomization)
+  // unrelated reactive updates; the overrides skip randomization — the
+  // test arrays are locale-specific data)
   $effect(() => {
     const current = $locale;
-    if (questionOverride !== undefined || current === pickedLocale) return;
+    if (
+      questionOverride !== undefined ||
+      questionsOverride !== undefined ||
+      current === pickedLocale
+    ) {
+      return;
+    }
     pickedLocale = current;
-    question = randomQuestion(current);
+    faceA = pick();
+    faceB = pick();
+  });
+
+  // §22.4.1: --face-d = half the measured face height (plain DOM, no
+  // library) — re-measured whenever the pair takes the faces (mount, a
+  // rotation pick, a locale re-pick), after the DOM update and BEFORE
+  // paint, so the fold geometry is correct for the flip that starts in
+  // the same flush. (Transforms never affect offsetHeight, so measuring
+  // mid-rest is exact; both faces share the grid cell, whose height is
+  // the MAX of the two questions.)
+  $effect(() => {
+    // the tracked reads (faceA/faceB) re-run this measurement whenever
+    // the pair takes the faces (mount, a rotation pick, a locale
+    // re-pick)
+    const pair = [faceA, faceB];
+    const grid = facesEl;
+    const wrapper = rotatorEl;
+    if (grid === null || wrapper === null || pair.length !== 2) return;
+    const half = Math.round(grid.offsetHeight / 2);
+    wrapper.style.setProperty('--face-d', `${half}px`);
+  });
+
+  /** One rotation step (§22.4.1): write the FRESH pick into the folded
+   * face, then flip the solid downward. */
+  function change(): void {
+    if (rotating) return; // 10 s ≫ 600 ms; belt and braces
+    const next = pick();
+    if (frontIsA) faceB = next;
+    else faceA = next;
+    rotating = true;
+    flipping = true; // .faces transitions to rotateX(-90deg) (600ms)
+    swapTimer = setTimeout(completeFlip, FLIP_MS);
+  }
+
+  /** After the transition: the faces swap roles and `.faces` resets to
+   * rotateX(0deg) with the transition suppressed for one frame (class
+   * toggle + requestAnimationFrame re-enable, §22.4.1). */
+  function completeFlip(): void {
+    swapTimer = null;
+    noAnim = true;
+    flipping = false; // .faces resets to rotateX(0deg)
+    frontIsA = !frontIsA; // the incoming face takes the front role
+    rotating = false;
+    void reEnableTransition();
+  }
+
+  async function reEnableTransition(): Promise<void> {
+    await tick(); // the reset frame is flushed to the DOM
+    const grid = facesEl;
+    if (grid !== null) void grid.offsetHeight; // force the style flush
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(() => {
+      rafId = null;
+      noAnim = false; // transition re-enabled one frame later
+    });
+  }
+
+  // §22.4.1: the 10 s rotation — the repo Poller, started on mount,
+  // stopped in the $effect teardown. The tick is a NO-OP while the tab
+  // is hidden (visibility-skip: hidden tabs accumulate NOTHING, no
+  // queue — on return the next change happens at the first tick ≤10 s
+  // later; NO visibilitychange refresh is wired).
+  const poller = new Poller({
+    intervalMs: ROTATE_MS,
+    tick: async () => {
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState !== 'visible'
+      ) {
+        return;
+      }
+      change();
+    }
+  });
+
+  $effect(() => {
+    poller.start();
+    return () => {
+      poller.stop();
+      if (swapTimer !== null) clearTimeout(swapTimer);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
   });
 </script>
 
 <div class="empty-overlay">
   <div class="empty-inner">
     <BleakMascot size={96} idle />
-    <!-- The click sends the question VERBATIM — it already ends with ?
-     * (§21.3: the questions carry their own trailing ?; the template
-     * must NOT double it, §21.2a). -->
-    <p class="empty-caption">{intro}<button
-        type="button"
-        class="empty-question"
-        onclick={() => onask(question)}>{question}</button>{outro}</p>
+    <!-- §22.4.2: the glue span wraps the lead + the rotator (nowrap);
+     * the head stays outside (free wrapping). The click sends the
+     * face's question VERBATIM — it already ends with ? (§21.3: the
+     * questions carry their own trailing ?; the template must NOT
+     * double it, §21.2a). -->
+    <p class="empty-caption">{head}<span class="glue">{lead}<span
+          class="rotator"
+          bind:this={rotatorEl}
+        ><span
+          class="faces"
+          class:flipping={flipping}
+          class:no-anim={noAnim}
+          bind:this={facesEl}
+        ><button
+            type="button"
+            class="empty-question face"
+            class:front={frontIsA}
+            onclick={() => onask(faceA)}>{faceA}</button><button
+            type="button"
+            class="empty-question face"
+            class:front={!frontIsA}
+            onclick={() => onask(faceB)}>{faceB}</button>
+        </span></span></span>{outro}</p>
   </div>
 </div>
 
 <style>
   /* §21.1: the centered backdrop — absolutely positioned inside the
    * transcript's relative wrapper, pointer-events none, z-index 2 (ABOVE
-   * the transcript's relative z-index 1 — the pass-6 z-index 0 lost the
-   * hit test to the transparent-but-positioned transcript pane, so the
-   * question button was never clickable on device; the overlay mounts
-   * ONLY while the thread is known-empty, has no background and is
-   * pointer-events-none everywhere but the button — the raise changes no
-   * visuals and cannot cover a turn); the page's .transcript-area
-   * carries `isolation: isolate` so the raised z-index can never escape
-   * the transcript region; the layout beneath stays pixel-identical with
-   * and without it. */
+   * the transcript's relative z-index 1); the overlay mounts ONLY while
+   * the thread is known-empty, has no background and is
+   * pointer-events-none everywhere but the buttons; the page's
+   * .transcript-area carries `isolation: isolate` so the raised z-index
+   * can never escape the transcript region. */
   .empty-overlay {
     position: absolute;
     inset: 0;
@@ -117,7 +308,7 @@
   }
   /* §17.4 typography (carried over): body-small 14px / weight 400 /
    * line-height 1.6 / --text-secondary, centered; pre-line kept but
-   * inert — the §20.3 constants carry no \n. */
+   * inert — the §22.4.4 constants carry no \n. */
   .empty-caption {
     margin: 0;
     font-family: var(--nt-font-sans);
@@ -128,13 +319,70 @@
     text-align: center;
     white-space: pre-line;
   }
+  /* §22.4.2 THE STRUCTURAL GLUE: the DOM-level nowrap unit — the lead
+   * (`For example: "` / `Например: "`) + the rotator are ONE unbreakable
+   * span: no engine can break between the quote and the question's
+   * first word (there IS no text-node↔inline-element boundary outside
+   * the span), and the trailing colon can never wrap alone (it lives
+   * inside the nowrap lead; a break can occur only BEFORE the lead —
+   * allowed and correct). The U+2060 joiner is retired. */
+  .glue {
+    white-space: nowrap;
+  }
+  /* §22.4.1: the perspective wrapper sits INLINE in the flowing caption;
+   * the white-space reset INSIDE the glue span keeps the long questions
+   * wrapping normally at ~320px (§20.2's premise survives). */
+  .rotator {
+    display: inline-block;
+    perspective: 600px;
+    white-space: normal;
+    vertical-align: baseline;
+  }
+  /* §22.4.1: the invisible solid — a grid with BOTH faces sharing ONE
+   * cell (grid-area: 1/1), so the container's height is the MAX of the
+   * two questions' natural heights (multi-line wrap included): ZERO
+   * layout shift at any point of the flip and across swaps. The 600ms
+   * transform transition is the flip. */
+  .faces {
+    display: grid;
+    transform-style: preserve-3d;
+    transform: rotateX(0deg);
+    transition: transform 600ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  /* Mid-flip: the solid rotates DOWNWARD (the mirrored sign pair — see
+   * the script comment; the literal reference pair read upward). */
+  .faces.flipping {
+    transform: rotateX(-90deg);
+  }
+  /* The reset frame: the transition is suppressed for one frame while
+   * .faces snaps back to rotateX(0deg) with the roles swapped. */
+  .faces.no-anim {
+    transition: none;
+  }
+  /* §22.4.1: the two faces — backface-visibility: hidden removes the
+   * non-facing face from BOTH the render and the hit test (at rest
+   * exactly ONE face is front-most); the white-space reset INSIDE the
+   * solid keeps the questions wrapping normally at ~320px. The fold:
+   * the front face carries rotateX(0deg) translateZ(var(--face-d)), the
+   * folded face rotateX(90deg) translateZ(var(--face-d)) — pre-folded
+   * ABOVE the top edge (the canonical cube top-face recipe; --face-d is
+   * half the measured face height, set by the component). */
+  .face {
+    grid-area: 1 / 1;
+    backface-visibility: hidden;
+    white-space: normal;
+    transform: rotateX(0deg) translateZ(var(--face-d, 0px));
+  }
+  .face:not(.front) {
+    transform: rotateX(90deg) translateZ(var(--face-d, 0px));
+  }
   /* §20.3: the question button — the ONLY interactive element in the
    * decorative overlay (pointer-events re-enabled on the control ONLY,
-   * never on its container, the §20.4 pattern): a real <button>, INLINE
-   * inside the flowing text, inheriting the caption metrics (font:
-   * inherit — no layout impact), ACCENT TOKEN ONLY (var(--accent-blue)),
-   * NEVER underlined in any state (text-decoration: none), cursor
-   * pointer, and the §7 focus ring on :focus-visible. */
+   * never on its container, the §20.4 pattern): a real <button> INSIDE
+   * the rotating face, inheriting the caption metrics (font: inherit),
+   * ACCENT TOKEN ONLY (var(--accent-blue)), NEVER underlined in any
+   * state (text-decoration: none), cursor pointer, and the §7 focus
+   * ring on :focus-visible. */
   .empty-question {
     pointer-events: auto;
     display: inline;
@@ -150,5 +398,14 @@
   .empty-question:focus-visible {
     outline: 2px solid var(--accent-blue);
     box-shadow: var(--nt-focus-ring);
+  }
+  /* §22.4.1: prefers-reduced-motion (standing rule) — the 600ms
+   * transition collapses to an instant swap (the swap mechanics run
+   * unchanged; the visual is a hard cut). base.css's catch-all covers
+   * keyframes; a TRANSITION needs this explicit companion. */
+  @media (prefers-reduced-motion: reduce) {
+    .faces {
+      transition: none;
+    }
   }
 </style>

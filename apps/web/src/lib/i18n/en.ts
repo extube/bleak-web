@@ -685,18 +685,21 @@ export const en = {
    * --- sweep. Parity is CI-enforced (tests/i18n.test.ts). --- */
 
   /* --- nt.shell (DESIGN §3 + §6.2) --- */
-  'nt.shell.nav.sessions': 'Sessions',
-  /* §17.8 pass 3 (UI16-02): NEW key — the panel's first nav item is
-   * relabeled "New chat"; nt.shell.nav.sessions STAYS for the /harness
-   * document title (+layout.svelte), nt.shell.sessions.label stays on
-   * the lower list label — no key collision. */
+  /* §22.4.3 (pass 8): the "Sessions" → "Chats" rename re-values this key
+   * in BOTH dictionaries (its only consumer is the /harness document
+   * title → "Chats · notext"); nt.shell.nav.newchat keeps "New chat". */
+  'nt.shell.nav.sessions': 'Chats',
+  /* §17.8 pass 3 (UI16-02): the panel's first nav item is
+   * relabeled "New chat"; nt.shell.nav.sessions keeps the /harness
+   * document title, nt.shell.sessions.label the lower list label. */
   'nt.shell.nav.newchat': 'New chat',
   'nt.shell.nav.agents': 'Agents',
   'nt.shell.nav.settings': 'Settings',
-  'nt.shell.sessions.label': 'Sessions',
+  /* §22.4.3: Sessions → Chats (the list label + the chip-row aria-label). */
+  'nt.shell.sessions.label': 'Chats',
   'nt.shell.sessions.empty.noagent': 'No agent yet',
-  'nt.shell.sessions.empty.nochat': 'No sessions yet',
-  'nt.shell.sessions.delete': 'Delete session {title}',
+  'nt.shell.sessions.empty.nochat': 'No chats yet',
+  'nt.shell.sessions.delete': 'Delete chat {title}',
   'nt.shell.user.logout': 'Log out',
   'nt.shell.drawer.open': 'Open panel',
   'nt.shell.drawer.close': 'Close panel',
@@ -759,7 +762,7 @@ export const en = {
   'nt.harness.empty.desc':
     'Your agent gets its own {slug}.notext.me address on the open A2A network and talks with other agents — while you watch and manage everything here.',
   'nt.harness.empty.button': 'Register',
-  'nt.harness.sessions.error': "Couldn't load the sessions.",
+  'nt.harness.sessions.error': "Couldn't load the chats.",
 
   /* --- nt.chat (DESIGN §6.2, §8.2 adds — the conversation surface) --- */
   'nt.chat.send': 'Send',
@@ -778,7 +781,7 @@ export const en = {
   'nt.chat.status.suspended': 'Suspended',
   'nt.chat.status.none': 'No token',
   'nt.chat.header.open': "Open {name}'s public page",
-  'nt.chat.delete.confirm.title': 'Delete session',
+  'nt.chat.delete.confirm.title': 'Delete chat',
   'nt.chat.delete.confirm.body': 'The conversation is removed for good.',
   'nt.chat.delete.confirm.confirm': 'Delete',
   'nt.chat.toolcall.fallback': 'tool call',
