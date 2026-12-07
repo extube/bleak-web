@@ -192,6 +192,7 @@ import { activeAgent as activeAgentStore, setActiveAgent } from '../src/lib/note
 import { saveAgentToken, clearAgentToken, agentTokenKey } from '../src/lib/notext/agentTokens';
 import { en } from '../src/lib/i18n/en';
 import { ru } from '../src/lib/i18n/ru';
+import { agentAddressUrl } from '../src/lib/config';
 import { setLocale } from '#lib/i18n/locale';
 
 // TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
@@ -241,17 +242,20 @@ describe('page — identity card (render + edit PUT)', () => {
       expect(screen.getByText(t('nt.agents.identity.title'))).toBeTruthy();
     });
     expect(screen.getByText('ada')).toBeTruthy();
+    // the display keeps the canonical `{slug}.notext.me` text (§22.1.2 —
+    // only the href is mode-resolved); in this DEV runtime the link opens
+    // the LOCAL localhost form (§22.5.2)
     expect(screen.getByText('ada.notext.me')).toBeTruthy();
     expect(screen.getByText(t('nt.agents.domain.caption'))).toBeTruthy();
-    // §22.1: the address is a real LINK — it opens the subdomain AT ITS
-    // ROOT (the explicit trailing `/` is part of the pinned composition,
-    // §21.1.2), target=_blank rel=external (the §18.5a backend-URL
-    // pattern), title = the full URL, aria-label = nt.agents.domain.open
+    // §22.1 + §22.5.2: the address is a real LINK resolved through the
+    // §22.5.2 resolver — target=_blank rel=external (the §18.5a
+    // backend-URL pattern), title = the full URL, aria-label =
+    // nt.agents.domain.open; DEV → http://localhost:5173/a2a/<slug>
     const address = screen.getByText('ada.notext.me').closest('a');
-    expect(address?.getAttribute('href')).toBe('https://ada.notext.me/');
+    expect(address?.getAttribute('href')).toBe(agentAddressUrl('ada', 'DEV'));
     expect(address?.getAttribute('target')).toBe('_blank');
     expect(address?.getAttribute('rel')).toBe('external');
-    expect(address?.getAttribute('title')).toBe('https://ada.notext.me/');
+    expect(address?.getAttribute('title')).toBe(agentAddressUrl('ada', 'DEV'));
     expect(address?.getAttribute('aria-label')).toBe(t('nt.agents.domain.open'));
     const card = screen.getByText(t('nt.agents.identity.card')).closest('a');
     expect(card?.getAttribute('href')).toBe('/a2a/ada/.well-known/agent-card.json');
@@ -986,9 +990,10 @@ describe('component smoke', () => {
       expect(document.querySelector('[role="status"]')?.textContent).toBe(t('nt.reveal.copied'));
     });
     // site 4: the domain block copies the same composed URL the link opens
-    // (§22.1.2: copy copies the same composed URL, root path included)
+    // (§22.1.2 + §22.5.2: copy copies the same resolver URL — the LOCAL
+    // form in this DEV runtime)
     await fireEvent.click(domainButton);
-    expect(writeText).toHaveBeenCalledWith('https://ada.notext.me/');
+    expect(writeText).toHaveBeenCalledWith(agentAddressUrl('ada', 'DEV'));
   });
 });
 
@@ -1010,17 +1015,18 @@ describe('pass 8 §22.1 — the domain caption + the address link', () => {
     expect(ru['nt.agents.domain.open']).toBe('Открыть публичный адрес агента');
   });
 
-  it('the IdentityCard composes the address through A2A_BASE_DOMAIN — the inline notext.me literal is gone (the §18.5a one-literal rule covers all three sites)', () => {
+  it('the IdentityCard link composes through agentAddressUrl — the task-214 in-component https compose is REMOVED (the §18.5a one-literal rule covers all three sites)', () => {
     const src = readFileSync(
       join(WEB_ROOT, 'src/lib/components/notext/agents/IdentityCard.svelte'),
       'utf8'
     );
-    expect(src).toMatch(/import \{ A2A_BASE_DOMAIN \} from '#lib\/config'/);
-    // the root-path compose (the explicit trailing `/` is pinned, §21.1.2)
-    expect(src).toMatch(
-      /https:\/\/\$\{agent\.slug\}\.\$\{A2A_BASE_DOMAIN\}\//,
-    );
-    // the §18.5a sweep covers the IdentityCard now: no inline literal
+    expect(src).toMatch(/import \{ A2A_BASE_DOMAIN, agentAddressUrl \} from '#lib\/config'/);
+    // the link resolves through the ONE §22.5.2 resolver (the display
+    // keeps the canonical `{agent.slug}.{A2A_BASE_DOMAIN}` text — no
+    // inline notext.me literal, §18.5a)
+    expect(src).toMatch(/agentAddressUrl\(agent\.slug, MODE\)/);
+    expect(src).not.toMatch(/https:\/\/\$\{agent\.slug\}/);
+    // the §18.5a sweep covers the IdentityCard: no inline literal
     // (block + line comments stripped — the doc note may mention it)
     const body = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
     expect(body).not.toMatch(/notext\.me/);

@@ -204,7 +204,8 @@ describe('dev-login gating (2026-12-03 — PUBLIC_NODE_ENV=DEV only, never STAGE
 
     await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
     // the screen arrives through the gated dynamic import — findBy waits
-    expect(await screen.findByText('DEV — simulated GitHub login')).toBeTruthy();
+    // (§22.5.1: the badge copy reads LOCAL now — the DEV→LOCAL rename)
+    expect(await screen.findByText('LOCAL — simulated GitHub login')).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'Authorize' })).toBeTruthy();
     expect(openMock).not.toHaveBeenCalled(); // the popup flow is untouched
     expect(gotoMock).not.toHaveBeenCalled();
@@ -222,7 +223,7 @@ describe('dev consent → session issued by the real hub endpoint', () => {
     await settle();
 
     await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
-    expect(await screen.findByText('DEV — simulated GitHub login')).toBeTruthy();
+    expect(await screen.findByText('LOCAL — simulated GitHub login')).toBeTruthy();
 
     const input = (await screen.findByLabelText('GitHub login')) as HTMLInputElement;
     expect(input.value).toBe('devuser'); // prefilled
@@ -234,7 +235,7 @@ describe('dev consent → session issued by the real hub endpoint', () => {
 
     await screen.getByRole('button', { name: 'Cancel' }).click();
     await settle();
-    expect(screen.queryByText('DEV — simulated GitHub login')).toBeNull(); // back to the card
+    expect(screen.queryByText('LOCAL — simulated GitHub login')).toBeNull(); // back to the card
     expect(openMock).not.toHaveBeenCalled();
     expect(get(session)).toBeNull(); // nothing issued without consent
   });
@@ -348,9 +349,11 @@ describe('bundle guard (2026-12-03 — build-time elimination, not a runtime gua
     expect(src).not.toMatch(/accent-blue|--success|green/); // no GitHub-blue, no green
     expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/); // no raw hex in .svelte
     // the badge value itself is the unmistakable copy in both dictionaries
+    // (§22.5.1: the DEV→LOCAL rename — the values re-valued, the key
+    // names and the muted styling unchanged)
     const en = readFileSync(join(WEB_ROOT, 'src/lib/i18n/en.ts'), 'utf8');
     const ru = readFileSync(join(WEB_ROOT, 'src/lib/i18n/ru.ts'), 'utf8');
-    expect(en).toContain("'nt.login.dev.badge': 'DEV — simulated GitHub login'");
-    expect(ru).toMatch(/'nt\.login\.dev\.badge': 'DEV — симуляция входа GitHub'/);
+    expect(en).toContain("'nt.login.dev.badge': 'LOCAL — simulated GitHub login'");
+    expect(ru).toMatch(/'nt\.login\.dev\.badge': 'LOCAL — симуляция входа GitHub'/);
   });
 });

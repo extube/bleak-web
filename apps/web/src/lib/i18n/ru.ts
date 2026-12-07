@@ -717,11 +717,13 @@ export const ru: Record<MessageKey, string> = {
 
   /* --- nt.login.dev (owner directive 2026-12-03 — экран симуляции
    * --- входа GitHub в DEV-режиме; зеркальная копия EN,
-   * --- приглушённый/однозначно dev-овый вид) --- */
-  'nt.login.dev.badge': 'DEV — симуляция входа GitHub',
+   * --- приглушённый/однозначно dev-овый вид). §22.5.1 (pass 8):
+   * --- переименование DEV→LOCAL — имена ключей сохранены,
+   * --- перевыставлены только значения. */
+  'nt.login.dev.badge': 'LOCAL — симуляция входа GitHub',
   'nt.login.dev.title': 'Симуляция авторизации GitHub',
   'nt.login.dev.hint':
-    'DEV-режим — хаб выдаёт настоящую сессию для этого логина без GitHub (POST /api/auth/dev-login).',
+    'LOCAL-режим — хаб выдаёт настоящую сессию для этого логина без GitHub (POST /api/auth/dev-login).',
   'nt.login.dev.login': 'Логин GitHub',
   'nt.login.dev.authorize': 'Разрешить',
   'nt.login.dev.working': 'Выдаём сессию…',

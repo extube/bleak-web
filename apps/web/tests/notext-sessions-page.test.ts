@@ -30,6 +30,7 @@ import {
   emptyStateCaptionParts
 } from '../src/lib/notext/emptyStateCopy';
 import { QUESTIONS_EN, QUESTIONS_RU } from '../src/lib/notext/questions';
+import { agentAddressUrl } from '../src/lib/config';
 
 /* --- the controllable fake transport ------------------------------------ */
 
@@ -457,36 +458,37 @@ describe('state C — sessions exist', () => {
     expect(scroller!.scrollTop).toBe(scroller!.scrollHeight);
   });
 
-  it('§18.5a: the header link is recomposed to the agent subdomain — https://<slug>.notext.me from A2A_BASE_DOMAIN', async () => {
+  it('§22.5.2: the header link resolves through agentAddressUrl — the LOCAL localhost form in this DEV runtime (sanctioned §18.5a pin rewrite)', async () => {
     seedChats();
     pageMock.url = new URL('http://localhost/harness?chat=c1');
     render(Page);
+    const url = agentAddressUrl('ada', 'DEV');
     await waitFor(() => {
       const link = document.querySelector('a.agent') as HTMLAnchorElement | null;
       expect(link).not.toBeNull();
-      expect(link!.getAttribute('href')).toBe('https://ada.notext.me');
+      expect(link!.getAttribute('href')).toBe(url);
       expect(link!.getAttribute('target')).toBe('_blank');
       expect(link!.getAttribute('rel')).toBe('external');
-      expect(link!.getAttribute('title')).toBe('https://ada.notext.me');
+      expect(link!.getAttribute('title')).toBe(url);
       expect(link!.getAttribute('aria-label')).toBe(
         en['nt.chat.header.open'].replace('{name}', 'Ada')
       );
     });
   });
 
-  it('§18.5a: the served Agent Card / public_url no longer drive the header — the recomposed subdomain stands and NO card fetch fires', async () => {
+  it('§22.5.2: the served Agent Card / public_url still do not drive the header — the resolved subdomain stands and NO card fetch fires', async () => {
     seedChats();
     // the card endpoint still serves a DIFFERENT pinned url (200) — the
     // header must ignore it (the §18.5a owner override of the §9.5
-    // never-recompose rule: the subdomain form is the owner canonical)
+    // never-recompose rule: the resolved address is the owner canonical)
     state.cardUrl = 'https://served.example.com/ada';
     pageMock.url = new URL('http://localhost/harness?chat=c1');
     render(Page);
     await waitFor(() => {
       const link = document.querySelector('a.agent') as HTMLAnchorElement | null;
       expect(link).not.toBeNull();
-      expect(link!.getAttribute('href')).toBe('https://ada.notext.me');
-      expect(link!.getAttribute('title')).toBe('https://ada.notext.me');
+      expect(link!.getAttribute('href')).toBe(agentAddressUrl('ada', 'DEV'));
+      expect(link!.getAttribute('title')).toBe(agentAddressUrl('ada', 'DEV'));
     });
     // the header's Agent Card fetch is GONE from the /harness page —
     // the card machinery remains on the agents page (IdentityCard) only
@@ -1521,6 +1523,13 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
   });
 
   it('§21.1 AC 2 (create-first): with NO session active a NATIVE button.click() runs the SAME createFirst flight a typed message would (POST /chats with the question as the title, verbatim)', async () => {
+    // the pick is SEEDED (a ≤48-char question): the createFirst flight
+    // pins the title as the first ~48 chars of the message (§14.4.3) —
+    // with the unseeded random pick a longer question made the verbatim
+    // title assertion randomly fail (a pre-existing flake this rewrite
+    // removes without touching the pinned flight mechanics)
+    pickQueue.enabled = true;
+    pickQueue.queue = ['Who can I discuss my startup with?'];
     chats.set([]);
     state.chats = [];
     pageMock.url = new URL('http://localhost/harness');

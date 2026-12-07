@@ -41,7 +41,8 @@
   import { notext } from '#lib/notext/api';
   import { NotextApiError } from '@bleak/api-client/notext';
   import { getAgentToken } from '#lib/notext/agentTokens';
-  import { A2A_BASE_DOMAIN } from '#lib/config';
+  import { agentAddressUrl } from '#lib/config';
+  import { MODE } from '#lib/notext/flags';
   import {
     chats,
     chatsStatus,
@@ -286,11 +287,12 @@
     // cleared on agent switch
     knownEmpty.clear();
     // §17.5 (DESIGN §18.5a, owner override of the §9.5 never-recompose
-    // rule): the header link IS the agent's subdomain address — recomposed
-    // client-side from the shared A2A_BASE_DOMAIN constant. The served
-    // public_url / Agent Card URL no longer drive the header (the card
-    // stays on the agents page, IdentityCard).
-    headerUrl = `https://${currentAgent.slug}.${A2A_BASE_DOMAIN}`;
+    // rule): the header link IS the agent's subdomain address — composed
+    // through the ONE §22.5.2 resolver (LOCAL → the localhost form,
+    // STAGE/PROD → the https root). The served public_url / Agent Card
+    // URL no longer drive the header (the card stays on the agents
+    // page, IdentityCard).
+    headerUrl = agentAddressUrl(currentAgent.slug, MODE);
     connection = 'none';
     void checkConnection();
   });

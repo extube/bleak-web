@@ -725,11 +725,12 @@ export const en = {
 
   /* --- nt.login.dev (owner directive 2026-12-03 — the DEV-mode simulated
    * --- GitHub authorize screen; the copy is EN verbatim + RU mirror,
-   * --- muted/unmistakable) --- */
-  'nt.login.dev.badge': 'DEV — simulated GitHub login',
+   * --- muted/unmistakable). §22.5.1 (pass 8): the DEV→LOCAL rename —
+   * --- key NAMES kept, only the values re-valued. */
+  'nt.login.dev.badge': 'LOCAL — simulated GitHub login',
   'nt.login.dev.title': 'Simulated GitHub authorization',
   'nt.login.dev.hint':
-    'Dev mode — the hub issues a real session for this login without GitHub (POST /api/auth/dev-login).',
+    'Local mode — the hub issues a real session for this login without GitHub (POST /api/auth/dev-login).',
   'nt.login.dev.login': 'GitHub login',
   'nt.login.dev.authorize': 'Authorize',
   'nt.login.dev.working': 'Issuing the session…',

@@ -662,10 +662,11 @@ describe('sweep: the Network-block retention boundary (Concept §19.1, DESIGN §
 });
 
 /* ------------------------------------------------------------------ */
-/* §18.5a (pass 4, owner §17.5): the A2A base domain — ONE constant in    */
-/* lib/config.ts; the Sessions header link and SubdomainPanel compose    */
-/* https://<slug>.notext.me from it (the owner override of the §9.5      */
-/* never-recompose rule — recorded verbatim in DESIGN §18.5a).           */
+/* §18.5a (pass 4, owner §17.5) + §22.5.2 (pass 8): the A2A base domain   */
+/* — ONE constant in lib/config.ts, and every agent-subdomain compose    */
+/* (the Sessions header link, SubdomainPanel, the IdentityCard link)     */
+/* resolves through the agentAddressUrl(slug, mode) resolver there       */
+/* (the owner override of the §9.5 never-recompose rule).                */
 /* ------------------------------------------------------------------ */
 describe('sweep: the A2A base domain constant (Concept §17.5, DESIGN §18.5a)', () => {
   /** Comment-stripped source — prose may name the domain, only code counts. */
@@ -709,25 +710,39 @@ describe('sweep: the A2A base domain constant (Concept §17.5, DESIGN §18.5a)',
     // IdentityCard; the assertion above is no longer vacuous either way.
   });
 
-  it('the Sessions header link composes https://<slug>.<A2A_BASE_DOMAIN> — the public_url / agentCard driver is GONE from the /harness page; SubdomainPanel composes from the same constant', () => {
+  it('the three compose sites (the Sessions header link, SubdomainPanel, the IdentityCard link) compose through the §22.5.2 agentAddressUrl resolver — no in-component subdomain template remains; the public_url / agentCard driver is still GONE from the /harness page', () => {
     const pageSrc = noComments(
       readFileSync(join(WEB_ROOT, 'src/routes/harness/+page.svelte'), 'utf8')
     );
-    expect(pageSrc).toMatch(/import \{ A2A_BASE_DOMAIN \} from '#lib\/config'/);
-    expect(pageSrc).toMatch(/https:\/\/\$\{currentAgent\.slug\}\.\$\{A2A_BASE_DOMAIN\}/);
+    // pass 8 §22.5.2: the header link composes through the ONE resolver
+    // (DEV → the localhost form, STAGE/PROD → the https root) — the
+    // in-page https template is gone (the sanctioned pass-4 rewrite)
+    expect(pageSrc).toMatch(/import \{ agentAddressUrl \} from '#lib\/config'/);
+    expect(pageSrc).toMatch(/agentAddressUrl\(currentAgent\.slug, MODE\)/);
+    expect(pageSrc).not.toMatch(/https:\/\/\$\{currentAgent\.slug\}/);
     // the served-card machinery no longer feeds the header link
     expect(pageSrc).not.toMatch(/\.agentCard\(/);
     expect(pageSrc).not.toMatch(/public_url/);
-    // AC 15: SubdomainPanel renders the same domain from the same constant
+    // AC 15: SubdomainPanel renders the same resolved address
     const panelSrc = noComments(
       readFileSync(
         join(WEB_ROOT, 'src/lib/components/notext/settings/SubdomainPanel.svelte'),
         'utf8'
       )
     );
-    expect(panelSrc).toMatch(/import \{ A2A_BASE_DOMAIN \} from '#lib\/config'/);
-    expect(panelSrc).toMatch(/\$\{slug\}\.\$\{A2A_BASE_DOMAIN\}/);
-    expect(noComments(panelSrc)).not.toMatch(DOMAIN_LITERAL);
+    expect(panelSrc).toMatch(/import \{ agentAddressUrl \} from '#lib\/config'/);
+    expect(panelSrc).toMatch(/agentAddressUrl\(slug, MODE\)/);
+    expect(panelSrc).not.toMatch(DOMAIN_LITERAL);
+    // the IdentityCard link composes through the same resolver (the
+    // task-214 in-component https compose removed)
+    const cardSrc = noComments(
+      readFileSync(
+        join(WEB_ROOT, 'src/lib/components/notext/agents/IdentityCard.svelte'),
+        'utf8'
+      )
+    );
+    expect(cardSrc).toMatch(/agentAddressUrl\(agent\.slug, MODE\)/);
+    expect(cardSrc).not.toMatch(/https:\/\/\$\{agent\.slug\}/);
   });
 });
 
