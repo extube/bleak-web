@@ -6866,6 +6866,12 @@ export function agentAddressUrl(slug: string, mode: 'DEV' | 'STAGE' | 'PROD'): s
 
 ### 22.6 Routing — `/harness/intro` + the introSeen trigger (owner §21.6)
 
+> **DISABLED (2026-12-07, owner §12.z / Concept §23):** the intro flow is
+> turned OFF — the layout-boot/introSeen redirect is removed and the route
+> itself redirects to `/harness` (see the §22.11 disable note).
+
+
+
 - **The route:** `routes/harness/intro/+page.svelte` — a child of the
   harness layout (the guard + shell apply; the intro renders in the
   `.pane`, which scrolls its own inner region — the Agents/Settings
@@ -6899,6 +6905,10 @@ export function agentAddressUrl(slug: string, mode: 'DEV' | 'STAGE' | 'PROD'): s
   (minimalist — it is a harness page).
 
 ### 22.7 The intro page design (owner §21.7 — content is design's call under the blanket pre-approval)
+
+> **DISABLED (2026-12-07, owner §12.z / Concept §23):** see the §22.11
+> disable note — the page code, steps and confetti stay in the repo,
+> inert and unreachable.
 
 **Shell & layout:** the intro fills the harness `.pane` (its own
 scroll container; the sidebar stays). A centered column, max-width
@@ -7253,3 +7263,29 @@ Manual smokes (320px glue, rotation direction, favicon sizes) go
 into the feature's verification note. The backend item is
 OUT OF SCOPE (§22.5.3) — the task card must repeat the escalation
 note verbatim.
+
+### 22.11 Disable note — `/harness/intro` turned OFF (owner §23 / §12.z, 2026-12-07)
+
+**Owner decision (§12.z):** *"disable /harness/intro yet. It is the
+worst thing you ever doing, worst design, worst steps and ux. We'll
+rebuild it in the future."* This note **supersedes §22.6 and §22.7**
+(the intro routing + page design); the rebuilt intro will get a fresh
+owner spec when the time comes.
+
+1. **The flow is OFF:** users never land on `/harness/intro` — the
+   harness layout-boot / introSeen redirect (§22.6) is **removed
+   entirely**; the harness behaves exactly as before pass 8 in this
+   respect (no intro landing after registration or on harness open).
+2. **The route is unreachable:** any direct visit to
+   `/harness/intro` **redirects to `/harness`** (test-pinned). The
+   redirect handling must not regress `/record` or the harness shell
+   guards.
+3. **The code stays, inert:** the intro page, steps, confetti,
+   `introSeen.ts` custody and the 24 `nt.intro.*` keys remain in the
+   repo for the future rebuild — **no dead-code deletion**; the
+   module no longer drives any navigation (kept inert, disclosed).
+4. **Provable unreachability:** tests pin the redirect, the removed
+   layout-boot navigation (no navigation to the intro ever fires on
+   registration/harness open), and the inert custody (no writer
+   drives a redirect). Pass-8 i18n keys stay (inert copy); the
+   parity test keeps them green.

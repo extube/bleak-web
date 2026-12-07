@@ -854,6 +854,12 @@ tests per endpoint in `internal/api`.
   TODO §22** — not assigned to a front-end worker. Blanket pre-approval
   applies to the frontend scope; routing via the process agent,
   design-first.
+- **§12.z Intro disabled** (owner, 2026-12-07): *"disable /harness/intro
+  yet. It is the worst thing you ever doing, worst design, worst steps and
+  ux. We'll rebuild it in the future."* → the intro flow is turned off
+  (no landing, route unreachable → /harness, code kept inert and
+  test-pinned) — recorded in full as §23. Blanket pre-approval applies;
+  routing via the process agent (small disable task).
 
 ---
 
@@ -1571,6 +1577,10 @@ Add a new route **`/harness/intro`**.
 
 ### 21.7 Intro page (`/harness/intro`)
 
+**(DISABLED by owner §12.z, 2026-12-07 — see §23. The page is built but
+turned off pending a future rebuild; the text below is the historical
+pass-8 spec, kept for that rebuild.)**
+
 A page where a new user gets acquainted with the idea and completes a
 short training. The user lands here **right after registration**, when the
 harness opens, and after finishing is **redirected back to the harness**.
@@ -1630,3 +1640,26 @@ is read-only for this repo:
    swagger/README in the same change, tests for the template route.
    (Status: **recorded, awaiting the owner's hand-off** — the front-end
    proceeds without it.)
+
+---
+
+## 23. Owner follow-up (2026-12-07) — Intro disabled
+
+Owner decision (§12.z): **"disable /harness/intro yet. It is the worst
+thing you ever doing, worst design, worst steps and ux. We'll rebuild it
+in the future."**
+
+1. The intro flow is **turned off**: users no longer land on
+   `/harness/intro` — the harness-open/registration redirect is removed
+   entirely; the route itself is unreachable (any direct visit redirects
+   to `/harness`).
+2. The intro code (page, steps, introSeen custody, i18n keys) is **kept
+   in the repo, inert** — the future rebuild will reuse or replace it; no
+   dead-code deletion, but the surface must be provably unreachable
+   (test-pinned).
+3. The harness behaves exactly as before pass 8 in this respect (no
+   intro landing anywhere: not after registration, not on harness open).
+4. Blanket pre-approval applies; routing via the process agent (small
+   disable task; a dated DESIGN §22 disable note replaces a full design
+   pass). The rebuilt intro will get a fresh owner spec when the time
+   comes.
