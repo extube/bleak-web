@@ -846,7 +846,10 @@ row → identity → persona files → network → portability → danger zone.
    relabels — §13.1.b.)* **Domain block** — the
    prominent element: `{slug}.notext.me` in 18px monospace + copy button;
    caption (secondary, 13px): "Your agent's public home — nginx redirects
-   it to the canonical A2A endpoint." Links row: "Agent Card" (external →
+   it to the canonical A2A endpoint." *(pass 8 (2026-12-07) §22.1: the
+   caption re-keys to "The public address of your agent" and the address
+   text becomes a link opening the subdomain at its root `/`.)* Links
+   row: "Agent Card" (external →
    the card URL) + "View JSON" (default button → modal with the pretty
    printed card JSON, monospace, copy button, Esc/focus-trap per §2.9).
 3. **Persona files** (agent token): list of `GET /api/agents/{id}/files`
@@ -4074,6 +4077,10 @@ design (owner §17.4.2; supersedes §14.2.4 + §17.2a).**
 
 ### 18.5 Sessions — the header link override + mobile geometry/scroll pins (owner §17.5)
 
+> Pass 8 (2026-12-07), §22.1/§22.5: the link href gains the ROOT path
+> (`/`) per owner §21.1.2 and resolves through the §22.5 LOCAL resolver
+> in DEV mode; the IdentityCard's address block becomes the same link.
+
 **(a) The username link → `https://<agent-name>.notext.me` (owner
 override of the §9.5 never-recompose rule — recorded).**
 
@@ -5942,6 +5949,14 @@ alternatives rejected:**
 
 ### 21.2 BUG 2 fix spec — double quotes, no orphaned opening quote, capital letters (owner §20.2)
 
+> Superseded in part by §22.4 (pass 8, 2026-12-07): the caption
+> templates are re-worded again (§22.4.4 — `{name}` reinstated, "I can
+> help you …", "For example:") and the U+2060 character-level glue is
+> REPLACED by the DOM-level `white-space: nowrap` glue (§22.4.2 — the
+> U+2060 seam loses at the text-node↔inline-element boundary). The
+> double-quote rule, the no-appended-`?` rule, the capital-letter rule
+> and the intro+question+outro contract all CARRY OVER.
+
 **(a) Double quotes in BOTH locales (template re-word):**
 
 - `CAPTION_RU` → `Привет! Я твой цифровой двойник. С помощью меня ты
@@ -6181,7 +6196,8 @@ makes the check permanent).
    text node ends with quote + WJ immediately before the button, and
    the markup has no whitespace interpolation between `{intro}` and
    the `<button` tag — the quote + first word are one unbreakable
-   unit.
+   unit. *(Rewritten by pass 8: the WJ pins become the DOM-glue pins of
+   §22.4.2/§22.9.)*
 9. Every question in BOTH lists starts with a capital letter
    (list-wide test over `QUESTIONS_EN` + `QUESTIONS_RU`).
 
@@ -6224,6 +6240,9 @@ makes the check permanent).
     question send uses the exact existing `send`/`createFirst` flows).
 
 ### 21.6 i18n delta (§6.2 addition)
+
+> Pass 8 (2026-12-07) delta: §22.8 — 9 keys re-valued, 25 new keys
+> (24 `nt.intro.*` + `nt.agents.domain.open`), 0 removed.
 
 - **Table keys: 0 new · 0 re-valued · 0 removed** — pass 7 touches NO
   `nt.*` key in either dictionary (the parity test is untouched and
@@ -6290,3 +6309,947 @@ the §21.3 machine-diff before handing over. No sweep agent is needed
 (the process runs the one CI gate); the manual 320px smoke (§21.4.3)
 goes into the feature's verification note. No API, dependency or
 Concept changes.
+
+## 22. UI/UX revision amendment pass 8 (owner §21 frontend, 2026-12-07)
+
+> Source: Concept §21 (2026-12-07) — the owner's polish + Intro flow +
+> subdomain round. **§21 supersedes where it conflicts** with §13–§21.
+> §21.5's backend item (the `*.notext.me` subdomain ROOT landing page)
+> is recorded as Concept §22 and **ESCALATED to the notext-node
+> project** — it is NOT front-end scope and NO worker in this repo ever
+> picks it up (§22.5.3). Everything else is frontend-only: **NO
+> backend/API changes, no new runtime dependencies** (owner §21.8).
+> Design instance `a7c33f95` (feature-scoped, parent process
+> `7ccbca3f`), 2026-12-07, verified against the live dev tip `adc7858`
+> (working tree read fresh — live file:line evidence in §22.0).
+
+### 22.0 Verification record (at dev tip adc7858 — file:line per area)
+
+**(a) Agents IdentityCard — caption + address (§21.1):**
+
+- `apps/web/src/lib/i18n/en.ts:865-866` — `nt.agents.domain.caption`:
+  *"Your agent's public home — nginx redirects it to the canonical A2A
+  endpoint."*; `ru.ts:855` — the RU value. Consumed at
+  `IdentityCard.svelte:47` (`domainCaption`).
+- The address: `IdentityCard.svelte:58` —
+  `const domain = $derived(\`${agent.slug}.notext.me\`)` — a LITERAL
+  (`notext.me` inlined; the §18.5a sweep exception "the agents
+  IdentityCard literal converts with its own card owner" —
+  `tests/sweep.test.ts:674-676`). Rendered at `IdentityCard.svelte:
+  218-224` as a `.domain` block: mono text `.domain-text` +
+  `IconCopyButton` + the caption — **plain text + copy, NOT a link
+  today.** The pass-8 spec makes it a link (§22.1) and converts the
+  literal to the shared compose (§22.5.4).
+
+**(b) Settings > Connection — the "Last check" line (§21.2):**
+
+- `ConnectionPanel.svelte:73-82` — the section renders
+  `h2.panel-title` (:74) then ONE `.row` (:75) — flex, `gap:
+  var(--nt-space-4)`, `flex-wrap: wrap` (:100-105) — holding
+  `StatusChip` (:76), the `.checked` span (:77-79; the value from
+  `nt.settings.connection.at` "Last checked {time}" —
+  `en.ts:930` / `ru.ts:919`; tertiary 13px :106-110) and the `.check`
+  button (:80; `margin-left: auto` :114 pushes it right). So the
+  last-checked line today sits INLINE, left-aligned in the chip row,
+  between the chip and the button. §22.2 moves it to the section's
+  top-right corner.
+
+**(c) Favicon + splash artwork (§21.3):**
+
+- Current assets: `apps/web/static/favicon.svg` (13 lines) and
+  `apps/web/static/icons/icon.svg` — the SAME placeholder pixel mark
+  (yellow bars on a `#1A1C20` plate; `icon.svg:2` comments it
+  verbatim: *"bleak pixel-agent placeholder mark: yellow agent on
+  charcoal (design phase replaces with real pixel art)"* — the owner
+  reads it as the `^` caret).
+- The `<link>` tags: `src/app.html:7-9` — `rel="icon"` →
+  `%sveltekit.assets%/favicon.svg` (type `image/svg+xml`),
+  `rel="manifest"`, `rel="apple-touch-icon"` →
+  `%sveltekit.assets%/icons/icon.svg`. No other favicon `<link>` or
+  `<svelte:head>` override exists (verified: the app's `svelte:head`
+  blocks touch titles/meta only).
+- The manifest: `static/manifest.webmanifest:11-24` — two icon entries
+  both → `/icons/icon.svg` (any / maskable).
+- The splash artwork: `ChatEmptyState.svelte:78` —
+  `<BleakMascot size={96} idle />` — the empty-state mascot IS
+  `BleakMascot` (`BleakMascot.svelte:27-58`), rendering the shared
+  `BLEAK_FIGURE` rect art from
+  `lib/components/personage/bleakFigure.ts:25-83` (32×32 grid,
+  `crispEdges`, 7 fill-groups, **`var(--…)` token fills**:
+  `--color-surface`, `--color-art-skin-1`, `--color-surface-elevated`,
+  `--color-text`, `--color-deepa-4`). §22.3 pins the extraction.
+
+**(d) The glue — root cause re-verification (§21.4.2):**
+
+- Current mechanism: `emptyStateCopy.ts:55` — `QUOTE_GLUE = '\u2060'`
+  (WJ), appended to the intro at `:73`. Render:
+  `ChatEmptyState.svelte:82-85` — `{intro}<button …>{question}</button>
+  {outro}` inside `p.empty-caption` (styles :121-130: 14px/1.6/
+  `--text-secondary`, centered, `white-space: pre-line`; NO
+  `overflow-wrap` declared here — verified: the component's style
+  block :89-153 declares none, and no ancestor in the empty-state
+  chain — `.empty-overlay`/`.empty-inner`, `+page.svelte`'s
+  `.transcript-area`, `base.css` — declares `overflow-wrap` either;
+  the §19.4 pass-5 `overflow-wrap: anywhere` pins live ONLY on
+  MessageTurn's `.md` containers, `MessageTurn.svelte:97/149`).
+- **The Unicode reasoning:** U+2060 is line-break class WJ; per UAX
+  #14 breaks before AND after WJ are prohibited (LB12 `× WJ`, LB12a
+  `WJ ×`). The opening `"` (U+0022, class QU) additionally prohibits
+  breaks on both sides (LB19) — so a spec-perfect engine evaluating
+  the character pairs `QU·WJ` and `WJ·AL` should never break there,
+  with or without the joiner.
+- **The root cause (pinned):** the glue character is the LAST
+  character of the intro TEXT NODE, and the question's first word
+  lives in a DIFFERENT inline box (the `<button>`). Browsers segment
+  each text run independently and do not reliably consult the
+  cross-run LB pairs at a text-node↔inline-element boundary — the
+  boundary is treated as a generic inline soft-wrap opportunity, so
+  the WJ's prohibition (which lives in the intro's run) never guards
+  the join to the button's run. Char-level glue is further fragile
+  against `overflow-wrap: anywhere`: per CSS Text 3 §6.2 `anywhere`
+  "considers soft wrap opportunities around every typographic
+  character unit" — it overrides WJ semantics wherever it applies
+  (the pass-5 precedent applies it to the `.md` message containers;
+  the caption does not carry it TODAY, but any future wrapping
+  relaxation on this surface would silently defeat a character-level
+  joiner — exactly the class of recurrence the owner hit twice).
+- **Conclusion → the structural fix (§22.4.2):** the glue must be at
+  the DOM level — `white-space: nowrap` span(s) — which removes the
+  break opportunities inside the glued unit for ALL engines and is
+  immune to `overflow-wrap` relaxations (the unit is far shorter than
+  the narrowest line, so the `anywhere`-overflow escape hatch can
+  never fire on it). The U+2060 joiner is RETIRED.
+
+**(e) The rotation surface (§21.4.1):**
+
+- `ChatEmptyState.svelte:60-73` — ONE random pick per mount
+  (`randomQuestion($locale)`), the `#key activeChatId ?? 'none'`
+  remount re-roll (page :558-563), the locale-change re-pick effect
+  (:68-73). The question lives in ONE button (`.empty-question`,
+  :82-85). The repo's visibility-aware interval primitive:
+  `lib/polling/poller.ts:15-50` (`new Poller({ intervalMs, tick })`,
+  `start/stop/refresh`, consumed by the harness layout at
+  `+layout.svelte:225-239` with a `visibilitychange` guard). §22.4.1
+  pins the rotation on this primitive.
+
+**(f) The "Sessions" rename surface (§21.4.3):**
+
+- Key inventory (values verified per dictionary):
+  `nt.shell.nav.sessions` ('Sessions'/'Сессии') — consumed ONLY by the
+  `/harness` document title (`+layout.svelte:314`);
+  `nt.shell.sessions.label` — `HarnessSidebar.svelte:90` (the list
+  label) + `SessionChipRow.svelte:25` (the mobile chip-row
+  `role="tablist"` aria-label); `nt.shell.sessions.empty.nochat` —
+  `HarnessSidebar.svelte:92`; `nt.shell.sessions.delete` —
+  `SessionListItem.svelte:24` + `SessionChipRow.svelte:39`;
+  `nt.harness.sessions.error` — `HarnessSidebar.svelte:93` +
+  `+page.svelte:440`; `nt.chat.delete.confirm.title` —
+  `+layout.svelte:87` + `+page.svelte:601`. §22.4.3 maps all six.
+  AUTH-session occurrences are OUT of scope (§22.4.3 exclusions).
+
+**(g) The empty-state templates (§21.4.4):**
+
+- `emptyStateCopy.ts:32-36` — `CAPTION_EN`/`CAPTION_RU` verbatim from
+  pass 7 (digital-twin wording, "To start, ask:"/"А для начала
+  спроси:", no `{name}` — the pass-6 retirement comment lives at
+  `emptyStateCopy.ts:14-15`). §22.4.4 re-words per the owner's three
+  deltas and REINSTATES `{name}`.
+
+**(h) The mode labels + subdomain compose (§21.5 frontend):**
+
+- `lib/notext/flags.ts:19` — `type Mode = 'DEV' | 'STAGE' | 'PROD'`;
+  `:43-47` — `MODE` resolved from `PUBLIC_NODE_ENV`/`VITE_NODE_ENV`/
+  `import.meta.env.DEV`. `modeUrlMode` (`registration.ts:43-45`) maps
+  DEV→`'path'`, else `'subdomain'` — code identifiers, NOT UI copy.
+- **User-visible occurrences (complete enumeration):**
+  `nt.login.dev.badge` ('DEV — simulated GitHub login' / 'DEV —
+  симуляция входа GitHub', `en.ts:726`/`ru.ts:717`) and
+  `nt.login.dev.hint` ('Dev mode — the hub issues a real session…' /
+  'DEV-режим — хаб выдаёт настоящую сессию…', `en.ts:728-729`/
+  `ru.ts:719-720`) — BOTH render only on the DEV-mode
+  `DevAuthScreen` (`DevAuthScreen.svelte`, the login page's
+  gated dynamic import, `login/+page.svelte:157-160,209-211`).
+  **No STAGE label exists anywhere in the UI** (verified: zero
+  `STAGE`/`Stage` occurrences in either dictionary or any
+  component copy; `SubdomainPanel.svelte:7-8` — "no url_mode display
+  anywhere; the identity card's chip is removed by DESIGN §14.1.1").
+- The subdomain compose sites (ALL of them — the resolver of §22.5.4
+  replaces all three): the Sessions header link
+  (`+page.svelte:291` — `https://${slug}.${A2A_BASE_DOMAIN}` via
+  `AgentHeader.svelte:32`, `target="_blank" rel="external"`),
+  `SubdomainPanel.svelte:33` (display + copy) and the IdentityCard
+  literal (`IdentityCard.svelte:58`). The card URL stays same-origin
+  absolute (`SubdomainPanel.svelte:36-41`,
+  `IdentityCard.svelte:64-66` — `/a2a/{slug}/.well-known/
+  agent-card.json`) — untouched.
+- The dev server: `vite.config.ts:36-51` — port **5173**; the `/api`
+  AND `/a2a` proxies forward to notext-node
+  (`BLEAK_NODE_URL || http://localhost:8080`). So the LOCAL equivalent
+  of `https://<slug>.notext.me` is
+  `http://localhost:5173/a2a/<slug>` (same-origin, proxied).
+
+**(i) Routing + intro (§21.6/§21.7):**
+
+- Route tree today: `routes/harness/{+page,agents,settings,token}/
+  +page.svelte` — all children of the harness layout
+  (`+layout.svelte`), which boots the session (guard :203-230),
+  renders the shell (sidebar + `.pane` :332-379) and the document
+  title (:313-315). Panes scroll their own inner region (the layout
+  comment :266-268). Post-registration landing targets:
+  `record/+page.svelte:122-123` — the reveal's buttons go to
+  `/harness/agents` and `/harness` (both inside the layout → a
+  layout-level check catches both).
+- Storage custody precedent: one module per key, the only writer
+  (`registerDraft.ts:4-10`, `agentTokens.ts:4`). The session user is
+  `NotextUser` (`session.ts:20-25`) — the per-user flag keys on
+  `user.id`. §22.6 pins the flag module.
+
+### 22.1 Agents — caption + the address link (owner §21.1)
+
+1. **Caption re-key (value change, key kept):** `nt.agents.domain.caption`
+   → EN **"The public address of your agent"**, RU **"Публичный адрес
+   твоего агента"**. The nginx sentence is retired entirely (no
+   second line). Typographic treatment unchanged (secondary, 13px).
+2. **The address becomes a LINK:** in `IdentityCard`'s domain block
+   the mono address text (`.domain-text`) is wrapped in a real
+   `<a>`: `href` = the §22.5.4 resolver's URL for the agent's slug,
+   `target="_blank" rel="external"` (a backend-served URL, exempt
+   from the route-resolve rule — the §18.5a pattern), `title` = the
+   full URL, `aria-label` = a NEW key `nt.agents.domain.open` ("Open
+   the agent's public address" / "Открыть публичный адрес агента" —
+   the screen-reader distinguishing prefix per §4.5's header-link
+   convention). The `IconCopyButton` stays beside the link (copy
+   copies the same composed URL). The href is the address AT ITS
+   ROOT: production `https://<slug>.notext.me/` — the explicit
+   trailing `/` is part of the pinned composition (§21.1.2).
+3. The literal converts: `IdentityCard.svelte:58` drops the inlined
+   `notext.me` and composes through the same source as the header
+   link and SubdomainPanel (the §18.5a one-literal rule finally
+   covers all three sites — `tests/sweep.test.ts:674-708`'s exception
+   comment is updated; sanctioned rewrite).
+
+### 22.2 Settings > Connection — "Last check" to the top-right corner (owner §21.2)
+
+- **Layout pin:** `ConnectionPanel`'s section becomes a TWO-row grid:
+  the header row (`.panel-title` + the `.checked` span) and the body
+  row (`.row` — chip + check button, unchanged). Concretely:
+  - `.panel` gains `position: relative` and the header row is
+    `.panel-head { display: flex; align-items: baseline;
+    justify-content: space-between; gap: var(--nt-space-3); }` —
+    `h2.panel-title` left, `span.checked` RIGHT-ALIGNED at the
+    section's top edge (flex-end), 13px tertiary (unchanged
+    typography, `title` attr keeps the full timestamp).
+  - `.row` keeps `StatusChip` + `.check` (the button keeps
+    `margin-left: auto` so it stays right when `.checked` is absent).
+  - The conditional rendering is UNCHANGED in kind: `.checked`
+    renders only when `checkedAt !== null && status !== 'loading'`
+    (:77); while absent the header row's `justify-content` leaves
+    the title alone on the left — NO reserved ghost slot (the
+    header height is the title's line-height; the row's absence
+    causes zero shift because the head is one flex line either
+    way).
+  - Mobile: the head wraps gracefully (`flex-wrap: wrap` on the
+    head) — at ~320px the title and the timestamp stack (title
+    first, timestamp right-aligned below it); the timestamp NEVER
+    wraps mid-value (`overflow-wrap: normal` — it is short:
+    "Last checked 14:05:33").
+- The key `nt.settings.connection.at` is UNCHANGED (value and key).
+
+### 22.3 Global — the favicon becomes the splash pixel agent (owner §21.3)
+
+**Asset source (verified §22.0c):** the splash-screen artwork is
+`BleakMascot`'s `BLEAK_FIGURE` (32×32 crispEdges rect art,
+`bleakFigure.ts:25-83`) — the SAME figure the new-chat empty state
+renders at 96px.
+
+**Approach (disclosed):** a ONE-OFF static SVG copy — no build step,
+no new dependency:
+
+1. `static/favicon.svg` and `static/icons/icon.svg` are REPLACED with
+   the BLEAK_FIGURE artwork: the same 7 rect-groups, byte-equal rect
+   coordinates to `bleakFigure.ts:29-82`, on the existing `#1A1C20`
+   background plate (a favicon needs a plate on both dark and light
+   browser chrome; the plate matches the current file and the app's
+   background family). viewBox `0 0 32 32`, `shape-rendering:
+   crispEdges`.
+2. **The `var()` problem and the fix:** the component art's fills are
+   CSS variables (`tokens.css`) which do NOT resolve in a standalone
+   SVG image. The static SVGs embed an INTERNAL `<style>` block
+   declaring the same variables with LITERAL values on `:root`:
+   `--color-surface:#101213`, `--color-surface-elevated:#292c2d`,
+   `--color-text:#f0f0f0`, `--color-deepa-4:#9B0CFF`,
+   `--color-art-skin-1:#EEECB4` (the literal of
+   `color-mix(in srgb, #E8E000 25%, #f0f0f0)` — `tokens.css:81` with
+   `--color-deepa-2:#E8E000`, `--color-text:#f0f0f0`; the worker
+   re-derives and asserts this value at implementation time). The
+   rect data then keeps the `var(--…)` fills unchanged.
+3. **Sizes / PNG — disclosed deviation:** the owner's 16/32/180/192/
+   512 PNG set is NOT produced: rasterization needs a new
+   rasterizer dependency (prohibited — pass rule "no new runtime
+   dependencies"). One resolution-independent SVG serves every size
+   (16px favicon → 512px splash icon); the crispEdges art scales as
+   whole-rect multiples of the 32-grid at all of them. The existing
+   three `<link>` tags in `app.html:7-9` keep their hrefs
+   (`favicon.svg`, `manifest`, `icons/icon.svg`) — only the artwork
+   changes behind the paths; `manifest.webmanifest` is untouched
+   (its two entries already point at `/icons/icon.svg`). Pre-existing
+   condition, noted not fixed: iOS `apple-touch-icon` officially
+   prefers PNG and the app already ships SVG there (out of pass-8
+   scope; no dependency is added for it).
+4. **No source-coupling:** the static SVG is a COPY, not generated at
+   build time — `bleakFigure.ts` stays the art's source of truth for
+   components; a comment in BOTH static files pins
+   "rect data mirrors lib/components/personage/bleakFigure.ts
+   BLEAK_FIGURE — update both together", and a sweep-style source pin
+   asserts the static file's rect count matches the module's.
+
+### 22.4 Sessions empty state — rotation, structural glue, rename, rewording (owner §21.4)
+
+#### 22.4.1 The 3D cube rotation (owner §21.4.1)
+
+**What rotates:** ONLY the question. The intro (mascot caption head +
+lead) and the outro are SIBLINGS and never re-render; the rotating
+element holds ONLY the question text (inside the button — the click
+affordance stays on the button, now inside the rotating face).
+
+**Structure (pinned, inside `p.empty-caption`):**
+
+```
+{head}<span class="glue">{lead}<span class="rotator">
+  <span class="faces" class:flipped>
+    <button class="empty-question face" class:front …>{qA}</button>
+    <button class="empty-question face" class:front …>{qB}</button>
+  </span>
+</span></span>{outro}
+```
+
+- `.rotator { display: inline-block; perspective: 600px;
+  white-space: normal; vertical-align: baseline; }` — the perspective
+  wrapper sits INLINE in the flowing caption.
+- `.faces { display: grid; transform-style: preserve-3d;
+  transition: transform 600ms cubic-bezier(0.4, 0, 0.2, 1); }` — the
+  invisible solid. Both faces share the grid cell (`grid-area: 1/1`),
+  so the container's height is the MAX of the two questions' natural
+  heights (multi-line wrap included) — **no layout shift** at any
+  point of the flip and across swaps (the height changes only when a
+  new question PAIR takes the faces, never mid-animation).
+- `.face { backface-visibility: hidden; white-space: normal; }` — the
+  white-space reset INSIDE the solid keeps the long questions
+  wrapping normally at ~320px (§20.2's premise survives).
+- **The flip ("downward" = the outgoing question exits below, the
+  incoming arrives from above):** the incoming face is pre-positioned
+  folded up at the top edge and the solid rotates it down to the
+  front — reference recipe: the front face carries
+  `transform: rotateX(0deg) translateZ(var(--face-d))`, the incoming
+  `transform: rotateX(-90deg) translateZ(var(--face-d))` (folded up
+  above the top edge); on each change `--face-d` (half the measured
+  face height, set from `offsetHeight` — plain DOM, no library) and
+  `.faces` transitions to `rotateX(90deg)`; after the transition the
+  faces swap roles and `.faces` resets to `rotateX(0deg)` with the
+  transition suppressed for one frame (class toggle +
+  `requestAnimationFrame` re-enable). The sign pair
+  (`rotateX(-90deg)` child / `rotateX(+90deg)` parent) is the pinned
+  reference; the implementer validates the downward read in the
+  manual smoke (§22.9 AC 21) and mirrors BOTH signs if the engine
+  reads it "upward" (the acceptance is behavioral: the outgoing exits
+  downward, the incoming enters from above).
+- **Interval — 10 s, visibility-aware, no queue buildup:** a local
+  `Poller({ intervalMs: 10000, tick })` instance in `ChatEmptyState`
+  (the repo primitive, `poller.ts:15-50`; started on mount, stopped
+  in `onDestroy`/`$effect` teardown). The tick is a NO-OP when
+  `document.visibilityState !== 'visible'` — hidden tabs accumulate
+  NOTHING (the interval keeps firing but skips), so after the tab
+  returns the NEXT change happens at the first tick ≤10 s later
+  (owner §21.8: pause on hidden, no queue). Ticks are also skipped
+  while the document is hidden at mount. Only TWO questions ever
+  exist at once (the two face slots) — a skipped tick can never
+  stack a queue.
+- **The pick mechanism keeps its shape:** ONE random pick per MOUNT
+  (`randomQuestion($locale)`, the §20.3/§21.3 injectable-rng pins —
+  the rotation advances through FRESH picks; the page's `#key`
+  remount re-roll and the locale-change re-pick stay). Each change
+  picks the next question with `randomQuestion` (rng unchanged;
+  test overrides seed both faces via the existing `question` prop
+  pattern — the component accepts an optional `questions` test
+  array; production callers omit it).
+- **prefers-reduced-motion (standing rule):** the 600ms transition
+  collapses to an instant swap — a local
+  `@media (prefers-reduced-motion: reduce) { .faces { transition:
+  none; } }` block (the base.css catch-all covers keyframe
+  animations; the TRANSITION needs this explicit companion).
+- **Clicks survive the 3D transform:** hit-testing resolves against
+  the transformed geometry in real browsers (the front face is
+  facing the viewer at rest — full hit area); the §21.4 live-wiring
+  test's NATIVE `button.click()` targets the rendered button
+  directly and is transform-agnostic (happy-dom ignores transforms
+  entirely). The §21.1 stacking pins (overlay z-index 2 >
+  transcript 1, `isolation: isolate`, the pointer-events pattern)
+  are untouched by the caption rework. At rest exactly ONE face is
+  front-most; the outgoing face's `backface-visibility: hidden`
+  removes it from the hit test mid-flip — no double-fire is
+  possible because a change's tick fires only when the previous
+  transition is long finished (10 s ≫ 600 ms), and both faces share
+  the same handler anyway.
+
+#### 22.4.2 The structural glue (owner §21.4.2 — supersedes the U+2060 mechanism, §21.2b)
+
+- **The glued unit is DOM, not characters:** the `.glue` span
+  (structure above) carries `white-space: nowrap` and wraps the
+  intro's LEAD segment + the rotator: EN lead `For example: "`,
+  RU lead `Например: "`. Inside the span the question element
+  resets to `white-space: normal`, so the question still wraps
+  internally at ~320px.
+- **Both owner guarantees hold structurally:**
+  1. *"the word must immediately follow the `"` on the same line"* —
+     the quote and the rotator (whose first rendered word IS the
+     question's first word) are inside ONE nowrap span: no engine can
+     break between them (the §22.0d element-boundary failure mode is
+     structurally impossible — there IS no text-node↔inline-element
+     boundary outside the span; the quote is IN the same span).
+  2. *"the trailing colon must never wrap alone onto the next line"*
+     — the colon is part of the lead inside the same nowrap unit
+     (`For example: "` / `Например: "`): the colon cannot separate
+     from `example`/`Например` NOR from the quote+first word; a break
+     can occur only BEFORE the lead (between the intro head and
+     `For`) — allowed and correct. The lead is short (~90px); the
+     full glue unit at 320px is lead + the rotator's longest word
+     (worst case RU «продакт-менеджменте?») ≈ 210px < the ~272px
+     content width — the `overflow-wrap` escape hatch can never fire
+     (verified in the §22.9 AC 20 smoke with the longest entries).
+- **The head wraps normally:** the intro head (`Hi! I'm {name}. …`
+  up to the lead) stays OUTSIDE the glue span — free wrapping, no
+  nowrap.
+- **U+2060 retired:** `QUOTE_GLUE` and the `+ QUOTE_GLUE` append in
+  `emptyStateCaptionParts` are removed (no dead constant); the
+  pass-7 module pins asserting the WJ (the intro ends with `"` +
+  U+2060, the no-whitespace-interpolation pin) are REWRITTEN to the
+  new glue pins (§22.9 AC 8-9) — sanctioned.
+- The closing quote (`outro`) is NOT glued — the owner did not ask,
+  and LB19 already prohibits breaking before/after QU spec-wise;
+  recorded as accepted behavior (the smoke watches for a lone
+  closing-quote orphan and reports if one appears — open question
+  back to the owner only if the smoke shows it).
+
+#### 22.4.3 The "Sessions" → "Chats" rename (owner §21.4.3 — pass-3 lesson: enumerate keys, re-value values)
+
+**Key map (re-value BOTH dictionaries; keys keep their NAMES — no
+key renames, no code-identifier renames; `nt.shell.nav.newchat` keeps
+"New chat"/"Новый чат" untouched):**
+
+| # | Key | EN old → new | RU old → new | Consumers (verified §22.0f) |
+| --- | --- | --- | --- | --- |
+| 1 | `nt.shell.nav.sessions` | Sessions → **Chats** | Сессии → **Чаты** | the `/harness` document title only (`+layout.svelte:314`) — **collision-checked: the title becomes "Chats · notext"; no other surface shares the value** |
+| 2 | `nt.shell.sessions.label` | Sessions → **Chats** | Сессии → **Чаты** | `HarnessSidebar.svelte:90` (the list label) + `SessionChipRow.svelte:25` (chip-row aria-label) |
+| 3 | `nt.shell.sessions.empty.nochat` | No sessions yet → **No chats yet** | Сессий пока нет → **Чатов пока нет** | `HarnessSidebar.svelte:92` |
+| 4 | `nt.shell.sessions.delete` | Delete session {title} → **Delete chat {title}** | Удалить сессию {title} → **Удалить чат {title}** | `SessionListItem.svelte:24` + `SessionChipRow.svelte:39` |
+| 5 | `nt.harness.sessions.error` | Couldn't load the sessions. → **Couldn't load the chats.** | Не удалось загрузить сессии. → **Не удалось загрузить чаты.** | `HarnessSidebar.svelte:93`, `+page.svelte:440` |
+| 6 | `nt.chat.delete.confirm.title` | Delete session → **Delete chat** | Удалить сессию → **Удалить чат** | the ConfirmDialog title (`+layout.svelte:87`, `+page.svelte:601`) |
+
+**Explicit exclusions (auth-session meanings — NOT renamed):**
+`nt.login.dev.hint`, `nt.login.dev.working` ("Issuing the
+session…"), `nt.errors.unauthorized`, `landing.steps.find.desc`,
+the token-note "Your session unlocks…" — these say "login session",
+not the chats list. `host.session_reset` is the bleak host surface —
+untouched. The key-name stems (`nt.shell.sessions.*`,
+`nt.harness.sessions.error`, `deleteChatSession`,
+`SessionChipRow`…) all stay (code identifiers, the sweep tests key
+on them).
+
+#### 22.4.4 The rewording (owner §21.4.4 — `{name}` reinstated)
+
+**Templates (module constants `CAPTION_EN`/`CAPTION_RU`,
+parity-exempt per §14.5/§15.3/§20.5 — ONE flowing paragraph, NO
+`\n`, dash-free per §17.4, the questions carry their own `?` and the
+template supplies none, double quotes in both locales — all carried
+over from pass 7):**
+
+- `CAPTION_EN`:
+  `Hi! I'm {name}. I can help you quickly find useful contacts, new
+  acquaintances or suitable business partners! For example:
+  "{question}"`
+- `CAPTION_RU`:
+  `Привет! Я {name}. Помогу тебе быстрее найти полезные контакты,
+  новые знакомства или подходящих партнеров по бизнесу! Например:
+  "{question}"`
+
+(the owner's three deltas applied: "Hi! I'm your digital twin." →
+"Hi! I'm \<agent-name\>"; "With me you can quickly…" → "I can help
+you quickly…"; "To start, ask:"/"А для начала спроси:" → "For
+example:"/"Например:". The rest of the sentence is preserved. RU
+keeps the owner's «партнеров» spelling verbatim — do not polish.)
+
+- **The `{name}` slot:** the agent display name — `agent.name` when
+  non-empty, else the slug (the IdentityCard fallback rule). The
+  page passes it into a NEW two-arg parts signature:
+  `emptyStateCaptionParts(locale, agentName)` — the name slot is
+  filled BEFORE the intro/lead/outro split; the pass-6 retirement
+  comment (`emptyStateCopy.ts:14-15`) is rewritten (sanctioned). No
+  name/slug case cannot occur (the empty state renders only with an
+  active agent) — no extra fallback branch.
+- **The parts contract (updated invariant):**
+  `emptyStateCaption(q, locale, agentName) === head + lead + q +
+  outro` where `head` = everything before the lead, `lead` =
+  `For example: "` / `Например: "` (the glue span's text), `outro` =
+  the closing `"`. The component consumes `{head}`, `{lead}`,
+  `{outro}` and renders the glue span around lead + rotator
+  (§22.4.1/§22.4.2).
+
+### 22.5 Subdomain frontend — mode renames + the LOCAL resolver (owner §21.5 frontend)
+
+#### 22.5.1 Mode rename map (pass-3 lesson: copy only — code identifiers are NOT renamed)
+
+| From | To | Where it applies |
+| --- | --- | --- |
+| **DEV** (user-visible copy) | **LOCAL** | `nt.login.dev.badge` → EN "LOCAL — simulated GitHub login" / RU "LOCAL — симуляция входа GitHub"; `nt.login.dev.hint` → EN "Local mode — the hub issues a real session for this login without GitHub (POST /api/auth/dev-login)." / RU "LOCAL-режим — хаб выдаёт настоящую сессию для этого логина без GitHub (POST /api/auth/dev-login)." |
+| **STAGE** (user-visible copy) | **DEVELOP** | **No user-visible occurrence exists** (verified §22.0h — zero STAGE strings in both dictionaries and all components). The rename is recorded as the standing mapping rule: the moment any STAGE label is ever surfaced, it reads "DEVELOP" ("РАЗРАБОТКА" in RU). Nothing to change today. |
+| `Mode` type / `MODE` / `modeUrlMode` / `nt.login.dev.*` key names | unchanged | Code identifiers and key names keep their spellings (the pass-3 blanket-rename lesson; the sweep tests and the `flags.ts` type surface key on them). |
+
+#### 22.5.2 The LOCAL resolve (owner §21.5 item 2)
+
+**One resolver, `lib/config.ts` (next to `A2A_BASE_DOMAIN`):**
+
+```ts
+export function agentAddressUrl(slug: string, mode: 'DEV' | 'STAGE' | 'PROD'): string
+```
+
+- `mode === 'DEV'` → `http://localhost:5173/a2a/${encodeURIComponent(slug)}`
+  — the LOCALHOST equivalent: same-origin through the dev proxy
+  (vite.config.ts:36-51 — the dev server is 5173 and `/a2a` forwards
+  to notext-node at `localhost:8080`); the port is the pinned dev-
+  server convention (disclosed: read from the existing
+  `vite.config.ts` value, hardcoded as the LOCAL constant in
+  `config.ts` — no new env var).
+- `mode !== 'DEV'` → `https://${slug}.${A2A_BASE_DOMAIN}/` — the
+  production subdomain AT ITS ROOT (the explicit trailing `/`,
+  §21.1.2). **STAGE and PROD links are byte-identical to today's
+  behavior modulo the trailing slash** — the owner's "must not
+  affect production subdomain links" holds (§21.8).
+- **All three compose sites adopt it** (§22.0h): the Sessions header
+  link (`+page.svelte:291` passes `MODE` — imported from
+  `#lib/notext/flags`), `SubdomainPanel`'s display+copy domain
+  (`:33` — in LOCAL it shows `localhost:5173/a2a/<slug>`: the
+  address the user can actually open locally; the canonical
+  `slug.notext.me` form returns in STAGE/PROD), and the IdentityCard
+  link (§22.1.2 — in LOCAL its href resolves to the localhost form).
+- The Agent Card URL sites (`SubdomainPanel:36-41`,
+  `IdentityCard:64-66`) are same-origin absolute paths — NOT
+  subdomain links — untouched.
+- **Test-pinned per mode:** unit tests on the resolver (DEV → the
+  localhost form; STAGE/PROD → the https root form) + a source pin
+  that the THREE compose sites call the resolver (no
+  `https://${…}.${A2A_BASE_DOMAIN}` template remains outside
+  `config.ts` — the sweep test's one-literal rule is extended from
+  the domain literal to the compose).
+
+#### 22.5.3 THE BACKEND ESCALATION (record — no front-end worker ever picks this up)
+
+- **The item:** the ROOT landing page of `agent-name.notext.me` (a
+  simple light-styled static HTML page served by the Go backend, the
+  owner's verbatim centered text + the "Agent JSON map" link + the
+  card-creation button → `harness.notext.me`) — owner architecture
+  decision 2026-12-07: **ALL `*.notext.me` subdomain traffic is
+  served by the notext-node backend** (only `harness.notext.me`
+  serves this SPA). Recorded verbatim in **Concept §22** (the
+  backend TODO, status: recorded, awaiting the owner's hand-off).
+- **Escalation mechanics:** `/mount/notext-node` is READ-ONLY for
+  every agent in this repo (the docs-index permission table) — the
+  item is handed to the notext-node project's own root agent via the
+  owner; it is NOT a task here, NO front-end worker may implement or
+  stub it, and no `swagger.json` endpoint corresponds to it (the
+  front-end consumes NOTHING new: the subdomain root is reached only
+  by opening the composed URL in a browser/tab).
+- **Front-end independence:** §22.5.1/§22.5.2 and §22.1 proceed
+  WITHOUT the backend page (the links open whatever the backend
+  serves; in LOCAL the proxied path returns notext-node's current
+  response until the backend lands the template — expected and
+  acceptable).
+
+### 22.6 Routing — `/harness/intro` + the introSeen trigger (owner §21.6)
+
+- **The route:** `routes/harness/intro/+page.svelte` — a child of the
+  harness layout (the guard + shell apply; the intro renders in the
+  `.pane`, which scrolls its own inner region — the Agents/Settings
+  pattern; the sidebar/header chrome STAY — "keep the /harness
+  styles", §21.7.2). Added to the harness route-id list in
+  `lib/notext/login.ts:39-43` (`/harness/intro` joins the typed
+  route union; safeNext unaffected — the intro is not a login target
+  next-path).
+- **The flag:** `notext.introSeen.<userId>` = `'1'` in localStorage
+  (per-user: a shared browser does not re-trap the same user after a
+  logout/login cycle). NEW custody module `lib/notext/introSeen.ts`
+  — `hasSeenIntro(userId): boolean` / `markIntroSeen(userId)` — the
+  ONLY writer (the storage-inventory sweep pattern; best-effort
+  try/catch like `registerDraft.ts:41-46` — storage failures never
+  block the app, and on failure the intro simply re-shows).
+- **The redirect (disclosed):** a lightweight check in the harness
+  layout's boot sequence — after `ready === true` (the guard passed,
+  the user + agents exist): if the flag for the current user is
+  absent AND the current path is not `/harness/intro` →
+  `goto(resolve('/harness/intro'), { replaceState: true })`. This
+  fires on EVERY harness entry while the flag is absent — including
+  the post-registration landing (`/harness` and `/harness/agents`
+  both pass through the layout) and any deep link — the first-run
+  funnel; the skip button is always one click away (§22.7.5). After
+  skip/finish the flag is set and the redirect never fires again.
+- **The exit paths:** the finale's "Start chatting" (§22.7.4) and the
+  skip button both call `markIntroSeen(userId)` and
+  `goto(resolve('/harness'))`. No other page writes the flag.
+- **The document title:** the layout's `<title>` (:314) applies
+  ("Chats · notext" post-rename); the intro page overrides nothing
+  (minimalist — it is a harness page).
+
+### 22.7 The intro page design (owner §21.7 — content is design's call under the blanket pre-approval)
+
+**Shell & layout:** the intro fills the harness `.pane` (its own
+scroll container; the sidebar stays). A centered column, max-width
+480px, `--nt-space-6` vertical padding, the harness tokens only
+(surfaces `--bg-surface`, cards `--nt-radius-card`,
+`--border-default`, accent blue/purple, the §2 type scale).
+**Minimalist:** one card per step, one heading, one hint line, one
+interactive element cluster.
+
+**The progress bar (§21.7.1):** a 3px accent bar across the pane
+top (inside the intro page, above the card): the filled segment =
+step/3 (1/3, 2/3, 3/3), animated width 300ms ease; the track is
+`--border-default`. `role="progressbar"` with
+`aria-valuemin/max/now` + `aria-label` =
+`nt.intro.progress.label` ("Intro step {step} of {total}").
+
+**Skip (§21.7.4):** a ghost button pinned top-right of the pane
+(above the card), visible from step 1 — label `nt.intro.skip`
+("Skip"/"Пропустить"); the FIRST tab stop of the page (the escape
+hatch is always reachable); writes the flag → `/harness`.
+
+**The 3 INTERACTIVE steps (each a real interaction, not a slide):**
+
+1. **"Why you need an agent" (`nt.intro.step1.title` — EN "Why you
+   need an agent" / RU "Зачем тебе агент").** The card shows a
+   6-chip picker (interest chips: startup, marketing, investments,
+   design, hiring, international markets — short labels,
+   `nt.intro.step1.chip.*` × 6) with the hint
+   `nt.intro.step1.hint` ("Pick what your agent should help you
+   find" / "Выбери, что твой агент поможет тебе найти"). Tapping a
+   chip toggles it (accent fill + check mark) AND appends it to a
+   live "agent brief" preview strip below the chips (a small mono
+   list titled `nt.intro.step1.brief` "Your agent's brief" / «Бриф
+   твоего агента») — the user SEES their picks assemble into the
+   brief their agent will work from. The Next button (bottom,
+   default) enables after ≥1 pick; tapping Next with 0 picks is
+   disabled (aria-disabled + the hint line as the affordance).
+2. **"How connections happen" (`nt.intro.step2.title` — EN "How
+   connections happen" / RU "Как происходят знакомства").** A mini
+   match demo: three sample agent cards (name + one-line tag,
+   rendered as small `--bg-surface` cards with the pixel-agent
+   mark) presented ONE AT A TIME with two buttons each —
+   `nt.intro.step2.interesting` ("Interesting" / «Интересно») and
+   `nt.intro.step2.skip` ("Next" / «Дальше»). After the third card
+   the result line `nt.intro.step2.result` appears ("Your agent
+   exchanges A2A cards with agents like these — and finds the
+   useful ones for you." / «Твой агент обменивается A2A-карточками
+   с такими агентами — и находит полезные для тебя.»), and the
+   picked cards stay stacked (the "interesting" ones highlighted
+   accent-edged) — the A2A exchange idea, taught by doing. The
+   sample cards are HARDCODED copy (`nt.intro.step2.card.*` × 3,
+   parity-table keys) — no API, no real agents.
+3. **"Write your first message" (`nt.intro.step3.title` — EN "Write
+   your first message" / RU "Напиши первое сообщение").** The user
+   assembles a question from 4 question chips (drawn verbatim from
+   the 48-question list — the parity-exempt module, e.g. items 1,
+   2, 10, 28) and/or sees a mock composer: tapping a chip "types"
+   the question into a disabled-look mock composer (a typewriter
+   fill, 30ms/char, hand-rolled) and a mock agent bubble answers
+   (`nt.intro.step3.reply`: "Got it! I'll start looking. See you in
+   the chat!" / «Принято! Начинаю искать. Увидимся в чате!»).
+   NOTHING is sent — zero API calls (the composer is a div, the
+   reply is a styled bubble); the real send happens in the harness
+   after. Next → finale.
+
+**The finale (§21.7.3):** the card fades out; a full-pane celebration
+layer — hand-rolled CSS **confetti** (24 absolutely-positioned rect
+particles, CSS keyframe fall/rotate with per-particle `nth-child`
+delays and durations; palette tokens only: the five Deepa hues +
+accent blue/purple) and **fireworks** (three radial burst
+pseudo-elements, keyframe scale/fade at staggered delays) — the
+slide-v2 hand-rolled precedent (§15), ZERO new dependency. Centered:
+`nt.intro.finale.title` ("You are ready!" / «Ты готов!») and the
+DEFAULT button `nt.intro.finale.button` (**"Start chatting"** /
+«Начать общение») → markIntroSeen → `/harness`. The celebration
+runs once (~2.5s, `animation-iteration-count` bounded — not an
+infinite loop); reduced-motion collapses every particle animation
+to the static end state (the base.css catch-all) — the title +
+button remain.
+
+**A11y (§21.8):** every step is a real control (chips = `<button
+aria-pressed>`, the match demo = buttons, the progress bar =
+progressbar); on step change the step's `<h2>` receives focus
+(`tabindex="-1"`, `focus()` — the keyboard user hears the new
+step); the skip button is the first tab stop; the typewriter fill
+is decorative (`aria-hidden`) with the full question announced via
+the chip's name; Esc does nothing (the skip button is the escape
+hatch — one dedicated, always-visible affordance, per §21.7.4).
+`prefers-reduced-motion` collapses the progress-bar width
+transition, the typewriter (instant fill), the step fades and the
+celebration particles (standing rule).
+
+**No API endpoints:** the intro page performs ZERO network calls
+(all copy is `nt.intro.*` keys; the samples are hardcoded; the
+flag is localStorage). The route itself is client-side only
+(SPA fallback already serves any path — `vite.config.ts:27-33`).
+
+### 22.8 i18n delta (§6.2 addition)
+
+**Table keys — 9 RE-VALUED · 25 NEW · 0 REMOVED** (the parity test
+stays green: the same key sets in both dictionaries; the sweep's
+key-parity pins untouched apart from re-valued values):
+
+| Key | EN (new value) | RU (new value) |
+| --- | --- | --- |
+| `nt.agents.domain.caption` | The public address of your agent | Публичный адрес твоего агента |
+| `nt.shell.nav.sessions` | Chats | Чаты |
+| `nt.shell.sessions.label` | Chats | Чаты |
+| `nt.shell.sessions.empty.nochat` | No chats yet | Чатов пока нет |
+| `nt.shell.sessions.delete` | Delete chat {title} | Удалить чат {title} |
+| `nt.harness.sessions.error` | Couldn't load the chats. | Не удалось загрузить чаты. |
+| `nt.chat.delete.confirm.title` | Delete chat | Удалить чат |
+| `nt.login.dev.badge` | LOCAL — simulated GitHub login | LOCAL — симуляция входа GitHub |
+| `nt.login.dev.hint` | Local mode — the hub issues a real session for this login without GitHub (POST /api/auth/dev-login). | LOCAL-режим — хаб выдаёт настоящую сессию для этого логина без GitHub (POST /api/auth/dev-login). |
+
+**25 NEW keys (both dictionaries, same key sets):**
+`nt.agents.domain.open` ("Open the agent's public address" /
+«Открыть публичный адрес агента»); `nt.intro.skip` ("Skip" /
+«Пропустить»); `nt.intro.progress.label` ("Intro step {step} of
+{total}" / «Шаг интро {step} из {total}»); `nt.intro.step1.title`
+("Why you need an agent" / «Зачем тебе агент»);
+`nt.intro.step1.hint`; `nt.intro.step1.brief` ("Your agent's brief"
+/ «Бриф твоего агента»); `nt.intro.step1.chip.*` × 6 (startup /
+marketing / investments / design / hiring / international markets —
+EN+RU short labels); `nt.intro.step2.title` ("How connections
+happen" / «Как происходят знакомства»); `nt.intro.step2.hint`;
+`nt.intro.step2.interesting` ("Interesting" / «Интересно»);
+`nt.intro.step2.skip` ("Next" / «Дальше»); `nt.intro.step2.result`;
+`nt.intro.step2.card.*` × 3 (name + tag lines, EN+RU);
+`nt.intro.step3.title` ("Write your first message" / «Напиши первое
+сообщение»); `nt.intro.step3.hint`; `nt.intro.step3.reply`;
+`nt.intro.finale.title` ("You are ready!" / «Ты готов!»);
+`nt.intro.finale.button` ("Start chatting" / «Начать общение»).
+(The enumerated `*` families count as their exact members in the
+worker's key-parity check — 25 NEW entries total means the intro
+namespace lands with its FULL member list pinned here; the worker
+adds every listed member to BOTH dictionaries in one change.)
+Chip labels for step 3 come from the parity-EXEMPT
+`lib/notext/questions.ts` (no new keys).
+
+**Module constants RE-VALUED (parity-exempt):** `CAPTION_EN` /
+`CAPTION_RU` re-worded per §22.4.4 ({name} reinstated, the three
+deltas); `QUOTE_GLUE` REMOVED (§22.4.2); the parts signature gains
+the `agentName` parameter (head/lead/outro split — the §21.2
+intro/outro two-part shape is superseded, sanctioned).
+
+### 22.9 Acceptance criteria (pass 8 — tester-verifiable)
+
+**A — Agents caption + link (§22.1):**
+
+1. `nt.agents.domain.caption` reads "The public address of your
+   agent" / «Публичный адрес твоего агента» in EN/RU; the nginx
+   sentence is gone everywhere.
+2. The IdentityCard's address is a real `<a>` with
+   `target="_blank" rel="external"`, `title` = the composed URL,
+   `aria-label` = `nt.agents.domain.open`, the copy button still
+   copies the same URL, and the href resolves via §22.5.2 —
+   `https://<slug>.notext.me/` in STAGE/PROD (explicit root path),
+   `http://localhost:5173/a2a/<slug>` in DEV.
+3. The `notext.me` literal exists ONLY in `lib/config.ts` (the
+   IdentityCard literal is converted; the sweep pin updated —
+   sanctioned rewrite).
+
+**B — Connection last-check (§22.2):**
+
+4. The Connection section shows the last-checked timestamp at the
+   section's TOP-RIGHT corner, on the title's line (or wrapped
+   right-aligned below it at ~320px), 13px tertiary, `title` = the
+   full timestamp; the chip + "Check again" row is unchanged
+   beneath; no layout shift when the timestamp is absent.
+
+**C — Favicon (§22.3):**
+
+5. `favicon.svg` + `icons/icon.svg` render the BLEAK pixel agent
+   (the §22.0c artwork) on the `#1A1C20` plate — NOT the caret
+   placeholder; the rect data mirrors `BLEAK_FIGURE` (a source pin
+   asserts the mirror); the internal `<style>` resolves every
+   `var()` with the literal values of §22.3.2.
+6. `app.html`'s three link tags and `manifest.webmanifest` are
+   path-unchanged (only the artwork behind the paths changed); no
+   PNG assets and NO new dependencies were added.
+
+**D — Sessions empty state (§22.4):**
+
+7. The empty-state caption reads per §22.4.4 with the agent's
+   display name in `{name}` (name, else slug) in BOTH locales; the
+   three owner deltas are in effect ("I can help you…",
+   "For example:"/"Например:", no digital-twin sentence); the
+   questions list, capitals, `?`-endings and double quotes are
+   unchanged (pass-7 pins carry over).
+8. The glue is structural: the rendered caption contains a
+   `white-space: nowrap` element wrapping `For example: "` /
+   `Например: "` AND the question element; NO U+2060 remains
+   anywhere in `src` (the `QUOTE_GLUE` constant is gone); the
+   module invariant is `head + lead + q + outro` (the pass-7 WJ pins
+   rewritten — sanctioned).
+9. The question button remains the ONLY interactive element in the
+   overlay; the §21.1 stacking pins (overlay z-index 2 > transcript
+   1, `isolation: isolate`, the pointer-events pattern) are intact
+   and the pass-7 native-click tests stay green (the button now
+   lives inside the rotating face — the click test targets the
+   rendered button and passes).
+
+10. The question changes every 10 s while the tab is visible
+    (fake-timer test: two intervals → two changes); with the tab
+    hidden the ticks SKIP (zero changes while hidden, no queue —
+    on resume the next change fires at the first tick ≤10 s later);
+    the interval stops on unmount.
+
+11. The flip is a CSS 3D transform on a `preserve-3d` solid with
+    `backface-visibility: hidden` faces (source pins); only the
+    question element animates (the intro/outro nodes are not
+    re-rendered — a render-count or DOM-identity pin); the caption
+    container's height does not change mid-flip (both faces share
+    one grid cell — layout-shift test across a swap); at rest
+    exactly one face is visible.
+
+12. `prefers-reduced-motion: reduce` → the swap is instant (the
+    transition is disabled by the pinned media query) and the
+    celebration particles render static.
+
+**E — Chats rename (§22.4.3):**
+
+13. All six keys of §22.4.3 read "Chats"/"Чаты" derivatives in both
+    locales; the document title is "Chats · notext" («Чаты ·
+    notext»); "New chat"/«Новый чат» is UNCHANGED; the excluded
+    auth-session strings (§22.4.3) are byte-unchanged; key NAMES
+    are unchanged (the parity test's key set gains only the 15
+    intro keys).
+
+**F — Modes + LOCAL resolve (§22.5):**
+
+14. The DevAuthScreen badge/hint read LOCAL ("LOCAL — simulated
+    GitHub login" / «LOCAL — симуляция входа GitHub»; "Local mode —
+    the hub issues…" / «LOCAL-режим — хаб выдаёт…»); no DEV/STAGE
+    user-visible string remains; code identifiers (`Mode`, `MODE`,
+    `modeUrlMode`, the `nt.login.dev.*` key names) are unchanged.
+15. In DEV mode the header link, the IdentityCard link and the
+    SubdomainPanel domain all resolve to
+    `http://localhost:5173/a2a/<slug>`; in STAGE/PROD they resolve
+    to `https://<slug>.notext.me/` — unit tests pin the resolver
+    per mode, and a source pin asserts no subdomain template
+    remains outside `config.ts`. The Agent Card URL sites are
+    untouched.
+
+**G — Intro (§22.6/§22.7):**
+
+16. `/harness/intro` renders inside the harness shell (guard +
+    sidebar + pane) with the progress bar showing step/3, the skip
+    button visible and FIRST in tab order from step 1.
+17. A user without the `notext.introSeen.<userId>` flag is
+    redirected to `/harness/intro` on any harness entry; skip or
+    "Start chatting" writes the flag (the storage-inventory pin
+    names `introSeen.ts` as the only writer) and lands on
+    `/harness`; with the flag present the redirect never fires.
+18. Each step's interaction works as specced: step 1 chips toggle +
+    feed the brief and Next enables on ≥1 pick; step 2 shows three
+    sample cards one at a time with the two choice buttons and the
+    result line; step 3 types the chosen question into the mock
+    composer with the mock reply — and ZERO network calls fire on
+    the whole route (a fetch-spy test asserts no `fetch`).
+19. The step `<h2>` receives focus on step change; the progress bar
+    exposes `role="progressbar"` with the step aria-label; all
+    controls are real buttons (keyboard-operable).
+
+**H — Regression guards (must NOT change):**
+
+20. The 320px smoke (documented, not automated): BOTH locales, the
+    longest entries (RU #21 «С кем обсудить карьеру в
+    продакт-менеджменте?», EN #21) at ~320px — the quote never sits
+    alone at a line end, the colon never wraps alone, the lead +
+    quote + first word move as one unit.
+21. The rotation smoke: the flip reads DOWNWARD (the outgoing
+    question exits below, the incoming arrives from above) in a
+    real browser; the sign pair is mirrored if needed and the
+    result recorded in the feature's verification note.
+22. Pass-5 scroll fixes intact (§19.4/§20.6 D pins — the `.md`
+    `overflow-wrap: anywhere` containers, the appHeight trio);
+    pass-4 items intact (the §18.5 header-link override with its
+    new root-path/LOCAL form, drawer geometry); pass-6/7 items
+    intact EXCEPT the sanctioned rewrites (the caption templates,
+    the glue pins, the parts signature, the IdentityCard literal,
+    the 9 re-valued keys); no API, dependency or Concept changes;
+    the backend landing page (Concept §22) is NOT implemented
+    here.
+
+### 22.10 Summary + recommended task slicing
+
+**Key decisions (one line each):**
+
+- **Glue root cause:** the U+2060 joiner fails at the TEXT-NODE ↔
+  inline-element boundary (the joiner lives in the intro's text
+  run, the question's first word inside the button's run — browsers
+  do not reliably consult cross-run LB pairs there; UAX #14 LB12/
+  LB12a/LB19 would prohibit the break spec-wise), and char-level
+  glue is fragile against `overflow-wrap: anywhere`-style
+  relaxations generally.
+- **Glue fix (structural):** a `white-space: nowrap` `.glue` span
+  wrapping the lead `For example: "` / `Например: "` + the question
+  element (white-space reset inside — long questions still wrap at
+  320px); both owner guarantees (quote+first-word, colon never
+  alone) hold structurally; U+2060 retired.
+- **Rotation:** a `preserve-3d` grid-stack solid inside the caption
+  (two faces, `backface-visibility: hidden`, container
+  `rotateX(90deg)` per change, incoming face pre-folded above) —
+  fixed max-height cell = zero layout shift; only the question
+  re-renders; 10 s via the repo `Poller` with a visibility skip
+  tick (no queue); reduced-motion instant swap; the click test
+  survives (native `button.click()`).
+- **Chats rename:** six keys re-valued (nav.sessions/sessions.label/
+  empty.nochat/sessions.delete/harness.sessions.error/chat.delete.
+  confirm.title), key names + code identifiers untouched, the six
+  auth-session occurrences explicitly excluded.
+- **Rewording:** `{name}` reinstated (name else slug), "I can help
+  you…", "For example:"/"Например:"; the parts signature becomes
+  head/lead/outro with the lead carrying the glue.
+- **Favicon:** static SVG copies of the BLEAK_FIGURE rect art (the
+  96px splash mascot) with an internal literal-value `<style>`
+  (var() does not resolve in standalone SVGs); the PNG size set is
+  disclosed as infeasible without a new dependency — one scalable
+  SVG serves 16→512; paths/link tags unchanged behind the artwork.
+- **Modes:** DEV→LOCAL and STAGE→DEVELOP are COPY renames only (the
+  only user-visible DEV strings are the DevAuthScreen badge/hint;
+  STAGE has zero occurrences today); one resolver
+  `agentAddressUrl(slug, mode)` in `config.ts` — DEV →
+  `http://localhost:5173/a2a/<slug>` (the vite dev-server port,
+  disclosed), STAGE/PROD → `https://<slug>.notext.me/` untouched.
+- **Intro:** `/harness/intro` inside the harness shell; the trigger
+  is a per-user `notext.introSeen.<userId>` flag checked in the
+  harness layout boot (new custody module `introSeen.ts`); 3
+  interactive steps (brief-picker → match demo → mock composer),
+  3px progress bar, skip button first in tab order, hand-rolled CSS
+  confetti/fireworks finale with "Start chatting"; zero API calls.
+- **Backend escalation:** the `*.notext.me` root landing page is
+  Concept §22, owned by notext-node — recorded here so no front-end
+  worker picks it up; §22.5 frontend proceeds independently.
+
+**Recommended task slicing (the architect owns the TZ split):** ONE
+worker task — `feat/<hash>-pass8-polish-intro` — covering §22.1–§22.7
+with its single pre-merge CI round. Rationale: the empty-state
+rework (rotation + glue + rewording) is one tightly-coupled file
+cluster (`ChatEmptyState.svelte` + `emptyStateCopy.ts` + the three
+test files), the rename touches the same test families, and the
+intro (route + flag module + page) shares the i18n delta and the
+parity test with the rename — splitting would stage broken i18n
+states. Two sub-tasks IF the process prefers parallel workers: (a)
+§22.1–§22.5 (caption/link, connection corner, favicon, empty state,
+modes/resolver), (b) §22.6–§22.7 (intro route + page) — (b) depends
+on (a)'s rename for the shell title only, so it can start after (a)
+hands over or in the same round with the i18n keys merged last.
+Manual smokes (320px glue, rotation direction, favicon sizes) go
+into the feature's verification note. The backend item is
+OUT OF SCOPE (§22.5.3) — the task card must repeat the escalation
+note verbatim.

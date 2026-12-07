@@ -840,6 +840,20 @@ tests per endpoint in `internal/api`.
   (§20.3) + matching EN translations — recorded in full as §20. No
   backend/API changes. Blanket pre-approval applies; routing via the
   process agent, design-first.
+- **§12.y UI/UX revision pass 8** (owner, 2026-12-07): polish + Intro flow
+  + subdomain landing — public-address caption + click-to-subdomain-root,
+  Last-check to top-right, favicon = pixel agent artwork, rotating
+  question (10s, 3D cube flip, visibilitychange pause), caption glue bugs
+  (quote+first word, colon+last word), Sessions→Chats rename, empty-state
+  rewording ("Hi! I'm \<agent-name\>" etc.), mode renames DEV→LOCAL /
+  STAGE→DEVELOP + localhost resolve in LOCAL, /harness/intro (3
+  interactive steps, progress bars, fireworks/confetti + Start chatting,
+  skippable), and the subdomain landing **architecture decision** (all
+  *.notext.me served by the Go backend; only harness.notext.me serves the
+  SPA; agent root page = backend static template) **escalated as backend
+  TODO §22** — not assigned to a front-end worker. Blanket pre-approval
+  applies to the frontend scope; routing via the process agent,
+  design-first.
 
 ---
 
@@ -1462,3 +1476,157 @@ Rules:
   never sits alone at a line end.
 - Verify in **both UI languages**.
 - No backend/API changes.
+
+---
+
+## 21. Owner UI/UX revision pass 8 (2026-12-07) — polish + Intro flow +
+subdomain landing
+
+Polish + new Intro flow + subdomain landing round. Section 21.5 contains a
+**BACKEND-scope item — recorded and escalated** (owner architecture
+decision, 2026-12-07); everything else is frontend work. Acceptance notes
+in §21.8.
+
+### 21.1 Agent detail page
+
+1. Replace the caption "The public home of your agent — nginx redirects it
+   to the canonical A2A endpoint." with simply **"The public address of
+   your agent"** (+ RU equivalent).
+2. Clicking the address must open **that subdomain at its root (`/`)**.
+
+### 21.2 Settings > Connection section
+
+Move the **"Last check:"** line to the **top-right corner** (of the
+Connection section).
+
+### 21.3 Global — app icon
+
+Change the app icon (favicon/app icon): instead of the current `^` caret,
+use the **pixel agent image shown on the splash screen of a new chat**
+(same artwork).
+
+### 21.4 Sessions (chat)
+
+1. **Rotating question**: every **10 seconds** the example question in the
+   empty-screen caption changes. Transition: a **3D cube flip (Rotate
+   X)** — the captions sit on **adjacent faces of an invisible 3D
+   parallelepiped**, and on each change the solid **rotates downward
+   around the vertical axis**.
+2. **BUG (caption line-breaking, recurrence of §20.2)**: the caption still
+   mis-renders the question — sometimes the `"` character sits on one line
+   and the question starts on the next. The word must **immediately
+   follow the `"` on the same line** (glue them; never break between the
+   quote and the first word). Additionally: the **trailing colon must
+   never wrap alone onto the next line** separated from its text — **glue
+   the colon to the last word** as well. Re-verify the pass-7 glue
+   mechanism at the root cause level (the U+2060 joiner evidently does not
+   hold in all cases — check how the browser treats the joiner at
+   line-break opportunities around the quote/word boundary and fix
+   structurally; verify at the narrowest phone widths).
+3. Rename **"Sessions" → "Chats"** in the UI (the left panel label and any
+   other occurrences; the **"New chat"** button keeps its name). i18n
+   EN/RU.
+4. **Empty-state text rewording** (RU equivalents changed the same way):
+   - "Hi! I'm your digital agent" → **"Hi! I'm \<agent-name\>"**;
+   - "With me you can quickly …" → **"I can help you …"**;
+   - "To start, ask:" → **"For example:"**.
+
+### 21.5 agent-name.notext.me subdomain
+
+**FRONTEND items (proceed independently):**
+
+1. Rename the address modes in the UI: **DEV → LOCAL**, **STAGE →
+   DEVELOP** (labels and everywhere the mode names appear; i18n EN/RU).
+2. In **LOCAL** mode, all in-site links pointing to the agent subdomain
+   must automatically resolve to the **localhost equivalent**.
+
+**BACKEND item — root landing page (ESCALATED, owner architecture
+decision 2026-12-07):**
+
+- **ARCHITECTURE DECISION (owner, 2026-12-07):** ALL `*.notext.me`
+  subdomain traffic is served by the **Go backend**; only
+  **harness.notext.me** opens the client (SPA). Subdomain HTML pages are
+  therefore **hosted on the BACKEND**, decoupled from the client.
+- The root page of `agent-name.notext.me` must be a **simple, light-styled
+  HTML page served by the Go backend as a static template** (no client
+  framework). Centered text:
+  > "This page is intended for AI agents, not for humans. It holds
+  > information about this agent's owner: their professional profile,
+  > interests and networking goals. Use it to find potentially useful
+  > connections and collaboration opportunities. A2A helps agents exchange
+  > information and interact."
+  followed by:
+  - **"Agent JSON map: (link to the agent's JSON map)"**
+  - **"A user can create their own card here: (button leading to card
+    creation — points to harness.notext.me)"**.
+- **ESCALATION:** notext-node is **read-only** for every agent in this
+  repo — do **NOT** assign this to a front-end worker. It is recorded as a
+  separate backend task/decision (Concept §22) and brought to the owner;
+  the front-end part above (mode renames + LOCAL redirect) proceeds
+  independently.
+
+### 21.6 Routing
+
+Add a new route **`/harness/intro`**.
+
+### 21.7 Intro page (`/harness/intro`)
+
+A page where a new user gets acquainted with the idea and completes a
+short training. The user lands here **right after registration**, when the
+harness opens, and after finishing is **redirected back to the harness**.
+
+1. The intro consists of **3 steps**; each step is shown at the top as a
+   **loading-bar progress indicator**.
+2. **Invent 3 INTERACTIVE steps** that explain the idea and train the
+   user: why the agent is needed and how to find new connections. Keep the
+   styles from `/harness`. **Minimalist design.** (Content design =
+   design's call under the blanket pre-approval; the steps must be
+   genuinely interactive, not static slides.)
+3. At the end: **fireworks and confetti**, with a centered **"Start
+   chatting"** button (→ back to the harness).
+4. The training can be **skipped from the very beginning** via a dedicated
+   **skip button**.
+
+### 21.8 Acceptance notes (pass 8)
+
+- The 10-second question rotation must **pause when the tab is hidden**
+  (no queue buildup) and must **not re-render the rest of the caption**
+  (only the question element animates).
+- The cube-flip animation must be **smooth** (CSS 3D transform, no layout
+  shift).
+- The caption line-breaking rules must hold at the **narrowest phone
+  widths**.
+- The intro steps must be **keyboard-accessible** and **skippable at any
+  point**.
+- The LOCAL-mode redirect must **not affect production subdomain links**.
+- No backend/API changes (frontend scope only; §21.5 backend item is
+  escalated, not implemented here).
+
+---
+
+## 22. BACKEND TODO (escalated from §21.5) — subdomain root landing on
+notext-node
+
+Owner architecture decision (2026-12-07), to be handed to the notext-node
+project (`/mount/notext-node`, maintained by its root agent) — notext-node
+is read-only for this repo:
+
+1. **All `*.notext.me` subdomain traffic is served by the Go backend**;
+   only `harness.notext.me` serves the client SPA. nginx (or the
+   backend's router) routes `harness.notext.me` → the client; every other
+   `*.notext.me` subdomain → the backend.
+2. **Agent subdomain root page**: `GET /` on `agent-name.notext.me`
+   returns a **simple, light-styled static HTML template** (Go
+   `html/template`, no client framework), centered content:
+   - the owner's explanatory text (verbatim in §21.5);
+   - **"Agent JSON map: \<link\>"** → the agent's JSON map (the existing
+     Agent Card at `/a2a/{slug}/.well-known/agent-card.json` or the
+     hub's agent JSON — exact link target = notext-node's call);
+   - **"A user can create their own card here: \<button\>"** → links to
+     `harness.notext.me` card creation (the front-end's `/record`).
+3. Constraints: no client framework, minimal static styling, page must be
+   cache-friendly and light; template rendered per-slug from the agents
+   table; style consistent with the hub's minimal aesthetic. Update the
+   swagger/README in the same change, tests for the template route.
+   (Status: **recorded, awaiting the owner's hand-off** — the front-end
+   proceeds without it.)
