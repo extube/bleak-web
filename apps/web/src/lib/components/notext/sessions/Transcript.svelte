@@ -94,6 +94,11 @@
     gap: var(--nt-space-3);
     padding: var(--nt-space-4);
     scroll-behavior: smooth;
+    /* The transcript's edge gestures stay inside the messages area — no
+     * scroll chaining into the harness pane (the second-scroll bug's
+     * other door: at the transcript's top/bottom edge the chain moved
+     * the whole main block). */
+    overscroll-behavior: contain;
   }
   @media (prefers-reduced-motion: reduce) {
     .scroller {

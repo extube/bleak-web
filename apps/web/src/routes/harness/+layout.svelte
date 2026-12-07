@@ -70,6 +70,20 @@
   const hasAgent = $derived(agent !== null);
   const activeChatId = $derived(page.url.searchParams.get('chat'));
 
+  /**
+   * The Session (chat with agent) screen (the exact `/harness` route —
+   * the `?chat=` selection rides the search params): it is a
+   * fixed-viewport chat, so the pane must NOT be a scroll surface there.
+   * The transcript's own `.scroller` is the ONE vertical scroll; when the
+   * keyboard-shrunk shell cannot fit the fixed-height chrome (header +
+   * chip row + the ≤135px composer), the overflow is clipped instead of
+   * becoming a second, gesture-chainable scrollbar (the reported bug:
+   * scrolling the composer scrolled the whole main block via scroll
+   * chaining into the §13.3.1 pane container). Every other /harness/*
+   * page (Agents, Settings, Token, Register) keeps the pane scroll — the
+   * lock is route-scoped, not global. */
+  const sessionsRoute = $derived(page.url.pathname === resolve('/harness'));
+
   const deleteTitle = $derived(translate($locale, 'nt.chat.delete.confirm.title'));
   const deleteBody = $derived(translate($locale, 'nt.chat.delete.confirm.body'));
   const deleteConfirm = $derived(translate($locale, 'nt.chat.delete.confirm.confirm'));
@@ -329,7 +343,7 @@
       onclose={closeDrawer}
       onnavigate={onShellNavigate}
     />
-    <main class="pane">
+    <main class="pane" class:sessions={sessionsRoute}>
       {#if !sidebarOpen}
         <!-- §14.2.2: the open control — top-left corner of the main
              screen, rendered ONLY while the panel is closed. -->
@@ -429,6 +443,14 @@
     overflow-y: auto;
     /* §14.2.2: the pane hosts the absolutely-positioned open toggle. */
     position: relative;
+  }
+  /* The Session screen's pane lock (route-scoped, see the
+   * `sessionsRoute` derived): the pane is the scroll container for the
+   * content pages, but the chat view owns its full height — overflow
+   * clip here removes the second vertical scroll (the transcript's
+   * `.scroller` remains the only one). */
+  .pane.sessions {
+    overflow: hidden;
   }
   /* §14.2.2: the open toggle — top-left corner of the main screen
    * (28×28px ghost icon button per §13.0; above page content, below

@@ -135,6 +135,13 @@
     max-height: 135px;
     overflow-y: auto;
     padding: 0;
+    /* The composer gesture never scrolls the page behind it (the
+     * reported Session-screen bug): the textarea is a scroll container
+     * of its own (≤6 rows); without `contain` a wheel/touch gesture over
+     * it chains into the nearest scrollable ancestor — the harness pane —
+     * and moves the whole main block. `contain` dead-ends the chain at
+     * the textarea. */
+    overscroll-behavior: contain;
   }
   textarea:focus {
     outline: none;
