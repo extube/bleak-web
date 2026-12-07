@@ -8,6 +8,20 @@
    * its caption; the links row: Agent Card (external) + "View JSON" (the
    * card fetched through the page's loadCard → kit JsonModal, focus-trapped
    * per §2.9). No fetch, no storage (TZ §I3) — all I/O arrives as props.
+   *
+   * Pass 8 (DESIGN §22.1): the caption reads "The public address of your
+   * agent" and the mono address text is a real LINK — it opens the agent's
+   * subdomain AT ITS ROOT (the explicit trailing `/` is part of the pinned
+   * composition, §21.1.2), target=_blank rel=external (a backend-served
+   * URL, exempt from the route-resolve rule — the §18.5a pattern), title =
+   * the full URL, aria-label = nt.agents.domain.open. The address composes
+   * through the shared A2A_BASE_DOMAIN literal (§18.5a one-literal rule —
+   * no inline notext.me here anymore). COORDINATION (task 216): this
+   * compose converts to the `agentAddressUrl(slug, mode)` resolver in
+   * lib/config.ts when task 216 lands (DEV/LOCAL →
+   * http://localhost:5173/a2a/<slug>; STAGE/PROD → the production form
+   * below) — until then this site composes the production URL directly
+   * from the shared constant, same as the Sessions header link.
    * §8.7 sweep: the post-JsonModal-refactor dead scope styles (.scrim/
    * .dialog/.card-note/.json/.dialog-actions/.dialog-close) are removed —
    * the modal renders through kit/JsonModal.svelte now. The copy buttons
@@ -15,6 +29,7 @@
    * role="status" announcement).
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
+  import { A2A_BASE_DOMAIN } from '#lib/config';
   import type { AgentCard, NotextAgent } from '@bleak/api-client/notext';
   import IconCopyButton from '#lib/components/notext/kit/IconCopyButton.svelte';
   import StatusChip from '#lib/components/notext/kit/StatusChip.svelte';
@@ -45,6 +60,7 @@
   const slugLabel = $derived(translate($locale, 'nt.agents.identity.slug' as MessageKey));
   const createdLabel = $derived(translate($locale, 'nt.agents.identity.created' as MessageKey));
   const domainCaption = $derived(translate($locale, 'nt.agents.domain.caption' as MessageKey));
+  const domainOpenLabel = $derived(translate($locale, 'nt.agents.domain.open' as MessageKey));
   const cardLabel = $derived(translate($locale, 'nt.agents.identity.card' as MessageKey));
   const viewJsonLabel = $derived(translate($locale, 'nt.agents.identity.view_json' as MessageKey));
   const cardErrorLabel = $derived(
@@ -55,7 +71,14 @@
   const statusSuspended = $derived(
     translate($locale, 'nt.agents.status.suspended' as MessageKey)
   );
-  const domain = $derived(`${agent.slug}.notext.me`);
+  // Pass 8 (§22.1): the domain composes through the §18.5a shared literal;
+  // the link href is the subdomain AT ITS ROOT — the explicit trailing `/`
+  // is part of the pinned composition (§21.1.2). The copy button copies
+  // the same composed URL. Task 216 unifies this site (and the header
+  // link + SubdomainPanel) through the agentAddressUrl(slug, mode)
+  // resolver — the DEV/LOCAL branch arrives with it.
+  const domain = $derived(`${agent.slug}.${A2A_BASE_DOMAIN}`);
+  const domainUrl = $derived(`https://${agent.slug}.${A2A_BASE_DOMAIN}/`);
   const displayName = $derived(
     agent.name !== undefined && agent.name !== '' ? agent.name : agent.slug
   );
@@ -217,8 +240,17 @@
 
   <div class="domain">
     <div class="domain-row">
-      <span class="mono domain-text">{domain}</span>
-      <IconCopyButton value={domain} label={copyLabel} copiedLabel={copiedLabel} />
+      <!-- backend-served URL (the subdomain), not a client route — rel=external
+           exempts it from the route-resolve rule (§18.5a pattern) -->
+      <a
+        class="mono domain-text"
+        href={domainUrl}
+        target="_blank"
+        rel="external"
+        title={domainUrl}
+        aria-label={domainOpenLabel}>{domain}</a
+      >
+      <IconCopyButton value={domainUrl} label={copyLabel} copiedLabel={copiedLabel} />
     </div>
     <p class="domain-caption">{domainCaption}</p>
   </div>
@@ -435,6 +467,14 @@
     font-size: 18px;
     color: var(--text-primary);
     overflow-wrap: anywhere;
+  }
+  .domain-text:hover {
+    color: var(--accent-blue);
+  }
+  .domain-text:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
   }
   .domain-caption {
     margin: 0;

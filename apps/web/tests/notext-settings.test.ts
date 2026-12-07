@@ -123,6 +123,12 @@ import { tokenFileName, readImportedToken } from '../src/lib/notext/tokenFiles';
 import { en } from '../src/lib/i18n/en';
 import { ru } from '../src/lib/i18n/ru';
 import { locale, setLocale } from '#lib/i18n/locale';
+import { readFileSync } from 'node:fs';
+import { join, sep } from 'node:path';
+
+const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)
+  ? process.cwd()
+  : join(process.cwd(), 'apps', 'web');
 
 // TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
 // gone) — these suites pin the EN locale explicitly (they assert the
@@ -784,8 +790,27 @@ describe('component smoke', () => {
     expect(screen.getByText(t('nt.settings.connection.invalid'))).toBeTruthy();
     const checked = document.querySelector('.checked');
     expect(checked?.getAttribute('title')).toContain('2026');
+    // §22.2: the timestamp lives in the header row (.panel-head), AFTER the
+    // title — right-aligned at the section's top edge
+    const head = checked?.parentElement;
+    expect(head?.classList.contains('panel-head')).toBe(true);
+    const headTitle = head?.querySelector('h2.panel-title');
+    expect(headTitle).toBeTruthy();
+    expect(headTitle?.nextElementSibling).toBe(checked);
     await fireEvent.click(screen.getByText(t('nt.settings.connection.check')));
     expect(oncheck).toHaveBeenCalled();
+  });
+
+  it('§22.2: the .checked span is absent while loading (no reserved ghost slot — the head keeps the title alone)', () => {
+    render(ConnectionPanel, { props: { status: 'loading', checkedAt: new Date(), oncheck: vi.fn() } });
+    expect(document.querySelector('.panel-head h2.panel-title')).toBeTruthy();
+    expect(document.querySelector('.checked')).toBeNull();
+  });
+
+  it('§22.2: absent checkedAt → the .checked span is absent, the head is one flex line with the title only', () => {
+    render(ConnectionPanel, { props: { status: 'none', checkedAt: null, oncheck: vi.fn() } });
+    expect(document.querySelector('.panel-head h2.panel-title')).toBeTruthy();
+    expect(document.querySelector('.checked')).toBeNull();
   });
 
   it('SubdomainPanel alone renders the domain, the absolute card URL and the external Open', () => {
@@ -1061,5 +1086,45 @@ describe('component smoke', () => {
     await waitFor(() => {
       expect(document.activeElement?.id).toBe('nt-settings-renew');
     });
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* pass 8 §22.2 — "Last check" at the section's TOP-RIGHT corner        */
+/* ------------------------------------------------------------------ */
+
+describe('pass 8 §22.2 — the Connection last-check corner', () => {
+  it('source pins: the two-row grid — .panel-head (title left, .checked right at the top edge), the body row unchanged', () => {
+    const src = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/settings/ConnectionPanel.svelte'),
+      'utf8'
+    );
+    // .panel is the positioning context
+    expect(src).toMatch(/\.panel\s*\{[^}]*position:\s*relative/s);
+    // the header row: baseline, space-between, wraps at ~320px
+    expect(src).toMatch(/\.panel-head\s*\{[^}]*display:\s*flex/s);
+    expect(src).toMatch(/\.panel-head\s*\{[^}]*align-items:\s*baseline/s);
+    expect(src).toMatch(/\.panel-head\s*\{[^}]*justify-content:\s*space-between/s);
+    expect(src).toMatch(/\.panel-head\s*\{[^}]*flex-wrap:\s*wrap/s);
+    // the checked span keeps its typography + never wraps mid-value
+    expect(src).toMatch(/\.checked\s*\{[^}]*font-size:\s*13px/s);
+    expect(src).toMatch(/\.checked\s*\{[^}]*color:\s*var\(--text-tertiary\)/s);
+    expect(src).toMatch(/\.checked\s*\{[^}]*overflow-wrap:\s*normal/s);
+    // the body row keeps chip + check (margin-left: auto on .check)
+    expect(src).toMatch(/\.check\s*\{[^}]*margin-left:\s*auto/s);
+  });
+
+  it('the timestamp renders only when checkedAt !== null && status !== loading; the row keeps the chip + Check again beneath', () => {
+    render(ConnectionPanel, {
+      props: { status: 'ok', checkedAt: new Date(2026, 11, 2, 14, 5, 33), oncheck: vi.fn() }
+    });
+    const checked = document.querySelector('.checked');
+    // the value composes the same key: "Last checked {toLocaleTimeString}"
+    expect(checked?.textContent).toBe(`Last checked ${new Date(2026, 11, 2, 14, 5, 33).toLocaleTimeString()}`);
+    expect(checked?.getAttribute('title')).toContain('2026');
+    // the body row: chip + check button, unchanged under the head
+    const row = document.querySelector('.row');
+    expect(row?.querySelector('.chip')).toBeTruthy();
+    expect(row?.querySelector('button.check')).toBeTruthy();
   });
 });

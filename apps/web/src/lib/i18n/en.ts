@@ -862,8 +862,10 @@ export const en = {
   'nt.agents.identity.slug': 'Username',
   'nt.agents.identity.status': 'Status',
   'nt.agents.identity.created': 'Created',
-  'nt.agents.domain.caption':
-    "Your agent's public home — nginx redirects it to the canonical A2A endpoint.",
+  // pass 8 (§22.1): the caption re-valued — the nginx sentence retired;
+  // `open` names the new address link for screen readers (§4.5 prefix).
+  'nt.agents.domain.caption': 'The public address of your agent',
+  'nt.agents.domain.open': "Open the agent's public address",
   'nt.agents.identity.card': 'Agent Card',
   'nt.agents.identity.view_json': 'View JSON',
   'nt.agents.identity.card_error': "Couldn't load the Agent Card.",

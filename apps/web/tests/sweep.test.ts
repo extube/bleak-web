@@ -484,8 +484,9 @@ describe('sweep: copy-icon pattern (Concept §17.1, DESIGN §18.1)', () => {
         /import IconCopyButton from '#lib\/components\/notext\/kit\/IconCopyButton\.svelte';/,
         // site 3: the username chip copies the slug
         /<IconCopyButton value=\{agent\.slug\} label=\{copyLabel\} copiedLabel=\{copiedLabel\} \/>/,
-        // site 4: the domain block copies the composed domain
-        /<IconCopyButton value=\{domain\} label=\{copyLabel\} copiedLabel=\{copiedLabel\} \/>/
+        // site 4: the domain block copies the same composed URL the
+        // §22.1 link opens (§22.1.2 — copy copies the same composed URL)
+        /<IconCopyButton value=\{domainUrl\} label=\{copyLabel\} copiedLabel=\{copiedLabel\} \/>/
       ]
     };
     for (const [suffix, patterns] of Object.entries(SITES)) {
@@ -671,12 +672,11 @@ describe('sweep: the A2A base domain constant (Concept §17.5, DESIGN §18.5a)',
    * NOT the `notext.me(…)` API method call (`notext` client, session.me). */
   const DOMAIN_LITERAL = /['"`]notext\.me|\.notext\.me/;
 
-  it("the domain literal lives in EXACTLY ONE source file — lib/config.ts as A2A_BASE_DOMAIN (i18n copy templates are translation copy, not construction; the agents IdentityCard literal converts with its own card owner, §18.10 slicing)", () => {
+  it("the domain literal lives in EXACTLY ONE source file — lib/config.ts as A2A_BASE_DOMAIN (i18n copy templates are translation copy, not construction; pass 8 §22.1.3: the agents IdentityCard literal converted too — the one-literal rule finally covers all three sites: the header link, SubdomainPanel and the IdentityCard)", () => {
     const config = readFileSync(join(WEB_ROOT, 'src/lib/config.ts'), 'utf8');
     expect(config).toMatch(/export const A2A_BASE_DOMAIN = 'notext\.me'/);
     const offenders = ALL_SOURCE.filter((f) => rel(f) !== 'src/lib/config.ts')
       .filter((f) => !rel(f).startsWith('src/lib/i18n/'))
-      .filter((f) => !rel(f).startsWith('src/lib/components/notext/agents/'))
       .filter((f) => DOMAIN_LITERAL.test(noComments(readFileSync(f, 'utf8'))))
       .map(rel);
     expect(offenders, `hardcoded notext.me domain in: ${offenders.join(', ')}`).toEqual([]);
@@ -693,11 +693,11 @@ describe('sweep: the A2A base domain constant (Concept §17.5, DESIGN §18.5a)',
         );
       }
     }
-    // (the excluded `src/lib/components/notext/agents/` surface —
-    // IdentityCard's own `{agent.slug}.notext.me` construction — converts
-    // with the agents card owner, §18.10 slicing; agents scope is
-    // off-limits to the sessions card, so it is exempted here rather than
-    // pinned either way.)
+    // §22.1.3 (pass 8): the former agents/ exclusion is LIFTED —
+    // IdentityCard's `{agent.slug}.notext.me` construction converted to the
+    // A2A_BASE_DOMAIN compose (the agents address link), so the
+    // one-literal rule now spans the header link + SubdomainPanel +
+    // IdentityCard; the assertion above is no longer vacuous either way.
   });
 
   it('the Sessions header link composes https://<slug>.<A2A_BASE_DOMAIN> — the public_url / agentCard driver is GONE from the /harness page; SubdomainPanel composes from the same constant', () => {
@@ -719,5 +719,114 @@ describe('sweep: the A2A base domain constant (Concept §17.5, DESIGN §18.5a)',
     expect(panelSrc).toMatch(/import \{ A2A_BASE_DOMAIN \} from '#lib\/config'/);
     expect(panelSrc).toMatch(/\$\{slug\}\.\$\{A2A_BASE_DOMAIN\}/);
     expect(noComments(panelSrc)).not.toMatch(DOMAIN_LITERAL);
+  });
+});
+
+/* ---------------------------------------------------------------------- */
+/* pass 8 §22.3 — the favicon becomes the splash pixel agent (static       */
+/* SVG copies of BleakMascot's BLEAK_FIGURE; asset + link-tag pins)        */
+/* ---------------------------------------------------------------------- */
+describe('sweep: the favicon assets (DESIGN §22.3)', () => {
+  const FAVICON = join(WEB_ROOT, 'static/favicon.svg');
+  const ICON = join(WEB_ROOT, 'static/icons/icon.svg');
+
+  /** The static copy's FIGURE rects: every `<rect` WITHOUT a fill attribute
+   * (the fills ride the var()-filled `<g>` groups; the plate carries its
+   * own literal fill). Must equal BLEAK_FIGURE's rect count. */
+  const figureRects = (src: string): string[] =>
+    src
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith('<rect') && !line.includes('fill='));
+
+  it('favicon.svg + icons/icon.svg exist and render the BLEAK figure on the #1A1C20 plate — the caret placeholder is GONE', () => {
+    for (const file of [FAVICON, ICON]) {
+      expect(existsSync(file), rel(file)).toBe(true);
+      const src = readFileSync(file, 'utf8');
+      // the pixel-agent artwork (32-grid), not the placeholder caret mark
+      expect(src).toContain('viewBox="0 0 32 32"');
+      expect(src).toContain('shape-rendering="crispEdges"');
+      expect(src).toContain('fill="#1A1C20"');
+      // the caret glyph: the old yellow-bar placeholder is retired
+      expect(src, `${rel(file)} still carries the caret placeholder`).not.toMatch(
+        /#FEDC5C|viewBox="0 0 64 64"/
+      );
+    }
+  });
+
+  it('the static copies mirror BLEAK_FIGURE — the same 7 var()-filled rect-groups, byte-equal rect count to the module', async () => {
+    const { BLEAK_FIGURE } = await import('../src/lib/components/personage/bleakFigure');
+    const moduleRects = BLEAK_FIGURE.parts.flatMap((part) => part.rects).length;
+    expect(BLEAK_FIGURE.parts.length).toBe(7);
+    for (const file of [FAVICON, ICON]) {
+      const src = readFileSync(file, 'utf8');
+      const rects = figureRects(src);
+      expect(rects.length, `figure rects in ${rel(file)}`).toBe(moduleRects);
+      // the var() fills ride the groups (unchanged component fills)
+      for (const token of [
+        'var(--color-surface)',
+        'var(--color-art-skin-1)',
+        'var(--color-surface-elevated)',
+        'var(--color-text)',
+        'var(--color-deepa-4)'
+      ]) {
+        expect(src, `${token} in ${rel(file)}`).toContain(`fill="${token}"`);
+      }
+    }
+  });
+
+  it('the internal <style> declares the token variables with LITERAL values — var() does not resolve in a standalone SVG image', () => {
+    // the art-skin literal re-derived from the live tokens at
+    // implementation time: color-mix(in srgb, #E8E000 25%, #f0f0f0)
+    const tokens = readFileSync(join(WEB_ROOT, 'src/lib/styles/tokens.css'), 'utf8');
+    const deepa2 = /--color-deepa-2:\s*#([0-9A-Fa-f]{6})/.exec(tokens)?.[1] ?? '';
+    const text = /--color-text:\s*#([0-9A-Fa-f]{6})/.exec(tokens)?.[1] ?? '';
+    expect(deepa2).not.toBe('');
+    expect(text).not.toBe('');
+    const [r, g, b] = [
+      Math.round(
+        parseInt(deepa2.toUpperCase().slice(0, 2), 16) * 0.25 +
+          parseInt(text.toUpperCase().slice(0, 2), 16) * 0.75
+      ),
+      Math.round(
+        parseInt(deepa2.toUpperCase().slice(2, 4), 16) * 0.25 +
+          parseInt(text.toUpperCase().slice(2, 4), 16) * 0.75
+      ),
+      Math.round(
+        parseInt(deepa2.toUpperCase().slice(4, 6), 16) * 0.25 +
+          parseInt(text.toUpperCase().slice(4, 6), 16) * 0.75
+      )
+    ];
+    const skinLiteral = `#${[r, g, b].map((v) => v.toString(16).toUpperCase().padStart(2, '0')).join('')}`;
+    expect(skinLiteral).toBe('#EEECB4');
+    for (const file of [FAVICON, ICON]) {
+      const src = readFileSync(file, 'utf8');
+      expect(src, `internal <style> in ${rel(file)}`).toMatch(/<style>[\s\S]*<\/style>/);
+      expect(src).toContain('--color-surface: #101213');
+      expect(src).toContain('--color-surface-elevated: #292c2d');
+      expect(src).toContain('--color-text: #f0f0f0');
+      expect(src).toContain('--color-deepa-4: #9B0CFF');
+      expect(src, `literal skin value in ${rel(file)}`).toContain(
+        `--color-art-skin-1: ${skinLiteral}`
+      );
+      // both files pin the mirror duty
+      expect(src).toMatch(/bleakFigure\.ts BLEAK_FIGURE/);
+    }
+  });
+
+  it('app.html link tags + the manifest keep their paths — only the artwork behind the paths changed (no PNG assets, no new deps)', () => {
+    const appHtml = readFileSync(join(WEB_ROOT, 'src/app.html'), 'utf8');
+    expect(appHtml).toContain('href="%sveltekit.assets%/favicon.svg"');
+    expect(appHtml).toContain('rel="manifest" href="%sveltekit.assets%/manifest.webmanifest"');
+    expect(appHtml).toContain('href="%sveltekit.assets%/icons/icon.svg"');
+    // no PNG icon assets shipped (§22.3.3 disclosed deviation)
+    for (const entry of readdirSync(join(WEB_ROOT, 'static'))) {
+      expect(entry, 'no raster icons in static/').not.toMatch(/\.png$/);
+    }
+    for (const entry of readdirSync(join(WEB_ROOT, 'static/icons'))) {
+      expect(entry, 'no raster icons in static/icons/').not.toMatch(/\.png$/);
+    }
+    const manifest = readFileSync(join(WEB_ROOT, 'static/manifest.webmanifest'), 'utf8');
+    expect(manifest).toMatch(/"src":\s*"\/icons\/icon\.svg"/);
   });
 });

@@ -852,8 +852,10 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.identity.slug': 'Имя пользователя',
   'nt.agents.identity.status': 'Статус',
   'nt.agents.identity.created': 'Создан',
-  'nt.agents.domain.caption':
-    'Публичный дом вашего агента — nginx перенаправляет его на каноническую точку A2A.',
+  // pass 8 (§22.1): the caption re-valued — the nginx sentence retired;
+  // `open` names the new address link for screen readers (§4.5 prefix).
+  'nt.agents.domain.caption': 'Публичный адрес твоего агента',
+  'nt.agents.domain.open': 'Открыть публичный адрес агента',
   'nt.agents.identity.card': 'Карточка агента',
   'nt.agents.identity.view_json': 'Посмотреть JSON',
   'nt.agents.identity.card_error': 'Не удалось загрузить карточку агента.',

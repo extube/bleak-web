@@ -243,6 +243,16 @@ describe('page — identity card (render + edit PUT)', () => {
     expect(screen.getByText('ada')).toBeTruthy();
     expect(screen.getByText('ada.notext.me')).toBeTruthy();
     expect(screen.getByText(t('nt.agents.domain.caption'))).toBeTruthy();
+    // §22.1: the address is a real LINK — it opens the subdomain AT ITS
+    // ROOT (the explicit trailing `/` is part of the pinned composition,
+    // §21.1.2), target=_blank rel=external (the §18.5a backend-URL
+    // pattern), title = the full URL, aria-label = nt.agents.domain.open
+    const address = screen.getByText('ada.notext.me').closest('a');
+    expect(address?.getAttribute('href')).toBe('https://ada.notext.me/');
+    expect(address?.getAttribute('target')).toBe('_blank');
+    expect(address?.getAttribute('rel')).toBe('external');
+    expect(address?.getAttribute('title')).toBe('https://ada.notext.me/');
+    expect(address?.getAttribute('aria-label')).toBe(t('nt.agents.domain.open'));
     const card = screen.getByText(t('nt.agents.identity.card')).closest('a');
     expect(card?.getAttribute('href')).toBe('/a2a/ada/.well-known/agent-card.json');
     expect(card?.getAttribute('rel')).toBe('external');
@@ -941,7 +951,7 @@ describe('component smoke', () => {
     });
   });
 
-  it('IdentityCard copy controls are the §18.1 IconCopyButton (no text copy label) — the slug and the composed domain are what gets copied, announced via role=status', async () => {
+  it('IdentityCard copy controls are the §18.1 IconCopyButton (no text copy label) — the slug and the composed address URL are what gets copied, announced via role=status', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText },
@@ -975,8 +985,44 @@ describe('component smoke', () => {
     await waitFor(() => {
       expect(document.querySelector('[role="status"]')?.textContent).toBe(t('nt.reveal.copied'));
     });
-    // site 4: the domain block copies the composed domain
+    // site 4: the domain block copies the same composed URL the link opens
+    // (§22.1.2: copy copies the same composed URL, root path included)
     await fireEvent.click(domainButton);
-    expect(writeText).toHaveBeenCalledWith('ada.notext.me');
+    expect(writeText).toHaveBeenCalledWith('https://ada.notext.me/');
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (i) pass 8 §22.1 — the caption re-key + the address link             */
+/* ------------------------------------------------------------------ */
+
+describe('pass 8 §22.1 — the domain caption + the address link', () => {
+  it('nt.agents.domain.caption reads "The public address of your agent" / «Публичный адрес твоего агента» — the nginx sentence is retired from BOTH dictionaries', () => {
+    expect(en['nt.agents.domain.caption']).toBe('The public address of your agent');
+    expect(ru['nt.agents.domain.caption']).toBe('Публичный адрес твоего агента');
+    // the nginx sentence is gone everywhere (no second line, no key)
+    expect(en['nt.agents.domain.caption']).not.toMatch(/nginx|A2A endpoint/);
+    expect(ru['nt.agents.domain.caption']).not.toMatch(/nginx|каноническую/);
+  });
+
+  it('nt.agents.domain.open (the §4.5 screen-reader prefix) exists in BOTH dictionaries', () => {
+    expect(en['nt.agents.domain.open']).toBe("Open the agent's public address");
+    expect(ru['nt.agents.domain.open']).toBe('Открыть публичный адрес агента');
+  });
+
+  it('the IdentityCard composes the address through A2A_BASE_DOMAIN — the inline notext.me literal is gone (the §18.5a one-literal rule covers all three sites)', () => {
+    const src = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/agents/IdentityCard.svelte'),
+      'utf8'
+    );
+    expect(src).toMatch(/import \{ A2A_BASE_DOMAIN \} from '#lib\/config'/);
+    // the root-path compose (the explicit trailing `/` is pinned, §21.1.2)
+    expect(src).toMatch(
+      /https:\/\/\$\{agent\.slug\}\.\$\{A2A_BASE_DOMAIN\}\//,
+    );
+    // the §18.5a sweep covers the IdentityCard now: no inline literal
+    // (block + line comments stripped — the doc note may mention it)
+    const body = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+    expect(body).not.toMatch(/notext\.me/);
   });
 });

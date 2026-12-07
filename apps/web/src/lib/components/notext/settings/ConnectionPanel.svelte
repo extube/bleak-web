@@ -9,6 +9,16 @@
    * The last-checked time shows tertiary with the full time in the title
    * attribute; "Check again" re-runs the check. No fetch, no storage
    * (TZ §I3).
+   *
+   * Pass 8 (DESIGN §22.2): the last-checked timestamp moved to the
+   * section's TOP-RIGHT corner — the panel is a two-row grid: the header
+   * row (.panel-head: title left, .checked right-aligned on the title's
+   * line, wrapping right-aligned BELOW the title at ~320px; the value
+   * never wraps mid-value) and the body row (.row: chip + check button,
+   * unchanged). Conditional rendering unchanged in kind: .checked renders
+   * only when checkedAt !== null && status !== 'loading'; absent → no
+   * reserved ghost slot (the head is one flex line either way — zero
+   * layout shift).
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import StatusChip from '#lib/components/notext/kit/StatusChip.svelte';
@@ -71,24 +81,40 @@
 </script>
 
 <section class="panel" id="connection" aria-labelledby="nt-settings-connection-title">
-  <h2 class="panel-title" id="nt-settings-connection-title">{title}</h2>
-  <div class="row">
-    <StatusChip status={chip.status} label={chip.label} />
+  <div class="panel-head">
+    <h2 class="panel-title" id="nt-settings-connection-title">{title}</h2>
     {#if checkedAt !== null && status !== 'loading'}
       <span class="checked" title={checkedTitle}>{lastChecked}</span>
     {/if}
+  </div>
+  <div class="row">
+    <StatusChip status={chip.status} label={chip.label} />
     <button type="button" class="check" onclick={oncheck}>{checkLabel}</button>
   </div>
 </section>
 
 <style>
   .panel {
+    position: relative;
     display: grid;
     gap: var(--nt-space-3);
     padding: var(--nt-space-5);
     background: var(--bg-surface);
     border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-card);
+  }
+  /* §22.2: the header row — title left, the last-checked timestamp
+   * right-aligned at the section's top edge (flex-end). At ~320px the
+   * head wraps: title first, the timestamp right-aligned below it; the
+   * short timestamp never wraps mid-value. When .checked is absent the
+   * head stays one flex line (the title alone, left) — no reserved slot,
+   * zero layout shift. */
+  .panel-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--nt-space-3);
+    flex-wrap: wrap;
   }
   .panel-title {
     margin: 0;
@@ -107,6 +133,7 @@
     font-family: var(--nt-font-sans);
     font-size: 13px;
     color: var(--text-tertiary);
+    overflow-wrap: normal;
   }
   .check {
     min-height: var(--nt-control-h);
