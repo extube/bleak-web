@@ -44,6 +44,102 @@ export function modeUrlMode(mode: Mode): 'path' | 'subdomain' {
   return mode === 'DEV' ? 'path' : 'subdomain';
 }
 
+// --- the Contacts field (DESIGN §25.2 — owner §28.1) ----------------------------
+
+export type ContactKind = 'phone' | 'email' | 'social' | 'other';
+
+/** §25.2 (pinned): the server's `maxItems` on `contacts` — the add-another
+ * button's hard client cap (it disables at 10 rows). */
+export const CONTACT_MAX_ITEMS = 10;
+
+/** §25.2 (pinned): the client-side row cap — intentionally stricter than the
+ * server's 500; disclosed in the helper line. */
+export const CONTACT_MAX_CHARS = 64;
+
+/**
+ * §25.2 (pinned): the known-social host suffixes. The host of a URL-shaped
+ * value ending with one of these → kind `social`. A pinned const —
+ * extendable only by a later owner item.
+ */
+export const CONTACT_SOCIAL_SUFFIXES: readonly string[] = [
+  't.me',
+  'telegram.me',
+  'x.com',
+  'twitter.com',
+  'instagram.com',
+  'facebook.com',
+  'tiktok.com',
+  'youtube.com',
+  'reddit.com',
+  'linkedin.com',
+  'vk.com',
+  'github.com',
+  'discord.com',
+  'discord.gg',
+  'wa.me',
+  'whatsapp.com',
+  'threads.net'
+];
+
+const MAILTO_RE = /^mailto:/i;
+const EMAIL_SHAPE_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// §25.2 rule 2 shape — an optional leading `(` is tolerated so the pinned
+// `(999) 1234567` example maps to `phone` (the section's test table).
+const PHONE_SHAPE_RE = /^\(?[+\d][\d\s().-]*$/;
+const URL_PREFIX_RE = /^(https?:\/\/|www\.)/i;
+const BARE_HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#]|$)/i;
+
+/** Is the (URL-shaped) value's host a pinned social host? */
+function isSocialUrl(value: string): boolean {
+  if (!URL_PREFIX_RE.test(value) && !BARE_HOST_RE.test(value)) return false;
+  const host = value.replace(/^https?:\/\//i, '').split(/[/?#]/)[0]?.toLowerCase() ?? '';
+  return CONTACT_SOCIAL_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}
+
+/**
+ * §25.2 (pinned): the ordered kind-inference table, FIRST MATCH WINS:
+ * 1. `mailto:` (case-insensitive) or the email shape → `email`;
+ * 2. the phone shape (`[+\d]` then digits/spaces/`().-`) with at least one
+ *    digit (any letter can never match the shape) → `phone`;
+ * 3. a URL-shaped value (`https?://`, `www.`, or bare `host/path`) whose
+ *    host ends with a pinned social suffix → `social`;
+ * 4. everything else → `other` (sent EXPLICITLY — the server default is
+ *    never relied on for user-filled rows).
+ * Pure (unit-tested); input is trimmed by the caller (contactRows).
+ */
+export function inferContactKind(value: string): ContactKind {
+  if (MAILTO_RE.test(value) || EMAIL_SHAPE_RE.test(value)) return 'email';
+  if (PHONE_SHAPE_RE.test(value) && /\d/.test(value)) return 'phone';
+  if (isSocialUrl(value)) return 'social';
+  return 'other';
+}
+
+/** One surviving contacts row: the mapped payload input + the UI index it
+ * came from (remembered so a 400 `contacts[i]` can point back after the
+ * blank-dropping). */
+export interface ContactRow {
+  kind: ContactKind;
+  value: string;
+  /** The row's index in the ORIGINAL UI list (pre blank-dropping). */
+  uiIndex: number;
+}
+
+/**
+ * §25.2 (pinned): trim every row; blank/whitespace-only rows are DROPPED;
+ * each survivor maps to `{ kind: inferContactKind(value), value }`. Pure
+ * (unit-tested); used by BOTH submitRegistration (the payload) and the page
+ * (the per-row 400 index mapping — one source of truth).
+ */
+export function contactRows(rows: readonly string[]): ContactRow[] {
+  const surviving: ContactRow[] = [];
+  rows.forEach((row, uiIndex) => {
+    const value = row.trim();
+    if (value === '') return;
+    surviving.push({ kind: inferContactKind(value), value, uiIndex });
+  });
+  return surviving;
+}
+
 // --- the required persona files + the Bio cap (§13.4.2, §13.4.3) ---------------
 
 /**
@@ -212,6 +308,11 @@ export interface RegistrationInput {
   slug: string;
   name?: string;
   description?: string;
+  /** §25.2: the RAW contacts rows (one entry per UI row, blanks included) —
+   * trimmed/blank-dropped/kind-mapped HERE so the payload rule has one
+   * source of truth; when nothing survives the key is OMITTED (absent =
+   * exactly the old behavior). */
+  contacts?: readonly string[];
   urlMode: 'path' | 'subdomain';
   files: readonly PickedPersonaFile[];
 }
@@ -256,11 +357,18 @@ export async function submitRegistration(
 ): Promise<RegistrationResult> {
   let response: RegisterResponse;
   try {
+    // §25.2: the contacts payload — trim + blank-drop + explicit kind on
+    // EVERY item (including "other"); nothing survives → the key is OMITTED
+    // (absent/empty = EXACTLY the old behavior, test-pinned).
+    const contacts = input.contacts === undefined ? [] : contactRows(input.contacts);
     response = await deps.register({
       slug: input.slug,
       ...(input.name !== undefined && input.name !== '' ? { name: input.name } : {}),
       ...(input.description !== undefined && input.description !== ''
         ? { description: input.description }
+        : {}),
+      ...(contacts.length > 0
+        ? { contacts: contacts.map((row) => ({ kind: row.kind, value: row.value })) }
         : {}),
       url_mode: input.urlMode
     });
@@ -347,4 +455,40 @@ export function mapRegisterError(error: RegistrationResult, slug = ''): Register
 function serverMessage(error: NotextApiError): string {
   const prefix = `notext-node ${error.status} (${error.code}) on ${error.endpoint}: `;
   return error.message.startsWith(prefix) ? error.message.slice(prefix.length) : error.message;
+}
+
+// --- the per-row 400 map (DESIGN §25.2 — owner §28.1) ---------------------------
+
+/** A 400 `bad_request` naming `contacts[i]`, mapped to the offending UI row. */
+export interface ContactRowError {
+  /** The offending row's index in the page's UI row list. */
+  uiIndex: number;
+  /** The server's human text (transport prefix stripped), rendered next to
+   * the row. */
+  message: string;
+}
+
+/**
+ * §25.2 (pinned): a 400 `bad_request` naming `contacts[i]` → the transport
+ * prefix is stripped → the index is parsed from the message → the server's
+ * human text maps back to the surviving row's remembered UI index, so the
+ * page can render it NEXT TO THE OFFENDING ROW (`role="alert"` under input
+ * i). An unparsable message (or an out-of-range index) → null — the caller
+ * falls to the general submit-error area (the mapRegisterError path).
+ * Pure (unit-tested); NO auto-retry is wired anywhere — a 5xx always takes
+ * the generic error card (the slug may already exist).
+ */
+export function mapContactRowError(
+  result: RegistrationResult,
+  rows: readonly string[]
+): ContactRowError | null {
+  if (result.kind !== 'http') return null;
+  const error = result.error;
+  if (error.status !== 400 || error.code !== 'bad_request') return null;
+  const message = serverMessage(error);
+  const match = /contacts\[(\d+)\]/.exec(message);
+  if (match === null) return null;
+  const offending = contactRows(rows)[Number(match[1])];
+  if (offending === undefined) return null;
+  return { uiIndex: offending.uiIndex, message };
 }

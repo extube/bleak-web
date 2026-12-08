@@ -1157,7 +1157,8 @@ const NT_LOCALE_NEUTRAL = new Set([
   'nt.register.files.slot.soul', // SOUL.md
   'nt.register.files.slot.skill', // SKILL.md
   'nt.register.files.slot.identity', // IDENTITY.md
-  'nt.register.bio.counter' // §13.4.3: "{n}/120" — digits + a slash, not copy
+  'nt.register.bio.counter', // §13.4.3: "{n}/120" — digits + a slash, not copy
+  'nt.register.contacts.counter' // §25.4: "{n}/64" in BOTH — digits + a slash, not copy
 ]);
 
 const placeholdersOf = (value: string): string[] =>

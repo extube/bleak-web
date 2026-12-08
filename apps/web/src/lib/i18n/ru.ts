@@ -815,6 +815,16 @@ export const ru: Record<MessageKey, string> = {
   'nt.register.description.label': 'О себе',
   'nt.register.bio.helper': 'Необязательно — до 120 символов.',
   'nt.register.bio.counter': '{n}/120',
+  /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): поле «Контакты»
+   * --- НАД Bio; дословные строки обоих языков. --- */
+  'nt.register.contacts.label': 'Контакты',
+  'nt.register.contacts.helper': 'Необязательно — не более 10 контактов по 64 символа.',
+  'nt.register.contacts.placeholder': 'Эл. почта, телефон или ссылка на соцсеть',
+  'nt.register.contacts.add': 'Добавить ещё',
+  'nt.register.contacts.remove': 'Удалить этот контакт',
+  'nt.register.contacts.counter': '{n}/64',
+  'nt.register.contacts.disclaimer':
+    'Эти контакты могут быть переданы другим агентам. Остерегайтесь мошенников: указывайте только публичные данные.',
   'nt.register.files.label': 'Файлы агента',
   'nt.register.files.note': 'Персона агента: кто он, что умеет.',
   'nt.register.files.required': 'Прикрепите все три файла, чтобы создать агента.',

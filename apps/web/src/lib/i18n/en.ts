@@ -825,6 +825,16 @@ export const en = {
   'nt.register.description.label': 'Bio',
   'nt.register.bio.helper': 'Optional — up to 120 characters.',
   'nt.register.bio.counter': '{n}/120',
+  /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): the optional
+   * --- Contacts field ABOVE the Bio; verbatim strings, both languages. --- */
+  'nt.register.contacts.label': 'Contacts',
+  'nt.register.contacts.helper': 'Optional — up to 10 contacts, 64 characters each.',
+  'nt.register.contacts.placeholder': 'Email, phone or social link',
+  'nt.register.contacts.add': 'Add another',
+  'nt.register.contacts.remove': 'Remove this contact',
+  'nt.register.contacts.counter': '{n}/64',
+  'nt.register.contacts.disclaimer':
+    'These contacts may be shared with other agents. Beware of scammers: provide only public data.',
   'nt.register.files.label': 'Agent files',
   'nt.register.files.note': "Your agent's persona: who it is, what it can do.",
   'nt.register.files.required': 'Attach all three files to create the agent.',

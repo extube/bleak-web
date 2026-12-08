@@ -2,8 +2,8 @@
  * The /record form draft custody (DESIGN §18.6b — owner §17.6.2): the
  * registration form's state survives the GitHub sign-in round-trip AND any
  * navigation away. One localStorage key: `notext.registerDraft`, the shape
- * `{ slug, name, description, files }` where each persona-file slot
- * persists its `content` STRING (PickedPersonaFile is fully serializable;
+ * `{ slug, name, description, contacts?, files }` where each persona-file
+ * slot persists its `content` STRING (PickedPersonaFile is fully serializable;
  * the TZ §8.3 "files die with the page" constraint is SUPERSEDED by owner
  * §17.6.2 — recorded in registration.ts's header).
  *
@@ -14,6 +14,7 @@
  * ignored (→ null).
  */
 import type { PersonaSlotPath } from './registration';
+import { CONTACT_MAX_CHARS, CONTACT_MAX_ITEMS } from './registration';
 
 export const REGISTER_DRAFT_KEY = 'notext.registerDraft';
 
@@ -29,11 +30,16 @@ export interface RegisterDraftFile {
   size: number;
 }
 
-/** The draft shape (DESIGN §18.6b — the page's serializable form state). */
+/** The draft shape (DESIGN §18.6b, §25.2 — the page's serializable form
+ * state). `contacts` is the §25.2 addition: optional, ≤10 strings of ≤64
+ * chars, LENIENT read (a malformed field is ignored — the other fields
+ * still restore). */
 export interface RegisterDraft {
   slug: string;
   name: string;
   description: string;
+  /** §25.2: the contacts rows (raw UI rows, blanks included). */
+  contacts?: string[];
   files: Record<PersonaSlotPath, RegisterDraftFile | null>;
 }
 
@@ -45,6 +51,18 @@ export function saveRegisterDraft(draft: RegisterDraft): void {
   } catch {
     /* quota / storage unavailable — the form keeps its in-memory state */
   }
+}
+
+/** §25.2: the contacts rows — LENIENT read: absent → undefined; present but
+ * malformed (non-array / non-string entries) → the string entries kept, the
+ * rest dropped; capped at 10 rows × 64 chars. */
+function readContacts(value: unknown): string[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value)) return undefined;
+  return value
+    .filter((row): row is string => typeof row === 'string')
+    .map((row) => row.slice(0, CONTACT_MAX_CHARS))
+    .slice(0, CONTACT_MAX_ITEMS);
 }
 
 /** Read the draft back; `null` when absent or malformed (validated
@@ -97,6 +115,7 @@ export function readRegisterDraft(): RegisterDraft | null {
       slug: object.slug,
       name: object.name,
       description: object.description,
+      contacts: readContacts(object.contacts),
       files
     };
   } catch {

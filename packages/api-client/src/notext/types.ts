@@ -63,6 +63,13 @@ export interface SessionResponse {
 
 // --- agent registration (§9.2 + the open register of §1.1) --------------------
 
+/** One owner contact at registration input (openapi.json v1.4.0):
+ * `kind` optional (default "other"), `value` required, ≤500 chars. */
+export interface ContactInput {
+  kind?: 'phone' | 'email' | 'social' | 'other';
+  value: string;
+}
+
 /** Slug rule: ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ (reserved: www, api, a2a,
  * hub, admin, swagger-api, mail, ns1, ns2). */
 export interface RegisterRequest {
@@ -73,6 +80,13 @@ export interface RegisterRequest {
   backend_url?: string;
   primary_language?: string;
   url_mode?: 'path' | 'subdomain';
+  /**
+   * OPTIONAL owner contact(s) created for the new agent at registration
+   * (v1.4.0 — max 10; absent/empty = exactly the old behavior; any invalid
+   * entry rejects the whole registration with 400 naming contacts[i]).
+   * Accepted by BOTH POST /api/agents and POST /api/me/agents.
+   */
+  contacts?: ContactInput[];
 }
 
 /** POST /api/agents and POST /api/me/agents — the token is shown ONCE (only
