@@ -48,7 +48,7 @@
   import { resolve } from '$app/paths';
   import { SvelteSet } from 'svelte/reactivity';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
-  import { session } from '#lib/notext/session';
+  import { session, quotaUsage, refreshQuotaUsage } from '#lib/notext/session';
   import { activeAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
   import { NotextApiError } from '@bleak/api-client/notext';
@@ -208,6 +208,17 @@
    * instance AND across unmount/remount (no double-send after a tab
    * switch; the old instance's stream keeps `sending` true). */
   const busy = $derived($streamState.sending);
+
+  // --- §QUOTA burned-limit bar (owner request 2026-12-08) ----------------
+  // The AgentHeader's bottom-border line doubles as the progress strip:
+  // the width = the percent of TODAY's burned daily limit (the store
+  // rides GET /api/me; the header renders nothing when the quota is
+  // disabled). Refreshed after every send completion below.
+  const quotaPercent = $derived.by<number | null>(() => {
+    const q = $quotaUsage;
+    if (q === null || q.limitNano <= 0) return null;
+    return Math.min(100, Math.round((q.costNano / q.limitNano) * 100));
+  });
 
   // §15 (DESIGN §15.1): the §14.4.1 in-thread greeting is RETIRED — no
   // synthetic agent turn of ANY kind is merged into the transcript.
@@ -370,7 +381,7 @@
   // --- send + the create-first flow ----------------------------------------------
 
   let composerValue = $state('');
-  let sendError = $state<'llm' | 'token' | 'generic' | null>(null);
+  let sendError = $state<'llm' | 'token' | 'quota' | 'generic' | null>(null);
   let errorDetail = $state('');
   let lastSent = $state<string | null>(null);
 
@@ -385,8 +396,47 @@
     return '';
   });
 
-  function mapSendError(error: unknown): 'llm' | 'token' | 'generic' {
+  // --- the §QUOTA attention line (owner request 2026-12-08): when the
+  // daily limit is reached the chat shows a warning-tinted line with a
+  // LIVE countdown to the midnight-UTC renewal; when the countdown hits
+  // zero the line flips to the "limit renewed — continue" message. The
+  // clock ticks once a second (cleared when the line is gone). ---
+  let quotaClock = $state(Date.now());
+  $effect(() => {
+    if (sendError !== 'quota') return;
+    const timer = setInterval(() => (quotaClock = Date.now()), 1000);
+    return () => clearInterval(timer);
+  });
+  /** The ms until the next midnight UTC (0 right after it passes). */
+  const quotaMsLeft = $derived.by(() => {
+    const now = new Date(quotaClock);
+    const next = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
+    );
+    return Math.max(0, next.getTime() - now.getTime());
+  });
+  /** HH:MM:SS countdown format (05:23:41). */
+  const quotaCountdown = $derived.by(() => {
+    const total = Math.floor(quotaMsLeft / 1000);
+    const hh = String(Math.floor(total / 3600)).padStart(2, '0');
+    const mm = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
+    const ss = String(total % 60).padStart(2, '0');
+    return `${hh}:${mm}:${ss}`;
+  });
+  const quotaHead = $derived(
+    quotaMsLeft > 0
+      ? translate($locale, 'nt.chat.error.quota.head')
+      : translate($locale, 'nt.chat.error.quota.day')
+  );
+  const quotaLine = $derived(
+    quotaMsLeft > 0
+      ? translate($locale, 'nt.chat.error.quota.line', { time: quotaCountdown })
+      : ''
+  );
+
+  function mapSendError(error: unknown): 'llm' | 'token' | 'quota' | 'generic' {
     if (error instanceof NotextApiError) {
+      if (error.code === 'quota_exceeded') return 'quota';
       if (error.status === 502) return 'llm';
       if (error.status === 401) {
         connection = 'invalid';
@@ -426,6 +476,7 @@
     let finished = false;
     let appErrorCode: string | null = null;
     let appErrorMessage = '';
+    let failedKind: 'llm' | 'token' | 'quota' | 'generic' = 'generic';
     try {
       await notext.postChatStream(agentId, chatId, message, readStoredSessionToken() ?? undefined, {
         onPhase: (tool) => {
@@ -457,6 +508,7 @@
         outcome = { kind: 'fallback-ok' };
       } catch (error) {
         outcome = { kind: 'failed', error };
+        failedKind = mapSendError(error);
       }
     }
     // The completion marker rides the MODULE scope (stream.ts): this page
@@ -467,7 +519,8 @@
     streamFinished.set({
       chatId,
       outcome: outcome.kind,
-      ...(outcome.kind === 'error-frame' ? { code: outcome.code, message: outcome.message } : {})
+      ...(outcome.kind === 'error-frame' ? { code: outcome.code, message: outcome.message } : {}),
+      ...(outcome.kind === 'failed' ? { kind: failedKind } : {})
     });
     return outcome;
   }
@@ -482,8 +535,17 @@
     const fin: StreamFinished | null = $streamFinished;
     if (fin === null || fin.chatId !== activeChatId) return;
     streamFinished.set(null);
+    // §QUOTA: the meter charged this run — the burned-limit bar refreshes
+    // from GET /api/me (best-effort; the bar is never load-bearing and
+    // the session store is never touched).
+    void refreshQuotaUsage();
     if (fin.outcome === 'error-frame') {
-      sendError = fin.code === 'llm_unavailable' || fin.code === 'llm_error' ? 'llm' : 'generic';
+      sendError =
+        fin.code === 'quota_exceeded'
+          ? 'quota'
+          : fin.code === 'llm_unavailable' || fin.code === 'llm_error'
+            ? 'llm'
+            : 'generic';
       errorDetail = fin.message ?? '';
       pendingUser = null;
       pendingChatId = null;
@@ -492,10 +554,10 @@
       return;
     }
     if (fin.outcome === 'failed') {
-      // The fallback itself failed (the sync sender's error object is not
-      // carried across the marker) — the generic inline error + reconcile.
-      sendError = 'generic';
-      errorDetail = '';
+      // The fallback itself failed — the mapped inline error kind rides
+      // the marker (llm/token/quota/generic; the raw error object does
+      // not cross the module boundary).
+      sendError = fin.kind ?? 'generic';
       pendingUser = null;
       pendingChatId = null;
       void loadTranscript(fin.chatId).catch(() => {});
@@ -545,7 +607,12 @@
     } else if (outcome.kind === 'error-frame') {
       // mid-stream application error → INLINE + the normal chat reload
       // (the same reload machinery the sync path uses); no retry
-      sendError = outcome.code === 'llm_unavailable' || outcome.code === 'llm_error' ? 'llm' : 'generic';
+      sendError =
+        outcome.code === 'quota_exceeded'
+          ? 'quota'
+          : outcome.code === 'llm_unavailable' || outcome.code === 'llm_error'
+            ? 'llm'
+            : 'generic';
       errorDetail = outcome.message;
       pendingUser = null;
       pendingChatId = null;
@@ -613,7 +680,11 @@
       if (outcome.kind === 'error-frame') {
         // mid-stream application error → inline + the normal reload
         sendError =
-          outcome.code === 'llm_unavailable' || outcome.code === 'llm_error' ? 'llm' : 'generic';
+          outcome.code === 'quota_exceeded'
+            ? 'quota'
+            : outcome.code === 'llm_unavailable' || outcome.code === 'llm_error'
+              ? 'llm'
+              : 'generic';
         errorDetail = outcome.message;
       } else if (outcome.kind === 'failed') {
         sendError = mapSendError(outcome.error);
@@ -732,7 +803,7 @@
    * message), the empty-state backdrop behind it, and Enter runs the
    * unchanged create-first API sequence. -->
   <section class="dialog">
-    <AgentHeader name={agentName} url={headerUrl} status={connection} />
+    <AgentHeader name={agentName} url={headerUrl} status={connection} {quotaPercent} />
     {#if sendError === 'token'}
       <div class="banner" role="alert">
         <p>{sendErrorText}</p>
@@ -806,7 +877,32 @@
         <ThinkingIndicator />
       </div>
     {/if}
-    {#if sendError !== null && sendError !== 'token'}
+    {#if sendError === 'quota'}
+      <!-- §QUOTA attention line (owner request 2026-12-08): the daily
+        limit is reached — a warning-tinted line with a LIVE countdown to
+        the midnight-UTC renewal; after midnight it flips to the "limit
+        renewed" message. The HEAD is the live region (announces once +
+        once more when the day flips); the ticking countdown mutates
+        silently (no per-second announcements). -->
+      <div class="quota-note">
+        <svg class="quota-glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.3" />
+          <path
+            d="M8 4.5V8l2.5 1.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linecap="round"
+          />
+        </svg>
+        <div class="quota-text">
+          <p class="quota-head" role="status">{quotaHead}</p>
+          {#if quotaMsLeft > 0}
+            <p class="quota-line">{quotaLine}</p>
+          {/if}
+        </div>
+      </div>
+    {:else if sendError !== null && sendError !== 'token'}
       <div class="bubble-error">
         <p class="bubble-text">{sendErrorText}</p>
         {#if sendError === 'llm'}
@@ -982,6 +1078,36 @@
     border: 1px solid var(--border-default);
     border-left: 3px solid var(--danger);
     border-radius: var(--nt-radius-card);
+  }
+  /* §QUOTA attention line: the warning-tinted panel (the harness
+   * banner's treatment) — the head announces, the countdown ticks. */
+  .quota-note {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--nt-space-3);
+    margin: 0 var(--nt-space-4) var(--nt-space-2);
+    padding: var(--nt-space-3);
+    background: color-mix(in srgb, var(--warning) 12%, var(--bg-canvas));
+    border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+    border-radius: var(--nt-radius-card);
+    color: var(--text-primary);
+  }
+  .quota-glyph {
+    flex: none;
+    margin-top: 2px;
+    color: var(--warning);
+  }
+  .quota-head {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .quota-line {
+    margin: var(--nt-space-1) 0 0;
+    font-family: var(--nt-font-mono);
+    font-size: 13px;
+    color: var(--text-secondary);
   }
   .bubble-text {
     margin: 0;

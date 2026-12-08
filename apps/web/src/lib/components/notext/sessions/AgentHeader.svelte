@@ -23,9 +23,14 @@
     /** The recomposed subdomain URL (§18.5a; may be null — plain block). */
     url: string | null;
     status: 'connected' | 'invalid' | 'suspended' | 'none';
+    /** §QUOTA (owner request 2026-12-08): the burned daily limit in
+     * percent (0–100); null = the quota is disabled → no bar. The strip
+     * rides the header's bottom-border line: the same 1px height, the
+     * blue accent, the width = the burned percent. */
+    quotaPercent?: number | null;
   }
 
-  let { name, url, status }: Props = $props();
+  let { name, url, status, quotaPercent = null }: Props = $props();
 
   const statusLabel = $derived(translate($locale, `nt.chat.status.${status}`));
   const openLabel = $derived(translate($locale, 'nt.chat.header.open', { name }));
@@ -52,6 +57,20 @@
       <StatusChip status={status === 'connected' ? 'active' : status} label={statusLabel} />
     {/if}
   </span>
+  {#if quotaPercent !== null}
+    <!-- §QUOTA: the burned-limit bar — the header's bottom-border line
+         becomes the delimiter AND the progress: the same 1px height, the
+         blue accent over the muted line, the width = the burned percent. -->
+    <div
+      class="quota-bar"
+      role="progressbar"
+      aria-label={translate($locale, 'nt.chat.quota.bar')}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={quotaPercent}
+      style:width="{quotaPercent}%"
+    ></div>
+  {/if}
 </header>
 
 <style>
@@ -64,6 +83,18 @@
     padding: 0 var(--nt-space-4);
     border-bottom: 1px solid var(--border-muted);
     min-width: 0;
+    /* §QUOTA: the burned-limit bar anchors to the header's bottom-border
+     * line — the strip paints OVER the muted delimiter (same 1px). */
+    position: relative;
+  }
+  .quota-bar {
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    height: 1px;
+    background: var(--accent-blue);
+    z-index: 1;
+    transition: width 400ms ease-out;
   }
   .agent {
     display: inline-flex;

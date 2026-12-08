@@ -12,7 +12,7 @@
  * redirect-to-login lives in the harness layout guard).
  */
 import { get, writable } from 'svelte/store';
-import type { NotextUser, OwnedAgent } from '@bleak/api-client/notext';
+import type { NotextUser, MeUsage, OwnedAgent } from '@bleak/api-client/notext';
 import { notext } from './api';
 import { clearActiveAgent } from './activeAgent';
 import { clearSessionToken, readStoredSessionToken, storeSessionToken } from './agentTokens';
@@ -25,6 +25,15 @@ export interface NotextSession {
 }
 
 export const session = writable<NotextSession | null>(null);
+
+/** The §QUOTA daily usage (owner directive 2026-12-08): today's cost +
+ * the daily budget in nano-rubles — the chat header's burned-limit bar.
+ * null = the quota is disabled (no bar). Applied from GET /api/me. */
+export interface QuotaUsage {
+  costNano: number;
+  limitNano: number;
+}
+export const quotaUsage = writable<QuotaUsage | null>(null);
 
 /**
  * Call once per app start (root layout mount): adopt the stored `a2u_`
@@ -41,9 +50,33 @@ export async function initSession(): Promise<void> {
       agents: me.agents,
       viaFallbackToken: token !== null
     });
+    applyUsage(me.usage);
   } catch {
     clearSessionToken();
     session.set(null);
+  }
+}
+
+/** Apply a /api/me usage block into the quota store (null = no bar). */
+function applyUsage(usage: MeUsage | null | undefined): void {
+  if (usage && usage.limit_nano > 0) {
+    quotaUsage.set({ costNano: usage.cost_nano, limitNano: usage.limit_nano });
+  } else {
+    quotaUsage.set(null);
+  }
+}
+
+/**
+ * Re-fetch ONLY the §QUOTA usage (GET /api/me) — the burned-limit bar's
+ * refresh after sends. NEVER touches the session store: a failure keeps
+ * the last-known usage (the bar is never load-bearing).
+ */
+export async function refreshQuotaUsage(): Promise<void> {
+  try {
+    const me = await notext.me(readStoredSessionToken() ?? undefined);
+    applyUsage(me.usage);
+  } catch {
+    /* keep the last-known usage */
   }
 }
 

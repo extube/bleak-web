@@ -54,6 +54,9 @@ export interface StreamFinished {
   code?: string;
   /** The application error message (error-frame only). */
   message?: string;
+  /** The mapped inline error kind (failed only — the fallback's error
+   * object does not cross the marker; the mapping rides instead). */
+  kind?: 'llm' | 'token' | 'quota' | 'generic';
 }
 
 export const streamFinished = writable<StreamFinished | null>(null);

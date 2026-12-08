@@ -36,6 +36,7 @@ import {
 import { QUESTIONS_EN, QUESTIONS_RU } from '../src/lib/notext/questions';
 import { agentAddressUrl } from '#lib/config';
 import { streamEnd, streamFinished } from '../src/lib/notext/stream';
+import { quotaUsage } from '../src/lib/notext/session';
 
 /* --- the controllable fake transport ------------------------------------ */
 
@@ -219,7 +220,12 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock, releaseHe
         if (state.postStatus !== 200) {
           return respond(state.postStatus, {
             error: {
-              code: state.postStatus === 502 ? 'llm_unavailable' : 'unauthorized',
+              code:
+                state.postStatus === 502
+                  ? 'llm_unavailable'
+                  : state.postStatus === 429
+                    ? 'quota_exceeded'
+                    : 'unauthorized',
               message: 'down'
             }
           });
@@ -395,6 +401,8 @@ afterEach(() => {
   // would be disabled). Reset with the same call the page uses.
   streamEnd();
   streamFinished.set(null);
+  // the §QUOTA bar store is module-scoped too (tests set it directly)
+  quotaUsage.set(null);
 });
 
 describe('state A — no agent', () => {
@@ -694,6 +702,31 @@ describe('send flow in state C (502 retry + 401 banner)', () => {
       expect(link.getAttribute('href')).toBe('/harness/settings#token');
       expect(screen.getByText(en['nt.chat.status.invalid'])).toBeTruthy();
     });
+  });
+
+  it('the daily quota 429 renders the ATTENTION LINE with the countdown to the midnight-UTC renewal (no retry button; the text stays for later)', async () => {
+    state.postStatus = 429; // the stream START fails too (fail-start default) → the fallback 429s
+    await renderAndSend();
+    await waitFor(() => {
+      expect(screen.getByText(en['nt.chat.error.quota.head'])).toBeTruthy();
+    });
+    const note = document.querySelector('.quota-note');
+    expect(note).toBeTruthy();
+    // the line carries the countdown (HH:MM:SS) + the renewal note
+    const line = note?.querySelector('.quota-line')?.textContent ?? '';
+    expect(line).toMatch(/\d{2}:\d{2}:\d{2}/);
+    expect(line).toContain('midnight UTC');
+    // no retry button (a retry cannot succeed until the day flips)
+    expect(note?.querySelector('button')).toBeNull();
+    // the unsent text STAYS in the composer (the user can send after the renewal)
+    expect((screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement).value).toBe('hi again');
+    // exactly two attempts, no duplicates persisted: the stream START + the one sync fallback
+    expect(
+      calls.filter((c) => c.method === 'POST' && c.path.includes('/messages/stream')).length
+    ).toBe(1);
+    expect(
+      calls.filter((c) => c.method === 'POST' && !c.path.includes('/messages/stream')).length
+    ).toBe(1);
   });
 
   it('a successful send refetches the transcript once and clears the composer', async () => {
@@ -2227,6 +2260,27 @@ describe('§26.1 — the streaming send (SSE + pending bubble + ONE fallback)', 
     } finally {
       window.innerWidth = previousWidth;
     }
+  });
+
+  // --- §QUOTA burned-limit bar (owner request 2026-12-08) ------------------
+
+  it('the AgentHeader bottom-border line doubles as the burned-limit bar: the blue strip width = the burned percent (null store → no bar)', async () => {
+    await seedChatC1();
+    // 1.2 ₽ of the 4 ₽ daily budget = 30%.
+    quotaUsage.set({ costNano: 1_200_000_000, limitNano: 4_000_000_000 });
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText('what is the weather?')).toBeTruthy();
+    });
+    const bar = document.querySelector('.header .quota-bar');
+    expect(bar).toBeTruthy();
+    expect(bar?.getAttribute('style')).toContain('width: 30%');
+    expect(bar?.getAttribute('aria-valuenow')).toBe('30');
+
+    // The quota disabled → no bar at all.
+    quotaUsage.set(null);
+    await tick();
+    expect(document.querySelector('.header .quota-bar')).toBeNull();
   });
 
   // --- the 2026-12-08 switch-away fix (lib/notext/stream.ts) ---------------

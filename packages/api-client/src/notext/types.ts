@@ -48,10 +48,21 @@ export interface OwnedAgent {
   created_at?: string;
 }
 
+/** GET /api/me — the TODAY quota usage block (nil when the daily quota
+ * is disabled): the cost + the budget in nano-rubles — the chat header's
+ * burned-limit progress bar (owner directive 2026-12-08). */
+export interface MeUsage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  cost_nano: number;
+  limit_nano: number;
+}
+
 /** GET /api/me — the session user + their agents (management scope). */
 export interface MeResponse {
   user: NotextUser;
   agents: OwnedAgent[];
+  usage?: MeUsage | null;
 }
 
 /** GET /api/auth/github/callback — JSON fallback body; the httpOnly
