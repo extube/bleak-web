@@ -35,6 +35,14 @@
    * starts flush at the turn's left content edge — the avatar's former
    * x; and `.md pre` gains max-width: 100% so a fenced block never
    * exceeds the screen (the code scrolls inside it). Desktop unchanged.
+   *
+   * §26.1 (pass 12): `streaming` renders the agent turn's text as PLAIN
+   * text with NO markdown and NO copy icon — the pending bubble's
+   * live-streamed content (markdown on COMPLETED text only, never per
+   * delta: partial fences would flicker and regress the mobile code-block
+   * fixes). Geometry is IDENTICAL to the final row (same .text container,
+   * same metrics) so the pending→final swap never shifts layout; the
+   * streamed text keeps its own newlines via pre-wrap.
    */
   import BleakMascot from '#lib/components/BleakMascot.svelte';
   import IconCopyButton from '#lib/components/notext/kit/IconCopyButton.svelte';
@@ -45,12 +53,14 @@
     kind: 'user' | 'agent';
     content: string;
     timestamp?: string;
+    /** §26.1: the pending streaming bubble — plain text, no copy icon. */
+    streaming?: boolean;
   }
 
-  let { kind, content, timestamp = '' }: Props = $props();
+  let { kind, content, timestamp = '', streaming = false }: Props = $props();
 
   const copyLabel = $derived(translate($locale, 'nt.chat.copy_message' as MessageKey));
-  const html = $derived(renderMarkdown(content));
+  const html = $derived(streaming ? '' : renderMarkdown(content));
 </script>
 
 {#if kind === 'user'}
@@ -65,12 +75,19 @@
       <BleakMascot size={20} idle={false} />
     </span>
     <div class="text-col">
-      <!-- the HTML comes from renderMarkdown() — escape-by-construction
-           (html: false + validateLink + image override), §17.6 -->
-      <div class="text md">{@html html}</div>
-      <span class="copy-row">
-        <IconCopyButton value={content} label={copyLabel} />
-      </span>
+      {#if streaming}
+        <!-- §26.1: the streamed text is PLAIN (no markdown per delta); the
+             same .text container + metrics keep the pending→final swap
+             layout-stable; pre-wrap preserves the streamed newlines. -->
+        <div class="text md plain">{content}</div>
+      {:else}
+        <!-- the HTML comes from renderMarkdown() — escape-by-construction
+             (html: false + validateLink + image override), §17.6 -->
+        <div class="text md">{@html html}</div>
+        <span class="copy-row">
+          <IconCopyButton value={content} label={copyLabel} />
+        </span>
+      {/if}
     </div>
   </div>
 {/if}
@@ -160,6 +177,12 @@
   .copy-row {
     display: inline-flex;
     margin-top: var(--nt-space-1);
+  }
+  /* §26.1: the streamed plain text — same container/metrics as the final
+   * row (the .text md head above carries font/line-height/width/anywhere);
+   * pre-wrap keeps the streamed newlines visible. */
+  .agent .text.md.plain {
+    white-space: pre-wrap;
   }
   @media (max-width: 767px) {
     .user .text.md {

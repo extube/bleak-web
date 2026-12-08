@@ -5,6 +5,12 @@
  * per product (`@bleak/api-client` for bleak, `@bleak/api-client/notext`
  * for the notext harness).
  */
-export { NotextClient, type NotextClientOptions, type SessionToken } from './client.js';
+export {
+  NotextClient,
+  SseParser,
+  type ChatStreamHandlers,
+  type NotextClientOptions,
+  type SessionToken
+} from './client.js';
 export { NotextApiError, NotextNetworkError } from './errors.js';
 export * from './types.js';

@@ -16,8 +16,8 @@
    *   with the random question (lib/notext/emptyStateCopy.ts +
    *   lib/notext/questions.ts, passed to ChatEmptyState). Enter
    *   in the composer runs the unchanged createFirst mechanics (POST
-   *   chats {title ~48 chars} → POST chats/{chat_id} {message} →
-   *   refetch → the session is active).
+   *   chats {title ~48 chars} → the §26.1 stream send → refetch → the
+   *   session is active).
    *
    * §14.4 (owner revision pass 2, 2026-12-05) lives in the dialog's
    * transcript region: the empty-state backdrop (ChatEmptyState —
@@ -25,6 +25,18 @@
    * knownEmpty gate), and the optimistic pendingUser driver (the user's
    * message renders immediately on send — the createFirst flight never
    * swaps the bubble for the skeleton, §14.4.3).
+   *
+   * §26.1 (pass 12, 2026-12-08): the send STREAMS (DESIGN §26.1,
+   * Concept §29.1) — `notext.postChatStream` (the a2u_ session surface)
+   * replaces the sync-first send: `phase` names the running tool in the
+   * pending ThinkingIndicator, `delta` appends PLAIN text into the
+   * pending bubble (markdown on COMPLETED text only — MessageTurn
+   * streaming), `done` swaps the pending bubble for the REAL row via the
+   * normal reload machinery, an `error` frame shows inline + the normal
+   * chat reload. START failure (non-SSE content-type / 4xx / 5xx) or a
+   * connection drop before `done` runs ONE automatic fallback through
+   * the existing a2h_ sync sender (`postChatMessage`) — no retry loops.
+   * §10/§4.3's "honest no-streaming wait" is superseded (§26.6).
    *
    * The page owns the transcript + send state; the sidebar list is the
    * layout's (chatState). Session switching happens via ?chat= (the
@@ -35,12 +47,12 @@
   import { goto, replaceState } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { SvelteSet } from 'svelte/reactivity';
-  import { locale, translate } from '#lib/i18n/locale';
+  import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import { session } from '#lib/notext/session';
   import { activeAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
   import { NotextApiError } from '@bleak/api-client/notext';
-  import { getAgentToken } from '#lib/notext/agentTokens';
+  import { getAgentToken, readStoredSessionToken } from '#lib/notext/agentTokens';
   import { agentAddressUrl } from '#lib/config';
   import { MODE } from '#lib/notext/flags';
   import {
@@ -147,6 +159,46 @@
   let pendingUser = $state<string | null>(null);
   let pendingChatId = $state<string | null>(null);
 
+  // --- the §26.1 streaming pending-agent bubble ---------------------------
+  // The pending agent turn that rides the stream: `phase` names the
+  // running tool (the pending ThinkingIndicator's label; a later delta
+  // clears it), `delta` appends PLAIN text (monotonic — previous deltas
+  // are never re-rendered), `done` hands the swap to the normal reload.
+  // `streamingChatId` pins the bubble to the session it streams into (a
+  // switch away hides it, like the pendingUser driver).
+  let streaming = $state(false);
+  let streamingChatId = $state<string | null>(null);
+  let phaseTool = $state<string | null>(null);
+  let streamText = $state('');
+
+  /** `phase` tool → the i18n key (§26.4); an unknown tool value → null
+   * (the ThinkingIndicator's generic "thinking…"). */
+  const PHASE_KEYS: Record<string, MessageKey> = {
+    search_contacts: 'nt.chat.phase.search_contacts',
+    networking: 'nt.chat.phase.networking',
+    contact_agent: 'nt.chat.phase.contact_agent'
+  };
+
+  function clearStream(): void {
+    streaming = false;
+    streamingChatId = null;
+    phaseTool = null;
+    streamText = '';
+  }
+
+  /** The pending bubble's Transcript payload (null = not streaming here). */
+  const pendingAgent = $derived.by<{ text: string | null; label: string | null } | null>(() => {
+    if (!streaming) return null;
+    if (streamingChatId !== null && activeChatId !== null && streamingChatId !== activeChatId) {
+      return null; // switched away mid-stream
+    }
+    const key = phaseTool !== null ? PHASE_KEYS[phaseTool] : undefined;
+    return {
+      text: streamText !== '' ? streamText : null,
+      label: key !== undefined ? translate($locale, key) : null
+    };
+  });
+
   // §15 (DESIGN §15.1): the §14.4.1 in-thread greeting is RETIRED — no
   // synthetic agent turn of ANY kind is merged into the transcript.
   // `visibleTurns` is exactly the server/pending truth (`turns` + the
@@ -204,6 +256,9 @@
         pendingUser = null;
         pendingChatId = null;
       }
+      // §26.1: the streamed reply is on the server → the pending agent
+      // bubble is replaced by the REAL row (the done swap via the reload)
+      if (streaming && streamingChatId === chatId) clearStream();
     } catch {
       if (loadedChatId !== chatId) return;
       turns = [];
@@ -332,6 +387,66 @@
     return 'generic';
   }
 
+  /** The outcome of one §26.1 delivery (stream-first, ONE fallback). */
+  type DeliverOutcome =
+    | { kind: 'done' }
+    | { kind: 'error-frame'; code: string; message: string }
+    | { kind: 'fallback-ok' }
+    | { kind: 'failed'; error: unknown };
+
+  /**
+   * §26.1: stream-first delivery with the ONE sync fallback — shared by
+   * the send path and the create-first flow. The stream runs through
+   * `postChatStream` (a2u_ session surface: the stored a2u_ fallback token
+   * when present, the httpOnly cookie otherwise); the frames feed the
+   * pending bubble. A START failure (non-SSE content-type / 4xx / 5xx
+   * before the stream opens) or a connection drop before `done` runs
+   * exactly ONE automatic fallback attempt through the existing a2h_ sync
+   * sender (`postChatMessage`) — no retry loops. An `error` frame is NOT
+   * retried (the user turn is persisted; the reply generation failed).
+   */
+  async function deliver(
+    agentId: string,
+    chatId: string,
+    message: string,
+    agentToken: string
+  ): Promise<DeliverOutcome> {
+    let finished = false;
+    let appErrorCode: string | null = null;
+    let appErrorMessage = '';
+    try {
+      await notext.postChatStream(agentId, chatId, message, readStoredSessionToken() ?? undefined, {
+        onPhase: (tool) => {
+          phaseTool = tool; // the indicator names the running tool
+        },
+        onDelta: (text) => {
+          phaseTool = null; // the phase ended — the text speaks for itself
+          streamText += text; // monotonic plain append
+        },
+        onDone: () => {
+          finished = true;
+        },
+        onError: (code, message) => {
+          appErrorCode = code;
+          appErrorMessage = message;
+        }
+      });
+    } catch {
+      // START failure or connection drop before done — fall through to
+      // the ONE sync fallback below
+    }
+    if (finished) return { kind: 'done' };
+    if (appErrorCode !== null) {
+      return { kind: 'error-frame', code: appErrorCode, message: appErrorMessage };
+    }
+    try {
+      await notext.postChatMessage(agentId, chatId, message, agentToken);
+      return { kind: 'fallback-ok' };
+    } catch (error) {
+      return { kind: 'failed', error };
+    }
+  }
+
   async function send(message: string): Promise<void> {
     if (agent === null || busy) return;
     if (activeChatId === null) {
@@ -354,25 +469,49 @@
     // refetch replaces it with server truth
     pendingUser = message;
     pendingChatId = chatId;
-    try {
-      await notext.postChatMessage(agent.id, chatId, message, token);
+    // §26.1: the pending agent bubble rides the stream from the start
+    streaming = true;
+    streamingChatId = chatId;
+    phaseTool = null;
+    streamText = '';
+    const outcome = await deliver(agent.id, chatId, message, token);
+    if (outcome.kind === 'done') {
+      // the reply is persisted EXACTLY ONCE — the normal reload machinery
+      // replaces the pending bubble with the REAL row (markdown, copy
+      // icon, identical to a sync-path reply)
       await loadTranscript(chatId); // one refetch — tool-turn reconciliation
       await refreshChats();
       composerValue = '';
       lastSent = null;
       pendingUser = null;
       pendingChatId = null;
-    } catch (error) {
-      sendError = mapSendError(error);
+    } else if (outcome.kind === 'error-frame') {
+      // mid-stream application error → INLINE + the normal chat reload
+      // (the same reload machinery the sync path uses); no retry
+      sendError = outcome.code === 'llm_unavailable' || outcome.code === 'llm_error' ? 'llm' : 'generic';
+      errorDetail = outcome.message;
+      pendingUser = null;
+      pendingChatId = null;
+      await loadTranscript(chatId).catch(() => {});
+      await refreshChats().catch(() => {});
+    } else if (outcome.kind === 'fallback-ok') {
+      await loadTranscript(chatId); // one refetch — tool-turn reconciliation
+      await refreshChats();
+      composerValue = '';
+      lastSent = null;
+      pendingUser = null;
+      pendingChatId = null;
+    } else {
+      sendError = mapSendError(outcome.error);
       // failure → the driver clears (the error/retry path carries the
       // text — the textarea is never cleared on failure)
       pendingUser = null;
       pendingChatId = null;
       // reconcile with the server truth (the user turn may be persisted)
       await loadTranscript(chatId).catch(() => {});
-    } finally {
-      busy = false;
     }
+    clearStream();
+    busy = false;
   }
 
   function retry(): void {
@@ -381,11 +520,15 @@
   }
 
   /** The create-first flow (pinned): create {title: first ~48 chars} → 201 →
-   * POST the message → refetch → the session is active. §14.4.3: the
+   * the §26.1 stream send → refetch → the session is active. §14.4.3: the
    * pending bubble renders in the SAME dialog view from the very start
    * (with the empty thread behind it), survives the goto() (re-pinned to
    * the created chat) and is replaced by the refetched history — the
-   * skeleton gate keeps the turn list rendering through the whole flight. */
+   * skeleton gate keeps the turn list rendering through the whole flight.
+   * §26.1: the message rides the stream (the pending agent bubble), with
+   * the ONE fallback inside deliver(); on failure the session still
+   * exists (the user turn is persisted) — the dialog view + the preserved
+   * text carry the retry. */
   async function createFirst(message: string): Promise<void> {
     if (agent === null || busy) return;
     const token = getAgentToken(agent.id);
@@ -394,6 +537,7 @@
       sendError = 'token';
       return;
     }
+    const currentAgent = agent;
     busy = true;
     sendError = null;
     errorDetail = '';
@@ -402,19 +546,30 @@
     pendingChatId = null;
     const title = message.trim().slice(0, 48);
     try {
-      const created = await createChatSession(agent.id, title);
+      const created = await createChatSession(currentAgent.id, title);
       pendingChatId = created.chat_id; // the bubble rides the goto()
       markKnownEmpty(created.chat_id); // §14.4.2: the just-created session is known-empty
-      let posted = false;
-      try {
-        await notext.postChatMessage(agent.id, created.chat_id, message, token);
-        posted = true;
-      } catch (error) {
-        // the session exists (the user turn is persisted) — fall through
-        // to the dialog view; the bubble + the preserved text carry the retry
-        sendError = mapSendError(error);
-        pendingUser = null; // the failed send clears the driver
+      // §26.1: the SAME stream-first delivery (with its ONE fallback)
+      streaming = true;
+      streamingChatId = created.chat_id;
+      phaseTool = null;
+      streamText = '';
+      const outcome = await deliver(currentAgent.id, created.chat_id, message, token);
+      let posted = outcome.kind === 'done' || outcome.kind === 'fallback-ok';
+      if (outcome.kind === 'error-frame') {
+        // mid-stream application error → inline + the normal reload
+        sendError =
+          outcome.code === 'llm_unavailable' || outcome.code === 'llm_error' ? 'llm' : 'generic';
+        errorDetail = outcome.message;
+      } else if (outcome.kind === 'failed') {
+        sendError = mapSendError(outcome.error);
+      }
+      if (!posted) {
+        // the failed send clears the driver (the bubble + the preserved
+        // text carry the retry)
+        pendingUser = null;
         pendingChatId = null;
+        clearStream();
       }
       await refreshChats();
       if (posted) {
@@ -422,7 +577,8 @@
         lastSent = null;
       }
       // the create flow lands on the new session (dynamic ?chat= param);
-      // loadTranscript then clears the driver once the truth includes it
+      // loadTranscript then clears the drivers once the truth includes
+      // them (the streamed reply included — the done swap)
       // eslint-disable-next-line svelte/no-navigation-without-resolve
       await goto(`${resolve('/harness')}?chat=${encodeURIComponent(created.chat_id)}`, {
         replaceState: true
@@ -431,6 +587,7 @@
       sendError = mapSendError(error);
       pendingUser = null;
       pendingChatId = null;
+      clearStream();
     } finally {
       busy = false;
     }
@@ -576,10 +733,15 @@
           turns={visibleTurns}
           loading={transcriptStatus === 'loading'}
           knownEmpty={transcriptKnownEmpty}
+          pending={pendingAgent}
         />
       </div>
     {/if}
-    {#if busy}
+    {#if busy && pendingAgent === null}
+      <!-- §26.1: while the stream runs, the pending bubble INSIDE the
+        transcript carries the wait (the tool-naming indicator + the
+        streamed text) — this below-the-transcript indicator is only for
+        the non-streaming busy windows (the create-session flight). -->
       <div class="thinking">
         <ThinkingIndicator />
       </div>

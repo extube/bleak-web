@@ -40,6 +40,7 @@ import type {
   AgentFileMeta,
   AgentToken,
   ContactsResponse,
+  ConversationMessage,
   CreateChatResponse,
   ChatDetail,
   ChatSummary,
@@ -58,6 +59,7 @@ import type {
   RenewTokenResponse,
   SessionResponse,
   SlugAvailableResponse,
+  SseFrame,
   Stats,
   StatsInteractions,
   TokenCreated
@@ -76,6 +78,21 @@ export interface NotextClientOptions {
 /** Token for the session-scoped management endpoints (a2u_ bearer fallback;
  * undefined ⇒ rely on the httpOnly `notext_session` cookie, same-origin). */
 export type SessionToken = string | undefined;
+
+/**
+ * Streaming chat-send handlers (DESIGN §26.1): every frame kind lands in
+ * exactly one callback; the promise resolves when the stream ends.
+ */
+export interface ChatStreamHandlers {
+  /** `delta` — the next answer token(s), in generation order. */
+  onDelta?: (text: string) => void;
+  /** `phase` — a hub tool execution started (the tool name verbatim). */
+  onPhase?: (tool: string) => void;
+  /** `done` — the full persisted ConversationMessage row. */
+  onDone?: (message: ConversationMessage) => void;
+  /** `error` — the application-level failure code + message. */
+  onError?: (code: string, message: string) => void;
+}
 
 export class NotextClient {
   private readonly baseUrl: string;
@@ -303,6 +320,100 @@ export class NotextClient {
       undefined,
       sessionToken
     );
+  }
+
+  // --- streaming chat send (a2u_ session surface; openapi.json v1.5.0) -----------
+
+  /**
+   * POST /api/me/agents/{id}/chats/{chat_id}/messages/stream — the SSE chat
+   * send. SESSION surface (the same as the other /api/me agent routes):
+   * the httpOnly `notext_session` cookie, or `Authorization: Bearer a2u_…`
+   * when a sessionToken is given (optional argument, like the token
+   * methods). Body `{message}`.
+   *
+   * Frames are delivered through the handlers (`delta` / `phase` / `done` /
+   * `error` — see SseFrame); the promise RESOLVES when the stream ends. An
+   * `error` frame is application data, not a throw (llm_unavailable /
+   * llm_error / internal — the user turn is persisted, generation failed).
+   *
+   * THROWS on:
+   * - a START failure — non-2xx (the plain-JSON 400/401/404 before the
+   *   stream opens, parsed like every endpoint) or a 2xx response whose
+   *   Content-Type is not `text/event-stream` (`not_event_stream`) — the
+   *   caller maps any of these to the ONE sync fallback (DESIGN §26.1);
+   * - a connection drop before `done` (NotextNetworkError from the read
+   *   loop) — same fallback.
+   *
+   * NO EventSource (it cannot POST or carry headers); the body is read via
+   * ReadableStream + the hand-rolled SseParser below. Log hygiene: this
+   * method has no console output and never logs bodies or tokens (the
+   * sweep pin covers every debug path in this module).
+   */
+  async postChatStream(
+    agentId: string,
+    chatId: string,
+    message: string,
+    sessionToken: SessionToken,
+    handlers: ChatStreamHandlers = {}
+  ): Promise<void> {
+    const path = `/api/me/agents/${encodeURIComponent(agentId)}/chats/${encodeURIComponent(
+      chatId
+    )}/messages/stream`;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (sessionToken !== undefined && sessionToken !== '') {
+      headers['Authorization'] = `Bearer ${sessionToken}`;
+    }
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.baseUrl}${path}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ message })
+      });
+    } catch (cause) {
+      throw new NotextNetworkError(path, cause);
+    }
+    // START failure: non-2xx plain-JSON errors (the stream has not opened)
+    if (response.status < 200 || response.status >= 300) {
+      const text = await response.text().catch(() => '');
+      throw parseApiError(response.status, path, text);
+    }
+    // START failure: the response is SSE ONLY when the content type says so
+    const contentType = (response.headers.get('Content-Type') ?? '').toLowerCase();
+    if (!contentType.includes('text/event-stream')) {
+      throw new NotextApiError(
+        response.status,
+        'not_event_stream',
+        path,
+        'the response is not text/event-stream'
+      );
+    }
+    const body = response.body;
+    if (body === null) {
+      throw new NotextNetworkError(path, new Error('the response has no readable body'));
+    }
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    const parser = new SseParser();
+    const dispatch = (frame: SseFrame): void => {
+      if (frame.kind === 'delta') handlers.onDelta?.(frame.text);
+      else if (frame.kind === 'phase') handlers.onPhase?.(frame.tool);
+      else if (frame.kind === 'done') handlers.onDone?.(frame.message);
+      else handlers.onError?.(frame.code, frame.message);
+    };
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        for (const frame of parser.push(decoder.decode(value, { stream: true }))) {
+          dispatch(frame);
+        }
+      }
+      for (const frame of parser.end()) dispatch(frame);
+    } catch (cause) {
+      // connection drop before `done` — the caller's ONE-fallback signal
+      throw new NotextNetworkError(path, cause);
+    }
   }
 
   // --- agent surface (a2h_ bearer, REQUIRED) ---------------------------------------
@@ -564,6 +675,142 @@ export class NotextClient {
     }
     return response.result as T;
   }
+}
+
+/**
+ * The hand-rolled SSE event parser (DESIGN §26.1 — NO EventSource): fed
+ * decoded text chunks, it emits the typed SseFrame union. Pure and
+ * exported for the unit suite.
+ *
+ * Wire rules (the SSE grammar, the subset the hub uses):
+ * - events are separated by a BLANK line; a line's terminator may be LF,
+ *   CRLF, or a lone CR — including a CRLF SPLIT across two chunks (a
+ *   trailing `\r` is held back until the next chunk decides);
+ * - `event: <name>` sets the dispatch name (reset after every dispatch);
+ * - `data: <line>` accumulates the data buffer (multi-line joined `\n`);
+ * - a line starting with `:` is a COMMENT (`: ping` heartbeats) — ignored;
+ * - a final event without its terminating blank line is flushed by
+ *   `end()`.
+ *
+ * `delta`/`phase`/`done`/`error` frames parse their `data` JSON leniently —
+ * a malformed payload is skipped, an unknown event name is ignored
+ * (forward-compatible). Heartbeat-only chunks produce ZERO frames.
+ */
+export class SseParser {
+  private buffer = '';
+  private eventName: string | null = null;
+  private dataLines: string[] = [];
+  private hasData = false;
+
+  /** Feed one decoded chunk; returns the frames it completed. */
+  push(chunk: string): SseFrame[] {
+    this.buffer += chunk;
+    return this.drain(false);
+  }
+
+  /** The stream ended — flush a trailing event without its blank line. */
+  end(): SseFrame[] {
+    const frames = this.drain(true);
+    if (this.buffer !== '') {
+      // the final partial line (no terminator at all) still counts
+      const rest = this.buffer;
+      this.buffer = '';
+      this.line(rest, frames);
+    }
+    if (this.hasData) frames.push(...this.dispatch());
+    return frames;
+  }
+
+  private drain(final: boolean): SseFrame[] {
+    const frames: SseFrame[] = [];
+    for (;;) {
+      const cr = this.buffer.indexOf('\r');
+      const lf = this.buffer.indexOf('\n');
+      let term: number;
+      let skip: number;
+      if (cr !== -1 && (lf === -1 || cr < lf)) {
+        if (cr + 1 < this.buffer.length) {
+          // CR at a complete position: CRLF (one terminator) or lone CR
+          term = cr;
+          skip = this.buffer[cr + 1] === '\n' ? 2 : 1;
+        } else {
+          // a trailing CR is AMBIGUOUS — it may be the first half of a
+          // CRLF split across chunk boundaries; hold it back unless final
+          if (!final) return frames;
+          term = cr;
+          skip = 1;
+        }
+      } else if (lf !== -1) {
+        term = lf;
+        skip = 1;
+      } else {
+        break; // no complete line yet
+      }
+      const line = this.buffer.slice(0, term);
+      this.buffer = this.buffer.slice(term + skip);
+      this.line(line, frames);
+    }
+    return frames;
+  }
+
+  private line(line: string, frames: SseFrame[]): void {
+    if (line === '') {
+      // blank line = the event separator: dispatch what accumulated
+      if (this.hasData) frames.push(...this.dispatch());
+      return;
+    }
+    if (line.startsWith(':')) return; // comment / `: ping` heartbeat
+    const colon = line.indexOf(':');
+    const field = colon === -1 ? line : line.slice(0, colon);
+    let value = colon === -1 ? '' : line.slice(colon + 1);
+    if (value.startsWith(' ')) value = value.slice(1);
+    if (field === 'event') this.eventName = value;
+    else if (field === 'data') {
+      this.dataLines.push(value);
+      this.hasData = true;
+    }
+    // id / retry / unknown fields — not used by the hub stream
+  }
+
+  private dispatch(): SseFrame[] {
+    const name = this.eventName;
+    const data = this.dataLines.join('\n');
+    this.eventName = null;
+    this.dataLines = [];
+    this.hasData = false;
+    const frame = parseFrame(name, data);
+    return frame === null ? [] : [frame];
+  }
+}
+
+/** One dispatch: the typed union member for an event name + data payload. */
+function parseFrame(name: string | null, data: string): SseFrame | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(data);
+  } catch {
+    return null; // malformed payload — skipped
+  }
+  if (name === 'delta') {
+    const text = (parsed as { text?: unknown }).text;
+    return typeof text === 'string' ? { kind: 'delta', text } : null;
+  }
+  if (name === 'phase') {
+    const tool = (parsed as { tool?: unknown }).tool;
+    return typeof tool === 'string' ? { kind: 'phase', tool } : null;
+  }
+  if (name === 'done') {
+    const message = (parsed as { message?: unknown }).message;
+    if (typeof message !== 'object' || message === null) return null;
+    return { kind: 'done', message: message as ConversationMessage };
+  }
+  if (name === 'error') {
+    const payload = parsed as { error?: { code?: unknown; message?: unknown } };
+    const code = typeof payload.error?.code === 'string' ? payload.error.code : 'internal';
+    const message = typeof payload.error?.message === 'string' ? payload.error.message : '';
+    return { kind: 'error', code, message };
+  }
+  return null; // unknown event names are ignored (forward-compatible)
 }
 
 /** Parse a notext-node error body: `{error:{code,message}}` or plain text. */

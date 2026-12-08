@@ -273,6 +273,39 @@ export interface PostChatResponse {
   reply: string;
 }
 
+// --- streaming chat send (a2u_ session surface; openapi.json v1.5.0) ----------
+
+/**
+ * The persisted chat message row — the SSE `done` event's payload
+ * (`data: {"message": {…}}`; id, conversation_id, seq, role, content,
+ * metadata). The reply is persisted EXACTLY ONCE when generation completes
+ * and the row is byte-identical to the sync path's — same shape as
+ * `ChatMessage` (one shape, two names: the stream contract calls it the
+ * ConversationMessage row).
+ */
+export type ConversationMessage = ChatMessage;
+
+/**
+ * One parsed Server-Sent-Event frame of the chat stream
+ * (POST /api/me/agents/{id}/chats/{chat_id}/messages/stream):
+ *
+ * - `delta` — `data: {"text": "…"}` — answer tokens, in generation order;
+ * - `phase` — `data: {"tool": "…"}` — a hub tool execution started
+ *   (search_contacts / networking / contact_agent; tool executions are NOT
+ *   streamed — they emit phase events);
+ * - `done` — `data: {"message": {…}}` — the full persisted
+ *   ConversationMessage row;
+ * - `error` — `data: {"error": {"code", "message"}}` — `llm_unavailable` /
+ *   `llm_error` / `internal` (application data, NOT a transport failure).
+ *
+ * `: ping` heartbeat comment lines never produce frames.
+ */
+export type SseFrame =
+  | { kind: 'delta'; text: string }
+  | { kind: 'phase'; tool: string }
+  | { kind: 'done'; message: ConversationMessage }
+  | { kind: 'error'; code: string; message: string };
+
 // --- contacts (a2h_) ----------------------------------------------------------------
 
 export interface NotextContact {

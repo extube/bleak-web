@@ -17,6 +17,10 @@
  * {name} is reinstated and "Sessions" is renamed "Chats" (the sanctioned pass-6/7 pin rewrites).
  * Pass 3 (§17.4–§17.6, 2026-12-05): the mascot is 96px, the caption is the dash-free §17.4 copy; agent turns carry a
  * copy icon (raw-source copy) and BOTH branches render Markdown through the safe §17.6 renderer.
+ * §26.1 (pass 12, 2026-12-08): the send STREAMS — the fake transport serves the a2u_ stream endpoint (scripted SSE
+ * chunks; `streamHold` + `releaseStreamChunk()` gate one chunk per release so the intermediate pending-bubble states
+ * are deterministic); the legacy suites keep the `streamMode: 'fail-start'` default (each send falls back through the
+ * ONE sync attempt to the pinned sync path), the §26.1 suites script 'ok' / 'drop-mid' / 'error-frame'.
  * The transport is a controllable fake NotextClient — no real network.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
@@ -34,7 +38,7 @@ import { agentAddressUrl } from '../src/lib/config';
 
 /* --- the controllable fake transport ------------------------------------ */
 
-const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock, releaseHeld } = vi.hoisted(() => {
+const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock, releaseHeld, releaseStreamChunk } = vi.hoisted(() => {
   const state = {
     agentStatus: 200 as number,
     cardStatus: 200 as number,
@@ -52,7 +56,19 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock, releaseHe
      * POST /chats/{id}) until releaseHeld() — asserts the optimistic
      * render before any response. §14.4.2: 'get' holds the transcript
      * GET (the loading window of an active session). */
-    hold: null as 'create' | 'post' | 'get' | null
+    hold: null as 'create' | 'post' | 'get' | null,
+    /** §26.1: the stream send's scripted behavior. 'fail-start' (the
+     * beforeEach default for the legacy suites) fails the stream START
+     * instantly → every send falls back to the pinned sync path; the
+     * streaming suites switch to 'ok' (scripted `streamFrames` chunks) /
+     * 'drop-mid' (the scripted chunks then the connection RESETS) /
+     * 'error-frame'. */
+    streamMode: 'fail-start' as 'ok' | 'fail-start' | 'drop-mid' | 'error-frame',
+    /** Raw SSE text chunks served when streamMode is 'ok' / 'drop-mid'. */
+    streamFrames: [] as string[],
+    /** §26.1: block the stream after EVERY chunk until releaseHeld() —
+     * the intermediate pending-bubble states become observable. */
+    streamHold: false as boolean
   };
   const FIXED_MESSAGES = [
     { id: 'm1', seq: 1, role: 'user', content: 'what is the weather?' },
@@ -86,6 +102,16 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock, releaseHe
     held?.();
     held = null;
   };
+  /** §26.1 determinism: release exactly ONE streamed chunk — first wait
+   * until the stream gate actually holds a chunk (the client's read chain
+   * is microtask-driven), then release. */
+  const releaseStreamChunk = async (): Promise<void> => {
+    for (let guard = 0; guard < 500 && held === null; guard += 1) {
+      await Promise.resolve();
+    }
+    releaseHeld();
+    await Promise.resolve();
+  };
   /** Hold the response until releaseHeld(); the body (and any persisted-
    * state commit) is built at release time. */
   const holdOpen = (make: () => Response, commit?: () => void): Promise<Response> =>
@@ -96,6 +122,51 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock, releaseHe
         resolve(response);
       };
     });
+  /** §26.1: an SSE Response over a pull-streamed ReadableStream — one
+   * chunk per read (deterministic frame-by-frame streaming), then close
+   * (or a connection RESET for 'drop-mid'). With `state.streamHold` the
+   * stream BLOCKS after every chunk until releaseHeld() — tests observe
+   * the intermediate pending-bubble DOM states. A plain object Response
+   * satisfies the client's postChatStream contract (status + headers +
+   * body); the JSON suites keep using the real Response. */
+  const sseResponse = (chunks: string[], reset: boolean): unknown => {
+    const encoder = new TextEncoder();
+    let i = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        return new Promise<void>((resolve) => {
+          const step = (): void => {
+            if (i < chunks.length) {
+              controller.enqueue(encoder.encode(chunks[i++] as string));
+              if (!reset && i >= chunks.length) {
+                // the LAST chunk: close the stream immediately — the
+                // queued chunk is still delivered, and the client's NEXT
+                // read gets {done: true} without another gated pull
+                controller.close();
+              }
+            } else if (reset) {
+              controller.error(new Error('connection reset'));
+            } else {
+              controller.close();
+            }
+            resolve();
+          };
+          if (state.streamHold && i > 0) {
+            // hold BEFORE serving the next chunk — the pending read waits
+            // for releaseHeld(), which runs exactly one chunk per release
+            held = step;
+            return; // the pull promise stays pending until released
+          }
+          step();
+        });
+      }
+    });
+    return {
+      status: 200,
+      headers: { get: (name: string) => (name.toLowerCase() === 'content-type' ? 'text/event-stream' : null) },
+      body
+    };
+  };
   const respond = (status: number, body: unknown): Response =>
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   const fetchFake = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -162,6 +233,32 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock, releaseHe
     if (/^\/api\/agents\/a1\/chats\/[^/]+$/.test(path) && method === 'DELETE') {
       return new Response(null, { status: 204 });
     }
+    // §26.1: the STREAM send (a2u_ session surface) — POST …/messages/stream
+    const streamMatch = path.match(/^\/api\/me\/agents\/a1\/chats\/([^/]+)\/messages\/stream$/);
+    if (streamMatch !== null && method === 'POST') {
+      if (state.streamMode === 'fail-start') {
+        // a START failure (plain JSON 4xx/5xx before the stream opens) —
+        // the caller runs its ONE sync fallback
+        return respond(503, { error: { code: 'unavailable', message: 'no stream' } });
+      }
+      const chatId = streamMatch[1] ?? '';
+      const message = (body as { message?: string })?.message ?? '';
+      // the user's message is persisted BEFORE the first delta (the sync
+      // fallback's POST is never reached on a successful stream). For a
+      // drop-mid stream the persistence comes from the fallback's POST
+      // (the fake keeps ONE persisted user turn — the real hub's
+      // before-first-delta persistence is deduped by the fallback policy).
+      if (state.streamMode !== 'drop-mid') {
+        state.posted[chatId] = [...(state.posted[chatId] ?? []), message];
+      }
+      if (state.streamMode === 'error-frame') {
+        return sseResponse(
+          ['event: error\ndata: {"error":{"code":"llm_unavailable","message":"down"}}\n\n'],
+          false
+        ) as Response;
+      }
+      return sseResponse(state.streamFrames, state.streamMode === 'drop-mid') as Response;
+    }
     if (path === '/api/agents/a1' && method === 'GET') {
       if (state.agentStatus !== 200) {
         return respond(state.agentStatus, {
@@ -183,7 +280,7 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock, releaseHe
   const pageMock = { url: new URL('http://localhost/harness') };
   const gotoMock = vi.fn();
   const replaceStateMock = vi.fn();
-  return { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock, releaseHeld };
+  return { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock, releaseHeld, releaseStreamChunk };
 });
 
 vi.mock('$app/state', () => ({ page: pageMock }));
@@ -282,6 +379,9 @@ beforeEach(() => {
   state.detailByChat = {};
   state.posted = {};
   state.hold = null;
+  state.streamMode = 'fail-start';
+  state.streamFrames = [];
+  state.streamHold = false;
   pageMock.url = new URL('http://localhost/harness');
   pickQueue.enabled = false;
   pickQueue.queue = [];
@@ -1933,5 +2033,374 @@ describe('§22.4.2 — the structural glue (source pins)', () => {
     const moduleSrc = readFileSync(join(WEB_ROOT, 'src/lib/notext/emptyStateCopy.ts'), 'utf8');
     expect(moduleSrc).not.toContain('QUOTE_GLUE');
     expect(moduleSrc).not.toContain('\u2060');
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* §26.1 (pass 12) — the STREAMING send: the SSE sender + the pending   */
+/* bubble (phase names the tool, deltas append PLAIN text, done swaps   */
+/* the REAL row via the normal reload) + the ONE sync fallback policy.  */
+/* The fake stream serves one scripted chunk per read; `streamHold`     */
+/* blocks between chunks so the intermediate states are observable.     */
+/* ------------------------------------------------------------------ */
+
+describe('§26.1 — the streaming send (SSE + pending bubble + ONE fallback)', () => {
+  const PHASE_LABEL = en['nt.chat.phase.search_contacts'];
+  const REPLY = 'It is 21°C in Prague.';
+
+  /** A long tool phase with `: ping` heartbeats keeping the connection
+   * alive, then the streamed deltas, then the persisted `done` row. */
+  const streamFrames = (tool: string, deltas: string[], full: string, heartbeats = 3): string[] => [
+    `event: phase\ndata: ${JSON.stringify({ tool })}\n\n`,
+    ...Array.from({ length: heartbeats }, () => ': ping\n\n'),
+    ...deltas.map((text) => `event: delta\ndata: ${JSON.stringify({ text })}\n\n`),
+    `event: done\ndata: ${JSON.stringify({ message: { id: 'm4', seq: 4, role: 'agent', content: full } })}\n\n`
+  ];
+
+  async function seedChatC1(): Promise<void> {
+    chats.set([chat('c1', '2026-12-02T12:00:00Z')]);
+    state.chats = [];
+    pageMock.url = new URL('http://localhost/harness?chat=c1');
+  }
+
+  async function typeAndSend(text: string): Promise<HTMLTextAreaElement> {
+    const textarea = screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement;
+    fireEvent.input(textarea, { target: { value: text } });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    return textarea;
+  }
+
+  /** The streamed plain text inside the pending bubble (null = absent). */
+  const pendingPlain = (): string | null =>
+    document.querySelector('.pending-turn .text.md.plain')?.textContent ?? null;
+
+  it('desktop: phase names the tool (heartbeats hold the connection), deltas append PLAIN text monotonically, done swaps the REAL row — and the sync sender is never called', async () => {
+    await seedChatC1();
+    state.streamMode = 'ok';
+    state.streamHold = true;
+    state.streamFrames = streamFrames('search_contacts', ['It is ', '21°C in ', 'Prague.'], REPLY, 1);
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText('what is the weather?')).toBeTruthy();
+    });
+    const textarea = await typeAndSend('how warm is it?');
+    await waitFor(() => {
+      expect(
+        calls.some((c) => c.method === 'POST' && c.path === '/api/me/agents/a1/chats/c1/messages/stream')
+      ).toBe(true);
+    });
+    // chunk 1 (the phase) delivered → the pending indicator NAMES the tool
+    await waitFor(() => {
+      expect(screen.getByText(PHASE_LABEL)).toBeTruthy();
+    });
+    // the optimistic user bubble + the pending bubble coexist; no sync POST
+    expect(screen.getByText('how warm is it?')).toBeTruthy();
+    expect(pendingPlain()).toBeNull(); // nothing streamed yet
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+
+    // chunk 2: a heartbeat — the label holds, still no text
+    await releaseStreamChunk();
+    expect(screen.getByText(PHASE_LABEL)).toBeTruthy();
+    expect(pendingPlain()).toBeNull();
+
+    // chunk 3: the first delta — PLAIN text appends into the pending bubble
+    await releaseStreamChunk();
+    await waitFor(() => {
+      expect(pendingPlain()).toBe('It is ');
+    });
+    // the deltas arrived → the phase label is gone (the text speaks for itself)
+    expect(screen.queryByText(PHASE_LABEL)).toBeNull();
+
+    // chunk 4: the second delta — MONOTONIC append (previous deltas never re-rendered)
+    await releaseStreamChunk();
+    await waitFor(() => {
+      expect(pendingPlain()).toBe('It is 21°C in ');
+    });
+
+    // chunk 5: the last delta
+    await releaseStreamChunk();
+    await waitFor(() => {
+      expect(pendingPlain()).toBe(REPLY);
+    });
+
+    // chunk 6: done → the send settles (the composer clears); the pending
+    // bubble is replaced by the REAL row through the normal markdown
+    // pipeline (the sync sender is never called)
+    await releaseStreamChunk();
+    await waitFor(() => {
+      expect(textarea.value).toBe('');
+    });
+    expect(document.querySelector('.pending-turn')).toBeNull();
+    expect(pendingPlain()).toBeNull();
+    // the final row is the REAL turn: the copy icon + the markdown container
+    const finalRow = screen.getByText(REPLY).closest('.agent');
+    expect(finalRow).not.toBeNull();
+    expect(finalRow?.querySelector('.copy-row')).not.toBeNull();
+    // final-row identity vs sync: the streamed text IS the persisted row,
+    // and the user turn renders exactly once
+    expect(screen.getAllByText('how warm is it?')).toHaveLength(1);
+    expect(document.querySelector('.bubble-error')).toBeNull();
+    // exactly ONE request: the stream POST (the a2h_ sync sender never ran)
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+  });
+
+  it('phone width (≤767px): the same streaming flow — the long tool phase keeps the connection alive and the final row replaces the pending bubble at the mobile left edge (no page scroll)', async () => {
+    const previousWidth = window.innerWidth;
+    window.innerWidth = 390; // phone width
+    try {
+      await seedChatC1();
+      state.streamMode = 'ok';
+      state.streamHold = true;
+      // LONG tool phase: five heartbeats between the phase and the deltas
+      state.streamFrames = streamFrames('networking', ['Hi', ' there.'], 'Hi there.', 5);
+      render(Page);
+      await waitFor(() => {
+        expect(screen.getByText('what is the weather?')).toBeTruthy();
+      });
+      const textarea = await typeAndSend('long phase probe');
+      await waitFor(() => {
+        expect(screen.getByText(en['nt.chat.phase.networking'])).toBeTruthy();
+      });
+      // the heartbeats release one by one — the label holds through ALL of
+      // them (the connection stays alive during the whole tool phase)
+      for (let n = 0; n < 5; n += 1) {
+        await releaseStreamChunk();
+        expect(screen.getByText(en['nt.chat.phase.networking'])).toBeTruthy();
+        expect(pendingPlain()).toBeNull();
+      }
+      // the deltas stream into the pending bubble
+      await releaseStreamChunk();
+      await waitFor(() => {
+        expect(pendingPlain()).toBe('Hi');
+      });
+      await releaseStreamChunk();
+      await waitFor(() => {
+        expect(pendingPlain()).toBe('Hi there.');
+      });
+      // done → the send settles; the pending bubble is replaced by the REAL
+      // row (the mobile left-edge geometry is the same MessageTurn contract
+      // the §17.5 media block pins — source-checked in the geometry pins)
+      await releaseStreamChunk();
+      await waitFor(() => {
+        expect(textarea.value).toBe('');
+      });
+      expect(document.querySelector('.pending-turn')).toBeNull();
+      // pass-5: the streaming never scrolled the PAGE (the scroller's
+      // own auto-scroll pinned to the bottom is the only movement)
+      expect(window.scrollY ?? 0).toBe(0);
+    } finally {
+      window.innerWidth = previousWidth;
+    }
+  });
+
+  it('a connection drop BEFORE done → exactly ONE sync fallback attempt (no retry loops), then the REAL row arrives', async () => {
+    await seedChatC1();
+    state.streamMode = 'drop-mid';
+    // phase + one delta, then the connection RESETS — `done` never arrives
+    state.streamFrames = [
+      `event: phase\ndata: ${JSON.stringify({ tool: 'search_contacts' })}\n\n`,
+      `event: delta\ndata: ${JSON.stringify({ text: 'It is ' })}\n\n`
+    ];
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText('what is the weather?')).toBeTruthy();
+    });
+    const textarea = await typeAndSend('how warm is it?');
+    // the fallback (the existing a2h_ sync sender) answers through the
+    // normal reload machinery — the send settles (composer cleared)
+    await waitFor(() => {
+      expect(textarea.value).toBe('');
+    });
+    expect(document.querySelector('.pending-turn')).toBeNull();
+    // ONE stream attempt + ONE sync POST — never a retry loop
+    await tick();
+    expect(
+      calls.filter((c) => c.method === 'POST' && c.path === '/api/me/agents/a1/chats/c1/messages/stream')
+    ).toHaveLength(1);
+    expect(
+      calls.filter((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c1')
+    ).toHaveLength(1);
+    expect(document.querySelector('.bubble-error')).toBeNull();
+  });
+
+  it('an error FRAME mid-stream → the inline error + the normal chat reload, NO sync fallback (the user turn is persisted)', async () => {
+    await seedChatC1();
+    state.streamMode = 'error-frame';
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText('what is the weather?')).toBeTruthy();
+    });
+    await typeAndSend('how warm is it?');
+    await waitFor(() => {
+      expect(screen.getByText(en['nt.chat.error.llm'])).toBeTruthy();
+    });
+    // the send settles (busy=false → the composer re-enables)
+    const textarea = screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement;
+    await waitFor(() => {
+      expect(textarea.disabled).toBe(false);
+    });
+    // the normal reload machinery ran (initial + one refetch)
+    expect(
+      calls.filter((c) => c.method === 'GET' && c.path === '/api/agents/a1/chats/c1').length
+    ).toBeGreaterThanOrEqual(2);
+    // the pending bubble is gone; the user turn is the persisted server truth
+    expect(document.querySelector('.pending-turn')).toBeNull();
+    expect(screen.getByText('how warm is it?')).toBeTruthy();
+    // the retry affordance of the llm failure (the same mapping as a 502)
+    expect(screen.getByRole('button', { name: en['nt.chat.error.retry'] })).toBeTruthy();
+    // NO sync POST ran (an error frame is not a transport failure)
+    expect(
+      calls.some((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c1')
+    ).toBe(false);
+  });
+
+  it('a START failure (plain JSON before the stream opens) → ONE fallback through the sync sender (the pinned legacy path, asserted explicitly)', async () => {
+    await seedChatC1();
+    // streamMode stays 'fail-start' (the beforeEach default) — the fake
+    // refuses the stream START with a plain-JSON 503
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText('what is the weather?')).toBeTruthy();
+    });
+    const textarea = await typeAndSend('how warm is it?');
+    await waitFor(() => {
+      expect(textarea.value).toBe(''); // the fallback settled the send
+    });
+    expect(
+      calls.filter((c) => c.method === 'POST' && c.path === '/api/me/agents/a1/chats/c1/messages/stream')
+    ).toHaveLength(1);
+    expect(
+      calls.filter((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c1')
+    ).toHaveLength(1); // the ONE fallback — no retry loop
+    const stream = calls.find(
+      (c) => c.method === 'POST' && c.path === '/api/me/agents/a1/chats/c1/messages/stream'
+    );
+    expect((stream?.body as { message?: string })?.message).toBe('how warm is it?');
+  });
+
+  it('repeated sends never duplicate the optimistic user message (one stream POST per send, each turn exactly once)', async () => {
+    await seedChatC1();
+    state.streamMode = 'ok';
+    state.streamFrames = streamFrames('search_contacts', [REPLY], REPLY, 0);
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText('what is the weather?')).toBeTruthy();
+    });
+    const textarea = await typeAndSend('first question');
+    await waitFor(() => {
+      expect(textarea.value).toBe(''); // the first send settled
+    });
+    await typeAndSend('second question');
+    await waitFor(() => {
+      expect(textarea.value).toBe(''); // the second send settled
+    });
+    // exactly one stream POST per send
+    expect(
+      calls.filter((c) => c.method === 'POST' && c.path === '/api/me/agents/a1/chats/c1/messages/stream')
+    ).toHaveLength(2);
+    // each user turn renders EXACTLY once (no duplicated optimistic turns)
+    expect(screen.getAllByText('first question')).toHaveLength(1);
+    expect(screen.getAllByText('second question')).toHaveLength(1);
+    expect(document.querySelector('.pending-turn')).toBeNull();
+  });
+
+  it('createFirst streams too: the first message is optimistic-visible THROUGH the stream (phase + deltas), the bubble survives the goto()', async () => {
+    state.chats = [];
+    state.streamMode = 'ok';
+    state.streamHold = true;
+    state.streamFrames = streamFrames('contact_agent', ['Hello ', 'there.'], 'Hello there.', 1);
+    render(Page);
+    const textarea = screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement;
+    fireEvent.input(textarea, { target: { value: 'Hello there, first message' } });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await waitFor(() => {
+      expect(
+        calls.some((c) => c.method === 'POST' && c.path === '/api/me/agents/a1/chats/c-new/messages/stream')
+      ).toBe(true);
+    });
+    // §14.4.3 + §26.1: the first-message optimistic bubble is visible
+    // WHILE the stream runs, with the tool-naming indicator beneath
+    await waitFor(() => {
+      expect(screen.getByText(en['nt.chat.phase.contact_agent'])).toBeTruthy();
+    });
+    expect(screen.getByText('Hello there, first message')).toBeTruthy();
+    // the deltas stream into the pending bubble
+    await releaseStreamChunk(); // the heartbeat
+    await releaseStreamChunk(); // delta 1
+    await waitFor(() => {
+      expect(pendingPlain()).toBe('Hello ');
+    });
+    await releaseStreamChunk(); // delta 2
+    await waitFor(() => {
+      expect(pendingPlain()).toBe('Hello there.');
+    });
+    // done → the send settles, the flow lands on the created session
+    await releaseStreamChunk();
+    await waitFor(() => {
+      expect(gotoMock).toHaveBeenCalledWith('/harness?chat=c-new', { replaceState: true });
+    });
+    await waitFor(() => {
+      expect(textarea.value).toBe('');
+    });
+  });
+
+  /* --- the geometry + guard pins (source-level; happy-dom resolves no
+   * --- component CSS) — the §26.1 additions must keep the pass-5 and
+   * --- §17.5/§18.5/§19.1 contracts while streaming. --- */
+
+  it('geometry pins: the pending bubble renders INSIDE the transcript scroller via the SAME MessageTurn container (the pending→final swap cannot shift layout)', () => {
+    const transcriptSrc = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/Transcript.svelte'),
+      'utf8'
+    );
+    // the pending turn sits AFTER the turn loop, INSIDE the scroller div
+    expect(transcriptSrc).toMatch(/\{\/each\}\s*\{#if pending !== null\}/);
+    expect(transcriptSrc).toMatch(
+      /\{#if pending !== null\}[\s\S]*?\{\/if\}\s*\{\/if\}\s*<\/div>/
+    );
+    // the streamed text rides the same MessageTurn agent geometry
+    expect(transcriptSrc).toMatch(/<MessageTurn kind="agent" content=\{pending\.text\} streaming \/>/);
+    const messageTurnSrc = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/MessageTurn.svelte'),
+      'utf8'
+    );
+    // the streaming branch: the SAME `.text md` container (font/width/
+    // overflow-wrap rules apply to BOTH states), plain, no markdown node,
+    // no copy icon
+    expect(messageTurnSrc).toMatch(/<div class="text md plain">\{content\}<\/div>/);
+    const streamingBranch = messageTurnSrc.slice(
+      messageTurnSrc.indexOf('{#if streaming}'),
+      messageTurnSrc.indexOf('{:else}')
+    );
+    expect(streamingBranch).not.toContain('IconCopyButton');
+    // and the swap's other side — the final row's markdown + copy icon
+    // (the geometry delta is ONLY the copy row below the text)
+    expect(messageTurnSrc).toMatch(
+      /<div class="text md">\{@html html\}<\/div>\s*<span class="copy-row">/
+    );
+  });
+
+  it('pass-5 pins hold while streaming: the pending turn adds NO scroll surface (the scroller auto-scroll covers the streamed growth)', () => {
+    const transcriptSrc = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/Transcript.svelte'),
+      'utf8'
+    );
+    // the auto-scroll effect tracks the streamed text growth
+    expect(transcriptSrc).toMatch(/void pending\?\.text\?\.length;/);
+    // the pending-turn rule adds no overflow / height machinery
+    const css = transcriptSrc.replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = css.match(/\.pending-turn\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toBeTruthy();
+    expect(rule).not.toMatch(/overflow/);
+    // the page's §26.1 state rides INSIDE the existing transcript — the
+    // dialog block gains no scroll machinery of its own
+    const pageSrc = readFileSync(join(WEB_ROOT, 'src/routes/harness/+page.svelte'), 'utf8');
+    const pageCss = pageSrc.slice(pageSrc.indexOf('<style>'));
+    expect(pageCss).not.toMatch(/pending/i);
+  });
+
+  it('log hygiene (§26.1): the stream send path carries no logging — the token/session material never reaches any debug path', () => {
+    const pageSrc = readFileSync(join(WEB_ROOT, 'src/routes/harness/+page.svelte'), 'utf8');
+    expect(pageSrc).not.toMatch(/console\.(log|debug|info|warn|error|trace|dir)\(/);
   });
 });

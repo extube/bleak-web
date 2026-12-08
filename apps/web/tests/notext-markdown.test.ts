@@ -416,10 +416,14 @@ describe('MessageTurn — markdown on BOTH branches (§17.9 item 17)', () => {
       'utf8'
     );
     // the container is white-space normal now — no pre-wrap declaration
-    // anywhere on it (the §17.6 documented delta)
+    // on a MARKDOWN container (the §17.6 documented delta). §26.1 (pass
+    // 12) amends: pre-wrap exists ONLY on the streaming plain-text rule
+    // (.agent .text.md.plain — the pending bubble's streamed newlines),
+    // never on a markdown container.
     expect(src).toMatch(/\.user\s+\.text\.md\s*\{[^}]*white-space:\s*normal/);
     expect(src).toMatch(/\.agent\s+\.text\.md\s*\{[^}]*white-space:\s*normal/);
-    expect(src).not.toMatch(/white-space:\s*pre-wrap/);
+    expect(src).not.toMatch(/\.text\.md\s*\{[^}]*white-space:\s*pre-wrap/);
+    expect(src).toMatch(/\.agent\s+\.text\.md\.plain\s*\{[^}]*white-space:\s*pre-wrap/);
     // overflow-wrap retained
     expect(src).toMatch(/overflow-wrap:\s*break-word/);
     // headings capped at 15px / 600

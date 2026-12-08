@@ -782,6 +782,13 @@ export const en = {
   'nt.chat.attachment.tooltip':
     "Attachments aren't supported yet — the chat API has none in v1.",
   'nt.chat.thinking': 'thinking…',
+  /* --- §26.1 (pass 12, 2026-12-08): the streaming phase labels — the
+   * --- ThinkingIndicator NAMES the running tool (search_contacts /
+   * --- networking / contact_agent; the generic nt.chat.thinking remains
+   * --- the fallback for an unknown tool value). Process copy verbatim. --- */
+  'nt.chat.phase.search_contacts': 'searching contacts…',
+  'nt.chat.phase.networking': 'networking…',
+  'nt.chat.phase.contact_agent': 'contacting the agent…',
   'nt.chat.error.llm': "Your agent couldn't reply — the model is unreachable.",
   'nt.chat.error.retry': 'Retry',
   'nt.chat.error.token': 'Your agent token was rejected — update it in Settings.',

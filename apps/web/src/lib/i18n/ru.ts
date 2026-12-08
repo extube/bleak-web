@@ -775,6 +775,13 @@ export const ru: Record<MessageKey, string> = {
   'nt.chat.attachment.tooltip':
     'Вложения пока не поддерживаются — в v1 у чат-API их нет.',
   'nt.chat.thinking': 'думает…',
+  /* --- §26.1 (12-й проход, 2026-12-08): подписи фаз стриминга —
+   * --- ThinkingIndicator называет запущенный инструмент (search_contacts /
+   * --- networking / contact_agent; общий nt.chat.thinking остаётся
+   * --- фолбэком для неизвестного инструмента). Текст процесса дословно. --- */
+  'nt.chat.phase.search_contacts': 'ищу контакты…',
+  'nt.chat.phase.networking': 'ищу знакомства…',
+  'nt.chat.phase.contact_agent': 'связываюсь с агентом…',
   'nt.chat.error.llm': 'Ваш агент не смог ответить — модель недоступна.',
   'nt.chat.error.retry': 'Повторить',
   'nt.chat.error.token': 'Токен вашего агента отклонён — обновите его в настройках.',
