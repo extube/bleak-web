@@ -850,9 +850,13 @@ describe('sweep: the favicon assets (DESIGN §22.3)', () => {
  * (node_modules, .svelte-kit/, dist/, build/ and the generated outputs are
  * excluded; the devops-owned files — AGENTS.md, Makefile, scripts/**,
  * .opencode/** — the concept-owned docs/Concept.md, the process-owned
- * docs/DESIGN.md (§23 self-references) and docs/sessions/**, and the local
- * runtime artifacts (tasks.db*, *.db*, *.log, data/, docs/logs/, .env) are
- * out of scope per the §24.1 rules); (2) the neutral renames survive
+ * docs/DESIGN.md (§23 self-references), docs/sessions/**, the historical
+ * audit-trail records (docs/verification-v*.md and docs/bugs/*.md — they
+ * document the removal itself, so they necessarily carry the removed name:
+ * the same category as the §24 spec text and the §23 historical lines,
+ * UI23-05 bug round 1) and the local runtime artifacts (tasks.db*, *.db*,
+ * *.log, data/, docs/logs/, .env) are out of scope per the §24.1 rules);
+ * (2) the neutral renames survive
  * (NOTEXT_NODE_URL / VITE_NOTEXT_NODE_URL); (3) no dangling references to
  * the old identifiers anywhere, and the ApiError/NetworkError prefixes are
  * the service-neutral `api …` forms.
@@ -877,7 +881,11 @@ describe('sweep: the legacy-name removal (Concept §24.1+§25, DESIGN §23.1)', 
     '.opencode',
     'scripts'
   ]);
-  const SKIP_FILES = /^(AGENTS\.md|Makefile|tasks\.db.*|\.env|.*\.log|.*\.db.*|docs[/\\]sessions[/\\].*|docs[/\\]Concept\.md|docs[/\\]DESIGN\.md)$/;
+  // the audit-trail records (verification docs + bug/CI records) document
+  // the removal itself — they legitimately carry the removed name (the
+  // §23.1 category: Concept §24's own spec text and DESIGN §23's historical
+  // lines are excluded the same way)
+  const SKIP_FILES = /^(AGENTS\.md|Makefile|tasks\.db.*|\.env|.*\.log|.*\.db.*|docs[/\\]sessions[/\\].*|docs[/\\]Concept\.md|docs[/\\]DESIGN\.md|docs[/\\]verification-v[^/\\]*\.md|docs[/\\]bugs[/\\][^/\\]*\.md)$/;
 
   // assembled from fragments: the sweep pin must not contain its own target
   const TARGET = new RegExp(['bleak', '-[_ ]?', 'node'].join(''), 'i');
@@ -913,6 +921,32 @@ describe('sweep: the legacy-name removal (Concept §24.1+§25, DESIGN §23.1)', 
     expect(offenders, `legacy-name occurrences: ${offenders.join(', ')}`).toEqual([]);
     // the search is not vacuous: the worker-editable scope really was scanned
     expect(files.length).toBeGreaterThan(300);
+    // the audit-trail exclusion is load-bearing, not vacuous: the records
+    // really exist and really are excluded by SKIP_FILES — and at least one
+    // of them really carries the removed name, so without the exclusion the
+    // pin above would flag it (UI23-05 bug round 1: the verification doc
+    // documents the §24 removal, hence names what was removed)
+    const docsDir = join(REPO_ROOT, 'docs');
+    const auditRecords = readdirSync(docsDir)
+      .filter((entry) => /^verification-v[^/\\]*\.md$/.test(entry))
+      .map((entry) => join(docsDir, entry));
+    const bugsDir = join(docsDir, 'bugs');
+    if (existsSync(bugsDir)) {
+      auditRecords.push(
+        ...readdirSync(bugsDir)
+          .filter((entry) => entry.endsWith('.md'))
+          .map((entry) => join(bugsDir, entry))
+      );
+    }
+    expect(auditRecords.length).toBeGreaterThan(0);
+    for (const record of auditRecords) {
+      const relRecord = relative(REPO_ROOT, record);
+      expect(SKIP_FILES.test(relRecord), `${relRecord} must stay excluded`).toBe(true);
+    }
+    expect(
+      auditRecords.some((record) => TARGET.test(readFileSync(record, 'utf8'))),
+      'at least one audit record must carry the removed name (the exclusion is load-bearing)'
+    ).toBe(true);
   });
 
   it('the neutral renames survive (NOTEXT_NODE_URL / VITE_NOTEXT_NODE_URL)', () => {

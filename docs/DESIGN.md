@@ -1703,6 +1703,9 @@ Acceptance: §8.1 items 1–7.
 3. **Site-language setting (EN/RU)** — placement: a new compact panel at
    the bottom of the Settings column (after Subdomain), title
    `nt.settings.language.title` ("Language" / "Язык интерфейса");
+   *(pass-10 pointer, §23.3: the Subdomain panel is REMOVED — the
+   language panel follows the NEW Security block instead; order:
+   token → connection → security → language → log out.)*
    control = a **two-option segmented control** ("EN" | "RU" — the
    literals are the labels, no keys), 36px segments, selected = bg
    `--bg-overlay` + text primary, unselected = text secondary; keyboard:
@@ -4080,6 +4083,10 @@ design (owner §17.4.2; supersedes §14.2.4 + §17.2a).**
 > Pass 8 (2026-12-07), §22.1/§22.5: the link href gains the ROOT path
 > (`/`) per owner §21.1.2 and resolves through the §22.5 LOCAL resolver
 > in DEV mode; the IdentityCard's address block becomes the same link.
+>
+> Superseded in part by §23.2 (pass 10, 2026-12-08): the resolver is
+> re-pointed at the THREE-mode matrix (DEV/LOCAL →
+> `http://localhost:8080/a2a/<slug>`; the 5173 compose retires).
 
 **(a) The username link → `https://<agent-name>.notext.me` (owner
 override of the §9.5 never-recompose rule — recorded).**
@@ -6528,6 +6535,11 @@ Concept changes.
    covers all three sites — `tests/sweep.test.ts:674-708`'s exception
    comment is updated; sanctioned rewrite).
 
+> Superseded in part by §23.2 (pass 10, 2026-12-08): the link href and
+> copy re-point at the §23.2 matrix (port 8080, three modes); the
+> canonical `{slug}.notext.me` display text and the trailing `/`
+> composition stand.
+
 ### 22.2 Settings > Connection — "Last check" to the top-right corner (owner §21.2)
 
 - **Layout pin:** `ConnectionPanel`'s section becomes a TWO-row grid:
@@ -6840,6 +6852,15 @@ export function agentAddressUrl(slug: string, mode: 'DEV' | 'STAGE' | 'PROD'): s
   `https://${…}.${A2A_BASE_DOMAIN}` template remains outside
   `config.ts` — the sweep test's one-literal rule is extended from
   the domain literal to the compose).
+
+> **Superseded by §23.2 (pass 10, 2026-12-08):** the resolver is
+> re-pointed at the three-mode matrix — LOCAL/DEV →
+> `http://localhost:8080/a2a/<slug>` (port **8080**, not the 5173
+> dev-server port pinned above), DEVELOP/STAGE →
+> `http://0.0.0.0:8080/a2a/<slug>`, PROD → the https root — and a NEW
+> `agentCardUrl(slug, mode)` joins it; SubdomainPanel (compose site 2)
+> is REMOVED entirely (§23.3). The unit-table and source-pin tests are
+> rewritten accordingly (sanctioned).
 
 #### 22.5.3 THE BACKEND ESCALATION (record — no front-end worker ever picks this up)
 
@@ -7289,3 +7310,892 @@ owner spec when the time comes.
    registration/harness open), and the inert custody (no writer
    drives a redirect). Pass-8 i18n keys stay (inert copy); the
    parity test keeps them green.
+
+---
+
+## 23. UI/UX revision amendment pass 10 (owner §24, 2026-12-08)
+
+> Source: Concept §24 (owner UI/UX revision pass 9, 2026-12-08 — cleanup +
+> backend integration) + §25 (devops-owned residue). **Numbering quirk
+> recorded:** the Concept §24 preamble says "Acceptance notes in §24.7"
+> but the acceptance heading in the source is **§24.6** — §24.6 is treated
+> as authoritative throughout this amendment (there is no §24.7 content).
+> Scope: frontend-only cleanup + integration of the delivered multi-token
+> backend (notext-node revision pass 1, `b399f03`; contract
+> `/mount/notext-node/internal/swagger/openapi.json` **v1.2.0**). No
+> backend changes in this repo; **no old bleak functionality is ported
+> anywhere** (§24.1). All §24 items land under the blanket pre-approval;
+> routing via the process agent. API-contract shapes verified first-hand
+> this pass (§23.0a).
+
+### 23.0 Verification record (at the design instance's checkout — file:line per area; the worker re-verifies)
+
+> This design instance has no shell/git tooling; every line reference
+> below was taken with read/grep/glob over the working tree (dev-tip
+> lineage: pass-8 verified at adc7858, the checkout under review here is
+> the owner's stated tip da38232 or later). The worker re-runs the pinned
+> searches before touching anything.
+
+**(a) The API contract — the three token endpoints (openapi.json v1.2.0,
+read this pass):**
+
+- `GET /api/me/agents/{id}/tokens` — openapi.json:442–468,
+  operationId `listAgentTokens`, `sessionAuth` → **200**
+  `{tokens: AgentToken[]}`, "**oldest first**"; **401**
+  `#/components/responses/Unauthorized`; **404** "No such agent (or not
+  owned by the session user)". Schema `AgentToken` (openapi.json:780–789):
+  `{id: string, created_at: date-time, primary?: boolean}` —
+  required `["id","created_at"]`; "`primary` marks the row mirroring the
+  legacy primary token (what the legacy renew/invalidate endpoints
+  operate on). Revoked tokens disappear immediately."
+- `POST /api/me/agents/{id}/tokens` — openapi.json:444–455,
+  operationId `createAgentToken`, `sessionAuth` → **201**
+  `TokenCreated` (openapi.json:790–798):
+  `{token: string (example a2h_…, "Shown only once."), id: string
+  ("for the revoke endpoint"), created_at: date-time}` — required
+  `["token","id"]` (created_at is NOT required); 401/404 as above. "Only
+  its sha256 hash is stored. Never logged."
+- `DELETE /api/me/agents/{id}/tokens/{token_id}` — openapi.json:469–486,
+  operationId `revokeAgentToken`, `sessionAuth`, `token_id` = "Token id
+  as returned by the list endpoint" → **204** "Revoked (or already
+  revoked)" — **idempotent (204 also for an already-revoked or unknown
+  id)**; 401/404 as above. "A revoked token fails immediately."
+- README endpoint table (README.md:70–74): the legacy
+  `POST/DELETE …/token` primary-renew/invalidate rows are UNCHANGED and
+  keep their old semantics (§24.3.3); the three new rows sit beside
+  them. Auth note (README.md:83–96): token CRUD is authorized by the
+  `a2u_` web session **only**; "an `a2h_` token cannot mint tokens";
+  sessions are carried by the httpOnly `notext_session` cookie or an
+  `Authorization: Bearer a2u_…` header; revoked tokens fail immediately.
+
+**(b) The current resolver + compose sites (§23.2's subject):**
+
+- `apps/web/src/lib/config.ts:18` — `A2A_BASE_DOMAIN = 'notext.me'`
+  (the one domain literal); `config.ts:25` —
+  `const LOCAL_DEV_PORT = 5173` (the pass-8 LOCAL constant);
+  `config.ts:48–53` — `agentAddressUrl(slug, mode)`: DEV →
+  `http://localhost:5173/a2a/<slug>`, else → `https://<slug>.notext.me/`.
+- Compose sites of the ADDRESS: (1) the Sessions header link —
+  `routes/harness/+page.svelte:295`
+  `headerUrl = agentAddressUrl(currentAgent.slug, MODE)` feeding
+  `AgentHeader.svelte:32` (`target="_blank" rel="external"`, title = the
+  URL); (2) the IdentityCard link + copy —
+  `IdentityCard.svelte:83` (`domainUrl = agentAddressUrl(agent.slug,
+  MODE)`) rendered at `:247–255` with `IconCopyButton value={domainUrl}`
+  at `:255`; (3) SubdomainPanel display+copy —
+  `SubdomainPanel.svelte:41–42` (this site DIES in §23.3).
+- The CARD URL sites today are same-origin absolute paths, NOT
+  mode-composed: `IdentityCard.svelte:89–91` + the "Agent Card" external
+  link at `:263` (`href={cardUrl}` = `/a2a/<slug>/.well-known/
+  agent-card.json`), and `SubdomainPanel.svelte:45–50` (dies). The JSON
+  view (`JsonModal`) is fed by `loadCard={() =>
+  notext.agentCard(agentSlug)}` (`agents/+page.svelte:340`) — a client
+  **data fetch**, not a browser-opened URL.
+- `flags.ts:43–47` — `MODE = resolveMode(PUBLIC_NODE_ENV, VITE_NODE_ENV,
+  import.meta.env.DEV)`: PUBLIC_NODE_ENV (case-insensitive) wins, then
+  VITE_NODE_ENV, else dev-server → DEV / build → PROD
+  (`flags.ts:25–33`). The SPA never reads a runtime NODE_ENV.
+- The port situation: `LOCAL_DEV_PORT = 5173` (config.ts:25) is the
+  pinned dev-server port (§22.5.2) — **wrong for §24.2**; the hub's
+  8080 exists as the dev-proxy default target
+  (`vite.config.ts:43,47` — `process.env.BLEAK_NODE_URL ||
+  'http://localhost:8080'`) and in `.env.example:7`
+  (`BLEAK_NODE_URL=http://localhost:8080`).
+
+**(c) Settings current structure (§23.3's subject):**
+
+- `SettingsView.svelte` — block order: TokenPanel → ConnectionPanel →
+  SubdomainPanel → LanguageSetting → the Log out row (`:279–301`);
+  the agent is resolved from `$session.agents` via `$activeAgent`
+  (`:66–70`: active selection, else `agents[0]`) — **the agent id is
+  already in hand**; session-scoped lifecycle mapping exists
+  (`mapLifecycleError :128–142`: 404 → `nt.agents.danger.gone` +
+  `refreshSession()`, 401 → `redirectToLogin() :121–125`);
+  `tokenVersion` (`:75`) re-checks the connection on custody changes.
+- `TokenPanel.svelte` — the §20.2 head row (title left, Export/Import
+  28px icon buttons right, `:137–187`), the masked/revoked/none rows
+  (`:189–203`), the lifecycle row **Restore · Revoke** (`:209–225`),
+  the kit ConfirmDialog for both (`:241–250`).
+- `SubdomainPanel.svelte` — the address row (18px mono + copy), the
+  caption, the card URL row + copy + external Open (`:53–74`); its i18n
+  keys are EXACTLY four: `nt.settings.subdomain.title/.caption/
+  .card_url/.open` (en.ts:937–940, ru.ts:928–931); **the only consumer
+  is SubdomainPanel itself** (verified by grep — no other component, no
+  document titles). The `#subdomain` anchor has NO deep-link consumers
+  (only `#token` deep-links exist: `harness/+page.svelte:66`,
+  `agents/+page.svelte:62`, `AgentHeader.svelte:46`; the landing page's
+  `id="subdomain"` section is a different page).
+- The api-client notext module pattern (`packages/api-client/src/notext/
+  client.ts`): session-surface methods take `(…, sessionToken?:
+  SessionToken)` and pass it as the optional bearer (`me :184–186`,
+  `renewAgentToken :229–237`), unwrap `{envelope: T}` bodies with
+  nil-tolerance (`listMyAgents :194–202`, `listChats :375–383`),
+  voids via `requestVoid` (`invalidateAgentToken :240–247`); types in
+  `types.ts` pinned per-endpoint; tests in
+  `tests/notext-client.test.ts` use the recording-fetch pattern
+  (URL/method/Bearer/shape assertions, `:17–45`).
+
+**(d) The content columns (§23.4's subject):**
+
+- Agents: `agents/+page.svelte:410–418` — `.page { padding:
+  var(--nt-space-4) }` (≥768px: `var(--nt-space-6) var(--nt-space-8)`,
+  `:425–428`), inner `.agents { max-width: 760px; width: 100% }` —
+  **no centering** (no auto margin anywhere on the three pages).
+- Settings: `settings/+page.svelte:25–38` (same padding scheme) +
+  `SettingsView.svelte:306–311` — `.settings { max-width: 640px }`.
+- Record: `record/+page.svelte:359–378` + `.register { max-width:
+  560px }` (`:362–367`) — the standalone top-level page (outside the
+  shell, no left panel).
+- The §13.3.1/§14.2 pins in force: the `.pane` is the scroll container;
+  the §18.4a closed-toggle title clearance
+  (`harness/+layout.svelte:428–431` pattern) applies to the pages'
+  title rows while the panel is closed.
+
+**(e) The Sessions in-app icon occurrences (§23.5's subject):**
+
+- `AgentHeader.svelte:33` and `:38` — `<GradientLogo size={20} />` in
+  the header's link branch and plain branch (the header agent icon).
+- `MessageTurn.svelte:58` — `<GradientLogo size={20} />` inside
+  `.agent .avatar` (`:106–112`: `border-radius: 50%` + a purple
+  `box-shadow` ring; mobile hides the avatar, §18.5b `:166–168`).
+- The empty-state mascot is ALREADY the pixel figure
+  (`ChatEmptyState` → `BleakMascot` 96px — pass-5/§20.3/§22.3): not an
+  occurrence of the old artwork, untouched.
+- The favicon artwork source: `BleakMascot` renders
+  `BLEAK_FIGURE` (`personage/bleakFigure.ts:25–83`, 32×32 crispEdges);
+  `static/favicon.svg` + `static/icons/icon.svg` carry the same artwork
+  since pass 8 (§22.3 — `app.html:7–9` link tags unchanged). The
+  owner's "the in-app icon was NOT updated with the favicon" = the
+  GradientLogo mounts above.
+- `GradientLogo` elsewhere (`login/+page.svelte:202`, 32px) is NOT the
+  Sessions UI — stays.
+
+**(f) The bleak-node occurrence inventory** — §23.1 carries the full
+classified list (the sweep's subject).
+
+### 23.1 Bleak-node removal spec (owner §24.1 + §25)
+
+**Scope boundary (pinned first):** this pass erases the string
+**"bleak-node"** (case-insensitive, all spellings: `bleak-node`,
+`bleak_node`, `BLEAK_NODE`, `bleakNode`) from the repo. The broader
+"bleak" identity is **NOT** in scope: the npm workspace names
+(`bleak-web`, `@bleak/api-client`, `@bleak/web` — package.json `name`
+fields), the git remote (`git@github.com:extube/bleak-web.git`), the
+`BleakMascot`/`BLEAK_FIGURE` component names, the `bleak.*` i18n key
+family and the localStorage `bleak.locale` key contain "bleak" but not
+"bleak-node" — renaming them churns every import and is owner territory
+(recorded as the standing boundary; the owner can order a later
+identity pass). Only "bleak-node" TEXTUAL/CONFIG references are erased
+or renamed neutrally; **the gated legacy bleak product code STAYS**
+(§7 flag) with no functionality ported (§24.1.3).
+
+**The inventory at design time (~111 string occurrences across 42
+files), classified per the §24.1 rules — the worker re-runs the pinned
+search and reconciles:**
+
+- **(i) Worker-editable — sweep in this pass (90 occurrences):**
+  - **Env-var renames** (the name carries the configuration):
+    `BLEAK_NODE_URL` → `NOTEXT_NODE_URL`; `VITE_BLEAK_NODE_URL` →
+    `VITE_NOTEXT_NODE_URL` — `apps/web/src/lib/config.ts:8`,
+    `apps/web/vite.config.ts:40,43,47`, `.env.example:5–11`,
+    `docker-compose.yml:10,12` (comment + usage),
+    `deploy/nginx/default.conf.template:7`, and the doc references
+    (`docs/ARCHITECTURE.md:306`; `qr.ts:12`'s comment). All renamed in
+    ONE commit — no compatibility shim, no comment mentioning the old
+    name anywhere (that would reintroduce the string). The local
+    gitignored `.env` (if it carries the old var) is updated locally
+    and REPORTED, not committed; the proxy keeps working via the
+    `http://localhost:8080` default fallback either way.
+  - **Error-message neutral rename:** `packages/api-client/src/errors.ts:1,7,32`
+    — the legacy `ApiError` composes `bleak-node <status> on <endpoint>…`
+    → the service-neutral `api <status> on <endpoint>…` (the gated
+    product's banner copy keeps working; every test asserting the
+    prefix or naming it — `join-machine.test.ts:128,134`,
+    `join.ts:400`'s comment — is updated in the same change).
+  - **Comment/doc rewords (pure erase or "the legacy backend" /
+    "the REST API"):** `apps/web/src/lib/{join.ts:400,
+    stores/lastMessage.ts:4, api/client.ts:480,
+    api/invite-resolve.ts:6,36, crypto/secrets.ts:6,
+    scanner/payload.ts:2, scanner/mutual.ts:11,18,32,
+    components/profile/qr.ts:3,12}` (the legacy contract's section
+    numbers like "§7.3.4" STAY — they are section refs, not the name);
+    `packages/api-client/src/{client.ts:54,449,662,678,
+    types.ts:2,3,6,85,177,179,281,282,314, notext/errors.ts:6}`;
+    `packages/api-client/tests/client.test.ts:4,349,493,536`;
+    `apps/web/tests/{last-message.test.ts:3, api-contexts.test.ts:306}`.
+  - **Package/README descriptions:** root `package.json:5`,
+    `apps/web/package.json:5`, `packages/api-client/package.json:5` —
+    re-worded to the notext product ("the notext-web harness front-end",
+    "Typed API client for the REST API contracts — hand-written");
+    `README.md:1–5` — the title/intro rewritten to the notext reality
+    (the contract paragraph re-points to
+    `/mount/notext-node/internal/swagger/openapi.json`).
+  - **Docs:** `docs/ARCHITECTURE.md:77,306,395` (the client-tree
+    comment, the env-var name, the both-backends note — neutral
+    rewording); `docs/DOCS-INDEX.md:32,33,40` (the `/mount/bleak-node`
+    paths re-point to the notext-node contract mount / re-worded
+    neutrally); `docs/verification-v1/v2/v3/v24/v25/v26/v46.md`
+    (12 occurrences) — **historical records: name-substitution only**
+    ("the legacy backend"), no content re-verification, no meaning
+    changed.
+  - **docs/DESIGN.md's own 4 historical mentions** (`:15`, `:3780`,
+    `:4958`, `:6487` — pre-pointer line numbers): sanctioned IN-PLACE
+    identifier substitution only (`BLEAK_NODE_URL` →
+    `NOTEXT_NODE_URL`; `/mount/bleak-node` → "the legacy backend
+    mount") — a name swap that keeps each record's meaning; the TZ
+    carries this as a constraint exception to the usual
+    do-not-touch-DESIGN rule. (This §23 amendment itself names the
+    string necessarily — see the verification-exclusion rule below.)
+- **(ii) Devops-owned — REPORT-ONLY for the worker (§24.1.4; §25's
+  expected members), 20 occurrences:** `AGENTS.md:3,150`;
+  `Makefile:1,4,13`; `.opencode/opencode.jsonc:29–31`;
+  `.opencode/agents/{root.md:2, devops.md:64, concept.md:2,25,26,27,74,
+  design.md:21, architect.md:12,28, worker.md:201}` (11);
+  `scripts/session.sh:2`. The worker lists them (file:line) in its
+  report → process → concept → the devops agent cleans them at the
+  owner's direction; the zero-occurrence verification is RE-RUN after
+  that cleanup (§25).
+- **(ii-b) Concept-owned — report-only:** `docs/Concept.md`
+  (9 occurrences: `:859`, `:1690–1712`, `:1782`, `:1797,1800`) —
+  worker-denied. The spec text naming the sweep target is
+  self-referential; **pinned interpretation (flagged to the concept
+  agent): the zero-occurrence verification EXCLUDES docs/Concept.md**
+  the same way it excludes the devops-owned set — the concept agent
+  decides at review whether the spec's own historical mentions are
+  neutralized. The worker reports them; it never edits the file.
+- **(iii) Local runtime artifacts — report, never delete
+  (§24.1.5):** `/workspace/bleak-node.db`, `bleak-node.db-wal`,
+  `bleak-node.db-shm` (repo root, gitignored runtime state) and
+  `data/logs/activity.log`. Renamed/deleted by the owner/devops only;
+  the worker's report lists them.
+- **(iv) Out of scope:** the git remote/repo name (`bleak-web` — owner
+  territory) and the npm package names (see the scope boundary above).
+
+**Rules of the sweep (per occurrence):**
+
+1. **Pure erase** where the sentence survives without the name (most
+   comments); **neutral rename** where the name carries configuration
+   (the two env vars) or user-visible meaning (the `ApiError` prefix);
+   **"the legacy backend"** substitution in historical/historical-adjacent
+   prose (verification docs, ARCHITECTURE, DESIGN records).
+2. **No dangling references:** after the sweep all tests stay green —
+   no import/config/test reads the renamed env var by its old name;
+   `make lint && make test && make build` (the process's one CI round)
+   is the gate.
+3. **The verification method (pinned, §24.1.1):** a repo-wide content
+   search for the target string, excluding `node_modules/`,
+   `.svelte-kit/`, `dist/`, `build/` (generated, never hand-edited) —
+   e.g. `grep -rniI --exclude-dir=node_modules --exclude-dir=.svelte-kit
+   --exclude-dir=dist --exclude-dir=build 'bleak-node' .` from the repo
+   root — PLUS the artifact inventory (the (iii) filenames, which are
+   file NAMES, not content hits). Expected result after the worker
+   sweep: zero content hits outside (ii)/(ii-b) + DESIGN.md's §23
+   amendment self-references; the devops cleanup (§25) then drives
+   (ii) to zero and the search is re-run and recorded.
+4. **Self-reference exclusion (recorded):** the pass's own spec
+   documents (Concept.md per (ii-b), and the §23 amendment sections of
+   DESIGN.md which necessarily name the target to specify the sweep)
+   are excluded from the zero-count; a verifier must not "fix" them.
+
+### 23.2 The three-mode address matrix (owner §24.2)
+
+**One resolver becomes two, both in `lib/config.ts` (next to
+`A2A_BASE_DOMAIN`); the mode parameter keeps the code-identifier
+spelling `'DEV' | 'STAGE' | 'PROD'` (§22.5.1's standing rule — the
+user-visible copy names are LOCAL / DEVELOP / PROD):**
+
+```ts
+/** The notext-node hub's listen port — the dev-proxy default target
+ * (vite.config.ts) and the owner's §24.2 table. Replaces the pass-8
+ * LOCAL_DEV_PORT = 5173 constant (retired). */
+const NOTEXT_NODE_PORT = 8080;
+
+/** The agent's public address — the mode-composed URL the UI OPENS and
+ * COPIES. LOCAL (Mode 'DEV') and DEVELOP (Mode 'STAGE') hit the hub
+ * directly; PROD is the subdomain AT ITS ROOT (the explicit trailing
+ * `/` is part of the pinned §21.1.2 composition — the owner's table
+ * cell omits it as an abbreviation; disclosed, kept). */
+export function agentAddressUrl(slug: string, mode: 'DEV' | 'STAGE' | 'PROD'): string
+
+/** NEW — the per-tenant Agent Card URL, same matrix. The owner's PROD
+ * card cell is scheme-free; https is ASSUMED and pinned (PROD is always
+ * TLS at the nginx edge — the UI never renders a scheme-free href). */
+export function agentCardUrl(slug: string, mode: 'DEV' | 'STAGE' | 'PROD'): string
+```
+
+**The matrix (exact strings; `<s>` = `encodeURIComponent(slug)`):**
+
+| Mode (code) | Copy name | `agentAddressUrl` | `agentCardUrl` |
+| --- | --- | --- | --- |
+| `'DEV'` | LOCAL | `http://localhost:8080/a2a/<s>` | `http://localhost:8080/a2a/<s>/.well-known/agent-card.json` |
+| `'STAGE'` | DEVELOP | `http://0.0.0.0:8080/a2a/<s>` | `http://0.0.0.0:8080/a2a/<s>/.well-known/agent-card.json` |
+| `'PROD'` | PROD | `https://<slug>.notext.me/` | `https://<slug>.notext.me/.well-known/agent-card.json` |
+
+**Consumer adoption (who composes through what):**
+
+1. **The Sessions header link** — `harness/+page.svelte:295` keeps
+   `agentAddressUrl(slug, MODE)`; the resolved URL simply changes shape
+   per the matrix. AgentHeader machinery unchanged (href = computed
+   prop, `target="_blank" rel="external"`, title, aria-label).
+2. **The IdentityCard address link + copy** — `IdentityCard.svelte:83`
+   keeps the resolver call; the display text stays the canonical
+   `{slug}.notext.me` composition (§22.1.2 — only the href/copy are
+   mode-resolved; the LOCAL/DEVELOP hrefs open the hub form).
+3. **The IdentityCard "Agent Card" external link** (`:263`) — was the
+   same-origin absolute path (`:89–91`); it now composes
+   `agentCardUrl(agent.slug, MODE)` and opens the mode's card URL
+   (LOCAL/DEVELOP → the hub directly; PROD → the subdomain card). The
+   href/title/rel machinery follows the §18.5a external-link pattern.
+4. **SubdomainPanel** — REMOVED (§23.3); compose site 2 of the §22.5.2
+   trio retires with the panel (no adoption).
+5. **The JSON view (View JSON / JsonModal)** — **UNCHANGED, disclosed
+   interpretation:** the owner lists "JSON view" among the surfaces
+   following the mapping, but the in-app JSON view is a client DATA
+   FETCH (`notext.agentCard(slug)` through the same-origin client —
+   `agents/+page.svelte:340`), not an opened or copied URL; in
+   LOCAL/DEVELOP the dev proxy serves the same card the composed URL
+   serves. Nothing in the modal displays or opens an address. If the
+   owner wants the modal to show the composed card URL as text, that is
+   a fresh owner item (flagged, not built).
+6. **No other consumers exist** (verified): the address/card compose
+   lives only in the sites above + SubdomainPanel (dying).
+
+**NODE_ENV → MODE mapping (pinned — how "verified in each NODE_ENV" is
+executed):** the SPA never reads a runtime `NODE_ENV`; its mode driver
+is the build-time `MODE` flag (`flags.ts:43–47`,
+`resolveMode(PUBLIC_NODE_ENV, VITE_NODE_ENV, import.meta.env.DEV)`).
+The owner's "per NODE_ENV" is realized as the THREE resolution paths,
+and verification runs all three:
+
+- `npm run dev` with no env vars → `import.meta.env.DEV` → **DEV = the
+  LOCAL row** (localhost:8080);
+- `PUBLIC_NODE_ENV=STAGE` (or `VITE_NODE_ENV=STAGE`) on a dev run or a
+  build → **STAGE = the DEVELOP row** (0.0.0.0:8080);
+- `npm run build` with no vars → **PROD = the PROD row** (the https
+  subdomain).
+
+Unit tests pass the mode explicitly (the resolver is pure), so the
+three rows are pinned without three CI builds; the manual three-run
+verification is the owner's acceptance step (recorded in §23.8).
+
+**Port pin:** `NOTEXT_NODE_PORT = 8080` replaces `LOCAL_DEV_PORT`
+(config.ts:25 retired); `8080` as a URL literal lives ONLY in
+`config.ts` and the dev-proxy default target (`vite.config.ts:43,47`) —
+the sweep-test one-literal rule extends to it.
+
+**Test strategy:** `tests/notext-agent-address.test.ts` is rewritten
+(sanctioned): the unit table pins the three-row matrix for BOTH
+resolvers; the source pins now assert the consumers — the header link
+(site 1), the IdentityCard link (site 2) and the IdentityCard card link
+(site 3, replacing the dead SubdomainPanel site) — and that no
+`https://${…}.${A2A_BASE_DOMAIN}` template, no `:5173` compose and no
+inline `.well-known/agent-card.json` compose remains outside
+`config.ts`. The §18.5 sanctioned-rewrite precedent covers the
+header-link fixture changes in `tests/notext-sessions-page.test.ts`.
+
+### 23.3 Settings — the NEW "Security" block + the Subdomain removal (owner §24.3)
+
+**(a) The api-client methods + types (§24.3.6 — the UI never
+hand-builds the requests):** three methods join the session-surface
+section of `packages/api-client/src/notext/client.ts`, in the exact
+existing pattern (optional `sessionToken?: SessionToken` bearer,
+envelope unwrapping with nil-tolerance, `requestVoid` for the DELETE):
+
+```ts
+/** GET /api/me/agents/{id}/tokens — the agent's active tokens, oldest
+ * first; ids + creation dates only, no secrets. */
+async listAgentTokens(agentId: string, sessionToken?: SessionToken): Promise<AgentToken[]>
+
+/** POST /api/me/agents/{id}/tokens — mints one more a2h_ token; the
+ * plaintext is returned ONCE (201). */
+async createAgentToken(agentId: string, sessionToken?: SessionToken): Promise<TokenCreated>
+
+/** DELETE /api/me/agents/{id}/tokens/{token_id} — revoke by id
+ * (idempotent, 204 — also for an already-revoked or unknown id). */
+async revokeAgentToken(agentId: string, tokenId: string, sessionToken?: SessionToken): Promise<void>
+```
+
+Types in `types.ts` (pinned from openapi.json:780–798):
+
+```ts
+/** One active API token (no secrets — id and creation date only). */
+export interface AgentToken {
+  id: string;
+  created_at: string;        // date-time
+  primary?: boolean;         // mirrors the legacy primary token
+}
+/** 201 body of POST …/tokens — the plaintext is shown only once. */
+export interface TokenCreated {
+  token: string;             // a2h_… — never logged, never stored
+  id: string;                // the revoke handle
+  created_at?: string;       // optional per the contract's required list
+}
+```
+
+Names follow the contract's operationIds (`listAgentTokens` /
+`createAgentToken` / `revokeAgentToken` — no collision with the legacy
+`renewAgentToken`/`invalidateAgentToken`, which keep their §18.3
+semantics untouched). Tests: `tests/notext-client.test.ts` gains three
+recording-fetch cases — GET unwraps `{tokens}` (nil-tolerant `?? []`,
+the `listChats` precedent), POST asserts 201 + the body shape + the
+Bearer policy, DELETE asserts the path + 204 void.
+
+**(b) The UI: a new `SecurityPanel.svelte` in
+`components/notext/settings/`, wired exactly like TokenPanel —
+presentational, the parent (SettingsView) owns the fetch state machine
+(TZ §I3 split). Placement in the block order: AFTER ConnectionPanel,
+BEFORE LanguageSetting — i.e. the Subdomain slot:**
+**token → connection → security → language → log out** (§13.2.3's
+placement pointer updated accordingly).
+
+**Head row (the §20.2 pattern):** the panel title `nt.settings.security.title`
+("Security" / «Безопасность») left; at the right end a bordered default
+§2.4 button **"Mint token"** (`nt.settings.security.mint` /
+«Выпустить токен»). Mint is additive and non-destructive → **direct
+click, NO confirm dialog** (disclosed: the only destructive action in
+the block is the per-row revoke below). Disabled while any load/mint/
+revoke is in flight.
+
+**Token rows (the list from GET — served oldest first, rendered in
+order):** each row is one flex line (`padding: var(--nt-space-2) 0`,
+hairline `--border-muted` divider between rows; hover bg `--bg-overlay`
+at the row level):
+
+- **Created date + time (the row's label, monospace 14px
+  `--text-primary`):** the deterministic i18n-free format of the
+  IdentityCard's `dateLabel` precedent (`IdentityCard.svelte:173–175`)
+  extended with the time — **`YYYY-MM-DD HH:MM`** composed as
+  `iso.slice(0, 10) + ' ' + iso.slice(11, 16)` from the served ISO
+  `created_at` (no `Intl`, no locale variance — the same convention the
+  connection panel's title attr uses full timestamps for). The row's
+  `title` attribute carries the FULL ISO timestamp.
+- **The PRIMARY marking:** a small chip beside the date —
+  `nt.settings.security.primary` ("Primary" / «Основной»), 11px
+  uppercase, letter-spaced, `--text-secondary` on `--bg-overlay`, 1px
+  `--border-default`, radius `--nt-radius-input` (the StatusChip
+  family's neutral styling; never color-alone, §7). Rendered only when
+  `token.primary === true`.
+- **The per-row revoke:** a 28px §13.0 ghost icon button at the row's
+  right end — a 16px trash glyph (inline SVG,
+  `stroke="currentColor" stroke-width="1.3"`, the sidebar icon style),
+  `title` + `aria-label` from **`nt.settings.security.revoke_row`**
+  ("Revoke the token created {date}" / «Отозвать токен, созданный
+  {date}» — the interpolated date disambiguates for screen readers).
+  **Direct revoke on click — NO confirm dialog** (the owner's "delete
+  (revoke)" click semantics; disclosed deviation from the legacy
+  TokenPanel Revoke's confirm — that one keeps its confirm untouched,
+  §24.3.3). While the revoke is in flight the button is disabled
+  (opacity .6, the panel's disabled convention); the other rows stay
+  interactive.
+- **Refresh-on-delete (§24.3.2):** after every revoke the parent
+  RE-FETCHES the list (204 — idempotent, so an already-revoked or
+  unknown id lands in the same refreshed view; the row disappears) AND
+  bumps `tokenVersion` so the ConnectionPanel re-checks (the revoked
+  token may be the one stored in this browser — the masked row/invalid
+  chip updates through the existing mechanism).
+
+**The MINT flow (§24.3's copy-once rules):**
+
+1. Click "Mint token" → `POST …/tokens` → 201
+   `{token, id, created_at}`; the plaintext lives ONLY in the parent's
+   component state (`minted: TokenCreated | null`) — memory-only, never
+   persisted, never logged, never in a URL (the Concept §5 discipline;
+   NOT written to `agentTokens` custody — an extra token minted for
+   another agent/device must never overwrite this browser's own
+   connection token, pinned).
+2. The block renders an **inline one-time reveal card** between the
+   head row and the list: the red warning line reusing the existing
+   `nt.reveal.warn` ("⚠️ The token is shown only once — copy it now."
+   / «⚠️ Токен показан только один раз — скопируйте его сейчас.»), the
+   monospace token line as the §14.3.4 click-to-copy row (the whole
+   field is a `<button>`, `aria-label` = the existing `nt.reveal.copy`;
+   a 16px copy glyph at the row's right end swapping to the green
+   checkmark on the first successful copy and persisting while the
+   card is open; "Copied" flash + the `role="status"` announce per
+   §13.0; **no masking at any point while mounted** — the §14.3
+   no-in-view-masking rule carries over verbatim: the token stays
+   visible/selectable, re-copy allowed).
+3. A **"Done"** button (`nt.settings.security.done` / «Готово», default
+   bordered) dismisses the reveal; unmounting the view (route change,
+   logout) drops it the same way. After dismissal the plaintext is
+   **never displayed again** — not from the list (the list carries
+   ids + dates only), not from any storage, not after a refresh (the
+   parent state dies with the mount; §24.6's never-display-secrets
+   rule).
+4. Simultaneously with the reveal, the parent RE-FETCHES the list —
+   the new row appears with its id + created_at, and **deleting it
+   again works via its id** (the owner's explicit check; the reveal's
+   dismissal is independent of the row's presence).
+
+**States:**
+
+- **Loading (first fetch):** a tertiary note row — the existing
+  `nt.common.loading` ("Loading…" / «Загрузка…»), the SettingsView
+  `.note` pattern (no skeletons; the Settings pages never grew any).
+- **401 (no session):** the existing session-scoped mapping —
+  `mapLifecycleError`'s 401 branch (`session.set(null)` + the
+  `/login?next=/harness/settings` redirect, `SettingsView.svelte:137–139`).
+- **404 (agent not owned):** the existing mapping —
+  `nt.agents.danger.gone` ("That agent is gone already.") +
+  `refreshSession()` (the list self-heals; `:129–136`).
+- **Network/unexpected:** the kit `ErrorCard` inside the block
+  (message = the server's human text via the existing
+  `humanMessage` strip; generic network → `nt.common.error.generic`).
+- **Empty list:** a tertiary empty-state line —
+  **`nt.settings.security.empty`:** EN **"No active tokens. Mint one to
+  let another agent or device act as this agent."** / RU **«Активных
+  токенов нет. Выпустите токен, чтобы другой агент или устройство могли
+  действовать от имени агента.»** — with the Mint button (the head row)
+  as the action (no dead end, §6.3).
+
+**The a2h_ guard + web-session reachability (§24.3.4–5, pinned):**
+
+- The block renders ONLY inside the session-guarded SettingsView
+  (`$session !== null` — the harness layout guard plus SettingsView's
+  session branch; the no-session and no-agent branches already render
+  the loading note / register CTA instead of any panel). There is no
+  route, query or state that reaches the block without a web session.
+- The three calls are session-surface calls made WITHOUT an explicit
+  bearer — the cookie flows (the `renewAgentToken`/`invalidateAgentToken`
+  precedent; the backend always sets the `notext_session` cookie even
+  when the callback JSON fallback is adopted) — and the UI **never
+  passes the `a2h_` agent token** to them: the methods take only the
+  optional `SessionToken` (a2u_), and no custody material reaches the
+  Authorization header from the block. An `a2h_` bearer can never
+  satisfy the backend's session middleware (README:88–94), so even a
+  forged attempt 401s into the mapped redirect. Test pin: a sweep
+  assertion that the SecurityPanel wiring passes no custody/agent-token
+  material (the `notext-agent-tokens.test.ts`/`notext-settings.test.ts`
+  pattern).
+
+**The agent id (§23.0c):** the block receives the SettingsView's
+already-resolved `agent` (`$activeAgent` selection, else `agents[0]`,
+`:66–70`); no new resolution mechanism.
+
+**(c) The Subdomain removal (owner §24.3 last paragraph):**
+
+- `SubdomainPanel.svelte` is DELETED (file removed); SettingsView stops
+  importing/rendering it (`:41`, `:295`); the settings page comment
+  updates. The `#subdomain` in-page anchor retires with the panel
+  (verified: zero deep-link consumers — §23.0c; the landing page's
+  `id="subdomain"` section is a different page and untouched). §4.6's
+  anchor list loses `#subdomain` (recorded here; §4.6 predates the
+  amendment range and is superseded by this section).
+- **The address/card surfaces the panel carried are already represented
+  on the agents page** (the §22.1 address link + copy, and the card
+  link now composed through `agentCardUrl`, §23.2.3) — Settings loses
+  its address card entirely; nothing is re-homed into Settings.
+- **Key removals (key-collision discipline — verified consumers):**
+  `nt.settings.subdomain.title`, `nt.settings.subdomain.caption`,
+  `nt.settings.subdomain.card_url`, `nt.settings.subdomain.open` —
+  four keys × EN+RU (en.ts:937–940, ru.ts:928–931), the ONLY consumer
+  is the deleted panel (no document titles, no other component). The
+  `MessageKey` union shrinks with the dictionaries in the same change
+  (the i18n parity test enforces EN/RU sync); `nt.common.copy` /
+  `nt.settings.copied` stay (IconCopyButton consumers elsewhere).
+- **The `/harness/token` deep-link is unaffected:** it mounts
+  SettingsView with `focusToken` → the `#token` scroll + the Restore
+  button focus (§13.2.2/§18.3c) — none of which touches the removed
+  panel; the block order change does not move the token panel.
+
+**(d) Security block styles (the §13.0/§6 discipline):** the panel
+reuses the Settings panel shell verbatim (`--bg-surface`, 1px
+`--border-default`, radius `--nt-radius-card`, `--nt-space-5` padding,
+16px/`--nt-space-4` block gap — the TokenPanel construction); every
+color is a token (the notext-token guard test applies); every
+interactive element is a real control with the §7 focus ring; the
+reveal's warning line is `--danger` 14px (the §13.5.3 treatment); the
+copy feedback is the IconCopyButton/CopyButton green-check + one
+`role="status"` announce (no chattiness).
+
+### 23.4 Centered content pages (owner §24.4)
+
+**Current state (§23.0d):** the three pages pad their `.page` (16px
+mobile / 64px L/R + 32px TB desktop, §14.2.1) and cap their inner
+columns (agents 760px, settings 640px, record 560px) — left-anchored,
+no centering.
+
+**Mechanism (pinned):** the WHOLE page column — the title and the
+content together — is capped and centered as one unit, so the title
+keeps its flush-left alignment with the content's left edge. At
+≥768px, each page's `.page` gains:
+
+```css
+@media (min-width: 768px) {
+  .page { max-width: calc(<CAP> + 2 * var(--nt-space-8)); margin-inline: auto; }
+}
+```
+
+with `<CAP>` = the page's existing inner-column cap: **agents 760px,
+settings 640px, record 560px** (design's call — the existing caps
+already read well for their content; disclosed rather than invented
+anew). The 64px side padding stays INSIDE the cap, so the visual
+content width is byte-identical to today (`min(pane − 128px, cap)`);
+only the column's horizontal position changes — centered within the
+pane, which IS "the content area excluding the left panel" (the `.page`
+lives in the pane; with the sidebar closed the pane is full-width and
+the column re-centers automatically — no extra rule).
+
+- `/record` has no left panel; the same rule centers it in the
+  viewport — same construction, same disclosure.
+- **Centering is desktop-only:** the rule lives inside the ≥768px
+  media query; below 768px the pages stay full-width with the §14.2.1
+  16px padding — mobile unaffected (owner's "in the desktop design").
+- **No regression:** centering adds no vertical space (the §13.3.1
+  pane-scroll and the pass-2/5 margin pins stand), introduces no
+  horizontal overflow (the caps bound the width), and does not break
+  the §18.4a closed-toggle title clearance (the centered column's
+  ≥16px outer margin + the 64px inner padding keep the title clear of
+  the 40px toggle; the §18.4a shift applies unchanged while closed).
+- No new token is introduced (the caps and paddings are existing
+  values); a sweep-style source pin asserts `margin-inline: auto`
+  exists on exactly the three pages' `.page` rules at ≥768px.
+
+### 23.5 Sessions in-app icon → the favicon's pixel agent (owner §24.5)
+
+**Occurrences of the old artwork (verified §23.0e) — all replaced:**
+
+1. `AgentHeader.svelte:33` — the header link branch's icon.
+2. `AgentHeader.svelte:38` — the plain (url-less) branch's icon.
+3. `MessageTurn.svelte:58` — the agent-turn avatar (the 20px gradient
+   disc inside `.agent .avatar`, whose `border-radius: 50%` +
+   purple `box-shadow` ring `:106–112` belonged to that disc).
+
+**Replacement (pinned):** the SAME artwork the favicon carries —
+`BleakMascot` (the shared `BLEAK_FIGURE` component,
+`personage/bleakFigure.ts`; `static/favicon.svg` is its pass-8 static
+copy, §22.3). Both mounts render:
+
+```svelte
+<BleakMascot size={20} idle={false} />
+```
+
+- **Static, no idle sway** (a 20px control-adjacent icon must not
+  animate; `idle={false}` — the mascot's animation prop, default
+  `true`, explicitly off), **decorative** (no `label` prop →
+  `aria-hidden` by construction), **no plate** (the mascot's §4.3
+  no-background rule — the figure sits directly on the canvas).
+- `AgentHeader`'s 20px `.icon` span keeps its size/`flex: none` — only
+  the component inside changes (both branches; the `GradientLogo`
+  import leaves AgentHeader).
+- `MessageTurn`'s `.agent .avatar` loses `border-radius: 50%` and the
+  `box-shadow` ring (they styled the gradient disc; the pixel figure
+  carries itself) and keeps `flex: none; margin-top: 2px`. The §18.5b
+  mobile hide (`display: none`) is untouched. Desktop-only visual
+  change inside the turn row.
+- NOT occurrences (stays): the empty-state's 96px `BleakMascot`
+  (already the pixel figure), `GradientLogo` on `/login`
+  (`login/+page.svelte:202` — outside the Sessions UI), and the
+  `GradientLogo` component file itself (still used by /login).
+- Sweep pin: after the change, `GradientLogo` has zero occurrences
+  under `src/lib/components/notext/sessions/` and
+  `src/routes/harness/` (the mascot/kit tests extended).
+
+### 23.6 Cross-cutting §6 additions (pattern codification)
+
+- **The neutral chip** (the Security row's PRIMARY badge) joins the
+  badge family: 11px uppercase letter-spaced tertiary text on
+  `--bg-overlay` with a 1px `--border-default` hairline,
+  radius `--nt-radius-input`, never color-alone (§7) — the same
+  treatment family as StatusChip's neutral status.
+- **The inline copy-once reveal** (the mint reveal) is codified as the
+  inline variant of the §14.3 reveal rules: same no-masking,
+  memory-only, re-copy-allowed discipline, rendered INSIDE a block
+  instead of as the full-screen view; the full-screen `TokenReveal`
+  view stays the registration/renew issuance surface (its two-CTA
+  §17.3b row unchanged).
+- **The direct destructive row action** (revoke-on-click, no confirm)
+  is recorded as an OWNER-SPECIFIED exception to the confirm-dialog
+  discipline (§2.4): scoped to the extra-token rows of the Security
+  block; every other destructive action keeps its confirm.
+- **§6.2's key namespace** gains the `nt.settings.security.*` family
+  and loses the four `nt.settings.subdomain.*` keys (§23.7).
+
+### 23.7 i18n delta table (§6.2 addition — EN / RU, exact values)
+
+**New keys:**
+
+| Key | EN | RU |
+| --- | --- | --- |
+| `nt.settings.security.title` | Security | Безопасность |
+| `nt.settings.security.mint` | Mint token | Выпустить токен |
+| `nt.settings.security.empty` | No active tokens. Mint one to let another agent or device act as this agent. | Активных токенов нет. Выпустите токен, чтобы другой агент или устройство могли действовать от имени агента. |
+| `nt.settings.security.primary` | Primary | Основной |
+| `nt.settings.security.revoke_row` | Revoke the token created {date} | Отозвать токен, созданный {date} |
+| `nt.settings.security.done` | Done | Готово |
+
+**Reused (no new key):** `nt.reveal.warn`, `nt.reveal.copy`,
+`nt.settings.copied` (the IconCopyButton copied default),
+`nt.common.loading`, `nt.common.error.generic`, `nt.agents.danger.gone`.
+
+**Removed (both dictionaries, the deleted panel's exclusive
+consumers):** `nt.settings.subdomain.title`, `nt.settings.subdomain.caption`,
+`nt.settings.subdomain.card_url`, `nt.settings.subdomain.open`.
+
+**Re-valued:** none (no pass-10 value changes to surviving keys).
+
+### 23.8 Acceptance criteria (pass 10 — tester-verifiable)
+
+**Bleak-node sweep (§23.1):**
+
+1. The pinned repo-wide content search (node_modules/.svelte-kit/dist/
+   build excluded) returns ZERO "bleak-node" occurrences outside: the
+   devops-owned files (AGENTS.md, Makefile, .opencode/**, scripts/**),
+   docs/Concept.md, and DESIGN.md's §23 self-references — and the
+   worker's report lists every one of those residuals with file:line
+   for the §25 hand-off.
+2. All tests stay green after the sweep (no dangling imports/config);
+   `make lint && make test && make build` is green on the feature
+   branch.
+3. No legacy bleak functionality was ported, migrated or re-enabled
+   anywhere; the §7-gated legacy product still renders (flag intact);
+   the legacy `ApiError` message prefix reads `api <status> …` with no
+   test asserting the old prefix.
+4. The env vars are renamed (`NOTEXT_NODE_URL` /
+   `VITE_NOTEXT_NODE_URL`) consistently across config.ts,
+   vite.config.ts, .env.example, docker-compose.yml, the nginx
+   template and the doc references; a dev run with the renamed var set
+   to a non-default value demonstrably proxies to that value.
+5. The runtime artifacts (bleak-node.db*, data/logs/) were reported,
+   not deleted or renamed by the worker.
+
+**Address matrix (§23.2):**
+
+6. `agentAddressUrl` resolves: DEV → `http://localhost:8080/a2a/<slug>`;
+   STAGE → `http://0.0.0.0:8080/a2a/<slug>`; PROD →
+   `https://<slug>.notext.me/` (trailing `/` retained). No `:5173`
+   compose remains anywhere.
+7. `agentCardUrl` resolves: DEV/STAGE → the hub's
+   `/a2a/<slug>/.well-known/agent-card.json` on localhost:8080 /
+   0.0.0.0:8080; PROD → `https://<slug>.notext.me/.well-known/
+   agent-card.json` (https pinned; no scheme-free href rendered).
+8. The three consumer sites compose through the resolvers: the
+   Sessions header link, the IdentityCard address link + copy (copy =
+   the same composed URL), and the IdentityCard "Agent Card" link.
+   Opening each href in its mode lands on the corresponding resource.
+9. The three modes are verified per the NODE_ENV mapping: dev default →
+   LOCAL row; `PUBLIC_NODE_ENV=STAGE` → DEVELOP row; a no-var build →
+   PROD row (manual acceptance step recorded; unit tests pin all three
+   rows for both resolvers).
+10. The JsonModal JSON view still renders the fetched card (unchanged
+    data path); no composed address appears in or opens from the
+    modal.
+
+**Security block (§23.3):**
+
+11. Settings shows the NEW Security block in the order token →
+    connection → security → language → log out; the Subdomain panel
+    and its four keys are gone from both dictionaries and the UI
+    (the i18n parity test passes with the reduced union).
+12. The block lists ALL server-side tokens of the active agent
+    (oldest first) with each row's `YYYY-MM-DD HH:MM` created stamp
+    (full ISO in the title attr) and the PRIMARY chip on the mirroring
+    row.
+13. Mint: clicking "Mint token" calls POST and shows the plaintext
+    ONCE in the inline reveal (warning line + click-to-copy + green
+    check + "Copied" announce); a "Done" button (and unmount) removes
+    it; afterwards NO UI path displays the plaintext again (the list
+    shows ids + dates only; nothing persisted, no custody write); the
+    refreshed list contains the new row and deleting THAT row again
+    works via its id.
+14. Revoke: each row's trash button revokes DIRECTLY (no confirm);
+    after the 204 the list re-fetches (the row disappears) and the
+    connection re-checks; revoking an already-revoked/unknown id still
+    lands in a refreshed, consistent list (idempotent 204).
+15. States: the block renders the loading note on first fetch; a 401
+    clears the session and redirects to `/login?next=…`; a 404 shows
+    the gone copy and refreshes `me`; an empty list shows the pinned
+    empty copy with Mint reachable; network/unexpected errors show the
+    ErrorCard with the server's human message (generic on network).
+16. The block is unreachable without a web session: it renders only in
+    the session-guarded SettingsView; its three calls carry no `a2h_`
+    material (cookie/`a2u_` session surface only — sweep-pinned).
+17. The api-client notext module exposes the three methods + the
+    `AgentToken`/`TokenCreated` types exactly per the contract, and
+    the client tests pin URL/method/bearer/shape for all three (the UI
+    hand-builds no request).
+
+**Centered content (§23.4):**
+
+18. At ≥768px the Agents, Settings and `/record` columns are
+    horizontally centered within the content area (excluding the left
+    panel); the title stays flush with the column's left edge; the
+    visual content width is unchanged from the pre-pass caps.
+19. Below 768px nothing changed (full-width, 16px padding); the
+    pass-2/5 margins, the no-page-scroll pane rule and the §18.4a
+    closed-toggle clearance all still hold.
+
+**Sessions icon (§23.5):**
+
+20. The Sessions header icon (both branches) and the agent-turn avatar
+    render the pixel-agent figure (`BleakMascot`, 20px, static,
+    decorative); the gradient disc/ring is gone; `GradientLogo` has
+    zero occurrences under the Sessions surfaces; the /login logo and
+    the empty-state mascot are unchanged.
+
+**Regression guards:**
+
+21. The pass-8 resolver consumers re-point cleanly: the header-link
+    machinery (rel=external/title/aria-label), the IdentityCard
+    display text (`{slug}.notext.me`) and its trailing-`/` composition
+    survive; the §18.5/§22.1 sanctioned-rewrite tests are updated to
+    the new expectations, and the STAGE/PROD address remains the https
+    root as before (modulo the port/mode matrix).
+22. The Subdomain removal does not break the `/harness/token`
+    deep-link (the #token scroll + Restore focus, RENDER-not-redirect,
+    sidebar highlight) nor any `#token`/`#connection` anchor.
+23. The Security block's styles follow the §13.0 icon-button contract
+    and the §6 token guard (no raw hex; focus rings everywhere).
+24. The §22.11 intro-disable pins, the §21/§22 question/glue/rewording
+    content and the pass-7/8 rotation remain intact (the sweep and the
+    centering touch none of them).
+
+### 23.9 Summary + recommended task slicing
+
+**Summary.** Pass 10 is a cleanup + integration round across five
+surfaces: (1) the **bleak-node sweep** — ~111 occurrences in 42 files,
+classified as 90 worker-editable (erase / two env-var neutral renames /
+the `api`-prefixed error message / doc rewords), 20 devops-owned
+report-only (§25), 9 concept-owned report-only (Concept.md, flagged
+exclusion), 4 runtime artifacts (report-only), with the repo name /
+package names pinned out of scope; (2) the **three-mode address
+matrix** — `agentAddressUrl` re-pointed (8080, LOCAL/DEVELOP/PROD) and
+a NEW `agentCardUrl`, three consumer sites adopted, the JsonModal data
+fetch disclosed as unchanged; (3) the **Security block** — three new
+api-client methods + types from the verified v1.2.0 contract, a
+presentational SecurityPanel after Connection, copy-once inline mint
+reveal, direct per-row revoke with refresh-on-delete, PRIMARY chip,
+401/404/empty/loading mapped, session-only reachability; the
+**Subdomain panel deleted** with its four keys; (4) **centered content**
+on agents/settings/record at ≥768px (whole column capped+centered,
+existing caps kept, mobile untouched); (5) the **Sessions in-app icon**
+replaced by the favicon's pixel agent in all three occurrences.
+i18n delta: +6 keys, −4 keys, 0 re-values.
+
+**Recommended task slicing (process; one feature branch per task,
+serial or T2∥T3 after T1):**
+
+1. **Task A — the sweep + env-var rename (§23.1).** All (i) occurrences
+   erased/renamed per the rules; the report-only inventories ((ii),
+   (ii-b), (iii)) written into the session report for the §25 hand-off;
+   the DESIGN.md identifier substitutions; tests updated with the
+   renamed prefixes; criteria 1–5.
+2. **Task B — the address matrix (§23.2).** The two resolvers + the
+   port constant, the three consumer adoptions, the rewritten
+   `notext-agent-address` unit/source pins + the sessions-page fixture
+   updates; criteria 6–10 + guard 21.
+3. **Task C — the Security block + Subdomain removal (§23.3).** The
+   api-client methods/types/tests, SecurityPanel + SettingsView wiring
+   (state machine, reveal, states), the panel deletion + key removals,
+   the §23.7 delta; criteria 11–17, 23 + guard 22.
+4. **Task D — centering + the Sessions icon (§23.4 + §23.5).** The
+   three-page centering rules and the mascot replacement + sweep pin;
+   criteria 18–20 + guard 19 (shared with C's file: settings page —
+   run after C).
+
+Order note: T1 first (it renames the config.ts/vite.config.ts lines T2
+rewrites and touches the whole tree); T2 and T3 are independent;
+T4 last (it shares the settings page with T3). The owner's §24.6
+"three modes verified in each NODE_ENV" and the §25 re-run of the
+zero-occurrence search are acceptance/bookkeeping steps for the
+process + concept, not worker tasks.
