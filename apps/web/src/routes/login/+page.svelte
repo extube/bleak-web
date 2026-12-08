@@ -28,7 +28,7 @@
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
   import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
   import { notext } from '#lib/notext/api';
-  import { saveAgentTokenPair } from '#lib/notext/agentTokens';
+  import { saveAgentTokenPair, getAgentTokenPair } from '#lib/notext/agentTokens';
   import { loadDevLoginScreen, type DevAuthScreenComponent } from '#lib/notext/devLogin';
   import { adoptSession, refreshSession, session } from '#lib/notext/session';
   import type { OwnedAgent } from '@bleak/api-client/notext';
@@ -76,14 +76,33 @@
     };
   }
 
-  /** §26.4 mint-on-login: the session is established with at least one
-   * agent → mint ONE token for the FIRST owned agent and save the
-   * custody pair (the id comes from the 201 response). BEST-EFFORT — a
-   * failed mint never breaks the login. Server tokens are never deleted
-   * by the browser; every save REPLACES the old pair (§26.3). */
-  async function mintLoginToken(agents: OwnedAgent[]): Promise<void> {
+  /** §25.3 login-token REUSE (supersedes §26.4's mint-per-login): after
+   * `session.set` with ≥1 agent, run the reuse-or-mint decision for the
+   * FIRST owned agent. An ACTIVE stored pair (its server id present in the
+   * SESSION-ONLY list `GET /api/me/agents/{id}/tokens`) is REUSED — no
+   * POST (the no-double-create invariant). An absent/revoked id, a null
+   * id (legacy plaintext / imported / invalid shape) or no stored pair
+   * mints (POST → the pair save REPLACES — exactly one stored pair per
+   * agent, §26.3). The cross-check call FAILING → NO mint this login: a
+   * transient failure must never produce a double-create (the next
+   * successful login re-evaluates). BEST-EFFORT — a failure never breaks
+   * the login; server tokens are never deleted by the browser. */
+  async function reuseOrMintLoginToken(agents: OwnedAgent[]): Promise<void> {
     const first = agents[0];
     if (first === undefined) return;
+    // §25.3.3: the tokens-list cross-check — only validatable pairs (a
+    // pair with a server id) can be REUSED; the list carries no plaintext
+    // to compare a null-id pair against.
+    const pair = getAgentTokenPair(first.id);
+    if (pair !== null && pair.id !== null) {
+      try {
+        const tokens = await notext.listAgentTokens(first.id); // NO bearer — the cookie flows
+        const active = tokens.some((token) => token.id === pair.id);
+        if (active) return; // REUSE: the pair is untouched, nothing saved
+      } catch {
+        return; // §25.3.5: the cross-check failed → conservative no-op
+      }
+    }
     try {
       const created = await notext.createAgentToken(first.id);
       saveAgentTokenPair(first.id, { token: created.token, id: created.id });
@@ -102,7 +121,7 @@
       try {
         const me = await notext.me();
         session.set({ user: me.user, agents: me.agents, viaFallbackToken: false });
-        void mintLoginToken(me.agents); // §26.4 — best-effort, never blocks the routing
+        void reuseOrMintLoginToken(me.agents); // §25.3 — best-effort, never blocks the routing
         return true;
       } catch {
         return false;
@@ -147,7 +166,7 @@
     try {
       const { token } = await notext.devLogin(login);
       await adoptSession(token);
-      void mintLoginToken(get(session)?.agents ?? []); // §26.4 — best-effort
+      void reuseOrMintLoginToken(get(session)?.agents ?? []); // §25.3 — best-effort
       // currentTarget() is resolve(safeNext(...)) — the validated route
       // eslint-disable-next-line svelte/no-navigation-without-resolve
       await goto(currentTarget());

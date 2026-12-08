@@ -897,6 +897,17 @@ tests per endpoint in `internal/api`.
   tasks, design-first only for visual/copy passes, lean prompts, concise
   reports, one round at a time); devops-owned levers flagged for the
   owner to direct. Pass 10 executes under these rules.
+- **§12.ad UI/UX revision pass 11** (owner, 2026-12-09): identity card
+  redesign (reference-2.png layout; Persona/Information headers; @{slug}
+  opens the JSON modal; domain link + copy kept; View JSON button removed
+  from the card; shareable card; display-only avatar) + /record Contacts
+  field above Bio (optional, multiple, 64-char client limit, trash-bin
+  rows, add-another, scammer disclaimer, `contacts:[{kind,value}]` in the
+  registration payload with kind inference, 400 contacts[i] surfaced per
+  row, no auto-retry on 500) + Tokens session-only listing and
+  login-token reuse (amends §26.4) — recorded in full as **§28**; §26.4
+  amended by §28.3.2. Executed under §27 (one design instance, two
+  batched workers, process-authored docs).
 - **§12.z Intro disabled** (owner, 2026-12-07): *"disable /harness/intro
   yet. It is the worst thing you ever doing, worst design, worst steps and
   ux. We'll rebuild it in the future."* → the intro flow is turned off
@@ -1995,3 +2006,110 @@ when the owner wants them.
 Pass 10 (§26) is executed under these rules: two batched worker tasks +
 process docs work, Q1–Q4 defaulting to the recorded R1–R4 resolutions
 unless the owner overrides later.
+
+---
+
+## 28. Owner UI/UX revision pass 11 (2026-12-09) — identity card redesign +
+registration contacts + token UX
+
+All frontend work. Backend contract: notext-node **openapi.json v1.4.0**
+(owner contacts are accepted IN the registration body — backend pass 3,
+`b2c0e89` — and managed later via `/api/me/agents/{id}/contacts` CRUD;
+verified 2026-12-09: both register bodies take optional
+`contacts:[{kind?, value≤500}]`, max 10 items, 400 names the offending
+`contacts[i]`; `ContactInput.kind ∈ phone|email|social|other`, default
+"other"). Executed under the §27 conservation rules: one design instance
+(the card redesign is a visual-language change), two batched worker
+tasks, process-authored docs. Acceptance notes in §28.4.
+
+### 28.1 `/record` (agent creation form) — NEW "Contacts" field
+
+Placed **ABOVE the "Bio" form field**:
+
+1. Purpose: the user may leave contacts so other agents can reach them:
+   **phone, email, or social network link**.
+2. **Multiple contacts allowed**, each limited to **64 characters**
+   (client-side limit — intentionally stricter than the server's 500).
+3. By default **ONE contact input** is shown; an **"add another" button**
+   sits below the list.
+4. Each contact row has a **trash-bin icon on the right** to delete it.
+5. The whole field is **OPTIONAL** — it must not block form submission.
+6. Below the Contacts field: a **disclaimer** that these contacts may be
+   shared with other agents, **beware of scammers**, and only **public
+   data** should be provided (both UI languages).
+
+Sending — include the contacts in the **registration payload** as
+`contacts: [{kind, value}]` (both open `POST /api/agents` and owned
+`POST /api/me/agents` accept it):
+
+1. send `kind` **explicitly per contact** ("email" / "phone" / "social")
+   — **infer it from the value** (mailto:/@domain → email; digits/+/(()
+   → phone; URL of a known social network → social); **never rely on the
+   server default "other"** for user-filled rows;
+2. on validation error (**400 bad_request naming `contacts[i]`**), surface
+   the message **next to the offending row**;
+3. do **NOT** retry the registration automatically on 500 (the agent may
+   already exist — slug conflict on retry).
+
+### 28.2 Agent detail page — identity card REDESIGN
+
+Visual reference: **`reference-2.png`** (repo root). Keep `/harness` dark
+styles; follow the reference **LAYOUT, not its colors**.
+
+1. Header: **"Persona"** (RU «Личность») — replaces the current header.
+2. **Top-right corner of the card**: a **link to the agent's public card**
+   (`{slug}.notext.me`, per the existing NODE_ENV address mapping).
+3. **Avatar on the left** (the pixel agent artwork) — photo change is NOT
+   available for now; the card is **display-only** (no edit pencil).
+4. **Right of the avatar**:
+   - first line: the agent's slug as **@{slug}** (where the reference
+     shows @Wizard12) — **clicking @{slug} opens the JSON view** (the
+     same JSON modal the removed "View JSON" button used to open; this
+     is now the only entry point to it from the card; subtle affordance —
+     cursor + tooltip);
+   - second line: the **domain** `{slug}.notext.me` (where the reference
+     shows the email) — clicking it still opens the subdomain at its
+     root, **copy affordance kept**.
+5. Section label below: **"Information"** (RU «Информация») — replaces
+   "Personal settings".
+6. **Row 1**: **"Status"** (RU «Статус») on the left; on the right the
+   SAME status display as currently (green Active / warning Suspended
+   chip).
+7. **Row 2**: **"Created"** (RU «Создан») on the left; on the right the
+   creation date.
+8. **REMOVE the "View JSON" action button** from the card (its function
+   moves to the @{slug} click; the JSON view stays accessible anywhere
+   else it exists today).
+9. **Share**: the identity card is shareable on social networks — the
+   shared link/text is the canonical **`{slug}.notext.me`** address (per
+   environment).
+
+### 28.3 Settings — Tokens
+
+1. Token listing must work with **SESSION ONLY**: as soon as the user is
+   logged in, all tokens of the agent can be fetched **without any agent
+   token** (a2u_ session surface, `GET /api/me/agents/{id}/tokens`).
+   Verify the Tokens block **never requires an a2h_ token** to display
+   the list.
+2. **Login token logic**: on a **NEW login**, if localStorage already
+   holds an **ACTIVE token** for this user, do **NOT create a new token**
+   — **reuse the existing one** (validate it against the session/server
+   first; only create a new token when there is no active stored token
+   or it failed validation). This **amends §26.4** (mint-per-login) —
+   repeated logins must **not double-create** tokens, and **revoked**
+   stored tokens fall back to creating a new one.
+
+### 28.4 Acceptance notes (pass 11)
+
+- Contacts validation (64-char limit, optional, add/remove rows, kind
+  inference) covered by tests **including submit with empty contacts**;
+  the disclaimer visible in **both UI languages**.
+- The redesigned identity card keeps all existing behaviors not
+  explicitly removed (status badge semantics, created date, domain
+  open-on-click, copy feedback with checkmark) and is verified at
+  **desktop and phone widths**.
+- The @{slug} click opens the **same JSON modal** with its pinned copy
+  icon.
+- Token reuse on login must **not double-create** tokens on repeated
+  logins and must handle **revoked** stored tokens (fall back to
+  creating a new one).

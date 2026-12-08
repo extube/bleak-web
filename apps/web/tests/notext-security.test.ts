@@ -110,7 +110,7 @@ import Page from '../src/routes/harness/settings/+page.svelte';
 import TokensPanel from '../src/lib/components/notext/settings/TokensPanel.svelte';
 import { session } from '../src/lib/notext/session';
 import { setActiveAgent } from '../src/lib/notext/activeAgent';
-import { getAgentTokenPair, saveAgentToken, saveAgentTokenPair } from '../src/lib/notext/agentTokens';
+import { getAgentTokenPair, saveAgentToken, saveAgentTokenPair, clearAgentToken } from '../src/lib/notext/agentTokens';
 import { en } from '../src/lib/i18n/en';
 import { ru } from '../src/lib/i18n/ru';
 import { setLocale } from '#lib/i18n/locale';
@@ -520,6 +520,27 @@ describe('TokensPanel component (the §26.2 row anatomy)', () => {
 /* ------------------------------------------------------------------ */
 
 describe('the Tokens block on /harness/settings', () => {
+  it('§25.3 session-only listing pin: an EMPTY custody store (zero notext.agentToken.* keys) still lists every served token; the list GET carries NO Authorization header (no a2h_ material is ever required or sent)', async () => {
+    // a fresh browser: the pass-9/10 bearer-less pins stand — the block
+    // needs NO custody material to render the full server list
+    clearAgentToken('a1');
+    state.tokens = [ROW_OLD, ROW_NEW];
+    render(Page);
+    await waitFor(() => screen.getByText('2026-12-01 10:00'));
+    expect(screen.getByText('2026-12-07 09:30')).toBeTruthy();
+    // zero notext.agentToken.* keys in localStorage
+    expect(
+      Object.keys(localStorage).filter((k) => k.startsWith('notext.agentToken.'))
+    ).toEqual([]);
+    // the list call went out bearer-less (the httpOnly a2u_ cookie session
+    // is the only credential)
+    const gets = tokenCalls().filter((c) => c.method === 'GET');
+    expect(gets.length).toBeGreaterThanOrEqual(1);
+    for (const call of gets) {
+      expect(call.auth).toBeNull();
+    }
+  });
+
   it('renders FIRST in the order tokens → connection → language → log out, and lists the served tokens', async () => {
     state.tokens = [ROW_OLD, ROW_NEW];
     render(Page);

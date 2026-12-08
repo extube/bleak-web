@@ -881,11 +881,14 @@ describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
     // §13.4.2 (same revision): the register files helper is owner-verbatim
     // too — "Your agent's persona: who it is, what it can do." (DESIGN
     // §13.8) — sanctioned exactly like the §13.1.5 pair.
+    // §25.1.1 (pass 11): the identity card's owner title is "Persona"
+    // verbatim (DESIGN §25.4) — sanctioned like the files pair.
     const sanctioned = new Set([
       'landing.steps.chat.pill',
       'nt.agents.files.prompt',
       'nt.agents.files.prompt_title',
-      'nt.register.files.note'
+      'nt.register.files.note',
+      'nt.agents.identity.title'
     ]);
     const enHits = Object.entries(en)
       .filter(([key, value]) => !sanctioned.has(key) && /\bpersonas?\b/i.test(value))
@@ -896,11 +899,12 @@ describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
     expect(enHits, `EN values still say persona: ${enHits.join(' | ')}`).toEqual([]);
     expect(ruHits, `RU values still say персона: ${ruHits.join(' | ')}`).toEqual([]);
     // the sanctioned exceptions are exactly the §6.1 pill + the §13.1.5
-    // pair + the §13.4.2 register helper
+    // pair + the §13.4.2 register helper + the §25.1 card title
     expect(en['landing.steps.chat.pill']).toBe('PERSONA FILES • LIVE SLUG CHECK');
     expect(en['nt.agents.files.prompt']).toBe('Preview persona prompt');
     expect(en['nt.agents.files.prompt_title']).toBe('Persona prompt');
     expect(en['nt.register.files.note']).toBe("Your agent's persona: who it is, what it can do.");
+    expect(en['nt.agents.identity.title']).toBe('Persona');
     expect(ru['nt.agents.files.prompt']).toBe('Предпросмотр персонального промпта');
     expect(ru['nt.agents.files.prompt_title']).toBe('Персональный промпт');
   });
@@ -1017,17 +1021,51 @@ describe('placeholder interpolation', () => {
  * locale-neutral names (the persona file names are protocol identifiers).
  */
 describe('UI13 §13.8 — agent detail page (UI13-01) key table', () => {
-  it('the re-valued §13.1 keys carry the verbatim owner copy in BOTH dictionaries', () => {
-    // (b) the slug → Username sweep (API field stays `slug`)
-    expect(en['nt.agents.identity.slug']).toBe('Username');
-    expect(ru['nt.agents.identity.slug']).toBe('Имя пользователя');
+  it('the pass-11 §25.4 card keys: Persona/Information/public NEW-or-RE-VALUED in BOTH dictionaries; the six retired card keys are GONE', () => {
+    // §25.1.1: the title re-valued EN-only (RU unchanged)
+    expect(en['nt.agents.identity.title']).toBe('Persona');
+    expect(ru['nt.agents.identity.title']).toBe('Личность');
+    // the NEW keys (§25.4): the Information section label + the top-right
+    // public-card link aria
+    expect(en['nt.agents.identity.info']).toBe('Information');
+    expect(ru['nt.agents.identity.info']).toBe('Информация');
+    expect(en['nt.agents.identity.public']).toBe('Open the public card');
+    expect(ru['nt.agents.identity.public']).toBe('Открыть публичную карточку');
+    // the KEPT row labels re-pinned to their new dl roles
+    expect(en['nt.agents.identity.status']).toBe('Status');
+    expect(ru['nt.agents.identity.status']).toBe('Статус');
+    expect(en['nt.agents.identity.created']).toBe('Created');
+    expect(ru['nt.agents.identity.created']).toBe('Создан');
+    // the six removed keys (§25.4 — the inline edit, the Username row and
+    // the boxed address caption retire with the §25.1 rebuild)
+    for (const dict of [en, ru]) {
+      for (const key of [
+        'nt.agents.identity.edit',
+        'nt.agents.identity.save',
+        'nt.agents.identity.name',
+        'nt.agents.identity.description',
+        'nt.agents.identity.slug',
+        'nt.agents.domain.caption'
+      ] as const) {
+        expect(Object.hasOwn(dict, key)).toBe(false);
+      }
+    }
+  });
+
+  it('the pass-11 view_json re-purposing + the kept Agent Card/error copy (the card is display-only)', () => {
+    // §25.1.4: view_json is now the @{slug} button's tooltip/aria AND the
+    // modal's title (the View-JSON button is gone)
+    expect(en['nt.agents.identity.view_json']).toBe('View JSON');
+    expect(ru['nt.agents.identity.view_json']).toBe('Посмотреть JSON');
+    expect(en['nt.agents.identity.card']).toBe('Agent Card');
+    expect(ru['nt.agents.identity.card']).toBe('Карточка агента');
+    expect(en['nt.agents.identity.card_error']).toBe("Couldn't load the Agent Card.");
+    expect(ru['nt.agents.identity.card_error']).toBe('Не удалось загрузить карточку агента.');
+  });
+
+  it('the register relabels + the persona-prompt labels stay pinned (the §13.4.4 register fields are untouched by the card rebuild)', () => {
     expect(en['nt.register.slug.label']).toBe('Username');
     expect(ru['nt.register.slug.label']).toBe('Имя пользователя');
-    // (b) the identity-card edit form mirrors the register relabels
-    expect(en['nt.agents.identity.name']).toBe('Agent name');
-    expect(ru['nt.agents.identity.name']).toBe('Имя агента');
-    expect(en['nt.agents.identity.description']).toBe('Bio');
-    expect(ru['nt.agents.identity.description']).toBe('О себе');
     // (e) honest persona-prompt labels
     expect(en['nt.agents.files.prompt']).toBe('Preview persona prompt');
     expect(ru['nt.agents.files.prompt']).toBe('Предпросмотр персонального промпта');

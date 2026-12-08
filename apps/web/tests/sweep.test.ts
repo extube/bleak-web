@@ -488,10 +488,9 @@ describe('sweep: copy-icon pattern (Concept §17.1, DESIGN §18.1)', () => {
     const SITES: Record<string, RegExp[]> = {
       'agents/IdentityCard.svelte': [
         /import IconCopyButton from '#lib\/components\/notext\/kit\/IconCopyButton\.svelte';/,
-        // site 1: the username chip copies the slug
-        /<IconCopyButton value=\{agent\.slug\} label=\{copyLabel\} copiedLabel=\{copiedLabel\} \/>/,
-        // site 2: the domain block copies the same composed URL the
-        // §22.1 link opens (§22.1.2 — copy copies the same composed URL)
+        // §25.1 (pass 11): the bare-slug copy chip retired with the
+        // Username row — the ONE remaining site is the domain line: it
+        // copies the same composed URL the §22.1 link opens (§22.1.2)
         /<IconCopyButton value=\{domainUrl\} label=\{copyLabel\} copiedLabel=\{copiedLabel\} \/>/
       ]
     };

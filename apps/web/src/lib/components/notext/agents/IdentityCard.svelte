@@ -1,40 +1,45 @@
 <script lang="ts">
   /**
-   * IdentityCard (DESIGN §4.5 §2): gradient avatar (48px) + name (20px) +
-   * the inline edit (pencil ghost → name/description form → PUT via the
-   * page's onSave). Meta rows: slug (monospace chip + copy), status badge
-   * (green Active / warning Suspended), created date. The
-   * prominent domain block ({slug}.notext.me, 18px monospace + copy) with
-   * its caption; the links row: Agent Card (external) + "View JSON" (the
-   * card fetched through the page's loadCard → kit JsonModal, focus-trapped
-   * per §2.9). No fetch, no storage (TZ §I3) — all I/O arrives as props.
+   * IdentityCard (DESIGN §25.1, pass 11 — the reference-2.png LAYOUT
+   * rebuild; /harness dark styles kept): display-only card. Top: the
+   * Persona header (h2) + the top-right public-card link (16px
+   * external-link glyph in the §13.0 28px ghost slot; the address AT ITS
+   * ROOT through `agentAddressUrl(slug, MODE)`, target=_blank
+   * rel=external, title = the full URL per §18.5a, aria =
+   * nt.agents.identity.public). Below: the pixel-agent avatar LEFT (the
+   * favicon/splash artwork §22.3/§23.5, 56×56, --nt-radius-card corners,
+   * decorative) + a two-line text column — line 1 `@{slug}` is a real
+   * <button> that opens the SAME JsonModal the removed View-JSON button
+   * opened (the unchanged openJson() flow; tooltip/aria =
+   * nt.agents.identity.view_json — also the modal's title; the modal's
+   * pinned copy icon §17.1 is untouched) and line 2 the canonical
+   * `{slug}.notext.me` domain (display text in EVERY mode, §22.1.2)
+   * linking the subdomain root through the same §23.2 resolver, with the
+   * kept IconCopyButton (green-check §13.0) copying the composed URL.
+   * The Information section label + a two-row dl: Status (the SAME
+   * green-Active/warning-Suspended StatusChip, semantics unchanged) and
+   * Created (the created_at date part). The View-JSON action button, the
+   * inline edit (name/description form → PUT /api/agents/{id}), the
+   * Username meta row with its bare-slug copy chip and the boxed .domain
+   * block with its caption are REMOVED (§25.1's disclosed removals —
+   * flagged: name/description editing loses its UI anchor this pass; the
+   * display name is no longer rendered). Share = the canonical
+   * per-environment address itself (surfaced by the top-right link, line
+   * 2 and its copy — no separate share button, §25.1.9).
    *
-   * Pass 8 (DESIGN §22.1 + §22.5.2): the caption reads "The public address
-   * of your agent" and the mono address text is a real LINK — it opens the
-   * agent's subdomain AT ITS ROOT (the explicit trailing `/` is part of the
-   * pinned composition, §21.1.2), target=_blank rel=external (a backend-
-   * served URL, exempt from the route-resolve rule — the §18.5a pattern),
-   * title = the full URL, aria-label = nt.agents.domain.open. The link
-   * composes through `agentAddressUrl(slug, mode)` in lib/config.ts.
-   * Pass 10 (DESIGN §23.2, owner §24.2): the resolver is RE-POINTED at the
-   * three-mode matrix (DEV/LOCAL → http://localhost:8080/a2a/<slug>,
-   * STAGE/DEVELOP → http://0.0.0.0:8080/a2a/<slug>, PROD → the https root)
-   * and the "Agent Card" link is NEWLY mode-composed through
-   * `agentCardUrl(slug, mode)` (the §18.5a external-link pattern) — the
-   * card link follows the same matrix. The display keeps the canonical
-   * `{slug}.notext.me` text composed from the shared
-   * A2A_BASE_DOMAIN literal (§18.5a one-literal rule — no inline
-   * notext.me here).
-   * §8.7 sweep: the post-JsonModal-refactor dead scope styles (.scrim/
-   * .dialog/.card-note/.json/.dialog-actions/.dialog-close) are removed —
-   * the modal renders through kit/JsonModal.svelte now. The copy buttons
-   * are the kit IconCopyButton (DESIGN §18.1 sweep — icon→green-check,
-   * role="status" announcement).
+   * The bottom links row keeps exactly ONE item: the mode-composed Agent
+   * Card external link (nt.agents.identity.card, the §23.2.3 machinery —
+   * href/title/rel unchanged). A card-fetch failure renders the existing
+   * ErrorCard (nt.agents.identity.card_error) under the Information rows.
+   * No fetch, no storage (TZ §I3) — all I/O arrives as props. States:
+   * the @{slug} click keeps the existing await-then-open flow (a re-click
+   * refetches — unchanged).
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import { A2A_BASE_DOMAIN, agentAddressUrl, agentCardUrl } from '#lib/config';
   import { MODE } from '#lib/notext/flags';
   import type { AgentCard, NotextAgent } from '@bleak/api-client/notext';
+  import BleakMascot from '#lib/components/BleakMascot.svelte';
   import IconCopyButton from '#lib/components/notext/kit/IconCopyButton.svelte';
   import StatusChip from '#lib/components/notext/kit/StatusChip.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
@@ -42,28 +47,19 @@
 
   interface Props {
     agent: NotextAgent;
-    /** PUT /api/agents/{id} (the page wires the token + degradation). */
-    onSave: (patch: { name?: string; description?: string }) => Promise<void>;
     /** GET /a2a/{slug}/.well-known/agent-card.json (public; page-wired). */
     loadCard: () => Promise<AgentCard>;
     copyLabel: string;
     copiedLabel: string;
   }
 
-  let { agent, onSave, loadCard, copyLabel, copiedLabel }: Props = $props();
+  let { agent, loadCard, copyLabel, copiedLabel }: Props = $props();
 
   // --- i18n ---------------------------------------------------------------
   const title = $derived(translate($locale, 'nt.agents.identity.title' as MessageKey));
-  const editLabel = $derived(translate($locale, 'nt.agents.identity.edit' as MessageKey));
-  const nameLabel = $derived(translate($locale, 'nt.agents.identity.name' as MessageKey));
-  const descriptionLabel = $derived(
-    translate($locale, 'nt.agents.identity.description' as MessageKey)
-  );
-  const saveLabel = $derived(translate($locale, 'nt.agents.identity.save' as MessageKey));
-  const cancelLabel = $derived(translate($locale, 'nt.common.cancel' as MessageKey));
-  const slugLabel = $derived(translate($locale, 'nt.agents.identity.slug' as MessageKey));
+  const infoLabel = $derived(translate($locale, 'nt.agents.identity.info' as MessageKey));
+  const publicLabel = $derived(translate($locale, 'nt.agents.identity.public' as MessageKey));
   const createdLabel = $derived(translate($locale, 'nt.agents.identity.created' as MessageKey));
-  const domainCaption = $derived(translate($locale, 'nt.agents.domain.caption' as MessageKey));
   const domainOpenLabel = $derived(translate($locale, 'nt.agents.domain.open' as MessageKey));
   const cardLabel = $derived(translate($locale, 'nt.agents.identity.card' as MessageKey));
   const viewJsonLabel = $derived(translate($locale, 'nt.agents.identity.view_json' as MessageKey));
@@ -75,93 +71,22 @@
   const statusSuspended = $derived(
     translate($locale, 'nt.agents.status.suspended' as MessageKey)
   );
-  // Pass 10 (§23.2): the address link composes through `agentAddressUrl`
-  // (the same source as the header link) — in LOCAL/DEVELOP its href
-  // resolves to the hub form (localhost:8080 / 0.0.0.0:8080); in PROD it
-  // stays the production subdomain AT ITS ROOT (the explicit trailing `/`
-  // is part of the pinned composition, §21.1.2). The copy button copies
-  // the same composed URL; the display keeps the canonical
-  // `{slug}.notext.me` text (§22.1.2 — only the href is mode-resolved).
+  // §25.1.2/§25.1.5: both the top-right public-card link and the line-2
+  // domain link compose through `agentAddressUrl(slug, MODE)` — the same
+  // §23.2 matrix as before (PROD keeps the pinned trailing `/`; LOCAL /
+  // DEVELOP open the hub form). The copy button copies the same composed
+  // URL; the display keeps the canonical `{slug}.notext.me` text
+  // (§22.1.2 — only the href is mode-resolved; the one-literal rule, §18.5a).
   const domain = $derived(`${agent.slug}.${A2A_BASE_DOMAIN}`);
   const domainUrl = $derived(agentAddressUrl(agent.slug, MODE));
-  const displayName = $derived(
-    agent.name !== undefined && agent.name !== '' ? agent.name : agent.slug
-  );
   const status = $derived(agent.status === 'suspended' ? 'suspended' : 'active');
   const statusText = $derived(status === 'active' ? statusActive : statusSuspended);
-  // Pass 10 (§23.2): the "Agent Card" link is NEWLY mode-composed through
-  // `agentCardUrl(slug, MODE)` — the same three-mode matrix as the
-  // address (LOCAL/DEVELOP → the hub directly on 8080; PROD → the
-  // subdomain's card at the pinned `.well-known/agent-card.json` path,
-  // https pinned). The JSON view's DATA path (loadCard → JsonModal) is
-  // unchanged — it stays the same-origin client fetch, §23.2.5.
+  // §23.2: the "Agent Card" link stays mode-composed through
+  // `agentCardUrl(slug, MODE)` — the §18.5a external-link pattern. The
+  // JSON view's DATA path (loadCard → JsonModal) is unchanged.
   const cardUrl = $derived(agentCardUrl(agent.slug, MODE));
 
-  // --- the inline edit -------------------------------------------------------
-  let editing = $state(false);
-  let editName = $state('');
-  let editDescription = $state('');
-  let saving = $state(false);
-  let saveError: { message: string; code: string } | null = $state(null);
-
-  function openEdit(): void {
-    editName = agent.name ?? '';
-    editDescription = agent.description ?? '';
-    saveError = null;
-    editing = true;
-  }
-
-  async function submitEdit(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
-    if (saving) return;
-    saving = true;
-    saveError = null;
-    try {
-      await onSave({
-        name: editName,
-        description: editDescription
-      });
-      editing = false;
-    } catch (error) {
-      saveError = saveCopyFrom(error);
-    }
-    saving = false;
-  }
-
-  /** The mapped inline copy for a failed PUT (TZ §I5): known codes reuse
-   * the nt.errors.* table; everything else → the server's human message
-   * verbatim + the code in tertiary. */
-  function saveCopyFrom(error: unknown): { message: string; code: string } {
-    const code = apiCode(error);
-    if (code === 'not_found') {
-      return { message: translate($locale, 'nt.errors.not_found' as MessageKey), code };
-    }
-    const message =
-      error instanceof Error && !(error instanceof TypeError)
-        ? stripTransportPrefix(error.message)
-        : translate($locale, 'nt.common.error.generic' as MessageKey);
-    return { message, code: code ?? '' };
-  }
-
-  function apiCode(error: unknown): string | null {
-    if (
-      error instanceof Error &&
-      error.name === 'NotextApiError' &&
-      typeof (error as unknown as { code?: unknown }).code === 'string'
-    ) {
-      return (error as unknown as { code: string }).code;
-    }
-    return null;
-  }
-
-  /** NotextApiError composes `notext-node <status> (<code>) on <endpoint>:
-   * <message>` — strip the transport prefix (same as registration.ts). */
-  function stripTransportPrefix(message: string): string {
-    const match = /^notext-node \d+ \(([^)]*)\) on [^:]+: (.*)$/s.exec(message);
-    return match !== null ? match[2] ?? message : message;
-  }
-
-  // --- the Agent Card + View JSON (the kit's focus-trapped JsonModal) -----------
+  // --- the Agent Card JSON view (the kit's focus-trapped JsonModal) ---------
   let cardOpen = $state(false);
   let card: AgentCard | null = $state(null);
   let cardError = $state(false);
@@ -183,86 +108,77 @@
 </script>
 
 <section class="card" aria-labelledby="nt-agents-identity-title">
-  <h2 class="panel-title" id="nt-agents-identity-title">{title}</h2>
+  <div class="top">
+    <h2 class="panel-title" id="nt-agents-identity-title">{title}</h2>
+    <!-- backend-served URL (the subdomain), not a client route — rel=external
+         exempts it from the route-resolve rule (§18.5a pattern) -->
+    <a
+      class="public-link"
+      href={domainUrl}
+      target="_blank"
+      rel="external"
+      title={domainUrl}
+      aria-label={publicLabel}
+    >
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path
+          d="M9.5 2.5h4v4M13.2 2.8 7.5 8.5M12 9.5v3.2a.8.8 0 0 1-.8.8H3.3a.8.8 0 0 1-.8-.8V4.8a.8.8 0 0 1 .8-.8h3.2"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </a>
+  </div>
 
   <div class="head">
-    <span class="avatar" aria-hidden="true">{displayName.charAt(0).toUpperCase()}</span>
+    <!-- §25.1.3: the pixel-agent artwork (§22.3/§23.5), display-only —
+         no edit pencil, no photo change; decorative. -->
+    <span class="avatar" aria-hidden="true"><BleakMascot size={56} idle={false} /></span>
     <div class="head-text">
-      <h3 class="name">{displayName}</h3>
-      {#if !editing}
-        <button type="button" class="edit" onclick={openEdit}>{editLabel}</button>
-      {/if}
+      <h3 class="slug">
+        <button
+          type="button"
+          class="slug-btn"
+          onclick={() => void openJson()}
+          title={viewJsonLabel}
+          aria-label={viewJsonLabel}>@{agent.slug}</button
+        >
+      </h3>
+      <div class="domain-row">
+        <!-- backend-served URL (the subdomain), not a client route — rel=external
+             exempts it from the route-resolve rule (§18.5a pattern) -->
+        <a
+          class="mono domain-text"
+          href={domainUrl}
+          target="_blank"
+          rel="external"
+          title={domainUrl}
+          aria-label={domainOpenLabel}>{domain}</a
+        >
+        <IconCopyButton value={domainUrl} label={copyLabel} copiedLabel={copiedLabel} />
+      </div>
     </div>
   </div>
 
-  {#if editing}
-    <form class="edit-form" onsubmit={submitEdit}>
-      <div class="field">
-        <label class="field-label" for="nt-agents-name">{nameLabel}</label>
-        <input
-          id="nt-agents-name"
-          class="input"
-          type="text"
-          bind:value={editName}
-          disabled={saving}
-        />
-      </div>
-      <div class="field">
-        <label class="field-label" for="nt-agents-description">{descriptionLabel}</label>
-        <textarea
-          id="nt-agents-description"
-          class="input area"
-          rows="3"
-          bind:value={editDescription}
-          disabled={saving}
-        ></textarea>
-      </div>
-      {#if saveError !== null}
-        <ErrorCard message={saveError.message} code={saveError.code} />
-      {/if}
-      <div class="edit-actions">
-        <button type="submit" class="save" disabled={saving}>{saveLabel}</button>
-        <button type="button" class="cancel" onclick={() => (editing = false)} disabled={saving}>
-          {cancelLabel}
-        </button>
-      </div>
-    </form>
-  {/if}
+  <p class="section-label">{infoLabel}</p>
 
-  <dl class="meta">
-    <div class="meta-row">
-      <dt>{slugLabel}</dt>
-      <dd>
-        <span class="mono chip-slug">{agent.slug}</span>
-        <IconCopyButton value={agent.slug} label={copyLabel} copiedLabel={copiedLabel} />
-      </dd>
-    </div>
-    <div class="meta-row">
+  <dl class="info">
+    <div class="row">
       <dt>{statusLabel}</dt>
       <dd><StatusChip status={status} label={statusText} /></dd>
     </div>
-    <div class="meta-row">
+    <div class="row">
       <dt>{createdLabel}</dt>
       <dd>{dateLabel(agent.created_at)}</dd>
     </div>
   </dl>
 
-  <div class="domain">
-    <div class="domain-row">
-      <!-- backend-served URL (the subdomain), not a client route — rel=external
-           exempts it from the route-resolve rule (§18.5a pattern) -->
-      <a
-        class="mono domain-text"
-        href={domainUrl}
-        target="_blank"
-        rel="external"
-        title={domainUrl}
-        aria-label={domainOpenLabel}>{domain}</a
-      >
-      <IconCopyButton value={domainUrl} label={copyLabel} copiedLabel={copiedLabel} />
-    </div>
-    <p class="domain-caption">{domainCaption}</p>
-  </div>
+  {#if cardError}
+    <ErrorCard message={cardErrorLabel} />
+  {/if}
 
   <div class="links">
     <!-- backend URL (the hub / the subdomain serves it), not a client
@@ -270,15 +186,11 @@
          §23.2: mode-composed via agentCardUrl; the §18.5a external-link
          pattern (target=_blank rel=external, title = the full URL). -->
     <a class="link" href={cardUrl} target="_blank" rel="external" title={cardUrl}>{cardLabel}</a>
-    <button type="button" class="view-json" onclick={() => void openJson()}>{viewJsonLabel}</button>
   </div>
-
-  {#if cardError}
-    <ErrorCard message={cardErrorLabel} />
-  {/if}
 </section>
 
-<!-- "View JSON" — the kit's focus-trapped modal (Esc + focus return, §2.9) -->
+<!-- the @{slug} entry — the kit's focus-trapped modal (Esc + focus return,
+     §2.9); its pinned bottom-right copy icon (§17.1) is untouched -->
 <JsonModal bind:open={cardOpen} title={viewJsonLabel} value={card} />
 
 <style>
@@ -290,6 +202,12 @@
     border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-card);
   }
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nt-space-3);
+  }
   .panel-title {
     margin: 0;
     font-family: var(--nt-font-sans);
@@ -297,186 +215,89 @@
     font-weight: 600;
     color: var(--text-secondary);
   }
-  .head {
-    display: flex;
-    align-items: center;
-    gap: var(--nt-space-4);
-  }
-  .avatar {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
+  /* §25.1.2: the 16px external-link glyph in the §13.0 28px ghost slot —
+     text-secondary → text-primary hover, §7 ring. */
+  .public-link {
+    width: 28px;
+    height: 28px;
     flex: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-family: var(--nt-font-sans);
-    font-size: 20px;
-    font-weight: 600;
-    color: var(--nt-on-accent);
-    background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue));
-  }
-  .head-text {
-    display: flex;
-    align-items: baseline;
-    gap: var(--nt-space-3);
-    flex-wrap: wrap;
-  }
-  .name {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 20px;
-    color: var(--text-primary);
-  }
-  .edit {
-    min-height: var(--nt-control-h);
-    padding: 0 var(--nt-space-3);
     background: transparent;
-    border: 1px solid var(--border-default);
-    border-radius: var(--nt-radius-input);
-    font-family: var(--nt-font-sans);
-    font-size: 13px;
-    color: var(--text-secondary);
-    cursor: pointer;
-  }
-  .edit:hover {
-    color: var(--text-primary);
-  }
-  .edit:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: 2px;
-    box-shadow: var(--nt-focus-ring);
-  }
-  .edit-form {
-    display: grid;
-    gap: var(--nt-space-3);
-  }
-  .field {
-    display: grid;
-    gap: var(--nt-space-1);
-  }
-  .field-label {
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text-primary);
-  }
-  .input {
-    height: var(--nt-control-h);
-    background: var(--bg-overlay);
-    border: 1px solid var(--border-default);
-    border-radius: var(--nt-radius-input);
-    padding: 0 var(--nt-space-3);
-    color: var(--text-primary);
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-  }
-  .area {
-    height: auto;
-    padding: var(--nt-space-2) var(--nt-space-3);
-    line-height: 1.5;
-    resize: vertical;
-  }
-  .input:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: 1px;
-    box-shadow: var(--nt-focus-ring);
-  }
-  .input:disabled {
-    opacity: 0.6;
-  }
-  .edit-actions {
-    display: flex;
-    gap: var(--nt-space-3);
-  }
-  .save {
-    min-height: var(--nt-control-h);
-    padding: 0 var(--nt-space-5);
-    background: var(--accent-blue);
-    color: var(--nt-on-accent);
     border: none;
     border-radius: var(--nt-radius-input);
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .save:hover:not(:disabled) {
-    filter: brightness(1.1);
-  }
-  .cancel {
-    min-height: var(--nt-control-h);
-    padding: 0 var(--nt-space-5);
-    background: transparent;
-    border: 1px solid var(--border-default);
-    border-radius: var(--nt-radius-input);
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
     color: var(--text-secondary);
     cursor: pointer;
   }
-  .cancel:hover:not(:disabled) {
+  .public-link:hover {
     color: var(--text-primary);
   }
-  .save:focus-visible,
-  .cancel:focus-visible {
+  .public-link:focus-visible {
     outline: 2px solid var(--accent-blue);
     outline-offset: 2px;
     box-shadow: var(--nt-focus-ring);
   }
-  .meta {
-    margin: 0;
-    display: grid;
-    gap: var(--nt-space-2);
-  }
-  .meta-row {
+  .head {
     display: flex;
     align-items: center;
-    gap: var(--nt-space-3);
+    gap: var(--nt-space-4);
+    min-width: 0;
   }
-  .meta-row dt {
-    min-width: 120px;
-    font-family: var(--nt-font-sans);
-    font-size: 13px;
-    color: var(--text-secondary);
-  }
-  .meta-row dd {
-    margin: 0;
-    display: flex;
+  .avatar {
+    width: 56px;
+    height: 56px;
+    flex: none;
+    display: inline-flex;
     align-items: center;
-    gap: var(--nt-space-2);
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-    color: var(--text-primary);
-  }
-  .mono {
-    font-family: var(--nt-font-mono);
-  }
-  .chip-slug {
-    padding: var(--nt-space-1) var(--nt-space-2);
-    background: var(--bg-overlay);
-    border: 1px solid var(--border-muted);
-    border-radius: var(--nt-radius-input);
-    font-size: 13px;
-    color: var(--text-primary);
-  }
-  .domain {
-    display: grid;
-    gap: var(--nt-space-2);
-    padding: var(--nt-space-4);
-    background: var(--bg-overlay);
-    border: 1px solid var(--border-default);
+    justify-content: center;
     border-radius: var(--nt-radius-card);
+    overflow: hidden;
+    background: var(--bg-overlay);
+  }
+  .head-text {
+    display: grid;
+    gap: var(--nt-space-1);
+    min-width: 0;
+  }
+  .slug {
+    margin: 0;
+  }
+  /* §25.1.4: a text-styled real <button> — transparent, borderless,
+     cursor: pointer, 16px/600 text-primary, hover underline; the subtle
+     affordance is cursor + tooltip (deliberately NOT link-blue). */
+  .slug-btn {
+    padding: 0;
+    background: transparent;
+    border: none;
+    font-family: var(--nt-font-sans);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-primary);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  .slug-btn:hover {
+    text-decoration: underline;
+  }
+  .slug-btn:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
   }
   .domain-row {
     display: flex;
     align-items: center;
-    gap: var(--nt-space-3);
-    flex-wrap: wrap;
+    gap: var(--nt-space-2);
+    min-width: 0;
+  }
+  .mono {
+    font-family: var(--nt-font-mono);
   }
   .domain-text {
-    font-size: 18px;
-    color: var(--text-primary);
+    font-size: 13px;
+    color: var(--text-secondary);
     overflow-wrap: anywhere;
   }
   .domain-text:hover {
@@ -487,12 +308,39 @@
     outline-offset: 2px;
     box-shadow: var(--nt-focus-ring);
   }
-  .domain-caption {
+  .section-label {
     margin: 0;
     font-family: var(--nt-font-sans);
     font-size: 13px;
     color: var(--text-secondary);
-    line-height: 1.5;
+  }
+  /* §25.1.7: the two-row Information dl — label left / value right. */
+  .info {
+    margin: 0;
+    display: grid;
+    gap: var(--nt-space-2);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nt-space-3);
+  }
+  .row dt {
+    min-width: 90px;
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .row dd {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--nt-space-2);
+    font-family: var(--nt-font-sans);
+    font-size: 14px;
+    color: var(--text-primary);
+    text-align: right;
   }
   .links {
     display: flex;
@@ -504,34 +352,5 @@
     font-family: var(--nt-font-sans);
     font-size: 14px;
     color: var(--accent-blue);
-  }
-  .view-json {
-    min-height: var(--nt-control-h);
-    padding: 0 var(--nt-space-4);
-    background: var(--accent-blue);
-    color: var(--nt-on-accent);
-    border: none;
-    border-radius: var(--nt-radius-input);
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-  }
-  .view-json:hover {
-    filter: brightness(1.1);
-  }
-  .view-json:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: 2px;
-    box-shadow: var(--nt-focus-ring);
-  }
-  @media (max-width: 600px) {
-    .head {
-      flex-direction: column;
-      align-items: flex-start;
-    }
-    .meta-row dt {
-      min-width: 90px;
-    }
   }
 </style>

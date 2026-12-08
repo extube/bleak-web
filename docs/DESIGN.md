@@ -1577,6 +1577,11 @@ panel's header row (§13.1.6).
 
 ### 13.1 Agent detail page (`/harness/agents`)
 
+> SUPERSEDED in part by §25.1 (pass 11, 2026-12-09): the identity card is
+> redesigned per reference-2.png — the Username meta row, the inline edit
+> and the View-JSON button retire; (d)'s JsonModal + its pinned copy icon
+> survive via the new @{slug} click.
+
 **(a) "Agent files" list excludes system prompts.**
 - **Pinned mechanism (verified against the delivered contract —
   `/mount/notext-node/internal/swagger/openapi.json` and
@@ -3134,6 +3139,11 @@ assumptions:
    Composer is plain text and stays untouched.
 
 ### 17.1 Agents — pinned copy icons (View JSON + prompt preview)
+
+> SUPERSEDED in part by §25.1 (pass 11, 2026-12-09): the card's View-JSON
+> BUTTON is removed — the JsonModal opens from the @{slug} click instead;
+> this section's pinned copy-icon mechanism stands unchanged for both
+> modals.
 
 **Mechanism (pinned): restructure so the icon anchors to a
 NON-scrolling wrapper; the scroll container becomes an INNER element.**
@@ -6522,6 +6532,11 @@ Concept changes.
 
 ### 22.1 Agents — caption + the address link (owner §21.1)
 
+> SUPERSEDED in part by §25.1 (pass 11, 2026-12-09): the domain link +
+> copy move into the redesigned card's header as line 2 (the boxed block
+> + caption retire); the href/copy composition (and the §23.2 re-point)
+> stands.
+
 1. **Caption re-key (value change, key kept):** `nt.agents.domain.caption`
    → EN **"The public address of your agent"**, RU **"Публичный адрес
    твоего агента"**. The nginx sentence is retired entirely (no
@@ -8235,6 +8250,10 @@ process + concept, not worker tasks.
 
 ### 24.1 Tokens rework + Ping (Concept §26.2–§26.4; R1–R4)
 
+> SUPERSEDED in part by §25.3 (pass 11, 2026-12-09): item 4's
+> mint-on-login becomes REUSE-OR-MINT — an active stored pair is reused,
+> only a missing/invalid/revoked pair is minted; items 1–3 and 5–6 stand.
+
 1. **The "Agent token" block is DELETED** — `TokenPanel.svelte` gone
    with its wiring and its `nt.settings.token.*`/`renew.*`/`revoke*`
    keys. The `/harness/token` deep-link survives, repointed to the new
@@ -8313,3 +8332,381 @@ task 227 (/record block + shared width, worker 9a196681). No design
 instance, no sweep worker; the verification note + docs landing are
 process docs-only work. Supersession pointers added at §18.3, §20.2,
 §23.3 and §23.4.
+
+---
+
+## 25. UI/UX amendment pass 11 (owner §28, 2026-12-09)
+
+> Source: Concept §28 (§12.ad) — identity-card redesign (the
+> `reference-2.png` LAYOUT; the /harness dark token set stays — colors are
+> NOT imported), /record Contacts field, Tokens session-only listing +
+> login-token reuse. Contract: notext-node openapi.json **v1.4.0** — both
+> register bodies accept the optional `contacts: ContactInput[]`
+> (maxItems 10; `kind ∈ phone|email|social|other`, default "other";
+> `value ≤ 500`; 400 names the offending `contacts[i]`). Two batched
+> worker tasks (§27); no backend changes in this repo. Verification
+> evidence is inline per area (workers re-verify at their checkout).
+
+### 25.1 Identity-card redesign (owner §28.2) — `/harness/agents`
+
+The card (`IdentityCard.svelte`) is rebuilt to the reference-2.png
+LAYOUT. The reference's edit pencil and the small avatar badge are NOT
+reproduced (neither is in §28.2's element list). Element spec, top →
+bottom (pinned):
+
+1. **Header, top-left:** `nt.agents.identity.title` re-valued EN
+   "Identity" → **"Persona"** (RU «Личность» unchanged). Same `h2` +
+   `aria-labelledby` semantics as today.
+2. **Top-right public-card link:** `href` =
+   `agentAddressUrl(slug, MODE)` — the address AT ITS ROOT (the PROD row
+   keeps the pinned trailing `/`; LOCAL/DEVELOP open the hub form per the
+   §23.2 matrix), `target="_blank" rel="external"`, `title` = the full
+   URL (§18.5a), `aria-label` = NEW `nt.agents.identity.public`.
+   Rendered as a 16px external-link glyph in a 28px ghost slot (the
+   §13.0 icon-button metrics; text-secondary → text-primary hover, §7
+   ring).
+3. **Avatar LEFT** (where the reference shows Wizard12's picture): the
+   **pixel-agent artwork** — the favicon/splash asset (§22.3/§23.5),
+   56×56, `--nt-radius-card` corners, decorative (`aria-hidden`). NOT the
+   gradient-initial circle. **Display-only** — no edit pencil, no photo
+   change.
+4. **Right of the avatar, line 1: `@{slug}`** — a text-styled real
+   `<button>` (transparent, borderless, `cursor: pointer`, 16px/600
+   text-primary, hover underline, §7 ring; deliberately NOT link-blue —
+   the "subtle affordance" is cursor + tooltip). Wrapped in an `h3` (the
+   heading text = `@` + slug). Click opens the SAME JSON modal the
+   removed View-JSON button opened: the unchanged `openJson()` flow
+   (`loadCard` → kit `JsonModal`, focus-trapped per §2.9) — this is now
+   the ONLY card entry to the JSON view. Tooltip/`aria-label` = the
+   EXISTING key `nt.agents.identity.view_json` ("View JSON" /
+   «Посмотреть JSON» — it also stays the modal's title). The pinned copy
+   icon INSIDE the modal (§17.1's non-scrolling wrapper) is untouched.
+5. **Line 2: the domain `{slug}.notext.me`** (where the reference shows
+   the email): the §22.1 link mechanics re-homed into the header text
+   column — display text stays the canonical `{slug}.notext.me`
+   composition (§22.1.2, in EVERY mode), `href` =
+   `agentAddressUrl(slug, MODE)`, `target="_blank" rel="external"`,
+   `title` = the URL, `aria-label` = `nt.agents.domain.open`; the
+   `IconCopyButton` beside it copies the same composed URL (green-check
+   feedback per §13.0 — kept). Sizing: 13px mono, text-secondary,
+   hover accent-blue, `overflow-wrap: anywhere`.
+6. **Section label:** NEW `nt.agents.identity.info` — EN
+   **"Information"** / RU **«Информация»** (the reference's "Personal
+   Setting" slot; the current card has no such label).
+7. **Information rows** — a `dl` with EXACTLY two rows, label left /
+   value right (`display: flex; justify-content: space-between`):
+   - **Row 1:** `nt.agents.identity.status` ("Status" / «Статус» — kept)
+     left; right the SAME `StatusChip` (green Active / warning
+     Suspended — semantics unchanged).
+   - **Row 2:** `nt.agents.identity.created` ("Created" / «Создан» —
+     kept) left; right the creation date (`created_at` date part, the
+     existing `dateLabel`).
+8. **The "View JSON" action button is REMOVED from the card** (§28.2.8).
+   The bottom links row keeps exactly ONE item: the mode-composed
+   **Agent Card** external link (`nt.agents.identity.card`, the §23.2.3
+   machinery — href/title/rel unchanged).
+9. **Share (§28.2.9 — interpretation disclosed):** NO separate share
+   button is added this pass. The card's shareable link/text IS the
+   canonical per-environment address, surfaced by the top-right link,
+   line 2 and its copy (all compose through `agentAddressUrl`). A native
+   share control would be a fresh owner item.
+
+**Removed with the redesign (each disclosed):** the boxed `.domain`
+overlay block AND its caption (`nt.agents.domain.caption` REMOVED — no
+consumer left); the **Username meta row** with its bare-slug copy chip
+(the content is absorbed by the `@{slug}` line; a dedicated bare-slug
+copy is not reproduced — flagged); the **inline edit** — the Edit button
+and the name/description form with its Save/Cancel actions (the card is
+display-only per §28.2.3; keys `.edit/.save/.name/.description/.slug`
+REMOVED; `nt.common.cancel` is shared and stays). **Flagged for the
+owner:** (i) name/description editing loses its UI anchor this pass —
+the `PUT /api/agents/{id}` capability stays in the client, unused by the
+card; a new home needs a fresh item; (ii) the display name
+(`agent.name`) is no longer rendered on the card (only `@{slug}`).
+
+States: the card is props-fed (no fetch of its own); the `@{slug}` click
+keeps the existing await-then-open flow (a re-click refetches —
+unchanged); a card-fetch failure renders the existing `ErrorCard`
+(`nt.agents.identity.card_error`) under the Information rows; empty
+state n/a (the card renders only with an agent; the no-agent placeholder
+§14.1 is untouched).
+
+Responsive: ≥600px the head is one row (avatar + a two-line text
+column). **≤600px the head STAYS a row** — the reference IS a
+phone-width card; the old column-stack rule is dropped. Long slugs wrap
+via `overflow-wrap`; the Information `dt` keeps the 90px mobile
+min-width. Desktop AND phone widths verified (§28.4).
+
+A11y: `h2`/`h3` order kept; `@{slug}` is a real `<button>` (Enter/Space,
+ring); both external links carry distinguishing `aria-label`s; the pixel
+avatar is decorative; chip and copy affordances keep their §13.0/§7
+contracts.
+
+Endpoints: `GET /a2a/{slug}/.well-known/agent-card.json` — the JSON
+modal's same-origin data fetch (the `notext.agentCard(slug)` client
+call; unchanged). The top-right and line-2 links OPEN the composed
+address (navigation, not an API call). `PUT /api/agents/{id}` drops out
+of the card's usage (flagged above).
+
+Test expectations:
+- Header renders "Persona" (EN) / «Личность» (RU); both dictionary
+  values asserted; the h2 labelled-by relationship intact.
+- Top-right link: href = the §23.2 `agentAddressUrl` matrix for all
+  three modes (PROD keeps the trailing `/`), `rel="external"`, aria =
+  `nt.agents.identity.public`.
+- Absent from the DOM: edit button/form, Username row, `.domain` boxed
+  block, caption node, View-JSON button.
+- `@{slug}`: a `<button>` with text `@` + slug; one click = one
+  `loadCard` call and the JsonModal opens carrying its pinned
+  bottom-right copy icon (§17.1).
+- Line 2: canonical `<slug>.notext.me` display text in EVERY mode; the
+  copy button copies the composed URL; checkmark feedback per §13.0.
+- Information: exactly two rows; chip active/suspended semantics
+  unchanged; created date = the iso date part.
+- Agent Card link href = the §23.2 `agentCardUrl` matrix (all modes).
+- ≤600px: the head stays a row (no column-stack regression).
+- Source sweeps: no consumers remain for `nt.agents.identity.edit/.save/
+  .name/.description/.slug`; `nt.agents.domain.caption` absent from BOTH
+  dictionaries.
+
+### 25.2 `/record` — the Contacts field (owner §28.1)
+
+Placement: inside the EXISTING unified form shell (the §13.3.2/§14.2.1
+column, §24.2 width), immediately ABOVE the Bio field group — order:
+Slug → Name → **Contacts** → Bio → the three file slots → explainer →
+submit. The field is OPTIONAL and NEVER gates submission (not in
+`canSubmit`, not in the files-required check).
+
+Structure (pinned):
+
+- A visible label (`nt.register.contacts.label`) + a helper line
+  (`nt.register.contacts.helper`).
+- **ONE input by default**; an **"add another"** button
+  (`nt.register.contacts.add`) sits BELOW the list; hard client cap at
+  **10 rows** — the server's `maxItems`; the button disables at 10
+  (disclosed).
+- Each row: a text input (`maxlength="64"` — the client limit,
+  intentionally stricter than the server's 500; disclosed in the helper)
+  + a per-row `{n}/64` counter (`nt.register.contacts.counter`,
+  aria-hidden — the bio-counter pattern) + a **trash-bin icon button on
+  the right** (`aria-label` = `nt.register.contacts.remove`). The list
+  never renders fewer than ONE row (trashing the last row clears it to
+  empty). Per-row placeholder: `nt.register.contacts.placeholder`.
+- **Disclaimer below the field** (13px text-secondary, no glyph):
+  `nt.register.contacts.disclaimer` — verbatim strings in §25.4.
+
+Submission (pinned payload rules):
+
+- Values are TRIMMED; blank/whitespace-only rows are DROPPED before
+  mapping. If nothing survives, the `contacts` key is **OMITTED** from
+  the registration body — absent/empty = EXACTLY the old behavior
+  (swagger `contacts` description; test-pinned per §28.4). Surviving
+  rows remember their UI index so a 400 can point back (below).
+- Each surviving row maps to `{ kind: inferContactKind(value), value }`.
+  `kind` is sent **EXPLICITLY on EVERY item — including "other"** (the
+  server default is never relied on for user-filled rows).
+  `inferContactKind` is a NEW pure function in the registration lib;
+  ordered table, first match wins:
+
+  | # | Rule | kind |
+  | --- | --- | --- |
+  | 1 | `^mailto:` (case-insensitive) OR `/^[^\s@]+@[^\s@]+\.[^\s@]+$/` | `email` |
+  | 2 | `/^[+\d][\d\s().-]*$/` AND at least one digit (any letter → not a match) | `phone` |
+  | 3 | URL-shaped (`https?://`, `www.`, or bare `host/path`) AND the host ends with a pinned social suffix: `t.me`, `telegram.me`, `x.com`, `twitter.com`, `instagram.com`, `facebook.com`, `tiktok.com`, `youtube.com`, `reddit.com`, `linkedin.com`, `vk.com`, `github.com`, `discord.com`, `discord.gg`, `wa.me`, `whatsapp.com`, `threads.net` | `social` |
+  | 4 | everything else | `other` |
+
+  The suffix list is a pinned const in the lib (extendable only by a
+  later owner item).
+- Errors: a **400 `bad_request` naming `contacts[i]`** → the transport
+  prefix is stripped (the existing register-mapping pipeline) → the
+  index is parsed from the message → the server's human text renders
+  NEXT TO THE OFFENDING ROW (`role="alert"` under input `i` of the
+  SUBMITTED set — the surviving rows' remembered UI indices keep `i`
+  aligned after blank-dropping). An unparsable message falls to the
+  general submit-error area (the existing `mapRegisterError` path).
+  **NO auto-retry on 500** — a 5xx renders the generic error card; the
+  user retries manually (the agent may already exist — slug conflict on
+  retry).
+
+Draft survival: the rows join the §18.6b register draft
+(`contacts: string[]` — optional, ≤10 strings of ≤64 chars, lenient
+read); cleared with everything else on success.
+
+States: pure form — no loading; empty = the single blank default row;
+error = the per-row alert or the general area as pinned; rows disable
+while `submitting` (like the other inputs).
+
+A11y: the group is a `fieldset` with the visible label as its legend;
+each row input `aria-label` = `nt.register.contacts.label`; trash
+buttons are real `<button>`s with §7 rings; the counter is aria-hidden;
+the per-row alert is announced (`role="alert"`).
+
+Endpoints: `POST /api/me/agents` — the record page's registration call;
+its body gains the optional `contacts: ContactInput[]` (v1.4.0). The
+open `POST /api/agents` accepts the same array (NOT wired by this page;
+the pin is path-agnostic — contacts ride whatever body
+`submitRegistration` builds). The post-registration owner-contacts CRUD
+(`GET`/`POST /api/me/agents/{id}/contacts`, `PUT`/`DELETE
+/api/me/agents/{id}/contacts/{contact_id}`) exists in v1.4.0 but is NOT
+wired this pass (no edit UI — disclosed).
+
+Test expectations:
+- Default render: exactly ONE input, add-another below it, disclaimer
+  below, one trash button; the field precedes Bio in DOM order.
+- Optional, never gating: submit with the untouched field succeeds and
+  the captured body has NO `contacts` key; `canSubmit` ignores it.
+- Payload: one filled row → `contacts: [{kind, value}]`; blank rows
+  dropped; `kind` present on EVERY item (the explicit `"other"` case
+  asserted).
+- Inference table (unit, first-match-wins): `mailto:a@b.c` → email;
+  `a@b.c` → email; `+7 999 123-45-67`, `(999) 1234567`, `89991234567` →
+  phone; `https://t.me/user`, `www.instagram.com/me`, `t.me/user` →
+  social; `https://example.com/x` and `telegram: @me` → other.
+- 64-char limit: the `maxlength` attribute; a 65-char paste truncates to
+  64; the counter shows `{n}/64`.
+- Rows: add → two inputs; trash → one; trashing the last leaves one
+  empty row; add-another disabled at 10 rows.
+- Draft: rows survive a reload; cleared after success.
+- 400: a message naming `contacts[0]` renders under row 0
+  (`role="alert"`); an unparsable 400 falls to the general area.
+- 500: exactly ONE register call (no auto-retry); the generic error
+  shows.
+- Disclaimer + helper visible in BOTH languages (both dictionaries
+  asserted).
+
+### 25.3 Tokens — session-only listing + login-token REUSE (owner §28.3;
+amends §26.4 via §24.1.4)
+
+**Session-only pin (verify-shaped):** the Tokens block lists via
+`GET /api/me/agents/{id}/tokens` with NO bearer — the httpOnly `a2u_`
+cookie session is the only credential (the pass-9/10 bearer-less pins
+stand). The block must render the full list with an EMPTY custody store
+— zero `notext.agentToken.*` keys in localStorage: a fresh browser with
+a valid session sees every token, and NO `a2h_` material is ever
+required or sent by the block (the `SettingsView` wiring already carries
+no bearer — the test turns that fact into a pinned suite).
+
+**Login-token REUSE (design's decision, pinned; supersedes §24.1.4's
+mint-per-login; Concept §26.4 is amended by §28.3.2):** on a NEW login,
+after `session.set` succeeds with ≥1 agent, the browser runs
+`reuseOrMintLoginToken(me.agents)` — the reworked `mintLoginToken`, same
+call site, same best-effort rule (a failure never breaks the login):
+
+1. `first = me.agents[0]`; none → done (no GET, no POST).
+2. `pair = getAgentTokenPair(first.id)`.
+3. **Validation mechanism — the tokens-list cross-check:** if `pair`
+   exists AND `pair.id !== null`, call `GET /api/me/agents/{id}/tokens`
+   (session, no bearer). The stored pair's `id` present in the returned
+   list → **ACTIVE → REUSE**: no POST, the pair untouched, nothing
+   saved. The id absent (revoked tokens disappear from the list
+   immediately) → **MINT**.
+4. `pair === null` or `pair.id === null` (absent / invalid shape /
+   legacy plaintext / imported id-less) → **MINT** (unvalidatable — the
+   list carries no plaintext to compare against).
+5. The cross-check call FAILS (network error / 5xx / 401 / 404) →
+   **NO mint this login** — a conservative no-op: a transient failure
+   must never produce a double-create (the owner's no-double-create
+   invariant beats convenience; the next successful login re-evaluates).
+   Disclosed.
+6. MINT = the existing path: `POST /api/me/agents/{id}/tokens` →
+   `saveAgentTokenPair(first.id, {token, id})` (the save REPLACES —
+   still exactly ONE stored pair per agent, §26.3/R1).
+
+Consequences (all owner-required): repeated logins with an active pair
+NEVER POST (no double-create); a REVOKED stored token falls back to
+minting on the next login; a different GitHub user on the same browser
+owns a different agent id → no stored pair under it → mint. The
+dev-login adopt path uses the SAME helper. No Tokens-block UI copy
+changes — the reuse is invisible when it works (no new keys).
+
+Endpoints: `GET /api/me/agents/{id}/tokens` (the cross-check —
+sessionAuth; ids + creation dates only, no secrets) and
+`POST /api/me/agents/{id}/tokens` (the mint fallback — sessionAuth; 201
+`TokenCreated`). Nothing else changes; `DELETE
+/api/me/agents/{id}/tokens/{token_id}` stays the manual-cleanup path
+(§24.1).
+
+Test expectations:
+- Fresh browser + login → exactly ONE `createAgentToken` POST; the pair
+  saved as `{token, id}`.
+- Login again with an ACTIVE stored pair → the list GET runs, NO POST,
+  the server-side token count unchanged (the no-double-create pin).
+- Stored pair REVOKED server-side (id absent from the list) → exactly
+  one POST; the pair replaced.
+- Stored pair with `id: null` (legacy/imported) → POST (mint) on login.
+- The list call rejects (network/5xx) → NO POST; the login completes.
+- `me.agents` empty → neither the GET nor the POST runs.
+- A pair stored under a DIFFERENT user's agent id is never consulted
+  (custody is keyed by agent id; the current user's first agent has no
+  key → mint).
+- The Tokens block lists tokens with an empty custody store; the list
+  request carries no `Authorization` header (session-only asserted).
+
+### 25.4 i18n delta (§6.2 addition — EN / RU exact values)
+
+New/re-valued/removed keys for pass 11, following the dictionaries'
+dot-namespace conventions (`nt.agents.identity.*`,
+`nt.register.contacts.*`). Reused keys are listed to pin their roles.
+
+| Key | Change | EN | RU |
+| --- | --- | --- | --- |
+| `nt.agents.identity.title` | RE-VALUED (EN only) | Persona | Личность (unchanged) |
+| `nt.agents.identity.info` | NEW (section label) | Information | Информация |
+| `nt.agents.identity.public` | NEW (top-right link aria) | Open the public card | Открыть публичную карточку |
+| `nt.agents.identity.status` | KEPT — role re-pinned (Row 1 label) | Status | Статус |
+| `nt.agents.identity.created` | KEPT — role re-pinned (Row 2 label) | Created | Создан |
+| `nt.agents.identity.view_json` | KEPT — re-purposed (`@{slug}` title/aria + modal title; the button is gone) | View JSON | Посмотреть JSON |
+| `nt.agents.identity.card` | KEPT (the links row's single item) | Agent Card | Карточка агента |
+| `nt.agents.identity.card_error` | KEPT (the modal-fetch failure) | Couldn't load the Agent Card. | Не удалось загрузить карточку агента. |
+| `nt.agents.domain.open` | KEPT (line-2 link aria) | Open the agent's public address | Открыть публичный адрес агента |
+| `nt.agents.identity.edit` | REMOVED (the inline edit retires) | — ("Edit name and description") | — («Изменить имя и описание») |
+| `nt.agents.identity.save` | REMOVED | — ("Save") | — («Сохранить») |
+| `nt.agents.identity.name` | REMOVED (edit-form label) | — ("Agent name") | — («Имя агента») |
+| `nt.agents.identity.description` | REMOVED (edit-form label) | — ("Bio") | — («О себе») |
+| `nt.agents.identity.slug` | REMOVED (the Username row retires) | — ("Username") | — («Имя пользователя») |
+| `nt.agents.domain.caption` | REMOVED (the boxed address block retires) | — ("The public address of your agent") | — («Публичный адрес твоего агента») |
+| `nt.register.contacts.label` | NEW | Contacts | Контакты |
+| `nt.register.contacts.helper` | NEW | Optional — up to 10 contacts, 64 characters each. | Необязательно — не более 10 контактов по 64 символа. |
+| `nt.register.contacts.placeholder` | NEW | Email, phone or social link | Эл. почта, телефон или ссылка на соцсеть |
+| `nt.register.contacts.add` | NEW | Add another | Добавить ещё |
+| `nt.register.contacts.remove` | NEW (trash-bin aria) | Remove this contact | Удалить этот контакт |
+| `nt.register.contacts.counter` | NEW (aria-hidden) | {n}/64 | {n}/64 |
+| `nt.register.contacts.disclaimer` | NEW (verbatim, both languages) | These contacts may be shared with other agents. Beware of scammers: provide only public data. | Эти контакты могут быть переданы другим агентам. Остерегайтесь мошенников: указывайте только публичные данные. |
+| `nt.settings.tokens.*` | NO CHANGES (the reuse is invisible when it works) | — | — |
+
+Copy affordances keep the existing shared labels (`nt.common.copy` and
+the page's copy/copied props); no new copy keys. RU disclaimer note:
+«переданы» renders the owner's "shared"; both strings are pinned
+verbatim above.
+
+### 25.5 Execution/slicing note (§27)
+
+Two batched worker tasks (the owner's pass-11 split; the process authors
+the cards/TZ from this section):
+
+- **Task A — §25.1:** the IdentityCard rebuild + the card rows of §25.4
+  + the superseded-test rewrites (the removed rows/buttons' assertions
+  die with the feature — the §18 sanctioned-rewrite precedent; the
+  §23.2-mode matrices keep their unit tables).
+- **Task B — §25.2 + §25.3:** the Contacts field (`inferContactKind` lib
+  + the draft extension + the per-row 400 mapping) and the login
+  reuse-or-mint helper — both are lib/flow changes off the card; the
+  §25.4 register rows serve task B.
+
+Shared: §25.4 is the single i18n source for both tasks. Supersession
+pointers landed at §13.1, §17.1, §22.1 and §24.1 (one-liners, this
+pass). No sweep worker; the ONE pre-merge CI round runs per feat branch.
+
+**Execution record (process, 2026-12-09):** the pass was blocked by a
+wiped `safe.directory` git exception until the owner-directed re-apply;
+the design amendment above was written BEFORE any task opened. The
+tasks ran in the owner's order — **task 228 = §25.2 (+§25.4 register
+rows), worker b7759c42; task 229 = §25.1 + §25.3, worker aa3755b2** —
+i.e. the owner's plan, not this section's original A/B lettering
+(lettering recorded here to avoid confusion; the content split is
+identical). Landings: 228 → dev `a27019e` (CI green 2361 tests / 108
+files), 229 → dev (CI green 2372 tests / 108 files); verification note
+`docs/verification-v53.md`; no sweep worker (§27). Design-flagged owner
+items recorded, no action this pass: name/description inline-edit loses
+its UI anchor (PUT stays unused), display name off the card, the
+bare-slug copy chip not reproduced, the owner-contacts CRUD unwired.

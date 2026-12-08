@@ -1,8 +1,9 @@
 <script lang="ts">
   /**
-   * /harness/agents (DESIGN §4.5, TZ §8.4, §13.1, §18.2): everything about
+   * /harness/agents (DESIGN §4.5, TZ §8.4, §13.1, §18.2, §25.1): everything about
    * the agent except the conversation. Panels in order: selector row (v1
-   * = one chip) → identity (inline edit → PUT /api/agents/{id}) → agent
+   * = one chip) → identity (display-only card, §25.1 — the inline edit
+   * retires with it) → agent
    * files (inline editor; save PUT, custom-only DELETE, the persona-only
    * prompt preview; §13.1.6/§18.2 puts the portability EXPORT icon button
    * in this panel's header row — import and "New file" are deleted, the
@@ -170,19 +171,6 @@
     else if (error.status === 403) tokenState = 'suspended';
   }
 
-  async function saveIdentity(patch: { name?: string; description?: string }): Promise<void> {
-    if (agent === null || tokenToken() === null) {
-      throw new Error('no-token');
-    }
-    try {
-      detail = await notext.updateAgent(agent.id, patch, tokenToken() as string);
-      void refreshSession(); // the sidebar's name follows
-    } catch (error) {
-      markTokenFailure(error);
-      throw error;
-    }
-  }
-
   /** The token read at call time (the custody module is the only writer). */
   function tokenToken(): string | null {
     return agent !== null ? getAgentToken(agent.id) : null;
@@ -336,7 +324,6 @@
       {#if tokenState === 'ok' && detailStatus === 'ready' && detail !== null}
         <IdentityCard
           agent={detail}
-          onSave={saveIdentity}
           loadCard={() => notext.agentCard(agentSlug)}
           {copyLabel}
           {copiedLabel}

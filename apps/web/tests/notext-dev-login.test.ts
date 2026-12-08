@@ -41,7 +41,12 @@ const { fakeHubFetch, hubState } = vi.hoisted(() => {
     /** Mirrors the hub's A2A_HUB_DEV_LOGIN gate — false = 403 forbidden. */
     devLoginEnabled: true,
     user: { id: 'u1', login: 'devuser', name: 'Devuser', avatar_url: 'https://github.com/devuser.png' },
-    agents: [] as Array<{ id: string; slug: string; [k: string]: unknown }>
+    agents: [] as Array<{ id: string; slug: string; [k: string]: unknown }>,
+    /** §25.3: the agent's token rows (ids + creation dates only). */
+    tokens: [] as Array<{ id: string; created_at: string }>,
+    /** §25.3 dev-path observability: the list GET / mint POST counters. */
+    tokenGets: 0,
+    tokenPosts: 0
   };
   const json = (body: unknown, status = 200): Response =>
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -69,6 +74,18 @@ const { fakeHubFetch, hubState } = vi.hoisted(() => {
       hubState.agents.push({ id: `a-${body.slug}`, slug: body.slug });
       return json({ id: `a-${body.slug}`, slug: body.slug, token: 'a2h_faketoken' }, 201);
     }
+    if (/^\/api\/me\/agents\/[^/]+\/tokens$/.test(url) && method === 'GET') {
+      if (!hubState.token) return json({ error: { code: 'unauthorized' } }, 401);
+      hubState.tokenGets += 1;
+      return json({ tokens: hubState.tokens });
+    }
+    if (/^\/api\/me\/agents\/[^/]+\/tokens$/.test(url) && method === 'POST') {
+      if (!hubState.token) return json({ error: { code: 'unauthorized' } }, 401);
+      hubState.tokenPosts += 1;
+      const row = { id: `tok_${hubState.tokens.length + 1}`, created_at: '2026-12-08T12:00:00Z' };
+      hubState.tokens.push(row);
+      return json({ token: 'a2h_devmintedtoken99999', id: row.id }, 201);
+    }
     if (url === '/api/me' && method === 'GET') {
       if (!hubState.token) return json({ error: { code: 'unauthorized' } }, 401);
       return json({ user: hubState.user, agents: hubState.agents });
@@ -93,6 +110,7 @@ vi.mock('#lib/notext/api', async () => {
 import Page from '../src/routes/login/+page.svelte';
 import { loadDevLoginScreen } from '../src/lib/notext/devLogin';
 import { session, logoutSession } from '../src/lib/notext/session';
+import { saveAgentTokenPair, getAgentTokenPair } from '../src/lib/notext/agentTokens';
 import { setLocale } from '#lib/i18n/locale';
 
 // Pin the EN locale for the component suites (the RU mirrors are audited in
@@ -104,6 +122,9 @@ beforeEach(async () => {
   session.set(null);
   hubState.token = null;
   hubState.agents = [];
+  hubState.tokens = [];
+  hubState.tokenGets = 0;
+  hubState.tokenPosts = 0;
   pageMock.url = new URL('http://localhost/login');
   gotoMock.mockClear();
   openMock.mockClear();
@@ -260,6 +281,9 @@ describe('dev consent → session issued by the real hub endpoint', () => {
     expect(current?.user.login).toBe('octocat');
     expect(current?.agents).toEqual([]); // zero agents → the green Register empty state
     expect(current?.viaFallbackToken).toBe(true); // the dev-login token rides a2u_
+    // §25.3.1: none → done (no cross-check GET, no mint POST)
+    expect(hubState.tokenGets).toBe(0);
+    expect(hubState.tokenPosts).toBe(0);
     expect(localStorage.getItem('notext.session')).toMatch(/^a2u_/);
     // the validated ?next= route (safeNext) — the normal post-login routing
     expect(gotoMock).toHaveBeenCalledWith('/harness/register');
@@ -269,8 +293,54 @@ describe('dev consent → session issued by the real hub endpoint', () => {
     expect(gotoMock.mock.calls[0]?.[0]).not.toMatch(/a2u_/);
   });
 
-  it('safeNext validation on the dev path: out-of-scope ?next= falls back to /harness', async () => {
+  it('§25.3 the dev-login adopt path runs the SAME reuse-or-mint helper: an ACTIVE stored pair is REUSED — the tokens list GET, NO POST, the pair untouched', async () => {
     vi.stubGlobal('open', openMock);
+    // the browser already holds a pair for the dev user's agent, and the
+    // server still lists its id
+    saveAgentTokenPair('a-ada', { token: 'a2h_activestoreddevpair1', id: 'tok_1' });
+    hubState.agents.push({ id: 'a-ada', slug: 'ada' });
+    hubState.tokens.push({ id: 'tok_1', created_at: '2026-12-01T10:00:00Z' });
+    render(Page);
+    await settle();
+
+    await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
+    await (await screen.findByRole('button', { name: 'Authorize' })).click();
+    await vi.waitFor(() => expect(gotoMock).toHaveBeenCalled());
+
+    expect(get(session)?.agents).toEqual([{ id: 'a-ada', slug: 'ada' }]);
+    // REUSED: the cross-check GET ran against the session, no mint happened
+    await vi.waitFor(() => expect(hubState.tokenGets).toBe(1));
+    expect(hubState.tokenPosts).toBe(0);
+    expect(hubState.tokens).toHaveLength(1); // no server-side growth
+    expect(getAgentTokenPair('a-ada')).toEqual({
+      token: 'a2h_activestoreddevpair1',
+      id: 'tok_1'
+    });
+  });
+
+  it('§25.3 the dev-login adopt path: a REVOKED stored pair (absent from the list) mints — exactly one POST; the pair is replaced; zero agents → no token calls', async () => {
+    vi.stubGlobal('open', openMock);
+    // the stored id is NOT in the server list (revoked server-side)
+    saveAgentTokenPair('a-ada', { token: 'a2h_revokedstoreddevpair', id: 'tok_gone' });
+    hubState.agents.push({ id: 'a-ada', slug: 'ada' });
+    render(Page);
+    await settle();
+
+    await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
+    await (await screen.findByRole('button', { name: 'Authorize' })).click();
+    await vi.waitFor(() => expect(gotoMock).toHaveBeenCalled());
+
+    await vi.waitFor(() => expect(hubState.tokenPosts).toBe(1));
+    expect(hubState.tokens).toHaveLength(1);
+    expect(getAgentTokenPair('a-ada')).toEqual({
+      token: 'a2h_devmintedtoken99999',
+      id: 'tok_1'
+    });
+    // the plaintext never renders (TZ §I7)
+    expect(document.body.textContent).not.toContain('a2h_devmintedtoken99999');
+  });
+
+  it('safeNext validation on the dev path: out-of-scope ?next= falls back to /harness', async () => {    vi.stubGlobal('open', openMock);
     pageMock.url = new URL('http://localhost/login?next=//evil.example');
     render(Page);
     await settle();

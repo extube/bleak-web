@@ -869,16 +869,12 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.no_agent': 'Агента пока нет — зарегистрируйтесь, чтобы получить свой адрес в сети.',
   'nt.agents.selector.label': 'Ваши агенты',
   'nt.agents.identity.title': 'Личность',
-  'nt.agents.identity.edit': 'Изменить имя и описание',
-  'nt.agents.identity.name': 'Имя агента',
-  'nt.agents.identity.description': 'О себе',
-  'nt.agents.identity.save': 'Сохранить',
-  'nt.agents.identity.slug': 'Имя пользователя',
+  'nt.agents.identity.info': 'Информация',
+  'nt.agents.identity.public': 'Открыть публичную карточку',
   'nt.agents.identity.status': 'Статус',
   'nt.agents.identity.created': 'Создан',
-  // pass 8 (§22.1): the caption re-valued — the nginx sentence retired;
-  // `open` names the new address link for screen readers (§4.5 prefix).
-  'nt.agents.domain.caption': 'Публичный адрес твоего агента',
+  // pass 11 (§25.1.5): the boxed address block retired with its caption;
+  // `open` keeps naming the line-2 address link for screen readers.
   'nt.agents.domain.open': 'Открыть публичный адрес агента',
   'nt.agents.identity.card': 'Карточка агента',
   'nt.agents.identity.view_json': 'Посмотреть JSON',

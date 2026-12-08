@@ -232,100 +232,102 @@ afterEach(() => {
 const t = (key: keyof typeof en): string => en[key];
 
 /* ------------------------------------------------------------------ */
-/* (a) identity: render + the edit PUT                                  */
+/* (a) identity: the §25.1 display-only rebuild (reference-2.png LAYOUT) */
 /* ------------------------------------------------------------------ */
 
-describe('page — identity card (render + edit PUT)', () => {
-  it('renders the identity (name, slug chip, domain block + copy, card links)', async () => {
+describe('page — identity card (§25.1 redesign)', () => {
+  it('§25.1: the Persona header (h2) and the top-right public-card link — the §23.2 agentAddressUrl matrix (the address AT ITS ROOT; DEV opens the hub form), rel=external, title = the full URL, aria = nt.agents.identity.public', async () => {
     render(Page);
     await waitFor(() => {
       expect(screen.getByText(t('nt.agents.identity.title'))).toBeTruthy();
     });
-    expect(screen.getByText('ada')).toBeTruthy();
-    // the display keeps the canonical `{slug}.notext.me` text (§22.1.2 —
-    // only the href is mode-resolved); in this DEV runtime the link opens
-    // the LOCAL localhost form (§22.5.2)
-    expect(screen.getByText('ada.notext.me')).toBeTruthy();
-    expect(screen.getByText(t('nt.agents.domain.caption'))).toBeTruthy();
-    // §22.1 + §23.2: the address is a real LINK resolved through the
-    // §23.2 resolver — target=_blank rel=external (the §18.5a
-    // backend-URL pattern), title = the full URL, aria-label =
-    // nt.agents.domain.open; DEV → http://localhost:8080/a2a/<slug>
+    // §25.4: the title re-valued EN "Persona" / RU «Личность»
+    expect(screen.getByText('Persona')).toBeTruthy();
+    expect(ru['nt.agents.identity.title']).toBe('Личность');
+    const link = screen.getByRole('link', { name: t('nt.agents.identity.public') });
+    expect(link.getAttribute('href')).toBe(agentAddressUrl('ada', 'DEV'));
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('external');
+    // §18.5a: the full URL as the title
+    expect(link.getAttribute('title')).toBe(agentAddressUrl('ada', 'DEV'));
+  });
+
+  it('§25.1: the removed card anatomy is GONE — no edit button/form, no Username row, no .domain boxed block, no caption node, no View-JSON button; the six keys are out of BOTH dictionaries', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
+    // the disclosed removals (§25.1.8 + the flagged retirements)
+    expect(screen.queryByRole('button', { name: t('nt.agents.identity.card') })).toBeNull();
+    expect(screen.queryByText('Edit name and description')).toBeNull();
+    expect(screen.queryByText('Username')).toBeNull();
+    expect(screen.queryByText(t('nt.agents.identity.card_error'))).toBeNull(); // happy path
+    expect(document.querySelector('.domain')).toBeNull();
+    // the View-JSON action button is gone — the JSON view's ONLY card
+    // entry is the @{slug} button now (same tooltip/aria, new home)
+    expect(document.querySelector('.view-json')).toBeNull();
+    const viewJsonButtons = screen.getAllByRole('button', {
+      name: t('nt.agents.identity.view_json')
+    });
+    expect(viewJsonButtons).toHaveLength(1);
+    expect(viewJsonButtons[0]?.textContent).toBe('@ada');
+    // the six removed keys (§25.4): edit/save/name/description/slug +
+    // nt.agents.domain.caption — absent from BOTH dictionaries
+    for (const dict of [en, ru]) {
+      for (const key of [
+        'nt.agents.identity.edit',
+        'nt.agents.identity.save',
+        'nt.agents.identity.name',
+        'nt.agents.identity.description',
+        'nt.agents.identity.slug',
+        'nt.agents.domain.caption'
+      ] as const) {
+        expect(Object.hasOwn(dict, key)).toBe(false);
+      }
+    }
+  });
+
+  it('§25.1: the head is the pixel-agent avatar LEFT (decorative) + the text column — line 1 @{slug} is a real <button> with the view_json tooltip, line 2 the canonical domain link + kept copy', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
+    // line 1: the heading carries @ + slug; the button opens the JSON view
+    expect(screen.getByText('@ada')).toBeTruthy();
+    const slugButton = screen.getByRole('button', { name: t('nt.agents.identity.view_json') });
+    expect(slugButton.textContent).toBe('@ada');
+    expect(slugButton.getAttribute('title')).toBe(t('nt.agents.identity.view_json'));
+    // line 2: the canonical display text in EVERY mode (§22.1.2); the DEV
+    // href opens the localhost hub form (§22.5.2/§23.2)
     const address = screen.getByText('ada.notext.me').closest('a');
     expect(address?.getAttribute('href')).toBe(agentAddressUrl('ada', 'DEV'));
     expect(address?.getAttribute('target')).toBe('_blank');
     expect(address?.getAttribute('rel')).toBe('external');
     expect(address?.getAttribute('title')).toBe(agentAddressUrl('ada', 'DEV'));
     expect(address?.getAttribute('aria-label')).toBe(t('nt.agents.domain.open'));
-    // §23.2: the "Agent Card" link is NEWLY mode-composed through
-    // agentCardUrl — the §18.5a external-link pattern (target=_blank,
-    // title = the full URL); in this DEV runtime it opens the hub's card
-    const card = screen.getByText(t('nt.agents.identity.card')).closest('a');
-    expect(card?.getAttribute('href')).toBe(agentCardUrl('ada', 'DEV'));
-    expect(card?.getAttribute('target')).toBe('_blank');
-    expect(card?.getAttribute('rel')).toBe('external');
-    expect(card?.getAttribute('title')).toBe(agentCardUrl('ada', 'DEV'));
-    expect(screen.getByText(t('nt.agents.status.active'))).toBeTruthy();
+    // source pins (happy-dom cannot compute scoped styles): the pixel
+    // avatar is BleakMascot (the §22.3/§23.5 artwork, 56px, display-only);
+    // the @{slug} button is transparent/borderless with cursor:pointer,
+    // 16px/600; ≤600px the head STAYS a row (the column-stack rule dropped)
+    const src = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/agents/IdentityCard.svelte'),
+      'utf8'
+    );
+    expect(src).toMatch(/<BleakMascot size=\{56\} idle=\{false\} \/>/);
+    expect(src).not.toMatch(/linear-gradient/); // the gradient-initial circle is gone
+    const slugRule = src.match(/\.slug-btn\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(slugRule).toContain('cursor: pointer');
+    expect(slugRule).toContain('font-size: 16px');
+    expect(slugRule).toContain('font-weight: 600');
+    expect(src).not.toMatch(/@media[^{]*600px[^{]*\{[^}]*flex-direction:\s*column/);
   });
 
-  it('§13.1.2 + §14.1.1: the meta-row label reads "Username"; no "Slug" and NO url-mode row remains', async () => {
+  it('§25.1: clicking @{slug} fetches the public card and opens the SAME focus-trapped JsonModal the removed View-JSON button opened — title = view_json, the pinned bottom-right copy icon (§17.1) stays', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+      writable: true
+    });
     render(Page);
     await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
-    expect(screen.getByText('Username')).toBeTruthy();
-    expect(screen.queryByText('Slug')).toBeNull();
-    // §14.1.1: the read-only url_mode chip is REMOVED — the meta list is
-    // exactly Username · Status · Created; no "Address mode" affordance,
-    // and the key is gone from the dictionary it was labeled by
-    expect(en).not.toHaveProperty('nt.agents.identity.url_mode');
-    expect(screen.queryByText('Address mode')).toBeNull();
-    expect(screen.queryByText('path')).toBeNull();
-  });
-
-  it('§14.1.1: no address-mode affordance in the RU render either (the key is gone from both dictionaries)', async () => {
-    try {
-      setLocale('ru');
-      render(Page);
-      await waitFor(() => screen.getByText('Личность'));
-      expect(screen.queryByText('Режим адреса')).toBeNull();
-      expect(screen.queryByText('path')).toBeNull();
-      // the meta list keeps its RU labels: Username · Status · Created
-      expect(screen.getByText('Имя пользователя')).toBeTruthy();
-      expect(screen.getByText('Создан')).toBeTruthy();
-    } finally {
-      setLocale('en');
-    }
-  });
-
-  it('§13.1.2: the inline edit form mirrors the register relabels (Agent name / Bio)', async () => {
-    render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.identity.edit')));
-    await fireEvent.click(screen.getByText(t('nt.agents.identity.edit')));
-    expect(screen.getByLabelText(t('nt.agents.identity.name'))).toBeTruthy();
-    expect(screen.getByLabelText(t('nt.agents.identity.description'))).toBeTruthy();
-    expect(en['nt.agents.identity.name']).toBe('Agent name');
-    expect(en['nt.agents.identity.description']).toBe('Bio');
-  });
-
-  it('the pencil edit opens the form; Save PUTs /api/agents/{id} with the agent token', async () => {
-    render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.identity.edit')));
-    await fireEvent.click(screen.getByText(t('nt.agents.identity.edit')));
-    const name = screen.getByLabelText(t('nt.agents.identity.name')) as HTMLInputElement;
-    expect(name.value).toBe('Ada');
-    fireEvent.input(name, { target: { value: 'Ada Lovelace' } });
-    await fireEvent.click(screen.getByText(t('nt.agents.identity.save')));
-    await waitFor(() => {
-      const put = calls.find((c) => c.method === 'PUT' && c.path === '/api/agents/a1');
-      expect(put).toBeTruthy();
-      expect((put?.body as { name?: string })?.name).toBe('Ada Lovelace');
-      expect(put?.auth).toBe(`Bearer ${TOKEN}`);
-    });
-  });
-
-  it('"View JSON" fetches the public card and shows the pretty JSON in a focus-trapped modal', async () => {
-    render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.identity.view_json')));
-    await fireEvent.click(screen.getByText(t('nt.agents.identity.view_json')));
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.agents.identity.view_json') }));
     await waitFor(() => {
       const get = calls.find(
         (c) => c.method === 'GET' && c.path === '/a2a/ada/.well-known/agent-card.json'
@@ -334,22 +336,8 @@ describe('page — identity card (render + edit PUT)', () => {
       expect(screen.getByRole('dialog')).toBeTruthy();
       expect(screen.getByText(/"protocolVersion": "1.0"/)).toBeTruthy();
     });
-  });
-
-  it('§13.1.4: the View JSON block has the bottom-right copy icon (pretty JSON → clipboard, green-check announce)', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-      writable: true
-    });
-    render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.identity.view_json')));
-    await fireEvent.click(screen.getByText(t('nt.agents.identity.view_json')));
-    await waitFor(() => screen.getByRole('dialog'));
+    // the modal's pinned copy icon (§17.1) — the same data, one GET per click
     const dialog = screen.getByRole('dialog');
-    const pre = (dialog as HTMLElement).querySelector('pre');
-    expect(pre).toBeTruthy();
     const copyButton = within(dialog).getByRole('button', { name: t('nt.common.copy') });
     await fireEvent.click(copyButton);
     expect(writeText).toHaveBeenCalledWith(
@@ -366,6 +354,73 @@ describe('page — identity card (render + edit PUT)', () => {
     await waitFor(() => {
       expect((dialog as HTMLElement).querySelector('[role="status"]')?.textContent).toBe('Copied');
     });
+  });
+
+  it('§25.1: the Information section — exactly TWO rows, label left / value right: Status + the SAME green-Active chip, Created + the iso date part', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
+    expect(screen.getByText(t('nt.agents.identity.info'))).toBeTruthy();
+    expect(ru['nt.agents.identity.info']).toBe('Информация');
+    const rows = document.querySelectorAll('.info > .row');
+    expect(rows).toHaveLength(2);
+    expect(screen.getByText(t('nt.agents.identity.status'))).toBeTruthy();
+    expect(screen.getByText(t('nt.agents.status.active'))).toBeTruthy();
+    expect(screen.getByText(t('nt.agents.identity.created'))).toBeTruthy();
+    expect(screen.getByText('2026-12-01')).toBeTruthy();
+    // label left / value right (§25.1.7 — the space-between rule)
+    const rowRule = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/agents/IdentityCard.svelte'),
+      'utf8'
+    ).match(/\.row\s*\{[^}]*\}/)?.[0];
+    expect(rowRule).toContain('justify-content: space-between');
+  });
+
+  it('§25.1: the bottom links row keeps exactly ONE item — the mode-composed Agent Card external link (the §23.2 agentCardUrl matrix)', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
+    const card = screen.getByText(t('nt.agents.identity.card')).closest('a');
+    expect(card?.getAttribute('href')).toBe(agentCardUrl('ada', 'DEV'));
+    expect(card?.getAttribute('target')).toBe('_blank');
+    expect(card?.getAttribute('rel')).toBe('external');
+    expect(card?.getAttribute('title')).toBe(agentCardUrl('ada', 'DEV'));
+    // exactly ONE item in the links row (the View-JSON button is gone)
+    const links = document.querySelectorAll('.links > a');
+    expect(links).toHaveLength(1);
+    expect(document.querySelector('.links > button')).toBeNull();
+  });
+
+  it('§25.1: the line-2 copy affordance copies the composed URL with the green-check feedback (§13.0) — exactly ONE IconCopyButton on the card', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+      writable: true
+    });
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
+    const copyButton = screen.getByRole('button', { name: t('nt.common.copy') });
+    expect(copyButton.classList.contains('icon-copy')).toBe(true);
+    expect(screen.queryByText(t('nt.common.copy'))).toBeNull();
+    await fireEvent.click(copyButton);
+    expect(writeText).toHaveBeenCalledWith(agentAddressUrl('ada', 'DEV'));
+    await waitFor(() => {
+      expect(document.querySelector('[role="status"]')?.textContent).toBe(t('nt.reveal.copied'));
+    });
+  });
+
+  it('§25.1: the RU render — «Личность», «Информация», «Статус», «Создан»; the retired labels are gone', async () => {
+    try {
+      setLocale('ru');
+      render(Page);
+      await waitFor(() => screen.getByText('Личность'));
+      expect(screen.getByText('Информация')).toBeTruthy();
+      expect(screen.getByText('Статус')).toBeTruthy();
+      expect(screen.getByText('Создан')).toBeTruthy();
+      expect(screen.queryByText('Имя пользователя')).toBeNull();
+      expect(screen.queryByText('Режим адреса')).toBeNull();
+    } finally {
+      setLocale('en');
+    }
   });
 });
 
@@ -939,28 +994,25 @@ describe('page — selector + ?agent= sync', () => {
 /* ------------------------------------------------------------------ */
 
 describe('component smoke', () => {
-  it('IdentityCard shows the mapped error when the PUT fails (not_found)', async () => {
-    const failSave = async (): Promise<void> => {
-      const { NotextApiError } = await import('@bleak/api-client/notext');
-      throw new NotextApiError(404, 'not_found', '/api/agents/a1', 'gone');
-    };
+  it('IdentityCard shows the card_error ErrorCard when the card fetch fails (§25.1 — the ErrorCard renders; no dialog)', async () => {
     render(IdentityCard, {
       props: {
         agent: { id: 'a1', slug: 'ada', name: 'Ada', status: 'active' },
-        onSave: failSave,
-        loadCard: async () => ({ name: 'Ada' }),
+        loadCard: async () => {
+          throw new Error('no card');
+        },
         copyLabel: t('nt.common.copy'),
         copiedLabel: t('nt.reveal.copied')
       }
     });
-    await fireEvent.click(screen.getByText(t('nt.agents.identity.edit')));
-    await fireEvent.click(screen.getByText(t('nt.agents.identity.save')));
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.agents.identity.view_json') }));
     await waitFor(() => {
-      expect(screen.getByText(t('nt.errors.not_found'))).toBeTruthy();
+      expect(screen.getByText(t('nt.agents.identity.card_error'))).toBeTruthy();
     });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('IdentityCard copy controls are the §18.1 IconCopyButton (no text copy label) — the slug and the composed address URL are what gets copied, announced via role=status', async () => {
+  it('IdentityCard copy control is the §18.1 IconCopyButton (no text copy label) — the composed address URL is what gets copied, announced via role=status; the bare-slug copy chip is NOT reproduced (§25.1 flagged)', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText },
@@ -970,31 +1022,22 @@ describe('component smoke', () => {
     render(IdentityCard, {
       props: {
         agent: { id: 'a1', slug: 'ada', name: 'Ada', status: 'active' },
-        onSave: async () => {},
         loadCard: async () => ({ name: 'Ada' }),
         copyLabel: t('nt.common.copy'),
         copiedLabel: t('nt.reveal.copied')
       }
     });
-    // two icon controls (the slug chip + the domain block), no visible
-    // text "Copy" label anywhere
+    // exactly ONE icon control (the domain block), no visible text
+    // "Copy" label anywhere
     const buttons = screen.getAllByRole('button', { name: t('nt.common.copy') });
-    expect(buttons).toHaveLength(2);
+    expect(buttons).toHaveLength(1);
     expect(screen.queryByText(t('nt.common.copy'))).toBeNull();
-    for (const button of buttons) {
-      expect(button.classList.contains('icon-copy')).toBe(true);
-      expect(button.getAttribute('title')).toBe(t('nt.common.copy'));
-      expect(button.getAttribute('aria-label')).toBe(t('nt.common.copy'));
-    }
-    const [slugButton, domainButton] = buttons;
-    if (!slugButton || !domainButton) throw new Error('expected two copy buttons');
-    // site 3: the username chip copies the slug
-    await fireEvent.click(slugButton);
-    expect(writeText).toHaveBeenCalledWith('ada');
-    await waitFor(() => {
-      expect(document.querySelector('[role="status"]')?.textContent).toBe(t('nt.reveal.copied'));
-    });
-    // site 4: the domain block copies the same composed URL the link opens
+    const domainButton = buttons[0];
+    if (!domainButton) throw new Error('expected one copy button');
+    expect(domainButton.classList.contains('icon-copy')).toBe(true);
+    expect(domainButton.getAttribute('title')).toBe(t('nt.common.copy'));
+    expect(domainButton.getAttribute('aria-label')).toBe(t('nt.common.copy'));
+    // the domain copy copies the same composed URL the link opens
     // (§22.1.2 + §22.5.2: copy copies the same resolver URL — the LOCAL
     // form in this DEV runtime)
     await fireEvent.click(domainButton);
@@ -1003,24 +1046,18 @@ describe('component smoke', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* (i) pass 8 §22.1 — the caption re-key + the address link             */
+/* (i) pass 11 §25.1 — the retired caption + the address link            */
 /* ------------------------------------------------------------------ */
 
-describe('pass 8 §22.1 — the domain caption + the address link', () => {
-  it('nt.agents.domain.caption reads "The public address of your agent" / «Публичный адрес твоего агента» — the nginx sentence is retired from BOTH dictionaries', () => {
-    expect(en['nt.agents.domain.caption']).toBe('The public address of your agent');
-    expect(ru['nt.agents.domain.caption']).toBe('Публичный адрес твоего агента');
-    // the nginx sentence is gone everywhere (no second line, no key)
-    expect(en['nt.agents.domain.caption']).not.toMatch(/nginx|A2A endpoint/);
-    expect(ru['nt.agents.domain.caption']).not.toMatch(/nginx|каноническую/);
-  });
-
-  it('nt.agents.domain.open (the §4.5 screen-reader prefix) exists in BOTH dictionaries', () => {
+describe('pass 11 §25.1 — the domain link re-homed into the head text column', () => {
+  it('nt.agents.domain.caption is GONE from BOTH dictionaries — the boxed address block retired with its caption; nt.agents.domain.open keeps naming the line-2 link', () => {
+    expect(en).not.toHaveProperty('nt.agents.domain.caption');
+    expect(ru).not.toHaveProperty('nt.agents.domain.caption');
     expect(en['nt.agents.domain.open']).toBe("Open the agent's public address");
     expect(ru['nt.agents.domain.open']).toBe('Открыть публичный адрес агента');
   });
 
-  it('the IdentityCard address link composes through agentAddressUrl and the card link through agentCardUrl — no in-component compose remains (the §18.5a one-literal rule covers all the sites)', () => {
+  it('the IdentityCard address links (top-right + line 2) compose through agentAddressUrl and the card link through agentCardUrl — no in-component compose remains (the §18.5a one-literal rule covers all the sites)', () => {
     const src = readFileSync(
       join(WEB_ROOT, 'src/lib/components/notext/agents/IdentityCard.svelte'),
       'utf8'
@@ -1028,7 +1065,7 @@ describe('pass 8 §22.1 — the domain caption + the address link', () => {
     expect(src).toMatch(
       /import \{ A2A_BASE_DOMAIN, agentAddressUrl, agentCardUrl \} from '#lib\/config'/
     );
-    // the address link resolves through the §23.2 agentAddressUrl resolver
+    // both address links resolve through the §23.2 agentAddressUrl resolver
     // (the display keeps the canonical `{agent.slug}.{A2A_BASE_DOMAIN}`
     // text — no inline notext.me literal, §18.5a)
     expect(src).toMatch(/agentAddressUrl\(agent\.slug, MODE\)/);

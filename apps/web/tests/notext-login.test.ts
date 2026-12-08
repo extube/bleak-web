@@ -300,10 +300,11 @@ describe('safeNext — the ^/harness(/|$) rule (DESIGN §1.1/§3.4, TZ §I6)', (
 /* mocked; window.open stubbed; vitest fake timers drive the polls.    */
 /* ------------------------------------------------------------------ */
 
-const { pageMock, gotoMock, meMock, createMock } = vi.hoisted(() => ({
+const { pageMock, gotoMock, meMock, listMock, createMock } = vi.hoisted(() => ({
   pageMock: { url: new URL('http://localhost/login') },
   gotoMock: vi.fn(),
   meMock: vi.fn(),
+  listMock: vi.fn(),
   createMock: vi.fn()
 }));
 
@@ -313,6 +314,7 @@ vi.mock('$app/paths', () => ({ resolve: (route: string) => route }));
 vi.mock('#lib/notext/api', () => ({
   notext: {
     me: meMock,
+    listAgentTokens: listMock,
     createAgentToken: createMock,
     githubStartUrl: () => '/api/auth/github/start'
   }
@@ -320,6 +322,7 @@ vi.mock('#lib/notext/api', () => ({
 
 import Page from '../src/routes/login/+page.svelte';
 import { session } from '../src/lib/notext/session';
+import { saveAgentTokenPair } from '../src/lib/notext/agentTokens';
 import { setLocale } from '#lib/i18n/locale';
 
 // TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
@@ -361,6 +364,7 @@ beforeEach(() => {
   pageMock.url = new URL('http://localhost/login');
   gotoMock.mockClear();
   meMock.mockReset();
+  listMock.mockReset();
   createMock.mockReset();
   meMock.mockRejectedValue(new Error('notext-node 401 (unauthorized) on /api/me'));
 });
@@ -454,7 +458,7 @@ describe('/login page (DESIGN §4.2)', () => {
     expect(get(session)?.user.login).toBe('octo');
   });
 
-  it('§26.4 mint-on-login: the successful poll mints ONE token for the FIRST owned agent and saves the custody pair {token, id}; the plaintext never renders', async () => {
+  it('§25.3 login-token REUSE: a FRESH browser (no stored pair) mints ONE token for the FIRST owned agent — NO cross-check GET, the pair saved {token, id}; the plaintext never renders', async () => {
     vi.useFakeTimers();
     const { openMock } = fakeGithubWindow();
     vi.stubGlobal('open', openMock);
@@ -481,9 +485,11 @@ describe('/login page (DESIGN §4.2)', () => {
     // the login routed; the session is set
     expect(gotoMock).toHaveBeenCalledWith('/harness');
     expect(get(session)?.user.login).toBe('octo');
-    // ONE mint, for the FIRST agent only (me.agents[0])
+    // ONE mint, for the FIRST agent only (me.agents[0]); no stored pair →
+    // the cross-check list GET never runs
     await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
     expect(createMock).toHaveBeenCalledWith('agent-1');
+    expect(listMock).not.toHaveBeenCalled();
     // the custody pair saved: the minted token + its server id — the §26.3
     // pair REPLACES whatever was stored (the JSON pair under the ONE key)
     expect(localStorage.getItem('notext.agentToken.agent-1')).toBe(
@@ -493,7 +499,193 @@ describe('/login page (DESIGN §4.2)', () => {
     expect(document.body.textContent).not.toContain('a2h_mintedlogintoken9999');
   });
 
-  it('§26.4 the mint is BEST-EFFORT: a failed POST never breaks the login (the session + the routing carry on)', async () => {
+  it('§25.3 no-double-create: an ACTIVE stored pair (its id in the session-only list) is REUSED — the cross-check GET runs, NO POST, the pair untouched', async () => {
+    vi.useFakeTimers();
+    const { openMock } = fakeGithubWindow();
+    vi.stubGlobal('open', openMock);
+    saveAgentTokenPair('agent-1', { token: 'a2h_activestoredtoken99', id: 'tok_active' });
+    meMock.mockRejectedValueOnce(new Error('notext-node 401 (unauthorized) on /api/me'));
+    meMock.mockResolvedValue({
+      user: idleUser,
+      agents: [{ id: 'agent-1', slug: 'ada', name: 'Ada' }]
+    });
+    listMock.mockResolvedValue([
+      { id: 'tok_active', created_at: '2026-12-01T10:00:00Z' },
+      { id: 'tok_other', created_at: '2026-12-02T10:00:00Z' }
+    ]);
+    await renderSettled();
+
+    await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
+    await vi.advanceTimersByTimeAsync(1600);
+    await tick();
+
+    expect(get(session)?.user.login).toBe('octo');
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(1));
+    expect(listMock).toHaveBeenCalledWith('agent-1');
+    // the no-double-create invariant: repeated logins NEVER POST
+    expect(createMock).not.toHaveBeenCalled();
+    // the stored pair is untouched (still exactly ONE stored pair)
+    expect(localStorage.getItem('notext.agentToken.agent-1')).toBe(
+      JSON.stringify({ token: 'a2h_activestoredtoken99', id: 'tok_active' })
+    );
+  });
+
+  it('§25.3 repeated logins: a second login with the pair minted by the first REUSES it (the list GET runs again, still NO POST)', async () => {
+    vi.useFakeTimers();
+    const { openMock } = fakeGithubWindow();
+    vi.stubGlobal('open', openMock);
+    meMock.mockRejectedValueOnce(new Error('notext-node 401 (unauthorized) on /api/me'));
+    meMock.mockResolvedValue({
+      user: idleUser,
+      agents: [{ id: 'agent-1', slug: 'ada', name: 'Ada' }]
+    });
+    createMock.mockResolvedValue({ token: 'a2h_mintedlogintoken9999', id: 'tok_login' });
+    // first login: fresh browser → mint; the server now lists the minted id
+    await renderSettled();
+    await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
+    await vi.advanceTimersByTimeAsync(1600);
+    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+    listMock.mockResolvedValue([{ id: 'tok_login', created_at: '2026-12-08T12:00:00Z' }]);
+
+    // SECOND login on the same browser: the stored active pair is reused
+    cleanup();
+    session.set(null);
+    // the second mount's auth check must fail too (a fresh /login visit)
+    meMock.mockRejectedValueOnce(new Error('notext-node 401 (unauthorized) on /api/me'));
+    await renderSettled();
+    await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
+    await vi.advanceTimersByTimeAsync(1600);
+    await tick();
+
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(1));
+    expect(createMock).toHaveBeenCalledTimes(1); // still the FIRST login's mint
+    expect(localStorage.getItem('notext.agentToken.agent-1')).toBe(
+      JSON.stringify({ token: 'a2h_mintedlogintoken9999', id: 'tok_login' })
+    );
+  });
+
+  it('§25.3 a REVOKED stored pair (its id ABSENT from the list) falls back to minting — exactly one POST; the pair is replaced', async () => {
+    vi.useFakeTimers();
+    const { openMock } = fakeGithubWindow();
+    vi.stubGlobal('open', openMock);
+    saveAgentTokenPair('agent-1', { token: 'a2h_revokedstoredtoken1', id: 'tok_gone' });
+    meMock.mockRejectedValueOnce(new Error('notext-node 401 (unauthorized) on /api/me'));
+    meMock.mockResolvedValue({
+      user: idleUser,
+      agents: [{ id: 'agent-1', slug: 'ada', name: 'Ada' }]
+    });
+    // the revoked token disappeared from the list immediately
+    listMock.mockResolvedValue([{ id: 'tok_other', created_at: '2026-12-02T10:00:00Z' }]);
+    createMock.mockResolvedValue({ token: 'a2h_freshmintedtoken999', id: 'tok_new' });
+    await renderSettled();
+
+    await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
+    await vi.advanceTimersByTimeAsync(1600);
+    await tick();
+
+    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+    expect(createMock).toHaveBeenCalledWith('agent-1');
+    expect(listMock).toHaveBeenCalledTimes(1);
+    // the mint REPLACES the revoked pair (§26.3 — exactly ONE stored pair)
+    expect(localStorage.getItem('notext.agentToken.agent-1')).toBe(
+      JSON.stringify({ token: 'a2h_freshmintedtoken999', id: 'tok_new' })
+    );
+  });
+
+  it('§25.3 an id-null pair (legacy plaintext / imported — unvalidatable) MINTS on login; the cross-check GET never runs', async () => {
+    vi.useFakeTimers();
+    const { openMock } = fakeGithubWindow();
+    vi.stubGlobal('open', openMock);
+    saveAgentTokenPair('agent-1', { token: 'a2h_legacyimportedtoken', id: null });
+    meMock.mockRejectedValueOnce(new Error('notext-node 401 (unauthorized) on /api/me'));
+    meMock.mockResolvedValue({
+      user: idleUser,
+      agents: [{ id: 'agent-1', slug: 'ada', name: 'Ada' }]
+    });
+    createMock.mockResolvedValue({ token: 'a2h_mintedoverlegacy9999', id: 'tok_new' });
+    await renderSettled();
+
+    await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
+    await vi.advanceTimersByTimeAsync(1600);
+    await tick();
+
+    expect(listMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+    expect(localStorage.getItem('notext.agentToken.agent-1')).toBe(
+      JSON.stringify({ token: 'a2h_mintedoverlegacy9999', id: 'tok_new' })
+    );
+  });
+
+  it('§25.3 the cross-check FAILS (network/5xx/401/404) → NO mint this login — the conservative no-op (a transient failure never double-creates); the login completes', async () => {
+    vi.useFakeTimers();
+    const { openMock } = fakeGithubWindow();
+    vi.stubGlobal('open', openMock);
+    saveAgentTokenPair('agent-1', { token: 'a2h_activestoredtoken99', id: 'tok_active' });
+    meMock.mockRejectedValueOnce(new Error('notext-node 401 (unauthorized) on /api/me'));
+    meMock.mockResolvedValue({
+      user: idleUser,
+      agents: [{ id: 'agent-1', slug: 'ada', name: 'Ada' }]
+    });
+    listMock.mockRejectedValue(new Error('notext-node 500 (server_error) on /api/me/agents/agent-1/tokens'));
+    await renderSettled();
+
+    await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
+    await vi.advanceTimersByTimeAsync(1600);
+    await tick();
+
+    // the routing + the session survive (best-effort, never breaks the login)
+    expect(gotoMock).toHaveBeenCalledWith('/harness');
+    expect(get(session)?.user.login).toBe('octo');
+    expect(listMock).toHaveBeenCalledTimes(1);
+    expect(createMock).not.toHaveBeenCalled();
+    // the stored pair is untouched
+    expect(localStorage.getItem('notext.agentToken.agent-1')).toBe(
+      JSON.stringify({ token: 'a2h_activestoredtoken99', id: 'tok_active' })
+    );
+  });
+
+  it('§25.3 me.agents EMPTY → neither the cross-check GET nor the POST runs; custody under a DIFFERENT agent id is never consulted', async () => {
+    vi.useFakeTimers();
+    const { openMock } = fakeGithubWindow();
+    vi.stubGlobal('open', openMock);
+    meMock.mockRejectedValueOnce(new Error('notext-node 401 (unauthorized) on /api/me'));
+    meMock.mockResolvedValue({ user: idleUser, agents: [] });
+    await renderSettled();
+
+    await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
+    await vi.advanceTimersByTimeAsync(1600);
+    await tick();
+
+    expect(gotoMock).toHaveBeenCalledWith('/harness');
+    expect(listMock).not.toHaveBeenCalled();
+    expect(createMock).not.toHaveBeenCalled();
+
+    // a pair stored under ANOTHER user's agent id (a different GitHub
+    // user on the same browser) is never consulted — the current user's
+    // first agent has no key → mint (no GET)
+    cleanup();
+    session.set(null);
+    localStorage.clear();
+    saveAgentTokenPair('agent-other', { token: 'a2h_someoneelsespair000', id: 'tok_stale' });
+    meMock.mockRejectedValueOnce(new Error('notext-node 401 (unauthorized) on /api/me'));
+    meMock.mockResolvedValue({
+      user: idleUser,
+      agents: [{ id: 'agent-1', slug: 'ada', name: 'Ada' }]
+    });
+    createMock.mockResolvedValue({ token: 'a2h_mintedfornewuser999', id: 'tok_new' });
+    await renderSettled();
+    await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
+    await vi.advanceTimersByTimeAsync(1600);
+    await tick();
+
+    expect(listMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith('agent-1'));
+    expect(localStorage.getItem('notext.agentToken.agent-other')).toBe(
+      JSON.stringify({ token: 'a2h_someoneelsespair000', id: 'tok_stale' })
+    );
+  });
+
+  it('§25.3 the mint is BEST-EFFORT: a failed POST never breaks the login (the session + the routing carry on)', async () => {
     vi.useFakeTimers();
     const { openMock } = fakeGithubWindow();
     vi.stubGlobal('open', openMock);

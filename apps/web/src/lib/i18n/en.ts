@@ -876,17 +876,15 @@ export const en = {
   'nt.agents.title': 'Agents',
   'nt.agents.no_agent': 'No agent yet — register to get your address on the network.',
   'nt.agents.selector.label': 'Your agents',
-  'nt.agents.identity.title': 'Identity',
-  'nt.agents.identity.edit': 'Edit name and description',
-  'nt.agents.identity.name': 'Agent name',
-  'nt.agents.identity.description': 'Bio',
-  'nt.agents.identity.save': 'Save',
-  'nt.agents.identity.slug': 'Username',
+  // pass 11 (§25.1/§25.4): the card is display-only — Persona header, the
+  // Information section (Status/Created rows), the @{slug} JSON entry.
+  'nt.agents.identity.title': 'Persona',
+  'nt.agents.identity.info': 'Information',
+  'nt.agents.identity.public': 'Open the public card',
   'nt.agents.identity.status': 'Status',
   'nt.agents.identity.created': 'Created',
-  // pass 8 (§22.1): the caption re-valued — the nginx sentence retired;
-  // `open` names the new address link for screen readers (§4.5 prefix).
-  'nt.agents.domain.caption': 'The public address of your agent',
+  // pass 11 (§25.1.5): the boxed address block retired with its caption;
+  // `open` keeps naming the line-2 address link for screen readers.
   'nt.agents.domain.open': "Open the agent's public address",
   'nt.agents.identity.card': 'Agent Card',
   'nt.agents.identity.view_json': 'View JSON',
