@@ -34,7 +34,8 @@ import {
   emptyStateCaptionParts
 } from '../src/lib/notext/emptyStateCopy';
 import { QUESTIONS_EN, QUESTIONS_RU } from '../src/lib/notext/questions';
-import { agentAddressUrl } from '../src/lib/config';
+import { agentAddressUrl } from '#lib/config';
+import { streamEnd, streamFinished } from '../src/lib/notext/stream';
 
 /* --- the controllable fake transport ------------------------------------ */
 
@@ -389,6 +390,11 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  // The module-scoped stream store survives renders — a test that ends
+  // mid-stream would leave `sending: true` (the next render's composer
+  // would be disabled). Reset with the same call the page uses.
+  streamEnd();
+  streamFinished.set(null);
 });
 
 describe('state A — no agent', () => {
@@ -2048,6 +2054,36 @@ describe('§26.1 — the streaming send (SSE + pending bubble + ONE fallback)', 
   const PHASE_LABEL = en['nt.chat.phase.search_contacts'];
   const REPLY = 'It is 21°C in Prague.';
 
+  /** The hub's chat detail fixtures: the truth WITHOUT the streamed
+   * reply (a mid-stream refetch) and the full truth (the reply
+   * persisted at done). Mirrors the fake transport's FIXED_MESSAGES. */
+  const TRUTH_BEFORE_REPLY = [
+    { id: 'm1', seq: 1, role: 'user', content: 'what is the weather?' },
+    {
+      id: 'm2',
+      seq: 2,
+      role: 'agent',
+      content: '',
+      metadata: JSON.stringify({
+        tool_calls: [
+          {
+            id: 'call_1',
+            type: 'function',
+            function: { name: 'get_weather', arguments: '{"city":"Prague"}' }
+          }
+        ]
+      })
+    },
+    {
+      id: 'm3',
+      seq: 3,
+      role: 'tool',
+      content: '{"tempC":21}',
+      metadata: JSON.stringify({ tool_call_id: 'call_1' })
+    }
+  ];
+  const TRUTH_WITH_REPLY = [...TRUTH_BEFORE_REPLY, { id: 'm4', seq: 4, role: 'agent', content: REPLY }];
+
   /** A long tool phase with `: ping` heartbeats keeping the connection
    * alive, then the streamed deltas, then the persisted `done` row. */
   const streamFrames = (tool: string, deltas: string[], full: string, heartbeats = 3): string[] => [
@@ -2191,6 +2227,97 @@ describe('§26.1 — the streaming send (SSE + pending bubble + ONE fallback)', 
     } finally {
       window.innerWidth = previousWidth;
     }
+  });
+
+  // --- the 2026-12-08 switch-away fix (lib/notext/stream.ts) ---------------
+
+  it('switching TABS mid-stream (Agents/Settings unmount): the REMOUNTED page reattaches the pending bubble from the module store and the done marker swaps the REAL row', async () => {
+    await seedChatC1();
+    state.streamMode = 'ok';
+    state.streamHold = true;
+    // The hub's truth while the reply is still generating: everything
+    // EXCEPT the reply row (a mid-stream refetch must not end the stream).
+    state.detailByChat = { c1: TRUTH_BEFORE_REPLY };
+    state.streamFrames = streamFrames('search_contacts', ['It is ', '21°C in ', 'Prague.'], REPLY, 1);
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText('what is the weather?')).toBeTruthy();
+    });
+    await typeAndSend('how warm is it?');
+    await waitFor(() => {
+      expect(screen.getByText(PHASE_LABEL)).toBeTruthy();
+    });
+    // The user switches to Agents/Settings → the page UNMOUNTS (the
+    // module-scoped stream keeps running — the hub persists the reply
+    // regardless).
+    cleanup();
+    render(Page); // the user comes back to Sessions
+    // The pending bubble REATTACHES from the module store: the phase
+    // label is live again, and the composer is DISABLED (the module
+    // busy — no double-send while the old stream still runs).
+    await waitFor(() => {
+      expect(screen.getByText(PHASE_LABEL)).toBeTruthy();
+    });
+    const remountedTextarea = screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement;
+    expect(remountedTextarea.disabled).toBe(true);
+    // The reply lands (the hub persisted it): the truth now carries the
+    // reply row; releasing the rest of the stream finishes the send —
+    // the done marker drives the LIVE page's refetch → the REAL row.
+    state.detailByChat = { c1: TRUTH_WITH_REPLY };
+    await releaseStreamChunk(); // heartbeat
+    await releaseStreamChunk(); // delta 1
+    await releaseStreamChunk(); // delta 2
+    await releaseStreamChunk(); // delta 3
+    await releaseStreamChunk(); // done
+    await waitFor(() => {
+      // the REAL row (the copy icon) — getByText(REPLY) alone would also
+      // match the streamed pending text (the same string mid-stream)
+      const row = screen.getByText(REPLY).closest('.agent');
+      expect(row?.querySelector('.copy-row')).not.toBeNull();
+    });
+    expect(document.querySelector('.pending-turn')).toBeNull();
+    // exactly ONE send: the stream POST (no fallback, no duplicate)
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+  });
+
+  it('the reply completing while AWAY: returning to Sessions fetches the persisted answer without any user action', async () => {
+    await seedChatC1();
+    state.streamMode = 'ok';
+    state.streamHold = true;
+    state.detailByChat = { c1: TRUTH_BEFORE_REPLY };
+    state.streamFrames = streamFrames('search_contacts', ['It is ', '21°C in ', 'Prague.'], REPLY, 1);
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText('what is the weather?')).toBeTruthy();
+    });
+    await typeAndSend('how warm is it?');
+    await waitFor(() => {
+      expect(screen.getByText(PHASE_LABEL)).toBeTruthy();
+    });
+    cleanup(); // the user leaves mid-stream
+    // The stream completes while the page is UNMOUNTED: the send
+    // machinery sets the module-scoped done marker (the reply is on the
+    // server either way — the detached generation).
+    state.detailByChat = { c1: TRUTH_WITH_REPLY };
+    await releaseStreamChunk();
+    await releaseStreamChunk();
+    await releaseStreamChunk();
+    await releaseStreamChunk();
+    await releaseStreamChunk();
+    for (let guard = 0; guard < 50; guard += 1) {
+      await Promise.resolve();
+    }
+    // The user returns: the remounted page consumes the done marker —
+    // the transcript refetch shows the persisted reply. NO reload, NO
+    // chat switch, NO retry needed (the reported bug: the answer was
+    // unfetchable after a mid-stream switch).
+    render(Page);
+    await waitFor(() => {
+      const row = screen.getByText(REPLY).closest('.agent');
+      expect(row?.querySelector('.copy-row')).not.toBeNull();
+    });
+    expect(document.querySelector('.pending-turn')).toBeNull();
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
   });
 
   it('a connection drop BEFORE done → exactly ONE sync fallback attempt (no retry loops), then the REAL row arrives', async () => {

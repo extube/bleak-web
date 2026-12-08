@@ -164,12 +164,23 @@
   // running tool (the pending ThinkingIndicator's label; a later delta
   // clears it), `delta` appends PLAIN text (monotonic — previous deltas
   // are never re-rendered), `done` hands the swap to the normal reload.
-  // `streamingChatId` pins the bubble to the session it streams into (a
-  // switch away hides it, like the pendingUser driver).
-  let streaming = $state(false);
-  let streamingChatId = $state<string | null>(null);
-  let phaseTool = $state<string | null>(null);
-  let streamText = $state('');
+  // The state lives in the MODULE-SCOPED store (lib/notext/stream.ts,
+  // the 2026-12-08 switch-away fix): switching to Agents/Settings
+  // unmounts this page — a component-owned state died with it (the
+  // pending bubble vanished and nothing refetched the persisted reply);
+  // the store survives every unmount/remount, a remounted page
+  // reattaches the bubble from it, and the completion marker
+  // (streamFinished) makes the LIVE page refetch the transcript.
+  import {
+    streamState,
+    streamFinished,
+    streamBegin,
+    streamStart,
+    streamPhase,
+    streamDelta,
+    streamEnd,
+    type StreamFinished
+  } from '#lib/notext/stream';
 
   /** `phase` tool → the i18n key (§26.4); an unknown tool value → null
    * (the ThinkingIndicator's generic "thinking…"). */
@@ -179,25 +190,24 @@
     contact_agent: 'nt.chat.phase.contact_agent'
   };
 
-  function clearStream(): void {
-    streaming = false;
-    streamingChatId = null;
-    phaseTool = null;
-    streamText = '';
-  }
-
   /** The pending bubble's Transcript payload (null = not streaming here). */
   const pendingAgent = $derived.by<{ text: string | null; label: string | null } | null>(() => {
-    if (!streaming) return null;
-    if (streamingChatId !== null && activeChatId !== null && streamingChatId !== activeChatId) {
-      return null; // switched away mid-stream
+    const stream = $streamState;
+    if (!stream.sending) return null;
+    if (stream.chatId !== null && activeChatId !== null && stream.chatId !== activeChatId) {
+      return null; // switched away mid-stream (the bubble reattaches on return)
     }
-    const key = phaseTool !== null ? PHASE_KEYS[phaseTool] : undefined;
+    const key = stream.phase !== null ? PHASE_KEYS[stream.phase] : undefined;
     return {
-      text: streamText !== '' ? streamText : null,
+      text: stream.text !== '' ? stream.text : null,
       label: key !== undefined ? translate($locale, key) : null
     };
   });
+
+  /** The module-scoped busy — a send in flight anywhere on this page
+   * instance AND across unmount/remount (no double-send after a tab
+   * switch; the old instance's stream keeps `sending` true). */
+  const busy = $derived($streamState.sending);
 
   // §15 (DESIGN §15.1): the §14.4.1 in-thread greeting is RETIRED — no
   // synthetic agent turn of ANY kind is merged into the transcript.
@@ -256,9 +266,12 @@
         pendingUser = null;
         pendingChatId = null;
       }
-      // §26.1: the streamed reply is on the server → the pending agent
-      // bubble is replaced by the REAL row (the done swap via the reload)
-      if (streaming && streamingChatId === chatId) clearStream();
+      // §26.1 done-swap note: the pending agent bubble is replaced by the
+      // REAL row through the streamFinished consumer (the completion
+      // refetch) — a refetch while the stream still runs (a remount, a
+      // chat switch back) must NOT clear the module-scoped stream: the
+      // truth does not contain the reply yet and the bubble has to
+      // reattach/survive (the 2026-12-08 switch-away fix).
     } catch {
       if (loadedChatId !== chatId) return;
       turns = [];
@@ -357,7 +370,6 @@
   // --- send + the create-first flow ----------------------------------------------
 
   let composerValue = $state('');
-  let busy = $state(false);
   let sendError = $state<'llm' | 'token' | 'generic' | null>(null);
   let errorDetail = $state('');
   let lastSent = $state<string | null>(null);
@@ -417,11 +429,10 @@
     try {
       await notext.postChatStream(agentId, chatId, message, readStoredSessionToken() ?? undefined, {
         onPhase: (tool) => {
-          phaseTool = tool; // the indicator names the running tool
+          streamPhase(tool); // the indicator names the running tool
         },
         onDelta: (text) => {
-          phaseTool = null; // the phase ended — the text speaks for itself
-          streamText += text; // monotonic plain append
+          streamDelta(text); // the phase ended — the text speaks for itself
         },
         onDone: () => {
           finished = true;
@@ -435,19 +446,67 @@
       // START failure or connection drop before done — fall through to
       // the ONE sync fallback below
     }
-    if (finished) return { kind: 'done' };
-    if (appErrorCode !== null) {
-      return { kind: 'error-frame', code: appErrorCode, message: appErrorMessage };
+    let outcome: DeliverOutcome;
+    if (finished) {
+      outcome = { kind: 'done' };
+    } else if (appErrorCode !== null) {
+      outcome = { kind: 'error-frame', code: appErrorCode, message: appErrorMessage };
+    } else {
+      try {
+        await notext.postChatMessage(agentId, chatId, message, agentToken);
+        outcome = { kind: 'fallback-ok' };
+      } catch (error) {
+        outcome = { kind: 'failed', error };
+      }
     }
-    try {
-      await notext.postChatMessage(agentId, chatId, message, agentToken);
-      return { kind: 'fallback-ok' };
-    } catch (error) {
-      return { kind: 'failed', error };
-    }
+    // The completion marker rides the MODULE scope (stream.ts): this page
+    // instance may be unmounted by the time the stream ends (the user
+    // switched to Agents/Settings mid-stream — the reported bug) — the
+    // marker is how the LIVE page learns the outcome and refetches the
+    // persisted reply.
+    streamFinished.set({
+      chatId,
+      outcome: outcome.kind,
+      ...(outcome.kind === 'error-frame' ? { code: outcome.code, message: outcome.message } : {})
+    });
+    return outcome;
   }
 
-  async function send(message: string): Promise<void> {
+  /**
+   * The completion consumer (the LIVE page): when the finished chat is
+   * the active one — or the user switches to it — the transcript is
+   * refetched (the persisted reply replaces the pending bubble) and an
+   * error-frame/failed outcome surfaces inline. Consumed → null.
+   */
+  $effect(() => {
+    const fin: StreamFinished | null = $streamFinished;
+    if (fin === null || fin.chatId !== activeChatId) return;
+    streamFinished.set(null);
+    if (fin.outcome === 'error-frame') {
+      sendError = fin.code === 'llm_unavailable' || fin.code === 'llm_error' ? 'llm' : 'generic';
+      errorDetail = fin.message ?? '';
+      pendingUser = null;
+      pendingChatId = null;
+      void loadTranscript(fin.chatId).catch(() => {});
+      void refreshChats().catch(() => {});
+      return;
+    }
+    if (fin.outcome === 'failed') {
+      // The fallback itself failed (the sync sender's error object is not
+      // carried across the marker) — the generic inline error + reconcile.
+      sendError = 'generic';
+      errorDetail = '';
+      pendingUser = null;
+      pendingChatId = null;
+      void loadTranscript(fin.chatId).catch(() => {});
+      return;
+    }
+    // done | fallback-ok: the persisted reply replaces the pending bubble.
+    void loadTranscript(fin.chatId);
+    void refreshChats();
+  });
+
+    async function send(message: string): Promise<void> {
     if (agent === null || busy) return;
     if (activeChatId === null) {
       await createFirst(message); // no session yet: Enter creates the first
@@ -460,7 +519,6 @@
       sendError = 'token';
       return;
     }
-    busy = true;
     sendError = null;
     errorDetail = '';
     lastSent = message;
@@ -469,11 +527,10 @@
     // refetch replaces it with server truth
     pendingUser = message;
     pendingChatId = chatId;
-    // §26.1: the pending agent bubble rides the stream from the start
-    streaming = true;
-    streamingChatId = chatId;
-    phaseTool = null;
-    streamText = '';
+    // §26.1: the pending agent bubble rides the stream from the start —
+    // the state is the MODULE-SCOPED store (survives unmount/remount)
+    streamBegin();
+    streamStart(chatId);
     const outcome = await deliver(agent.id, chatId, message, token);
     if (outcome.kind === 'done') {
       // the reply is persisted EXACTLY ONCE — the normal reload machinery
@@ -510,8 +567,7 @@
       // reconcile with the server truth (the user turn may be persisted)
       await loadTranscript(chatId).catch(() => {});
     }
-    clearStream();
-    busy = false;
+    streamEnd();
   }
 
   function retry(): void {
@@ -538,22 +594,20 @@
       return;
     }
     const currentAgent = agent;
-    busy = true;
     sendError = null;
     errorDetail = '';
     lastSent = message;
     pendingUser = message; // the bubble shows immediately (no chat id yet)
     pendingChatId = null;
+    // the module-scoped busy + streaming state (survives unmount/remount)
+    streamBegin();
     const title = message.trim().slice(0, 48);
     try {
       const created = await createChatSession(currentAgent.id, title);
       pendingChatId = created.chat_id; // the bubble rides the goto()
       markKnownEmpty(created.chat_id); // §14.4.2: the just-created session is known-empty
       // §26.1: the SAME stream-first delivery (with its ONE fallback)
-      streaming = true;
-      streamingChatId = created.chat_id;
-      phaseTool = null;
-      streamText = '';
+      streamStart(created.chat_id);
       const outcome = await deliver(currentAgent.id, created.chat_id, message, token);
       let posted = outcome.kind === 'done' || outcome.kind === 'fallback-ok';
       if (outcome.kind === 'error-frame') {
@@ -569,7 +623,6 @@
         // text carry the retry)
         pendingUser = null;
         pendingChatId = null;
-        clearStream();
       }
       await refreshChats();
       if (posted) {
@@ -578,18 +631,25 @@
       }
       // the create flow lands on the new session (dynamic ?chat= param);
       // loadTranscript then clears the drivers once the truth includes
-      // them (the streamed reply included — the done swap)
-      // eslint-disable-next-line svelte/no-navigation-without-resolve
-      await goto(`${resolve('/harness')}?chat=${encodeURIComponent(created.chat_id)}`, {
-        replaceState: true
-      });
+      // them (the streamed reply included — the done swap).
+      // §14.4.3 with the 2026-12-08 switch-away correction: the goto
+      // lands on the created session ONLY while the user still sits on
+      // the no-session view — they may have switched to another chat or
+      // tab while the reply streamed (the module-scoped stream kept
+      // running): the goto must not hijack their navigation (the created
+      // session is in the list either way).
+      if (page.url.pathname === '/harness' && page.url.searchParams.get('chat') === null) {
+        // eslint-disable-next-line svelte/no-navigation-without-resolve
+        await goto(`${resolve('/harness')}?chat=${encodeURIComponent(created.chat_id)}`, {
+          replaceState: true
+        });
+      }
     } catch (error) {
       sendError = mapSendError(error);
       pendingUser = null;
       pendingChatId = null;
-      clearStream();
     } finally {
-      busy = false;
+      streamEnd();
     }
   }
 
