@@ -52,6 +52,16 @@ pending).
 
 
 
+### Bleak-node sweep (§23.1 — items 1–5)
+
+| Item | Verdict | Evidence (landed pass-10 state at the v51 landing) |
+| --- | --- | --- |
+| 1. The pinned repo-wide search returns ZERO occurrences outside the devops-owned files, Concept.md and DESIGN.md's §23 self-references; every residual listed with file:line | **PASS** | Re-run this round (case-insensitive, all spellings; gitignored dirs excluded): **60 content hits, all classified** — devops-owned **20** (§2 below), Concept.md **9** (excluded per §23.1(ii-b): `:859, 1690, 1692, 1694, 1707, 1712, 1782, 1797, 1800` — the spec's self-references), DESIGN.md **24** (4 historical lines `:15, :3783, :4965, :6494` + 20 §23 self-references, excluded per §23.1 rule 4), process-owned session records (see §2). **Worker-editable scope: ZERO hits** — the worker sweep of 221 is still complete at the current tip, and the concurrent DOCS-INDEX edits introduced no drift (`docs/DOCS-INDEX.md`: zero occurrences). Test pin (green, this run): `sweep.test.ts` "zero occurrences repo-wide in the sweepable scope (§24.1.1, exclusions per §23.1)" |
+| 2. All tests stay green (no dangling imports/config) | **PASS** | Full suite green this run (§4) |
+| 3. No legacy bleak functionality ported; the §7-gated legacy product stays; the `ApiError` prefix reads `api <status> …` | **PASS** | The §7 flag is intact: `lib/notext/flags.ts:40–41` (`PUBLIC_PRODUCT=bleak` → `PRODUCT='bleak'`) + the `LEGACY_ROUTES` gate (`:58`) with the `nt.gate.*` notice keys untouched. `packages/api-client/src/errors.ts:7,32` compose the neutral `api ${status} on ${endpoint}` / `api unreachable on ${endpoint}`; the sweep test "the ApiError/NetworkError prefixes are the service-neutral `api …` forms" is green |
+| 4. The env vars are renamed consistently (`NOTEXT_NODE_URL` / `VITE_NOTEXT_NODE_URL`) | **PASS** | Source: `lib/config.ts:8` (`VITE_NOTEXT_NODE_URL`), `vite.config.ts` (`process.env.NOTEXT_NODE_URL \|\| 'http://localhost:8080'`, 2 occurrences), `.env.example` rows; the sweep test "the neutral renames survive" + "no dangling references: no source file reads the old identifiers" pin all of it (green, this run) |
+| 5. The runtime artifacts were reported, not deleted or renamed | **PASS** | All four still present this round: `bleak-node.db`, `bleak-node.db-wal`, `bleak-node.db-shm` (repo root; `-shm` shows as modified in the worktree — runtime state, never staged) and `data/logs/activity.log` |
+
 ### Address matrix (§23.2 — items 6–10)
 
 | Item | Verdict | Evidence |
@@ -169,6 +179,7 @@ worker's edit scope.
 5. **DOCS-INDEX drift check (criterion's explicit concern): clean** —
    the concurrent DOCS-INDEX edits introduced zero legacy-name
    occurrences (the 221 re-pointing holds).
+6. **The §23.1 items 1–5 table was restored in this close-out commit**: the curated process landing (1f36f7b + cb59ebf) replaced the original verbose header and dropped the items 1–5 checklist with it (disclosure: docs/bugs/v51-items15-loss.md); the section above is the worker's recorded evidence, tip reference adapted to the landed state. Record-keeping only — the substance is pinned by the sweep test.
 
 ## 4. Gate record (TZ §8.8)
 
