@@ -1,7 +1,9 @@
 /**
- * /harness/agents page + component tests (TZ §8.4, DESIGN §4.5, §18.2): the
- * editor save/delete rules (custom-only delete, protected-kind lock,
- * unsaved-changes guard), the identity edit PUT, the prompt-preview modal,
+ * /harness/agents page + component tests (TZ §8.4, DESIGN §4.5, §18.2; §26.2):
+ * the editor save/delete rules (custom-only delete, protected-kind lock,
+ * unsaved-changes guard), the identity edit PUT, the block-description
+ * footers (§26.2.1 — verbatim copy, geometry pinned; the prompt-preview
+ * button + modal are REMOVED, §26.2.2),
  * the delete typed-slug gate +
  * local-key cleanup + navigation, the export-only portability (§18.2: ONE
  * icon button with the owner-pinned arrow-up glyph; import and "New file"
@@ -476,22 +478,26 @@ describe('page — agent files (editor rules)', () => {
     });
   });
 
-  it('§18.2c: "New file" is deleted — no button, no form, no path-validation UI (the footer keeps exactly ONE control: the ghost preview button)', async () => {
+  it('§18.2c + §26.2.2: "New file" AND the prompt-preview button are deleted — the footer keeps NO interactive controls (the §26.2.1 description footer only)', async () => {
     render(Page);
     await waitFor(() => screen.getByText(t('nt.agents.files.title')));
-    // the button and its whole flow are gone
+    // the buttons and their whole flows are gone
     expect(screen.queryByText('New file')).toBeNull();
     expect(screen.queryByText(t('nt.agents.files.save'))).toBeNull();
     expect(document.querySelector('form')).toBeNull();
     expect(document.querySelector('.new-file')).toBeNull();
-    // the footer keeps exactly ONE control: the ghost preview button
-    expect(screen.getByText(t('nt.agents.files.prompt'))).toBeTruthy();
-    // the new-file i18n keys are GONE from both dictionaries (§18.8)
-    expect(en).not.toHaveProperty('nt.agents.files.new');
-    expect(en).not.toHaveProperty('nt.agents.files.new_path');
-    expect(en).not.toHaveProperty('nt.agents.files.new_content');
-    expect(en).not.toHaveProperty('nt.agents.files.new_path_hint');
-    expect(en).not.toHaveProperty('nt.agents.files.path_invalid');
+    // the prompt-preview i18n keys are GONE from both dictionaries (§26.4)
+    expect(en).not.toHaveProperty('nt.agents.files.prompt');
+    expect(en).not.toHaveProperty('nt.agents.files.prompt_title');
+    expect(ru).not.toHaveProperty('nt.agents.files.prompt');
+    expect(ru).not.toHaveProperty('nt.agents.files.prompt_title');
+    // the removed label renders nowhere
+    expect(screen.queryByText('Preview persona prompt')).toBeNull();
+    // the footer keeps NO interactive controls: the §26.2.1 description
+    // footer (verbatim) is the only footer content
+    const blockDesc = document.querySelector('.files > p.block-desc');
+    expect(blockDesc?.textContent).toBe(t('nt.agents.files.desc'));
+    expect(blockDesc?.querySelectorAll('button, a, input')).toHaveLength(0);
     // list/edit/delete behavior is unchanged: a row still expands into the editor
     await fireEvent.click(screen.getByText('SOUL.md'));
     await waitFor(() => {
@@ -528,85 +534,92 @@ describe('page — agent files (editor rules)', () => {
       expect(screen.getByLabelText('notes/custom.md')).toBeTruthy();
     });
   });
+});
 
-  it('§13.1.5: the prompt preview assembles the persona prompt client-side (IDENTITY → SOUL → SKILL); GET …/prompt is dropped', async () => {
+/* ------------------------------------------------------------------ */
+/* UI26-02 (§26.2) — block-description footers + the prompt removal       */
+/* ------------------------------------------------------------------ */
+
+describe('UI26-02 §26.2 — the agent-page block-description footers', () => {
+  /** The four §26.2.1 verbatim footers, keyed by the block shell. */
+  const FOOTERS: Array<[string, string]> = [
+    ['.selector', 'nt.agents.selector.desc'],
+    ['.card', 'nt.agents.identity.desc'],
+    ['.files', 'nt.agents.files.desc'],
+    ['.danger', 'nt.agents.danger.desc']
+  ];
+
+  it('every block carries the verbatim §26.2.1 description footer as its LAST child — muted small text, no interactive elements (purely additive: title + content precede it, geometry pinned)', async () => {
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.files.prompt')));
-    expect(en['nt.agents.files.prompt']).toBe('Preview persona prompt');
-    await fireEvent.click(screen.getByText(t('nt.agents.files.prompt')));
-    await waitFor(() => {
-      expect(screen.getByRole('dialog')).toBeTruthy();
-      // the documented assembly order, joined with one blank line
-      const pre = (screen.getByRole('dialog') as HTMLElement).querySelector('pre');
-      expect(pre?.textContent?.trim()).toBe(
-        '# content of IDENTITY.md\n\n# content of SOUL.md\n\n# content of SKILL.md'
-      );
-    });
-    // NO GET /api/agents/{id}/prompt — the endpoint left this UI
-    expect(calls.find((c) => c.path === '/api/agents/a1/prompt' && c.method === 'GET')).toBeUndefined();
-    // the persona file GETs went out instead
-    expect(calls.find((c) => c.path === '/api/agents/a1/files/IDENTITY.md' && c.method === 'GET')).toBeTruthy();
-    expect(calls.find((c) => c.path === '/api/agents/a1/files/SOUL.md' && c.method === 'GET')).toBeTruthy();
-    expect(calls.find((c) => c.path === '/api/agents/a1/files/SKILL.md' && c.method === 'GET')).toBeTruthy();
-    // the token-count line is dropped (the endpoint's {tokens} covers the
-    // full assembly — an invented estimate would be dishonest)
-    expect(screen.queryByText(/tokens/)).toBeNull();
+    await waitFor(() => screen.getByText(t('nt.agents.files.title')));
+    for (const [shell, key] of FOOTERS) {
+      const block = document.querySelector(shell) as HTMLElement;
+      expect(block, `shell ${shell} renders`).toBeTruthy();
+      const footer = block.querySelector(':scope > p.block-desc') as HTMLElement;
+      expect(footer, `footer in ${shell}`).toBeTruthy();
+      expect(footer.textContent).toBe(t(key as keyof typeof en));
+      // the footer is the LAST element child of the block shell
+      expect(Array.from(block.children).at(-1)).toBe(footer);
+      // NO interactive elements in the footer (a plain muted paragraph)
+      expect(footer.querySelectorAll('button, a, input')).toHaveLength(0);
+      // everything existing precedes the footer (no push/shift): the title
+      // (the block's first content node) is BEFORE the footer
+      const title = block.querySelector('.panel-title, h2');
+      if (title) {
+        expect(
+          (title as HTMLElement).compareDocumentPosition(footer) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+      }
+    }
+    // the AgentSelector's chips row keeps its position (the footer is below it)
+    const selector = document.querySelector('.selector') as HTMLElement;
+    const row = selector.querySelector(':scope > .row');
+    expect(row).toBeTruthy();
+    expect(
+      (row as HTMLElement).compareDocumentPosition(selector.querySelector(':scope > p.block-desc') as Element) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
-  it('§13.1.5: the persona-prompt preview has the bottom-right copy icon (clipboard + green-check announce)', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-      writable: true
-    });
+  it('the §26.2.1 footers carry the verbatim RU copy (UI26-02 §26.4 — RU mirrors §26.2 exactly)', async () => {
+    setLocale('ru');
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.files.prompt')));
-    await fireEvent.click(screen.getByText(t('nt.agents.files.prompt')));
-    await waitFor(() => {
-      expect(screen.getByRole('dialog')).toBeTruthy();
-      expect((screen.getByRole('dialog') as HTMLElement).querySelector('pre')).toBeTruthy();
-    });
-    const dialog = screen.getByRole('dialog');
-    // §17.1: the icon lives in the wrapper's copy-slot, NOT inside the pre
-    const pre = (dialog as HTMLElement).querySelector('pre');
-    const slot = (dialog as HTMLElement).querySelector('.code-wrap > .copy-slot');
-    expect(slot).toBeTruthy();
-    expect(pre?.contains(slot ?? null)).toBe(false);
-    const copyButton = within(dialog).getByRole('button', {
-      name: t('nt.common.copy')
-    });
-    await fireEvent.click(copyButton);
-    expect(writeText).toHaveBeenCalledWith(
-      '# content of IDENTITY.md\n\n# content of SOUL.md\n\n# content of SKILL.md'
-    );
-    await waitFor(() => {
-      expect((dialog as HTMLElement).querySelector('[role="status"]')?.textContent).toBe('Copied');
-    });
+    await waitFor(() => screen.getByText(ru['nt.agents.files.title']));
+    const FOOTERS_RU: Array<[string, string, string]> = [
+      ['.selector', 'nt.agents.selector.desc', 'ru'],
+      ['.card', 'nt.agents.identity.desc', 'ru'],
+      ['.files', 'nt.agents.files.desc', 'ru'],
+      ['.danger', 'nt.agents.danger.desc', 'ru']
+    ];
+    for (const [shell, key] of FOOTERS_RU) {
+      const footer = document.querySelector(`${shell} > p.block-desc`);
+      expect(footer, `RU footer in ${shell}`).toBeTruthy();
+      expect(footer?.textContent).toBe(ru[key as keyof typeof ru]);
+    }
+    setLocale('en');
   });
+});
 
-  it('§17.1 source pins (happy-dom cannot compute scoped styles): the prompt pre is the INNER element of a non-scrolling relative wrapper; the copy slot pins to the wrapper — absolute bottom-right, z-index 1; no 40px reservation remains', () => {
-    const src = readFileSync(
-      join(WEB_ROOT, 'src/lib/components/notext/agents/PromptPreviewModal.svelte'),
+describe('UI26-02 §26.2.2 — the prompt-preview removal (sanctioned rewrite, the §18 precedent)', () => {
+  it('PromptPreviewModal.svelte is GONE and nothing references it (the only importer — PersonaFiles — was cleaned; the load-File machinery STAYS for the file viewer)', () => {
+    const modalPath = join(WEB_ROOT, 'src/lib/components/notext/agents/PromptPreviewModal.svelte');
+    expect(() => readFileSync(modalPath, 'utf8')).toThrow();
+    const personaSrc = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/agents/PersonaFiles.svelte'),
       'utf8'
     );
-    // markup: the pre and the copy slot are SIBLINGS inside .code-wrap
-    expect(src).toMatch(/<div class="code-wrap">\s*<pre class="prompt">\{prompt\}<\/pre>\s*<span class="copy-slot"><IconCopyButton value=\{prompt\} \/><\/span>\s*<\/div>/);
-    const wrap = src.match(/\.code-wrap\s*\{[^}]*\}/)?.[0] ?? '';
-    expect(wrap).toMatch(/position:\s*relative/);
-    expect(wrap).not.toMatch(/overflow/); // the wrapper NEVER scrolls
-    const pre = src.match(/\.prompt\s*\{[^}]*\}/)?.[0] ?? '';
-    expect(pre).toMatch(/max-height:\s*50vh/);
-    expect(pre).toMatch(/overflow:\s*auto/);
-    expect(pre).toMatch(/white-space:\s*pre-wrap/);
-    expect(pre).toMatch(/word-break:\s*break-word/);
-    expect(pre).not.toMatch(/position:\s*relative/); // the pre is NOT the anchor anymore
-    expect(pre).not.toMatch(/padding-bottom:\s*40px/); // the §16.1 reservation is deleted
-    const slot = src.match(/\.copy-slot\s*\{[^}]*\}/)?.[0] ?? '';
-    expect(slot).toMatch(/position:\s*absolute/);
-    expect(slot).toMatch(/right:\s*var\(--nt-space-2\)/);
-    expect(slot).toMatch(/bottom:\s*var\(--nt-space-2\)/);
-    expect(slot).toMatch(/z-index:\s*1/);
+    expect(personaSrc).not.toMatch(/import PromptPreviewModal/);
+    expect(personaSrc).not.toMatch(/promptLabel|promptOpen|files\.prompt/);
+    // the per-file loader prop STAYS (the file viewer's machinery)
+    expect(personaSrc).toMatch(/loadFile/);
+    const pageSrc = readFileSync(
+      join(WEB_ROOT, 'src/routes/harness/agents/+page.svelte'),
+      'utf8'
+    );
+    expect(pageSrc).not.toMatch(/import PromptPreviewModal/);
+    // the GET …/prompt endpoint stays dropped from this UI (§13.1.5)
+    expect(pageSrc).toMatch(/filesLoadFile/);
   });
 });
 

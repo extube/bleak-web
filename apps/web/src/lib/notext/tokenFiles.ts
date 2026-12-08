@@ -25,6 +25,15 @@ export function tokenFileName(slug: string, nowMs: number = Date.now()): string 
 }
 
 /**
+ * The custody-pair export filename (§26.3.2, the §17.3 format): EXACTLY
+ * `a2u_<slug>.txt` — the file carries the stored pair's a2h_ token
+ * plaintext ONLY (the same shape readImportedToken accepts back).
+ */
+export function exportTokenFileName(slug: string): string {
+  return `a2u_${slug}.txt`;
+}
+
+/**
  * Import validation: trim the picked file's text, then apply the SAME
  * client-side shape rule the former paste field used (AGENT_TOKEN_RE —
  * saveAgentToken's own check). Returns the clean token, or null when the

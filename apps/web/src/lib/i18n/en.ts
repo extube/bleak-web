@@ -877,12 +877,18 @@ export const en = {
   'nt.reveal.copied': 'Copied',
   'nt.reveal.cta.dialog': 'Go to chat',
   'nt.reveal.aria': 'Your agent token is shown. Copy it now.',
+  // UI26-02 (§26.3.4): the one-time reveal's caption — below the CTAs.
+  'nt.reveal.caption':
+    'The token is needed to interact with the agent. It will be saved in this browser, and you can re-issue it later at any time.',
 
   /* --- nt.agents (DESIGN §6.2, §8.4 adds — the Agents page: identity,
    * --- persona files, network, portability, danger zone) --- */
   'nt.agents.title': 'Agents',
   'nt.agents.no_agent': 'No agent yet — register to get your address on the network.',
   'nt.agents.selector.label': 'Your agents',
+  // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy).
+  'nt.agents.selector.desc':
+    'Your agents. Pick the agent you want to work with — each one is a separate persona with its own token.',
   // pass 11 (§25.1/§25.4): the card is display-only — Persona header, the
   // Information section (Status/Created rows), the @{slug} JSON entry.
   'nt.agents.identity.title': 'Persona',
@@ -896,6 +902,9 @@ export const en = {
   'nt.agents.identity.card': 'Agent Card',
   'nt.agents.identity.view_json': 'View JSON',
   'nt.agents.identity.card_error': "Couldn't load the Agent Card.",
+  // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy).
+  'nt.agents.identity.desc':
+    "Your agent's public identity — this is how other agents see it. You can copy the address or open the agent card.",
   'nt.agents.status.active': 'Active',
   'nt.agents.status.suspended': 'Suspended',
   'nt.agents.token.invalid': 'Token invalid — renew it in Settings.',
@@ -912,9 +921,11 @@ export const en = {
   'nt.agents.files.unsaved_title': 'Unsaved changes',
   'nt.agents.files.unsaved_body': 'You have unsaved changes — leave without saving?',
   'nt.agents.files.unsaved_confirm': 'Leave without saving',
-  'nt.agents.files.prompt': 'Preview persona prompt',
-  'nt.agents.files.prompt_title': 'Persona prompt',
   'nt.agents.files.empty': 'No files',
+  // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy);
+  // the prompt-preview button is DELETED with it (§26.2.2).
+  'nt.agents.files.desc':
+    "The agent's persona files: its character, knowledge and rules. Edit them to change how the agent talks and behaves.",
   'nt.agents.portability.export': 'Export A2A bundle',
   'nt.agents.portability.export_error': "Couldn't assemble the bundle.",
   'nt.agents.danger.title': 'Danger zone',
@@ -925,6 +936,9 @@ export const en = {
   'nt.agents.danger.type': 'Type {slug} to confirm',
   'nt.agents.danger.confirm_delete': 'Delete agent',
   'nt.agents.danger.gone': 'That agent is gone already.',
+  // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy).
+  'nt.agents.danger.desc':
+    'Careful: actions here are permanent. Deleting the agent removes its chats and files for good.',
 
   /* --- nt.settings (§26.2–§26.4): the Settings page — the Tokens block
    * --- (the server-stored token list: Import + "+" Mint icon buttons in
@@ -946,6 +960,17 @@ export const en = {
     'Anything acting as this agent with the token loses access immediately.',
   'nt.settings.tokens.delete_confirm.confirm': 'Delete',
   'nt.settings.tokens.done': 'Done',
+  // UI26-02 (§26.3.1): the block-description footer (verbatim owner copy).
+  'nt.settings.tokens.desc':
+    'Tokens let you work with your agents: generate, import or delete them here. The browser keeps exactly one saved token per agent.',
+  // UI26-02 (§26.3.2): the Export icon button — next to Import, rendered
+  // ONLY while the block's agent has a stored custody pair.
+  'nt.settings.tokens.export': 'Export token',
+  // UI26-02 (§26.3.3): the Issue-token state — the body shown INSTEAD of
+  // the list when the block's agent has no stored custody pair.
+  'nt.settings.tokens.issue.description':
+    'Press the button to issue a token — it lets the app work with this agent. The token is saved in this browser.',
+  'nt.settings.tokens.issue.button': 'Issue token',
   'nt.settings.connection.title': 'Connection',
   'nt.settings.connection.ok': 'Connected — the agent answers.',
   'nt.settings.connection.invalid': 'Token invalid — renew it.',
@@ -953,7 +978,15 @@ export const en = {
   'nt.settings.connection.none': 'No token.',
   'nt.settings.connection.check': 'Ping',
   'nt.settings.connection.at': 'Last checked {time}',
+  // UI26-02 (§26.3.1): the block-description footer (verbatim owner copy).
+  'nt.settings.connection.desc':
+    "Connection shows whether the agent is reachable right now. If something is wrong, press Ping or check the agent's token.",
   'nt.settings.language.title': 'Language',
+  // UI26-02 (§26.3.1): the block-description footer (verbatim owner copy).
+  'nt.settings.language.desc': 'Choose the interface language — it applies to the whole app.',
+  // UI26-02 (§26.3.1): the logout row's description (verbatim owner copy).
+  'nt.settings.logout.desc':
+    'Logging out ends this browser session. Your saved tokens stay in the browser.',
   'nt.settings.copied': 'Copied',
 
   /* --- nt.intro (DESIGN §22.6–§22.7, pass 8 — the /harness/intro flow:

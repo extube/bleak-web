@@ -82,6 +82,8 @@
   const copiedLabel = $derived(translate($locale, 'nt.reveal.copied' as MessageKey));
   const dialogLabel = $derived(translate($locale, 'nt.reveal.cta.dialog' as MessageKey));
   const ariaText = $derived(translate($locale, 'nt.reveal.aria' as MessageKey));
+  // UI26-02 (§26.3.4): the caption below the reveal.
+  const caption = $derived(translate($locale, 'nt.reveal.caption' as MessageKey));
 </script>
 
 <section class="reveal" aria-labelledby="nt-reveal-title">
@@ -148,6 +150,10 @@
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
     <a class="cta primary" href={dialogHref}>{dialogLabel}</a>
   </div>
+
+  <!-- UI26-02 (§26.3.4): the caption below the reveal — muted small text,
+       the reveal card's last child (purely additive) -->
+  <p class="caption">{caption}</p>
 </section>
 
 <style>
@@ -312,5 +318,14 @@
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
+  }
+  /* UI26-02 (§26.3.4): the caption below the reveal — muted small text,
+     the reveal card's last child */
+  .caption {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
   }
 </style>

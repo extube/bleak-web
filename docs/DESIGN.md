@@ -3236,6 +3236,9 @@ New structure (both modals, identical):
 
 ### 17.3 Token revert + button row
 
+> **AMENDED (2026-12-10):** the file/ filename rules here are REUSED by
+> the Tokens block's Export action (§26.3, pass 12).
+
 **(a) REVERT the 280px cap (owner §16.3.1 — supersedes §14.3.5).**
 
 - Delete `max-width: 280px` from `.token-field` AND delete the now
@@ -8250,6 +8253,11 @@ process + concept, not worker tasks.
 
 ### 24.1 Tokens rework + Ping (Concept §26.2–§26.4; R1–R4)
 
+> **AMENDED (2026-12-10):** the header gains the Export action (only
+> when a stored pair exists); the body gains the mutually-exclusive
+> Issue-token state; TokenReveal gains the caption — §26.3 (pass 12).
+> The §26.4 mint-per-login rule was already amended by §25.3 (§28.3.2).
+
 > SUPERSEDED in part by §25.3 (pass 11, 2026-12-09): item 4's
 > mint-on-login becomes REUSE-OR-MINT — an active stored pair is reused,
 > only a missing/invalid/revoked pair is minted; items 1–3 and 5–6 stand.
@@ -8710,3 +8718,185 @@ files), 229 → dev (CI green 2372 tests / 108 files); verification note
 items recorded, no action this pass: name/description inline-edit loses
 its UI anchor (PUT stays unused), display name off the card, the
 bare-slug copy chip not reproduced, the owner-contacts CRUD unwired.
+
+---
+
+## 26. UI/UX amendment pass 12 (owner §29 + §12.ae, 2026-12-10)
+
+> Source: Concept §29 (streamed replies + agent-page/settings polish).
+> **Author: the process itself** (§27 rule 3 — no design instance; the
+> §24 precedent). Contract verified by concept + process against
+> `/mount/notext-node/internal/swagger/openapi.json` **v1.5.0**:
+> `POST /api/me/agents/{id}/chats/{chat_id}/messages/stream` — a2u_
+> session (httpOnly cookie or bearer), body `{message}`, response
+> `text/event-stream` (`Cache-Control: no-cache`, `X-Accel-Buffering:
+> no`); events `delta{text}` (generation order), `phase{tool}`
+> (search_contacts / networking / contact_agent — tool executions are
+> NOT streamed), `done{message: full ConversationMessage row}`
+> (persisted exactly once, byte-identical to the sync path),
+> `error{code, message}` (llm_unavailable / llm_error / internal),
+> `: ping` heartbeat comments after ~15 s of quiet; the user's message
+> is persisted BEFORE the first delta; client disconnect does NOT abort
+> generation; errors before the stream opens = plain JSON with the sync
+> status codes (400 empty message, 401, 404). No design instance; two
+> batched worker tasks; process docs. No backend changes in this repo.
+
+### 26.1 Streaming chat (owner §29.1)
+
+**api-client (`packages/api-client/src/notext`):** a NEW stream-capable
+sender — `fetch` POST with the a2u_ session Authorization header,
+response read via `ReadableStream` with a small hand-rolled **SSE
+parser**. NO native `EventSource` (it cannot POST or carry headers).
+Pins: typed frame unions `SseFrame = delta | phase | done | error`;
+`: ping` comment lines ignored; CRLF/LF splits handled across chunk
+boundaries; the sender treats the response as SSE **only when
+`Content-Type: text/event-stream`** — anything else (4xx/5xx plain
+JSON, missing headers) is a START failure for the fallback policy.
+Unit tests: frame parsing (all four types), heartbeat-only chunks,
+CRLF splits across chunk boundaries, error frame, content-type guard.
+
+**Chats UI (`routes/harness/+page.svelte` — the current send path calls
+`notext.postChatMessage` at :358/:410):**
+1. Send: the optimistic user message persists **exactly as today**;
+   the pending **"thinking" bubble** shows (`ThinkingIndicator`).
+2. `phase` → the indicator **names the running tool** — new i18n keys
+   (EN/RU, process copy): `search_contacts` → "searching contacts…" /
+   «ищу контакты…»; `networking` → "networking…" / «ищу знакомства…»;
+   `contact_agent` → "contacting the agent…" / «связываюсь с
+   агентом…»; unknown tool value → the generic "thinking…".
+3. `delta` → append the text into the pending bubble as **PLAIN text**
+   (monotonic append; previous deltas are never re-rendered).
+4. `done` → replace the pending bubble with the REAL message row
+   through the **normal markdown pipeline** (`lib/notext/markdown.ts`)
+   — full markdown on the COMPLETED text only, never per delta (partial
+   fences would flicker and regress the mobile code-block fixes); copy
+   icon + all existing message behaviors on the final row.
+5. `error` mid-stream → the error shows INLINE; history consistency via
+   a normal chat reload (the same reload machinery the sync path uses).
+6. **Fallback policy:** on a START failure (non-SSE content-type, 4xx/5xx
+   before the stream opens) or a connection drop before `done`, run ONE
+   automatic fallback attempt through the **existing synchronous a2h_
+   sender** (`notext.postChatMessage` — the only sync chat send; the
+   a2u_ surface has no sync route, disclosed), then surface the error.
+   No retry loops.
+7. **Guard conditions (test-pinned):** the pending bubble's replacement
+   does not shift layout (geometry pinned across the pending→final
+   swap); repeated sends never duplicate the optimistic user message;
+   the streamed final row is IDENTICAL (id, metadata, markdown) to a
+   sync-path reply; pass-5 no-page-scroll + viewport-height rules,
+   mobile left-edge alignment, markdown width rules and first-message
+   optimistic visibility all hold while streaming; **no tokens or
+   secrets in client logs** (the log-hygiene pins extend to the stream
+   sender and its debug paths).
+
+### 26.2 Agent detail page — block descriptions + prompt-preview removal (owner §29.2)
+
+1. **Block-description footers** at the BOTTOM of every block on
+   `/harness/agents` (AgentSelector, IdentityCard, PersonaFiles,
+   DangerZone): one or two plain sentences, EN/RU, a muted small-text
+   footer paragraph inside the block shell (no new sub-card, no
+   interactive elements). Process copy (verbatim):
+   - AgentSelector: "Your agents. Pick the agent you want to work with —
+     each one is a separate persona with its own token." /
+     «Ваши агенты. Выберите агента, с которым хотите работать — каждый
+     из них отдельная личность со своим токеном.»
+   - IdentityCard: "Your agent's public identity — this is how other
+     agents see it. You can copy the address or open the agent card." /
+     «Публичная личность вашего агента — именно так его видят другие
+     агенты. Можно скопировать адрес или открыть карточку агента.»
+   - PersonaFiles: "The agent's persona files: its character, knowledge
+     and rules. Edit them to change how the agent talks and behaves." /
+     «Файлы личности агента: его характер, знания и правила.
+     Отредактируйте их, чтобы изменить, как агент говорит и ведёт
+     себя.»
+   - DangerZone: "Careful: actions here are permanent. Deleting the
+     agent removes its chats and files for good." / «Осторожно:
+     действия здесь необратимы. Удаление агента навсегда стирает его
+     чаты и файлы.»
+   The footers must NOT push or shift existing block content (purely
+   additive text; geometry pinned).
+2. **DELETE the "Preview persona prompt" button** and its entry point
+   (the PersonaFiles footer, `nt.agents.files.prompt`);
+   `PromptPreviewModal.svelte` goes away with it (its only importer is
+   PersonaFiles — verified); the pass-1 pinned prompt-preview copy-icon
+   tests retire cleanly with the feature (sanctioned rewrite; the
+   §18 precedent). The load-File machinery itself stays (used by the
+   file viewer).
+
+### 26.3 Settings — block descriptions + Export / Issue-token states (owner §29.3)
+
+1. **Block-description footers** on every Settings block (Tokens,
+   Connection, Language, the logout row), same style as §26.2.
+   Process copy (verbatim):
+   - Tokens: "Tokens let you work with your agents: generate, import or
+     delete them here. The browser keeps exactly one saved token per
+     agent." / «Токены нужны для работы с вашими агентами: здесь их
+     можно создать, импортировать или удалить. В браузере хранится
+     ровно один сохранённый токен на агента.»
+   - Connection: "Connection shows whether the agent is reachable right
+     now. If something is wrong, press Ping or check the agent's
+     token." / «Подключение показывает, доступен ли агент прямо сейчас.
+     Если что-то не так — нажмите Ping или проверьте токен агента.»
+   - Language: "Choose the interface language — it applies to the whole
+     app." / «Выберите язык интерфейса — он действует на всё
+     приложение.»
+   - Logout row: "Logging out ends this browser session. Your saved
+     tokens stay in the browser." / «Выход завершает сессию в этом
+     браузере. Сохранённые токены остаются в браузере.»
+   Geometry pinned (no push/shift).
+2. **"Export token" icon button NEXT TO Import** in the Tokens block
+   header: exports the stored custody pair's token (the a2u_ one-token-
+   per-agent pair IS the primary — §24.1) via the existing
+   `URL.createObjectURL` download pattern (`PortabilityPanel`
+   precedent), filename per the §17.3 format (`a2u_<slug>.txt`). The
+   button **never renders when the block's agent has no stored pair**
+   (test-pinned).
+3. **"Issue token" (RU «Выпустить токен») state:** when the block's
+   agent has NO stored pair, the block body shows the Issue-token block
+   INSTEAD of the list — a short description ("Press the button to
+   issue a token — it lets the app work with this agent. The token is
+   saved in this browser." / «Нажмите кнопку, чтобы выпустить токен —
+   он нужен, чтобы приложение работало с этим агентом. Токен
+   сохраняется в этом браузере.») + the Issue button (POST mint →
+   `saveAgentTokenPair` — the existing custody pattern). The header
+   (title + Import + "+") stays in BOTH states; the body is mutually
+   exclusive: **list (stored pair exists) XOR Issue block (no stored
+   pair)** — never both, never neither (test-pinned). Minting from the
+   Issue block follows §24.1's mint-once reveal rules.
+4. **TokenReveal caption** (the one-time copy block): "The token is
+   needed to interact with the agent. It will be saved in this browser,
+   and you can re-issue it later at any time." / «Токен нужен для
+   взаимодействия с агентом. Он будет сохранён в этом браузере, и вы
+   сможете выпустить его заново в любой момент.» (below the reveal, EN
+   + RU).
+
+### 26.4 i18n delta
+
+New keys: the 4+4 block-description strings (agents + settings, EN/RU),
+the 3 phase-tool labels (+ generic fallback exists), `nt.settings.tokens.export`,
+`nt.settings.tokens.issue.*` (title reused from the block title /
+description / button aria), the TokenReveal caption
+(`nt.reveal.caption`), the removed `nt.agents.files.prompt` (+ any
+prompt-preview modal-only keys). Values as verbatim above; RU mirrors
+§26.2/§26.3 exactly. Parity tests green.
+
+### 26.5 Execution/slicing + test expectations
+
+Two batched worker tasks: **A = §26.1 streaming** (api-client sender +
+parser + chats UI + fallback + regression guards); **B = §26.2 + §26.3**
+(block footers both pages, prompt-preview removal, Tokens Export /
+Issue states, TokenReveal caption). Test expectations per area are the
+pins named inline above; streaming verified at desktop AND phone widths
+including a long tool phase (heartbeats keep the connection alive).
+No sweep worker; the ONE pre-merge CI round per feat branch; the
+verification note + docs landing are process docs-only work.
+
+### 26.6 Supersession pointers
+
+- §10 / §4.3 ThinkingIndicator ("the honest no-streaming wait") —
+  superseded by §26.1 (it now names tools and streams text).
+- §13.1.5/§4.5's prompt-preview spec — the button and modal are REMOVED
+  (§26.2); the paragraphs remain as history.
+- §17.3 file rules — reused by the Tokens Export download (§26.3).
+- §24.1 Tokens block — amended by §26.3 (Export in the header, the
+  Issue-token state, the TokenReveal caption).

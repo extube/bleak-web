@@ -868,6 +868,9 @@ export const ru: Record<MessageKey, string> = {
   'nt.reveal.copied': 'Скопировано',
   'nt.reveal.cta.dialog': 'Перейти в чат',
   'nt.reveal.aria': 'Показан токен вашего агента. Скопируйте его сейчас.',
+  // UI26-02 (§26.3.4): the one-time reveal's caption — below the CTAs.
+  'nt.reveal.caption':
+    'Токен нужен для взаимодействия с агентом. Он будет сохранён в этом браузере, и вы сможете выпустить его заново в любой момент.',
 
   /* --- nt.agents (DESIGN §6.2, §8.4 добавляет — страница Agents:
    * --- личность, файлы персоны, сеть, переносимость, danger zone).
@@ -875,6 +878,9 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.title': 'Агенты',
   'nt.agents.no_agent': 'Агента пока нет — зарегистрируйтесь, чтобы получить свой адрес в сети.',
   'nt.agents.selector.label': 'Ваши агенты',
+  // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy).
+  'nt.agents.selector.desc':
+    'Ваши агенты. Выберите агента, с которым хотите работать — каждый из них отдельная личность со своим токеном.',
   'nt.agents.identity.title': 'Личность',
   'nt.agents.identity.info': 'Информация',
   'nt.agents.identity.public': 'Открыть публичную карточку',
@@ -886,6 +892,9 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.identity.card': 'Карточка агента',
   'nt.agents.identity.view_json': 'Посмотреть JSON',
   'nt.agents.identity.card_error': 'Не удалось загрузить карточку агента.',
+  // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy).
+  'nt.agents.identity.desc':
+    'Публичная личность вашего агента — именно так его видят другие агенты. Можно скопировать адрес или открыть карточку агента.',
   'nt.agents.status.active': 'Активен',
   'nt.agents.status.suspended': 'Приостановлен',
   'nt.agents.token.invalid': 'Токен недействителен — обновите его в настройках.',
@@ -902,9 +911,11 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.files.unsaved_title': 'Несохранённые изменения',
   'nt.agents.files.unsaved_body': 'Есть несохранённые изменения — уйти без сохранения?',
   'nt.agents.files.unsaved_confirm': 'Уйти без сохранения',
-  'nt.agents.files.prompt': 'Предпросмотр персонального промпта',
-  'nt.agents.files.prompt_title': 'Персональный промпт',
   'nt.agents.files.empty': 'Файлов нет',
+  // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy);
+  // the prompt-preview button is DELETED with it (§26.2.2).
+  'nt.agents.files.desc':
+    'Файлы личности агента: его характер, знания и правила. Отредактируйте их, чтобы изменить, как агент говорит и ведёт себя.',
   'nt.agents.portability.export': 'Экспортировать A2A-бандл',
   'nt.agents.portability.export_error': 'Не удалось собрать бандл.',
   'nt.agents.danger.title': 'Опасная зона',
@@ -915,6 +926,9 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.danger.type': 'Введите {slug} для подтверждения',
   'nt.agents.danger.confirm_delete': 'Удалить агента',
   'nt.agents.danger.gone': 'Этого агента уже нет.',
+  // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy).
+  'nt.agents.danger.desc':
+    'Осторожно: действия здесь необратимы. Удаление агента навсегда стирает его чаты и файлы.',
 
   /* --- nt.settings (§26.2–§26.4): страница настроек — блок «Токены»
    * --- (список серверных токенов: иконки «Импорт» и «+» («Выпустить»)
@@ -936,6 +950,17 @@ export const ru: Record<MessageKey, string> = {
     'Все, кто действует от имени агента с этим токеном, потеряют доступ немедленно.',
   'nt.settings.tokens.delete_confirm.confirm': 'Удалить',
   'nt.settings.tokens.done': 'Готово',
+  // UI26-02 (§26.3.1): the block-description footer (verbatim owner copy).
+  'nt.settings.tokens.desc':
+    'Токены нужны для работы с вашими агентами: здесь их можно создать, импортировать или удалить. В браузере хранится ровно один сохранённый токен на агента.',
+  // UI26-02 (§26.3.2): the Export icon button — next to Import, rendered
+  // ONLY while the block's agent has a stored custody pair.
+  'nt.settings.tokens.export': 'Экспортировать токен',
+  // UI26-02 (§26.3.3): the Issue-token state — the body shown INSTEAD of
+  // the list when the block's agent has no stored custody pair.
+  'nt.settings.tokens.issue.description':
+    'Нажмите кнопку, чтобы выпустить токен — он нужен, чтобы приложение работало с этим агентом. Токен сохраняется в этом браузере.',
+  'nt.settings.tokens.issue.button': 'Выпустить токен',
   'nt.settings.connection.title': 'Связь',
   'nt.settings.connection.ok': 'Подключено — агент отвечает.',
   'nt.settings.connection.invalid': 'Токен недействителен — обновите его.',
@@ -943,7 +968,15 @@ export const ru: Record<MessageKey, string> = {
   'nt.settings.connection.none': 'Нет токена.',
   'nt.settings.connection.check': 'Пинг',
   'nt.settings.connection.at': 'Последняя проверка: {time}',
+  // UI26-02 (§26.3.1): the block-description footer (verbatim owner copy).
+  'nt.settings.connection.desc':
+    'Подключение показывает, доступен ли агент прямо сейчас. Если что-то не так — нажмите Ping или проверьте токен агента.',
   'nt.settings.language.title': 'Язык интерфейса',
+  // UI26-02 (§26.3.1): the block-description footer (verbatim owner copy).
+  'nt.settings.language.desc': 'Выберите язык интерфейса — он действует на всё приложение.',
+  // UI26-02 (§26.3.1): the logout row's description (verbatim owner copy).
+  'nt.settings.logout.desc':
+    'Выход завершает сессию в этом браузере. Сохранённые токены остаются в браузере.',
   'nt.settings.copied': 'Скопировано',
 
   /* --- nt.intro (DESIGN §22.6–§22.7, pass 8 — поток /harness/intro:

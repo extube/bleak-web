@@ -71,6 +71,8 @@
   const noAgentLabel = $derived(translate($locale, 'nt.agents.no_agent' as MessageKey));
   const registerLabel = $derived(translate($locale, 'nt.harness.empty.button' as MessageKey));
   const logoutLabel = $derived(translate($locale, 'nt.shell.user.logout' as MessageKey));
+  // UI26-02 (§26.3.1): the logout row's description footer.
+  const logoutDesc = $derived(translate($locale, 'nt.settings.logout.desc' as MessageKey));
 
   // --- agent resolution (the active selection, else the first owned) ------------
   const agents = $derived($session?.agents ?? []);
@@ -93,6 +95,15 @@
   /** The CONSTANT masked line (a2h_ + dots) — built here from the owning
    * custody module; the Tokens panel never imports it. */
   const maskedLine = $derived(maskAgentLine());
+  /** UI26-02 (§26.3.2/§26.3.3): the block's agent's STORED custody pair
+   * token (read via the owning custody module; the panel never touches
+   * storage). null = no stored pair → the panel shows the Issue-token
+   * body instead of the list and never renders the Export button. */
+  const storedToken = $derived.by<string | null>(() => {
+    void tokenVersion; // re-read after import/mint/delete
+    if (agent === null) return null;
+    return getAgentTokenPair(agent.id)?.token ?? null;
+  });
 
   // --- the shared error helpers (structural, no instanceof coupling) -------------
   function isApiError(error: unknown): error is NotextApiError {
@@ -324,6 +335,8 @@
       ondelete={(tokenId) => void revokeToken(tokenId)}
       onimport={importToken}
       ondismiss={() => (minted = null)}
+      {storedToken}
+      exportSlug={agent.slug}
       focusImport={focusToken}
     />
     <ConnectionPanel
@@ -336,6 +349,9 @@
       <button type="button" class="btn logout" aria-label={logoutLabel} onclick={() => void logout()}>
         {logoutLabel}
       </button>
+      <!-- UI26-02 (§26.3.1): the row's description footer — purely
+           additive, below the button -->
+      <p class="block-desc">{logoutDesc}</p>
     </div>
   {/if}
 </div>
@@ -376,10 +392,19 @@
     border-radius: var(--nt-radius-input);
   }
   /* §13.2.4: the Log out button — the default bordered §2.4 button, at
-     the very bottom of the column */
+     the very bottom of the column. UI26-02 (§26.3.1): the row grew the
+     description footer below the button (grid, purely additive). */
   .logout-row {
-    display: flex;
-    justify-content: flex-start;
+    display: grid;
+    gap: var(--nt-space-2);
+    justify-items: start;
+  }
+  .block-desc {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
   }
   .btn.logout {
     min-height: var(--nt-control-h);

@@ -35,6 +35,7 @@
   import MaskedToken from '#lib/components/notext/kit/MaskedToken.svelte';
   import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
+  import { exportTokenFileName } from '#lib/notext/tokenFiles';
   import type { AgentToken, TokenCreated } from '@bleak/api-client/notext';
 
   interface Props {
@@ -65,6 +66,14 @@
     ondelete: (tokenId: string) => void;
     onimport: (text: string) => 'saved' | 'invalid';
     ondismiss: () => void;
+    /** The block's agent's STORED custody pair token (§26.3.2/§26.3.3 —
+     * read by the parent through the owning custody module; the panel
+     * never touches storage). null = no stored pair → the body shows the
+     * Issue-token block INSTEAD of the list and the Export button is
+     * NEVER rendered. */
+    storedToken: string | null;
+    /** The agent slug for the Export filename (a2u_<slug>.txt, §17.3). */
+    exportSlug: string;
     /** Deep-link focus (/harness/token): the Import icon button — the
      * custody-restore path — takes focus once. */
     focusImport?: boolean;
@@ -83,6 +92,8 @@
     ondelete,
     onimport,
     ondismiss,
+    storedToken,
+    exportSlug,
     focusImport = false
   }: Props = $props();
 
@@ -109,6 +120,16 @@
     translate($locale, 'nt.settings.tokens.delete_confirm.confirm' as MessageKey)
   );
   const cancelLabel = $derived(translate($locale, 'nt.common.cancel' as MessageKey));
+  // UI26-02 (§26.3): the Export icon button, the Issue-token state and the
+  // block-description footer.
+  const exportLabel = $derived(translate($locale, 'nt.settings.tokens.export' as MessageKey));
+  const issueDescription = $derived(
+    translate($locale, 'nt.settings.tokens.issue.description' as MessageKey)
+  );
+  const issueButton = $derived(
+    translate($locale, 'nt.settings.tokens.issue.button' as MessageKey)
+  );
+  const desc = $derived(translate($locale, 'nt.settings.tokens.desc' as MessageKey));
 
   /** The delete_row accessible name is per-row (the interpolated date
    * disambiguates for screen readers). */
@@ -180,6 +201,20 @@
   let fileInput: HTMLInputElement | null = $state(null);
   let importInvalid = $state(false);
 
+  // --- the Export download (§26.3.2, the PortabilityPanel precedent): the
+  // --- stored pair's token is a PROP (the parent owns the custody read);
+  // --- the button NEVER renders without one (test-pinned). ---
+  function exportStoredToken(): void {
+    if (storedToken === null) return;
+    const blob = new Blob([storedToken], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = exportTokenFileName(exportSlug);
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function handleImportChange(event: Event): Promise<void> {
     const inputEl = event.currentTarget as HTMLInputElement;
     const file = inputEl.files?.[0];
@@ -230,6 +265,32 @@
           />
         </svg>
       </button>
+      <!-- §26.3.2: the Export icon button NEXT TO Import — rendered ONLY
+           while the block's agent has a stored custody pair (never with
+           none, test-pinned); the same §13.0 ghost pattern + the owner-
+           pinned arrow-up-out-of-tray export glyph (§17.2.2) -->
+      {#if storedToken !== null}
+        <button
+          type="button"
+          id="nt-settings-tokens-export"
+          class="icon-btn"
+          title={exportLabel}
+          aria-label={exportLabel}
+          onclick={exportStoredToken}
+          disabled={busy}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path
+              d="M8 9V2M5 4.5l3-3 3 3M2.5 10.5v3h11v-3"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      {/if}
       <button
         type="button"
         id="nt-settings-tokens-mint"
@@ -292,7 +353,18 @@
     </div>
   {/if}
 
-  {#if loading}
+  {#if storedToken === null}
+    <!-- §26.3.3: the Issue-token state — the body shown INSTEAD of the
+         list when the block's agent has NO stored pair (mutually
+         exclusive: list XOR issue block, never both, never neither).
+         Minting follows the parent's §24.1 mint-once reveal rules. -->
+    <div class="issue">
+      <p class="issue-note">{issueDescription}</p>
+      <button type="button" id="nt-settings-tokens-issue" class="btn issue" onclick={onmint} disabled={busy}>
+        {issueButton}
+      </button>
+    </div>
+  {:else if loading}
     <div class="state-row">
       <p class="note">{loadingLabel}</p>
     </div>
@@ -337,6 +409,10 @@
   {#if error !== null}
     <ErrorCard message={error.message} code={error.code} />
   {/if}
+
+  <!-- §26.3.1: the block-description footer — muted small text, the LAST
+       child of the block shell (purely additive; no push/shift). -->
+  <p class="block-desc">{desc}</p>
 </section>
 
 <ConfirmDialog
@@ -576,5 +652,53 @@
     font-size: 13px;
     color: var(--danger);
     line-height: 1.5;
+  }
+  /* UI26-02 (§26.3.3): the Issue-token state — the description + the
+     Issue button INSTEAD of the list (no stored pair) */
+  .issue {
+    display: grid;
+    gap: var(--nt-space-3);
+    justify-items: start;
+  }
+  .issue-note {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+  }
+  .btn.issue {
+    min-height: var(--nt-control-h);
+    padding: 0 var(--nt-space-5);
+    background: var(--accent-green);
+    border: none;
+    border-radius: var(--nt-radius-input);
+    font-family: var(--nt-font-sans);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--nt-on-accent);
+    cursor: pointer;
+  }
+  .btn.issue:hover:not(:disabled) {
+    background: var(--accent-green-hover);
+  }
+  .btn.issue:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
+  }
+  .btn.issue:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  /* UI26-02 (§26.3.1): the block-description footer — muted small text
+     (13px, --text-secondary — the AA-safe muted tier; --text-tertiary is
+     the non-reading-copy tier), the block shell's last child */
+  .block-desc {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
   }
 </style>

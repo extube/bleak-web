@@ -17,6 +17,8 @@
   let { agents, selectedId, onselect }: Props = $props();
 
   const label = $derived(translate($locale, 'nt.agents.selector.label' as MessageKey));
+  // UI26-02 (§26.2.1): the block-description footer.
+  const desc = $derived(translate($locale, 'nt.agents.selector.desc' as MessageKey));
 
   function agentLabel(agent: OwnedAgent): string {
     return agent.name !== undefined && agent.name !== '' ? agent.name : agent.slug;
@@ -26,29 +28,39 @@
   const multiple = $derived(agents.length > 1);
 </script>
 
-<div class="row" role="group" aria-label={label}>
-  {#each agents as agent (agent.id)}
-    {#if multiple && onselect}
-      <button
-        type="button"
-        class="chip"
-        class:selected={agent.id === selectedId}
-        aria-current={agent.id === selectedId ? 'true' : undefined}
-        onclick={() => onselect?.(agent.id)}
-      >
-        <span class="dot" aria-hidden="true"></span>
-        {agentLabel(agent)}
-      </button>
-    {:else}
-      <span class="chip selected" aria-current={agent.id === selectedId ? 'true' : undefined}>
-        <span class="dot" aria-hidden="true"></span>
-        {agentLabel(agent)}
-      </span>
-    {/if}
-  {/each}
+<div class="selector">
+  <div class="row" role="group" aria-label={label}>
+    {#each agents as agent (agent.id)}
+      {#if multiple && onselect}
+        <button
+          type="button"
+          class="chip"
+          class:selected={agent.id === selectedId}
+          aria-current={agent.id === selectedId ? 'true' : undefined}
+          onclick={() => onselect?.(agent.id)}
+        >
+          <span class="dot" aria-hidden="true"></span>
+          {agentLabel(agent)}
+        </button>
+      {:else}
+        <span class="chip selected" aria-current={agent.id === selectedId ? 'true' : undefined}>
+          <span class="dot" aria-hidden="true"></span>
+          {agentLabel(agent)}
+        </span>
+      {/if}
+    {/each}
+  </div>
+  <!-- UI26-02 (§26.2.1): the block-description footer — purely additive,
+       below the chips row (the chips keep their position; no push/shift) -->
+  <p class="block-desc">{desc}</p>
 </div>
 
 <style>
+  .selector {
+    display: grid;
+    gap: var(--nt-space-2);
+    justify-items: start;
+  }
   .row {
     display: flex;
     flex-wrap: wrap;
@@ -89,4 +101,14 @@
     flex: none;
     background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue));
   }
+  /* UI26-02 (§26.2.1): the block-description footer — muted small text,
+     below the chips row */
+  .block-desc {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+  }
+
 </style>

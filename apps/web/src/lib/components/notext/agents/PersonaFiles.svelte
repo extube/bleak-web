@@ -1,24 +1,24 @@
 <script lang="ts">
   /**
-   * PersonaFiles (DESIGN §4.5 §3, §13.1, §18.2): the list of persona-file
-   * rows (the PAGE filters out system prompt files — this component
-   * receives an already-filtered array and stays presentational) with the
-   * inline editor, the custom-only Delete confirm (kit ConfirmDialog),
-   * the unsaved-changes guard (confirm on switching rows; beforeunload on
-   * leaving) and the "Preview persona prompt" footer (the persona-only
-   * modal fed by the page's per-file loader). The header row still hosts
-   * the page's actions snippet (the export-only PortabilityPanel,
-   * §13.1.6/§18.2). "New file" is DELETED
-   * (§18.2c — UI-only; the backend files API is untouched): the footer
-   * keeps exactly ONE control, the ghost preview button. No fetch (TZ
-   * §I3) — all I/O arrives as props from the page.
+   * PersonaFiles (DESIGN §4.5 §3, §13.1, §18.2; §26.2): the list of
+   * persona-file rows (the PAGE filters out system prompt files — this
+   * component receives an already-filtered array and stays presentational)
+   * with the inline editor, the custom-only Delete confirm (kit
+   * ConfirmDialog) and the unsaved-changes guard (confirm on switching
+   * rows; beforeunload on leaving). The header row still hosts the page's
+   * actions snippet (the export-only PortabilityPanel, §13.1.6/§18.2).
+   * "New file" is DELETED (§18.2c — UI-only; the backend files API is
+   * untouched). UI26-02 (§26.2.2): the "Preview persona prompt" button and
+   * its PromptPreviewModal are DELETED — the footer keeps NO interactive
+   * controls; it carries the §26.2.1 block-description footer only. The
+   * load-File machinery itself STAYS (used by the file viewer). No fetch
+   * (TZ §I3) — all I/O arrives as props from the page.
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import type { Snippet } from 'svelte';
   import type { AgentFile, AgentFileMeta } from '@bleak/api-client/notext';
   import FileRow from './FileRow.svelte';
   import FileEditor from './FileEditor.svelte';
-  import PromptPreviewModal from './PromptPreviewModal.svelte';
   import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
 
   interface Props {
@@ -49,9 +49,10 @@
   const unsavedConfirm = $derived(
     translate($locale, 'nt.agents.files.unsaved_confirm' as MessageKey)
   );
-  const promptLabel = $derived(translate($locale, 'nt.agents.files.prompt' as MessageKey));
   const emptyLabel = $derived(translate($locale, 'nt.agents.files.empty' as MessageKey));
-
+  // UI26-02 (§26.2.1): the block-description footer (the prompt-preview
+  // button is deleted — the footer carries NO interactive controls).
+  const desc = $derived(translate($locale, 'nt.agents.files.desc' as MessageKey));
   // --- expansion + the editor state --------------------------------------------
   let expandedPath: string | null = $state(null);
   let editorContent = $state('');
@@ -133,7 +134,6 @@
     collapse();
     if (target !== null) void expand(target);
   }
-
   // Leaving the page with unsaved changes: the standard guard.
   const handleBeforeUnload = (event: BeforeUnloadEvent): void => {
     if (!dirty) return;
@@ -176,9 +176,6 @@
       editorOriginal = editorContent;
     }
   }
-
-  // --- the prompt preview ----------------------------------------------------------
-  let promptOpen = $state(false);
 
   /** The mapped inline copy (TZ §I5): known codes reuse the nt.errors.*
    * table; everything else → the server's human message verbatim. */
@@ -254,11 +251,10 @@
     </ul>
   {/if}
 
-  <div class="footer">
-    <button type="button" class="ghost" onclick={() => (promptOpen = true)}>
-      {promptLabel}
-    </button>
-  </div>
+  <!-- UI26-02 (§26.2.1): the block-description footer — the block shell's
+       last child (purely additive, muted small text, NO interactive
+       controls: the prompt-preview button is deleted, §26.2.2) -->
+  <p class="block-desc">{desc}</p>
 </section>
 
 <!-- custom-only delete confirm (kit ConfirmDialog) -->
@@ -284,8 +280,6 @@
   onconfirm={confirmGo}
   oncancel={confirmStay}
 />
-
-<PromptPreviewModal bind:open={promptOpen} load={loadFile} />
 
 <style>
   .files {
@@ -341,29 +335,14 @@
     font-size: 13px;
     color: var(--text-secondary);
   }
-  .ghost {
-    min-height: var(--nt-control-h);
-    padding: 0 var(--nt-space-4);
-    border-radius: var(--nt-radius-input);
+  /* UI26-02 (§26.2.1): the block-description footer — muted small text,
+     the block shell's last child (no interactive controls) */
+  .block-desc {
+    margin: 0;
     font-family: var(--nt-font-sans);
-    font-size: 14px;
-    cursor: pointer;
-    background: transparent;
-    border: 1px solid var(--border-default);
+    font-size: 13px;
     color: var(--text-secondary);
+    line-height: 1.6;
   }
-  .ghost:hover:not(:disabled) {
-    color: var(--text-primary);
-  }
-  .ghost:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: 2px;
-    box-shadow: var(--nt-focus-ring);
-  }
-  .footer {
-    display: flex;
-    align-items: center;
-    gap: var(--nt-space-3);
-    flex-wrap: wrap;
-  }
+
 </style>

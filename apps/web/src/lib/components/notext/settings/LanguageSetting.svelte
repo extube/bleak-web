@@ -18,6 +18,8 @@
   ];
 
   const title = $derived(translate($locale, 'nt.settings.language.title' as MessageKey));
+  // UI26-02 (§26.3.1): the block-description footer.
+  const desc = $derived(translate($locale, 'nt.settings.language.desc' as MessageKey));
 </script>
 
 <section class="panel" id="language" aria-labelledby="nt-settings-language-title">
@@ -37,6 +39,9 @@
       </label>
     {/each}
   </div>
+  <!-- UI26-02 (§26.3.1): the block-description footer — the block shell's
+       last child (purely additive, muted small text) -->
+  <p class="block-desc">{desc}</p>
 </section>
 
 <style>
@@ -105,5 +110,14 @@
   .face.selected {
     background: var(--bg-overlay);
     color: var(--text-primary);
+  }
+  /* UI26-02 (§26.3.1): the block-description footer — muted small text,
+     the block shell's last child */
+  .block-desc {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
   }
 </style>

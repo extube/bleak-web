@@ -437,6 +437,45 @@ describe('TokenReveal component (DESIGN §4.4 + §14.3 reveal screen)', () => {
 });
 
 /* ------------------------------------------------------------------ */
+/* UI26-02 (§26.3.4) — the caption below the reveal                       */
+/* ------------------------------------------------------------------ */
+
+describe('UI26-02 §26.3.4 — the TokenReveal caption', () => {
+  it('the §26.3.4 verbatim caption renders below the reveal — the card\'s LAST child, muted small text, after the CTA row', () => {
+    render(TokenReveal, { props: { token: TOKEN, dialogHref: '/harness' } });
+    expect(en['nt.reveal.caption']).toBe(
+      'The token is needed to interact with the agent. It will be saved in this browser, and you can re-issue it later at any time.'
+    );
+    const caption = document.querySelector('section.reveal > p.caption') as HTMLElement;
+    expect(caption).toBeTruthy();
+    expect(caption.textContent).toBe(en['nt.reveal.caption']);
+    // the caption is the LAST element child of the reveal card (below the
+    // CTAs), purely additive
+    const reveal = document.querySelector('section.reveal') as HTMLElement;
+    expect(Array.from(reveal.children).at(-1)).toBe(caption);
+    const actions = reveal.querySelector(':scope > .actions') as HTMLElement;
+    expect(
+      actions.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // no interactive elements in the caption
+    expect(caption.querySelectorAll('button, a, input')).toHaveLength(0);
+  });
+
+  it('the caption carries the verbatim RU copy (UI26-02 §26.4)', async () => {
+    setLocale('ru');
+    const { ru } = await import('../src/lib/i18n/ru');
+    render(TokenReveal, { props: { token: TOKEN, dialogHref: '/harness' } });
+    expect(ru['nt.reveal.caption']).toBe(
+      'Токен нужен для взаимодействия с агентом. Он будет сохранён в этом браузере, и вы сможете выпустить его заново в любой момент.'
+    );
+    expect(
+      (document.querySelector('section.reveal > p.caption') as HTMLElement)?.textContent
+    ).toBe(ru['nt.reveal.caption']);
+    setLocale('en');
+  });
+});
+
+/* ------------------------------------------------------------------ */
 /* the auto-save-before-copy guarantee, via the register page flow     */
 /* ------------------------------------------------------------------ */
 

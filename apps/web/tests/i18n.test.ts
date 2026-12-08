@@ -876,19 +876,23 @@ describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
     // have persona files (SOUL / SKILL / IDENTITY), so the bleak-era word
     // ban applies to everything EXCEPT that one landing value.
     // §13.1.5 (2026-12-05 owner revision): the persona-prompt preview's
-    // labels are ALSO owner-verbatim ("Preview persona prompt" /
-    // "Persona prompt", DESIGN §13.8) — sanctioned like the pill.
+    // labels were ALSO owner-verbatim ("Preview persona prompt" /
+    // "Persona prompt", DESIGN §13.8) — REMOVED (UI26-02 §26.2.2: the
+    // button + modal are deleted with their keys).
     // §13.4.2 (same revision): the register files helper is owner-verbatim
     // too — "Your agent's persona: who it is, what it can do." (DESIGN
     // §13.8) — sanctioned exactly like the §13.1.5 pair.
     // §25.1.1 (pass 11): the identity card's owner title is "Persona"
     // verbatim (DESIGN §25.4) — sanctioned like the files pair.
+    // UI26-02 (§26.2.1): the verbatim block-description footers say
+    // "persona" (the selector's "each one is a separate persona…" and the
+    // files' "The agent's persona files…") — sanctioned verbatim copy.
     const sanctioned = new Set([
       'landing.steps.chat.pill',
-      'nt.agents.files.prompt',
-      'nt.agents.files.prompt_title',
       'nt.register.files.note',
-      'nt.agents.identity.title'
+      'nt.agents.identity.title',
+      'nt.agents.selector.desc',
+      'nt.agents.files.desc'
     ]);
     const enHits = Object.entries(en)
       .filter(([key, value]) => !sanctioned.has(key) && /\bpersonas?\b/i.test(value))
@@ -898,15 +902,18 @@ describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
       .map(([, value]) => value);
     expect(enHits, `EN values still say persona: ${enHits.join(' | ')}`).toEqual([]);
     expect(ruHits, `RU values still say персона: ${ruHits.join(' | ')}`).toEqual([]);
-    // the sanctioned exceptions are exactly the §6.1 pill + the §13.1.5
-    // pair + the §13.4.2 register helper + the §25.1 card title
+    // the sanctioned exceptions are exactly the §6.1 pill + the §13.4.2
+    // register helper + the §25.1 card title + the UI26-02 (§26.2.1)
+    // verbatim footers (the §13.1.5 prompt pair is REMOVED, §26.2.2)
     expect(en['landing.steps.chat.pill']).toBe('PERSONA FILES • LIVE SLUG CHECK');
-    expect(en['nt.agents.files.prompt']).toBe('Preview persona prompt');
-    expect(en['nt.agents.files.prompt_title']).toBe('Persona prompt');
     expect(en['nt.register.files.note']).toBe("Your agent's persona: who it is, what it can do.");
     expect(en['nt.agents.identity.title']).toBe('Persona');
-    expect(ru['nt.agents.files.prompt']).toBe('Предпросмотр персонального промпта');
-    expect(ru['nt.agents.files.prompt_title']).toBe('Персональный промпт');
+    expect(en['nt.agents.selector.desc']).toBe(
+      'Your agents. Pick the agent you want to work with — each one is a separate persona with its own token.'
+    );
+    expect(en['nt.agents.files.desc']).toBe(
+      "The agent's persona files: its character, knowledge and rules. Edit them to change how the agent talks and behaves."
+    );
   });
 });
 
@@ -1063,14 +1070,14 @@ describe('UI13 §13.8 — agent detail page (UI13-01) key table', () => {
     expect(ru['nt.agents.identity.card_error']).toBe('Не удалось загрузить карточку агента.');
   });
 
-  it('the register relabels + the persona-prompt labels stay pinned (the §13.4.4 register fields are untouched by the card rebuild)', () => {
+  it('the register relabels stay pinned (the §13.4.4 register fields are untouched by the card rebuild; the §13.1.5 prompt labels are REMOVED — UI26-02 §26.2.2)', () => {
     expect(en['nt.register.slug.label']).toBe('Username');
     expect(ru['nt.register.slug.label']).toBe('Имя пользователя');
-    // (e) honest persona-prompt labels
-    expect(en['nt.agents.files.prompt']).toBe('Preview persona prompt');
-    expect(ru['nt.agents.files.prompt']).toBe('Предпросмотр персонального промпта');
-    expect(en['nt.agents.files.prompt_title']).toBe('Persona prompt');
-    expect(ru['nt.agents.files.prompt_title']).toBe('Персональный промпт');
+    // (e) the honest persona-prompt labels are GONE from BOTH dictionaries
+    expect(en).not.toHaveProperty('nt.agents.files.prompt');
+    expect(ru).not.toHaveProperty('nt.agents.files.prompt');
+    expect(en).not.toHaveProperty('nt.agents.files.prompt_title');
+    expect(ru).not.toHaveProperty('nt.agents.files.prompt_title');
   });
 
   it('no user-visible "slug" wording remains in the agents identity labels', () => {

@@ -178,7 +178,11 @@ describe('TokensPanel component (the §26.2 row anatomy)', () => {
     onmint: vi.fn(),
     ondelete: vi.fn(),
     onimport: vi.fn(() => 'saved' as const),
-    ondismiss: vi.fn()
+    ondismiss: vi.fn(),
+    // UI26-02 (§26.3): the stored custody pair token (the export + the
+    // list XOR Issue driver) + the export filename slug
+    storedToken: TOKEN as string | null,
+    exportSlug: 'ada'
   };
 
   function fresh(): typeof base {
@@ -483,6 +487,24 @@ describe('TokensPanel component (the §26.2 row anatomy)', () => {
     expect(ru['nt.settings.tokens.delete_confirm.confirm']).toBe('Удалить');
     expect(en['nt.settings.tokens.done']).toBe('Done');
     expect(ru['nt.settings.tokens.done']).toBe('Готово');
+    // UI26-02 (§26.3): the Export button, the Issue-token state and the
+    // block-description footer — verbatim in BOTH dictionaries
+    expect(en['nt.settings.tokens.export']).toBe('Export token');
+    expect(ru['nt.settings.tokens.export']).toBe('Экспортировать токен');
+    expect(en['nt.settings.tokens.issue.description']).toBe(
+      'Press the button to issue a token — it lets the app work with this agent. The token is saved in this browser.'
+    );
+    expect(ru['nt.settings.tokens.issue.description']).toBe(
+      'Нажмите кнопку, чтобы выпустить токен — он нужен, чтобы приложение работало с этим агентом. Токен сохраняется в этом браузере.'
+    );
+    expect(en['nt.settings.tokens.issue.button']).toBe('Issue token');
+    expect(ru['nt.settings.tokens.issue.button']).toBe('Выпустить токен');
+    expect(en['nt.settings.tokens.desc']).toBe(
+      'Tokens let you work with your agents: generate, import or delete them here. The browser keeps exactly one saved token per agent.'
+    );
+    expect(ru['nt.settings.tokens.desc']).toBe(
+      'Токены нужны для работы с вашими агентами: здесь их можно создать, импортировать или удалить. В браузере хранится ровно один сохранённый токен на агента.'
+    );
     // the Connection re-label (§26.7): "Check again" → "Ping"
     expect(en['nt.settings.connection.check']).toBe('Ping');
     expect(ru['nt.settings.connection.check']).toBe('Пинг');
@@ -516,18 +538,206 @@ describe('TokensPanel component (the §26.2 row anatomy)', () => {
 });
 
 /* ------------------------------------------------------------------ */
+/* UI26-02 (§26.3) — the Export button, the Issue-token state, the footer */
+/* ------------------------------------------------------------------ */
+
+describe('TokensPanel §26.3 — Export / Issue states + the block footer', () => {
+  /** The same prop base the §26.2 anatomy suite uses, with a stored pair. */
+  const base = {
+    tokens: [ROW_OLD, ROW_NEW] as never[],
+    currentId: null as string | null,
+    masked: MASKED,
+    loading: false,
+    error: null,
+    minted: null,
+    busy: false,
+    revokingId: null,
+    onmint: vi.fn(),
+    ondelete: vi.fn(),
+    onimport: vi.fn(() => 'saved' as const),
+    ondismiss: vi.fn(),
+    storedToken: TOKEN as string | null,
+    exportSlug: 'ada'
+  };
+
+  function fresh(): typeof base {
+    return {
+      ...base,
+      onmint: vi.fn(),
+      ondelete: vi.fn(),
+      onimport: vi.fn(() => 'saved' as const),
+      ondismiss: vi.fn()
+    };
+  }
+
+  it('the Export icon button renders NEXT TO Import ONLY while the agent has a stored pair — NEVER when it has none (test-pinned in both directions)', () => {
+    const { unmount } = render(TokensPanel, { props: fresh() });
+    const exportBtn = screen.getByRole('button', {
+      name: t('nt.settings.tokens.export')
+    }) as HTMLButtonElement;
+    const importBtn = screen.getByRole('button', { name: t('nt.settings.tokens.import') });
+    const mintBtn = screen.getByRole('button', { name: t('nt.settings.tokens.mint') });
+    // NEXT TO Import: Import → Export → Mint in DOM order
+    expect(
+      importBtn.compareDocumentPosition(exportBtn) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      exportBtn.compareDocumentPosition(mintBtn) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // the §13.0 ghost pattern: a real labeled <button>, native title = aria
+    expect(exportBtn.tagName).toBe('BUTTON');
+    expect(exportBtn.type).toBe('button');
+    expect(exportBtn.getAttribute('title')).toBe(t('nt.settings.tokens.export'));
+    expect(exportBtn.getAttribute('aria-label')).toBe(exportBtn.getAttribute('title'));
+    expect(exportBtn.id).toBe('nt-settings-tokens-export');
+    // the owner-pinned arrow-up-out-of-tray export glyph (§17.2.2)
+    expect(exportBtn.querySelector('svg path')?.getAttribute('d')).toContain('M8 9V2M5 4.5l3-3 3 3');
+    // the header KEEPS the "+" in both states
+    expect(mintBtn).toBeTruthy();
+    unmount();
+    cleanup();
+
+    // no stored pair → the Export button is NEVER rendered
+    render(TokensPanel, { props: { ...fresh(), storedToken: null } });
+    expect(screen.queryByRole('button', { name: t('nt.settings.tokens.export') })).toBeNull();
+    // …but the header keeps title + Import + "+"
+    expect(screen.getByRole('button', { name: t('nt.settings.tokens.import') })).toBeTruthy();
+    expect(screen.getByRole('button', { name: t('nt.settings.tokens.mint') })).toBeTruthy();
+  });
+
+  it('the Export download carries the stored pair token as a2u_<slug>.txt (the §17.3 format; the PortabilityPanel createObjectURL pattern)', async () => {
+    const createObjectURL = vi.fn((_blob: Blob) => 'blob:mock-url');
+    const revokeObjectURL = vi.fn();
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: createObjectURL,
+      configurable: true,
+      writable: true
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      value: revokeObjectURL,
+      configurable: true,
+      writable: true
+    });
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    // capture the programmatic anchor (never appended to the DOM) to pin
+    // the §17.3 download filename
+    const createdAnchors: HTMLAnchorElement[] = [];
+    const originalCreateElement = document.createElement.bind(document);
+    const createSpy = vi
+      .spyOn(document, 'createElement')
+      .mockImplementation(((tag: string, options?: ElementCreationOptions) => {
+        const el = originalCreateElement(tag, options);
+        if (tag === 'a') createdAnchors.push(el as HTMLAnchorElement);
+        return el;
+      }) as unknown as typeof document.createElement);
+    render(TokensPanel, { props: fresh() });
+    await fireEvent.click(
+      screen.getByRole('button', { name: t('nt.settings.tokens.export') })
+    );
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    const blob = createObjectURL.mock.calls[0]?.[0] as Blob;
+    expect(await blob.text()).toBe(TOKEN); // the stored pair's token, plaintext
+    expect(blob.type).toBe('text/plain');
+    // the anchor's download attribute carried the §17.3 filename
+    expect(createdAnchors).toHaveLength(1);
+    expect(createdAnchors[0]?.getAttribute('download')).toBe('a2u_ada.txt');
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-url');
+    clickSpy.mockRestore();
+    createSpy.mockRestore();
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: originalCreate,
+      configurable: true,
+      writable: true
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      value: originalRevoke,
+      configurable: true,
+      writable: true
+    });
+  });
+
+  it('the body is MUTUALLY EXCLUSIVE: a stored pair → the list (NO issue block); no stored pair → the Issue block (NO list, NO loading, NO empty copy) — pinned in BOTH directions', () => {
+    // stored pair → the list renders; the Issue block is gone
+    const { unmount } = render(TokensPanel, { props: fresh() });
+    expect(document.querySelector('.rows')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: t('nt.settings.tokens.issue.button') })).toBeNull();
+    unmount();
+    cleanup();
+
+    // no stored pair → the Issue block renders; NO list, NO loading, NO empty
+    render(TokensPanel, { props: { ...fresh(), storedToken: null, loading: true, tokens: [] } });
+    expect(document.querySelector('.issue')).toBeTruthy();
+    expect(screen.getByText(t('nt.settings.tokens.issue.description'))).toBeTruthy();
+    expect(document.querySelector('.rows')).toBeNull();
+    expect(document.querySelector('.state-row')).toBeNull();
+    expect(screen.queryByText(t('nt.common.loading'))).toBeNull();
+    expect(screen.queryByText(t('nt.settings.tokens.empty'))).toBeNull();
+    // the header (title + Import + "+") stays in BOTH states
+    expect(screen.getByText(t('nt.settings.tokens.title'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: t('nt.settings.tokens.import') })).toBeTruthy();
+    expect(screen.getByRole('button', { name: t('nt.settings.tokens.mint') })).toBeTruthy();
+  });
+
+  it('the Issue block: the verbatim description + the Issue button firing the parent mint (§24.1 mint-once reveal rules)', async () => {
+    const onmint = vi.fn();
+    render(TokensPanel, { props: { ...fresh(), storedToken: null, onmint } });
+    expect(en['nt.settings.tokens.issue.description']).toBe(
+      'Press the button to issue a token — it lets the app work with this agent. The token is saved in this browser.'
+    );
+    expect(screen.getByText(t('nt.settings.tokens.issue.description'))).toBeTruthy();
+    const issueBtn = screen.getByRole('button', {
+      name: t('nt.settings.tokens.issue.button')
+    }) as HTMLButtonElement;
+    expect(issueBtn.id).toBe('nt-settings-tokens-issue');
+    expect(issueBtn.disabled).toBe(false);
+    await fireEvent.click(issueBtn);
+    expect(onmint).toHaveBeenCalledTimes(1);
+  });
+
+  it('the block-description footer is the block shell\'s LAST child — muted small text, purely additive (no push/shift: head, rows and reveal all precede it)', () => {
+    render(TokensPanel, { props: { ...fresh(), minted: MINTED as never } });
+    const panel = document.querySelector('#tokens') as HTMLElement;
+    const children = Array.from(panel.children).filter((el) => el.tagName !== 'INPUT');
+    const footer = panel.querySelector(':scope > p.block-desc');
+    expect(footer).toBeTruthy();
+    // LAST element child of the shell
+    expect(children.at(-1)).toBe(footer);
+    // everything existing precedes the footer (the head, the reveal, the rows)
+    for (const name of ['tokens-head', 'reveal', 'rows']) {
+      const node = panel.querySelector(`:scope > .${name}`);
+      if (node) {
+        expect(
+          (node as HTMLElement).compareDocumentPosition(footer as Element) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+      }
+    }
+  });
+});
+
+/* ------------------------------------------------------------------ */
 /* integration through the SettingsView (the §26.2 state machine)       */
 /* ------------------------------------------------------------------ */
 
 describe('the Tokens block on /harness/settings', () => {
-  it('§25.3 session-only listing pin: an EMPTY custody store (zero notext.agentToken.* keys) still lists every served token; the list GET carries NO Authorization header (no a2h_ material is ever required or sent)', async () => {
-    // a fresh browser: the pass-9/10 bearer-less pins stand — the block
-    // needs NO custody material to render the full server list
+  it('§25.3 session-only reachability pin (UI26-02 §26.3): an EMPTY custody store (zero notext.agentToken.* keys) shows the Issue-token body INSTEAD of the list; the list GET still went out with NO Authorization header (no a2h_ material is ever required or sent)', async () => {
+    // a fresh browser: no stored pair → the Issue block replaces the list
+    // body, but the server list is still fetched session-only (the pass-9/10
+    // bearer-less pins stand — no custody material is ever needed)
     clearAgentToken('a1');
     state.tokens = [ROW_OLD, ROW_NEW];
     render(Page);
-    await waitFor(() => screen.getByText('2026-12-01 10:00'));
-    expect(screen.getByText('2026-12-07 09:30')).toBeTruthy();
+    await waitFor(() =>
+      screen.getByText(t('nt.settings.tokens.issue.description'))
+    );
+    // the body shows the Issue block INSTEAD of the list (§26.3.3)
+    expect(screen.getByRole('button', { name: t('nt.settings.tokens.issue.button') })).toBeTruthy();
+    expect(document.querySelector('.rows')).toBeNull();
+    expect(screen.queryByText('2026-12-01 10:00')).toBeNull();
+    // the Export button NEVER renders without a stored pair
+    expect(screen.queryByRole('button', { name: t('nt.settings.tokens.export') })).toBeNull();
     // zero notext.agentToken.* keys in localStorage
     expect(
       Object.keys(localStorage).filter((k) => k.startsWith('notext.agentToken.'))
@@ -539,6 +749,33 @@ describe('the Tokens block on /harness/settings', () => {
     for (const call of gets) {
       expect(call.auth).toBeNull();
     }
+  });
+
+  it('UI26-02 §26.3.3: with NO stored pair the Issue button mints through the SAME parent flow — POST (no bearer) → the pair custody write → the reveal → the list state', async () => {
+    clearAgentToken('a1');
+    state.minted = MINTED;
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.tokens.issue.description')));
+    // the server's list gains the minted row between the POST and the re-fetch
+    state.tokens = [ROW_MINTED];
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.tokens.issue.button') }));
+    // the POST went out with NO Authorization header (cookie session only)
+    await waitFor(() => {
+      const post = tokenCalls().find((c) => c.method === 'POST');
+      expect(post).toBeTruthy();
+      expect(post?.auth).toBeNull();
+    });
+    // the mint-once reveal shows the plaintext once; the pair custody write
+    // replaced the (absent) old pair
+    await waitFor(() => screen.getByText(MINTED.token));
+    expect(getAgentTokenPair('a1')).toEqual({ token: MINTED.token, id: 'tok_new' });
+    // the body is now the list state (stored pair exists) — the XOR flips
+    await waitFor(() => {
+      expect(document.querySelector('.rows')).toBeTruthy();
+      expect(screen.queryByText(t('nt.settings.tokens.issue.description'))).toBeNull();
+    });
+    // and the Export button appears with the fresh stored pair
+    expect(screen.getByRole('button', { name: t('nt.settings.tokens.export') })).toBeTruthy();
   });
 
   it('renders FIRST in the order tokens → connection → language → log out, and lists the served tokens', async () => {
@@ -729,13 +966,14 @@ describe('the Tokens block on /harness/settings', () => {
     expect(rows[0]?.textContent).toContain('2026-12-01 10:00');
   });
 
-  it('import through the block: a valid file is saved as the pair {token, id: null} (§26.3 — the file carries the plaintext ONLY) and the connection re-checks; NO reveal', async () => {
+  it('import through the block: a valid file is saved as the pair {token, id: null} (§26.3 — the file carries the plaintext ONLY) and the connection re-checks; NO reveal; the body flips from the Issue state to the list (the XOR)', async () => {
     localStorage.clear(); // import into an empty browser
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.settings.tokens.empty')));
+    // an empty browser → the Issue-token body (not the empty copy)
+    await waitFor(() => screen.getByText(t('nt.settings.tokens.issue.description')));
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     Object.defineProperty(input, 'files', {
-      value: [new File([`  ${TOKEN}\n`], 'a2h_ada-1765000000000.txt', { type: 'text/plain' })],
+      value: [new File([`  ${TOKEN}\n`], 'a2u_ada.txt', { type: 'text/plain' })],
       configurable: true
     });
     await fireEvent.change(input);
@@ -746,6 +984,14 @@ describe('the Tokens block on /harness/settings', () => {
     // import is a restore, not an issuance: NO reveal anywhere
     expect(screen.queryByText(t('nt.reveal.warn'))).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+    // the saved pair is a stored pair: the body is the list-state family
+    // now (the empty copy — the served list is empty) — the XOR flipped
+    await waitFor(() => {
+      expect(screen.queryByText(t('nt.settings.tokens.issue.description'))).toBeNull();
+      expect(document.querySelector('.issue')).toBeNull();
+      expect(screen.getByText(t('nt.settings.tokens.empty'))).toBeTruthy();
+      expect(screen.getByRole('button', { name: t('nt.settings.tokens.export') })).toBeTruthy();
+    });
     // an invalid file shows the inline alert and writes NOTHING
     const before = getAgentTokenPair('a1');
     Object.defineProperty(input, 'files', {

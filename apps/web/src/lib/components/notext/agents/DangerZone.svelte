@@ -41,6 +41,8 @@
   );
   const cancelLabel = $derived(translate($locale, 'nt.common.cancel' as MessageKey));
   const goneLabel = $derived(translate($locale, 'nt.agents.danger.gone' as MessageKey));
+  // UI26-02 (§26.2.1): the block-description footer.
+  const desc = $derived(translate($locale, 'nt.agents.danger.desc' as MessageKey));
 
   let dialogOpen = $state(false);
   let typed = $state('');
@@ -132,6 +134,9 @@
   {#if deleteError !== null}
     <ErrorCard message={deleteError.message} code={deleteError.code} />
   {/if}
+  <!-- UI26-02 (§26.2.1): the block-description footer — the block shell's
+       last child (purely additive, muted small text) -->
+  <p class="block-desc">{desc}</p>
 </section>
 
 {#if dialogOpen}
@@ -309,5 +314,14 @@
   .confirm:disabled {
     opacity: 0.5;
     cursor: default;
+  }
+  /* UI26-02 (§26.2.1): the block-description footer — muted small text,
+     the block shell's last child */
+  .block-desc {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
   }
 </style>

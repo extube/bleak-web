@@ -71,6 +71,8 @@
   const statusSuspended = $derived(
     translate($locale, 'nt.agents.status.suspended' as MessageKey)
   );
+  // UI26-02 (§26.2.1): the block-description footer.
+  const desc = $derived(translate($locale, 'nt.agents.identity.desc' as MessageKey));
   // §25.1.2/§25.1.5: both the top-right public-card link and the line-2
   // domain link compose through `agentAddressUrl(slug, MODE)` — the same
   // §23.2 matrix as before (PROD keeps the pinned trailing `/`; LOCAL /
@@ -187,6 +189,10 @@
          pattern (target=_blank rel=external, title = the full URL). -->
     <a class="link" href={cardUrl} target="_blank" rel="external" title={cardUrl}>{cardLabel}</a>
   </div>
+
+  <!-- UI26-02 (§26.2.1): the block-description footer — the block shell's
+       last child (purely additive, muted small text) -->
+  <p class="block-desc">{desc}</p>
 </section>
 
 <!-- the @{slug} entry — the kit's focus-trapped modal (Esc + focus return,
@@ -352,5 +358,14 @@
     font-family: var(--nt-font-sans);
     font-size: 14px;
     color: var(--accent-blue);
+  }
+  /* UI26-02 (§26.2.1): the block-description footer — muted small text,
+     the block shell's last child */
+  .block-desc {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
   }
 </style>

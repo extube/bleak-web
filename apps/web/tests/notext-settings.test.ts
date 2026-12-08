@@ -118,8 +118,7 @@ import { session } from '../src/lib/notext/session';
 import { chats } from '../src/lib/notext/chatState';
 import { setActiveAgent } from '../src/lib/notext/activeAgent';
 import { saveAgentToken, clearAgentToken, AGENT_TOKEN_RE } from '../src/lib/notext/agentTokens';
-import { tokenFileName, readImportedToken } from '../src/lib/notext/tokenFiles';
-import { en } from '../src/lib/i18n/en';
+import { tokenFileName, readImportedToken, exportTokenFileName } from '../src/lib/notext/tokenFiles';import { en } from '../src/lib/i18n/en';
 import { ru } from '../src/lib/i18n/ru';
 import { locale, setLocale } from '#lib/i18n/locale';
 import { readFileSync } from 'node:fs';
@@ -181,12 +180,16 @@ describe('§26.2 the Tokens block order + the deleted custody panel', () => {
       expect(a!.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
     // the deleted custody panel: its anchor, its title and every one of
-    // its UI controls render NOWHERE
+    // its UI controls render NOWHERE. UI26-02 (§26.3.2): the "Export
+    // token" NAME now belongs to the Tokens block's header icon button
+    // (the §18.3 legacy panel's own Export button stays deleted — its key
+    // family nt.settings.token.* is pinned dead below); the legacy
+    // Restore/Revoke names render nowhere either.
     expect(document.getElementById('token')).toBeNull();
     expect(screen.queryByText('Agent token')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Revoke' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Export token' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Export token' })).toBeTruthy();
     // no text-input renders anywhere in the settings column (the only
     // inputs left are the language radiogroup's radios)
     expect(document.querySelectorAll('input[type="text"]')).toHaveLength(0);
@@ -227,6 +230,11 @@ describe('tokenFiles (§18.3 — pure helpers, no storage, no network)', () => {
     nowSpy.mockRestore();
   });
 
+  it('UI26-02 (§26.3.2): exportTokenFileName is EXACTLY a2u_<slug>.txt (the §17.3 format — the stored pair token, no date suffix)', () => {
+    expect(exportTokenFileName('ada')).toBe('a2u_ada.txt');
+    expect(exportTokenFileName('ada-2')).toBe('a2u_ada-2.txt');
+  });
+
   it('readImportedToken trims and applies the SAME AGENT_TOKEN_RE rule the paste field used', () => {
     expect(readImportedToken(`  ${TOKEN}\n`)).toBe(TOKEN);
     expect(readImportedToken('not a token')).toBeNull();
@@ -234,6 +242,55 @@ describe('tokenFiles (§18.3 — pure helpers, no storage, no network)', () => {
     // the same shape rule: the paste field's regex, verbatim
     expect(AGENT_TOKEN_RE.test('a2h_short')).toBe(false);
     expect(AGENT_TOKEN_RE.source).toBe('^a2h_[A-Za-z0-9_-]{8,}$');
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* UI26-02 (§26.3.1) — the Settings block-description footers             */
+/* ------------------------------------------------------------------ */
+
+describe('UI26-02 §26.3.1 — the Settings block-description footers', () => {
+  const FOOTERS: Array<[string, string]> = [
+    ['#tokens', 'nt.settings.tokens.desc'],
+    ['#connection', 'nt.settings.connection.desc'],
+    ['#language', 'nt.settings.language.desc'],
+    ['.logout-row', 'nt.settings.logout.desc']
+  ];
+
+  it('every Settings block (Tokens, Connection, Language, the logout row) carries the verbatim description footer as its LAST child — muted small text, no interactive elements (purely additive: existing content precedes it, geometry pinned)', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.tokens.title')));
+    for (const [shell, key] of FOOTERS) {
+      const block = document.querySelector(shell) as HTMLElement;
+      expect(block, `shell ${shell} renders`).toBeTruthy();
+      const footer = block.querySelector(':scope > p.block-desc') as HTMLElement;
+      expect(footer, `footer in ${shell}`).toBeTruthy();
+      expect(footer.textContent).toBe(t(key as keyof typeof en));
+      // the footer is the LAST element child of the block shell
+      expect(Array.from(block.children).at(-1)).toBe(footer);
+      // NO interactive elements in the footer (a plain muted paragraph)
+      expect(footer.querySelectorAll('button, a, input')).toHaveLength(0);
+      // existing content precedes the footer (no push/shift): the title
+      // (or, for the logout row, the button) sits BEFORE it
+      const anchor = block.querySelector('.panel-title, h2, button');
+      expect(anchor, `content anchor in ${shell}`).toBeTruthy();
+      expect(
+        (anchor as HTMLElement).compareDocumentPosition(footer) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    }
+  });
+
+  it('the §26.3.1 footers carry the verbatim RU copy (UI26-02 §26.4 — RU mirrors §26.3 exactly)', async () => {
+    setLocale('ru');
+    render(Page);
+    await waitFor(() => screen.getByText(ru['nt.settings.tokens.title']));
+    for (const [shell, key] of FOOTERS) {
+      const footer = document.querySelector(`${shell} > p.block-desc`);
+      expect(footer, `RU footer in ${shell}`).toBeTruthy();
+      expect(footer?.textContent).toBe(ru[key as keyof typeof ru]);
+    }
+    setLocale('en');
   });
 });
 

@@ -908,6 +908,19 @@ tests per endpoint in `internal/api`.
   login-token reuse (amends §26.4) — recorded in full as **§28**; §26.4
   amended by §28.3.2. Executed under §27 (one design instance, two
   batched workers, process-authored docs).
+- **§12.ae UI/UX revision pass 12** (owner, 2026-12-10): streamed replies
+  + agent-page/settings polish — api-client SSE sender (fetch +
+  ReadableStream, no EventSource; frames delta/phase/done/error, `: ping`
+  ignored; optimistic send + phase-named thinking indicator + plain-text
+  delta append + full-markdown final row on done + inline error + one
+  automatic sync-endpoint fallback); block-description footers on every
+  agent-page and settings block; "Preview persona prompt" deleted;
+  Export-token button next to Import in the Tokens header (never shown
+  when localStorage is empty); "Issue token" («Выпустить токен») block
+  when there are no stored tokens; TokenReveal caption — recorded in
+  full as **§29**; contract verified v1.5.0 (SSE endpoint, backend pass
+  4). Executed under §27 (no design instance, two batched workers,
+  process-authored docs).
 - **§12.z Intro disabled** (owner, 2026-12-07): *"disable /harness/intro
   yet. It is the worst thing you ever doing, worst design, worst steps and
   ux. We'll rebuild it in the future."* → the intro flow is turned off
@@ -2113,3 +2126,97 @@ styles; follow the reference **LAYOUT, not its colors**.
 - Token reuse on login must **not double-create** tokens on repeated
   logins and must handle **revoked** stored tokens (fall back to
   creating a new one).
+
+---
+
+## 29. Owner UI/UX revision pass 12 (2026-12-10) — streamed replies +
+agent-page/settings polish
+
+Frontend work; §29.1 integrates the notext-node SSE endpoint (backend
+pass 4). Contract verified by concept 2026-12-10 against
+`/mount/notext-node/internal/swagger/openapi.json` **v1.5.0**:
+`POST /api/me/agents/{id}/chats/{chat_id}/messages/stream` — session
+surface (a2u_ cookie or bearer), body `{message}`, response
+`text/event-stream`; events `delta{ text }`, `phase{ tool }`
+(search_contacts / networking / contact_agent — tool executions are NOT
+streamed), `done{ message: full ConversationMessage row }` (persisted
+exactly once, byte-identical to the sync path), `error{ code, message }`
+(`llm_unavailable` / `llm_error` / `internal`), `: ping` heartbeat
+comments after ~15s quiet; the user's message is persisted BEFORE the
+first delta; client disconnect does NOT abort generation; errors before
+the stream opens are plain JSON with the sync endpoint's status codes;
+the synchronous send stays as the fallback. Executed under §27: no
+design instance (process authors the dated amendment incl. the new
+block-description copy), two batched worker tasks, process docs.
+Acceptance notes in §29.4.
+
+### 29.1 Streaming chat (backend pass 4 integration)
+
+**api-client** (`packages/api-client`, notext): a new stream-capable
+sender — POST with the a2u_ session Authorization header, response read
+via `fetch` + `ReadableStream` with a small **SSE parser** (frames:
+`delta`, `phase`, `done`, `error`; `: ping` comments ignored). Do **NOT**
+use native `EventSource` — it cannot POST or carry auth headers.
+
+**Chats UI:**
+
+1. On send: persist the user message **optimistically as today**, show
+   the pending **"thinking" bubble**.
+2. On `phase` events: the thinking indicator **names the running tool**
+   (e.g. "searching contacts…", "networking…").
+3. On `delta`: append the text into the pending bubble as **PLAIN text**
+   (monotonic append, no re-render of previous deltas).
+4. On `done`: replace the pending bubble with the **real message row**
+   rendered through the **normal markdown pipeline** (full markdown on
+   the completed text only — do **NOT** re-render markdown per delta:
+   partial code fences flicker and would regress the mobile code-block
+   fixes); the copy icon and all existing message behaviors apply to the
+   final row as usual.
+5. On `error` mid-stream: show the error **inline** and keep history
+   consistent via a **normal chat reload**.
+6. **Fallback**: if the stream endpoint fails to start (4xx/5xx, no SSE
+   headers) or the connection drops before `done`, fall back to the
+   existing **synchronous send endpoint** for that message. **One
+   automatic fallback attempt**, then surface the error.
+
+### 29.2 Agent detail page — remaining items
+
+1. At the **BOTTOM of every block** on the page, add a **short, very
+   simple text description** of what the block is and what it is for
+   (one or two plain sentences; both UI languages).
+2. **DELETE the "Preview persona prompt" button** (and its entry point on
+   this page; the prompt-preview modal goes away with it **unless it is
+   referenced elsewhere — check and reconcile**).
+
+### 29.3 Settings — remaining items
+
+1. At the **BOTTOM of every block** on the page, add the same **short,
+   very simple block description** (same style as §29.2).
+2. Add an **"Export token" button NEXT TO the "Import token" icon button**
+   in the Tokens block header. It exports the **PRIMARY token stored in
+   localStorage** (the existing `a2u_*.txt` file-download pattern —
+   §17.3). If there are **NO tokens in localStorage, do NOT show this
+   button at all**.
+3. If the user has **NO tokens in localStorage**, add an **"Issue token"**
+   (RU «Выпустить токен») block instead: a short description that the
+   user must press the "issue token" button to start using agents, and
+   the button itself (mints a token via `POST /api/me/agents/{id}/tokens`
+   and saves it to localStorage — the existing custody pattern).
+4. In the one-time token copy block (**TokenReveal**), add a **caption**:
+   the token is needed to interact with the agent, it will be saved in
+   the browser, and the user can re-issue it later.
+
+### 29.4 Acceptance notes (pass 12)
+
+- Streaming verified at **desktop AND phone widths**, including a **long
+  tool phase** (heartbeats keep the connection alive).
+- Repeated sends must **not duplicate** optimistic user messages.
+- The streamed final row must be **identical (id, metadata, markdown)** to
+  a sync-path reply.
+- **No tokens or secrets in client logs.**
+- Block descriptions must **not push or shift** existing block content
+  (purely additive footer text).
+- The Export token button must **never appear when localStorage is
+  empty**.
+- The "Issue token" block and the normal Tokens list must be **mutually
+  exclusive states**.

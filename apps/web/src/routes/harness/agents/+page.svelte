@@ -1,14 +1,16 @@
 <script lang="ts">
   /**
-   * /harness/agents (DESIGN §4.5, TZ §8.4, §13.1, §18.2, §25.1): everything about
-   * the agent except the conversation. Panels in order: selector row (v1
-   * = one chip) → identity (display-only card, §25.1 — the inline edit
-   * retires with it) → agent
-   * files (inline editor; save PUT, custom-only DELETE, the persona-only
-   * prompt preview; §13.1.6/§18.2 puts the portability EXPORT icon button
-   * in this panel's header row — import and "New file" are deleted, the
-   * §18.2 rules) → danger zone (typed-slug delete). The network panel
-   * itself is DELETED (Concept §19.1, DESIGN §20.1 — the whole agent↔agent
+   * /harness/agents (DESIGN §4.5, TZ §8.4, §13.1, §18.2, §25.1; §26.2):
+   * everything about the agent except the conversation. Panels in order:
+   * selector row (v1 = one chip) → identity (display-only card, §25.1 —
+   * the inline edit retires with it) → agent files (inline editor; save
+   * PUT, custom-only DELETE; the persona-only prompt preview is REMOVED,
+   * §26.2.2 — the button and its modal are gone; §13.1.6/§18.2 puts the
+   * portability EXPORT icon button in this panel's header row — import
+   * and "New file" are deleted, the §18.2 rules) → danger zone
+   * (typed-slug delete). Every block carries the §26.2.1 description
+   * footer (muted small text, the block shell's last child). The network
+   * panel itself is DELETED (Concept §19.1, DESIGN §20.1 — the whole agent↔agent
    * A2A section); the a2aView layer stays a tested pure library with zero
    * UI importers (sweep-pinned). The
    * standalone Portability panel is gone (§13.1.6); in the no-agent state
@@ -21,10 +23,10 @@
    * §13.1.1: the "Agent files" list EXCLUDES system prompt files — the
    * page filters the file-meta load (kind === 'system', plus a defensive
    * `prompts/system-*.md` path backstop); the list component stays
-   * presentational. §13.1.5: the prompt preview assembles the user's
-   * persona prompt client-side (IDENTITY → SOUL → SKILL via
-   * GET …/files/{path}); GET /api/agents/{id}/prompt is dropped from
-   * this UI.
+   * presentational. §13.1.5/§26.2.2: the prompt preview is REMOVED (the
+   * button + PromptPreviewModal are gone; the per-file load machinery
+   * STAYS — the file viewer uses it); GET /api/agents/{id}/prompt is
+   * dropped from this UI.
    *
    * Custody & degradation (TZ §I5): the agent-token surface (identity /
    * files / prompt / export) degrades to the token-invalid state with a
@@ -220,8 +222,9 @@
     }
   }
 
-  // §13.1.5: the GET …/prompt endpoint is dropped from this UI — the
-  // persona preview assembles client-side through filesLoadFile above.
+  // §13.1.5/§26.2.2: the prompt preview is REMOVED (the button + the
+  // modal are gone); GET …/prompt stays dropped from this UI — the
+  // per-file load machinery above keeps serving the file viewer.
 
   // --- portability (§18.2: export-only — the import wiring is gone) ------------------
 
