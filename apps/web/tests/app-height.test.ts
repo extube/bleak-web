@@ -184,11 +184,13 @@ describe('appHeight driver — behavior (the hoisted JoinFlow machinery, verbati
     resizeListeners: Array<() => void>;
     scrollListeners: Array<() => void>;
     setHeight(h: number): void;
+    setOffsetTop(v: number): void;
   } {
     const resizeListeners: Array<() => void> = [];
     const scrollListeners: Array<() => void> = [];
     const vv = {
       height: initialHeight,
+      offsetTop: 0,
       addEventListener: vi.fn((type: string, cb: () => void) => {
         expect(['resize', 'scroll']).toContain(type);
         (type === 'resize' ? resizeListeners : scrollListeners).push(cb);
@@ -217,6 +219,9 @@ describe('appHeight driver — behavior (the hoisted JoinFlow machinery, verbati
       scrollListeners,
       setHeight(h: number): void {
         vv.height = h;
+      },
+      setOffsetTop(v: number): void {
+        vv.offsetTop = v;
       }
     };
   }
@@ -232,6 +237,7 @@ describe('appHeight driver — behavior (the hoisted JoinFlow machinery, verbati
     document.documentElement.style.removeProperty('--app-height');
     document.documentElement.style.removeProperty('overflow');
     document.body.style.removeProperty('overflow');
+    document.body.style.removeProperty('transform');
     restoreViewport?.();
   });
 
@@ -307,5 +313,78 @@ describe('appHeight driver — behavior (the hoisted JoinFlow machinery, verbati
     } finally {
       if (prior) Object.defineProperty(owner, 'visualViewport', prior);
     }
+  });
+
+  // --- §PAN-COMPENSATION (2026-12-08 round, bug-record.mov) ----------------
+
+  it('the visualViewport pan is compensated on BODY: a scroll event with a pan offset writes translateY(<offset>px); a zero offset clears it (the no-keyboard rendering stays byte-identical)', () => {
+    const mock = installViewport(800);
+    const stop = startAppHeight();
+    // No pan at start — no transform, nothing changes the rendering.
+    expect(document.body.style.transform).toBe('');
+    // iOS pans the visual viewport down by K → the page appears shifted
+    // up by K; the driver pins the rendered page back with translateY(K).
+    mock.setOffsetTop(220);
+    for (const cb of [...mock.scrollListeners]) cb();
+    expect(document.body.style.transform).toBe('translateY(220px)');
+    // The pan relaxes (Safari's settle) → the compensation clears.
+    mock.setOffsetTop(0);
+    for (const cb of [...mock.scrollListeners]) cb();
+    expect(document.body.style.transform).toBe('');
+    stop();
+  });
+
+  it('the compensation rides the RESIZE events too (the pan changes between scroll events while the keyboard animates) and the resize handler pins the window', () => {
+    const mock = installViewport(800);
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    try {
+      const stop = startAppHeight();
+      mock.setOffsetTop(180);
+      for (const cb of [...mock.resizeListeners]) cb();
+      // the height write still lands (the resize handler composes both)
+      expect(document.documentElement.style.getPropertyValue('--app-height')).toBe('800px');
+      expect(document.body.style.transform).toBe('translateY(180px)');
+      expect(scrollTo).toHaveBeenCalledWith(0, 0);
+      stop();
+    } finally {
+      scrollTo.mockRestore();
+    }
+  });
+
+  it('focusing an EDITABLE target pins the window immediately (the iOS focus-time pan precedes every viewport event); a non-editable focus does not', () => {
+    installViewport(800);
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const ta = document.createElement('textarea');
+    const btn = document.createElement('button');
+    try {
+      const stop = startAppHeight();
+      document.body.append(ta, btn);
+      scrollTo.mockClear();
+      // The composer focus (the reported bug: tapping the textarea).
+      ta.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      expect(scrollTo).toHaveBeenCalledWith(0, 0);
+      // A non-editable focus (a button) never pins.
+      scrollTo.mockClear();
+      btn.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      expect(scrollTo).not.toHaveBeenCalled();
+      stop();
+    } finally {
+      ta.remove();
+      btn.remove();
+      scrollTo.mockRestore();
+    }
+  });
+
+  it('stop restores the PRIOR body transform (the same no-clobber teardown contract as --app-height and the overflow locks)', () => {
+    const mock = installViewport(800);
+    document.body.style.transform = 'scale(2)';
+    const stop = startAppHeight();
+    // The driver owns the property while running (the pan is zero at
+    // start, so the live value is the cleared one).
+    mock.setOffsetTop(100);
+    for (const cb of [...mock.scrollListeners]) cb();
+    expect(document.body.style.transform).toBe('translateY(100px)');
+    stop();
+    expect(document.body.style.transform).toBe('scale(2)');
   });
 });
