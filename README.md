@@ -1,8 +1,8 @@
-# bleak-node front-end
+# notext-web front-end
 
-Front-end repository for the **bleak-node** project. The API contract with the
-(read-only) backend at `/mount/bleak-node` is defined in
-`/mount/bleak-node/docs/swagger.json`.
+Front-end repository for the **notext-web** harness. The API contract with the
+(read-only) backend is defined in
+`/mount/notext-node/internal/swagger/openapi.json` (A2A Conversations Hub API).
 
 ## Agent workflow
 

@@ -152,7 +152,7 @@ The automated suites pin the logic; these need a real phone:
 ## 6. Standing backend-TODO reminder (carried from v2.4, unchanged)
 
 > **Chat lifecycle signal for the chat-list status icon (Concept §10.1.7).**
-> bleak-node exposes no chat lifecycle state: `model.Chat` /
+> the legacy backend exposes no chat lifecycle state: `model.Chat` /
 > `server.ChatResponse` (swagger.json definitions `model.Chat`,
 > `server.ChatResponse`) carry only `address`, `room`, `scenario`,
 > `language`, `phase` (a free agent-work theme string — «networking»,

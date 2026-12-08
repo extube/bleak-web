@@ -2,7 +2,7 @@
   "name": "bleak-web",
   "version": "0.1.0",
   "private": true,
-  "description": "bleak-web — live event networking app on top of the bleak-node REST API",
+  "description": "the notext-web harness front-end",
   "type": "module",
   "engines": {
     "node": ">=22.5.0"

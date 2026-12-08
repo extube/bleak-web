@@ -2,7 +2,7 @@
   "name": "@bleak/web",
   "version": "0.1.0",
   "private": true,
-  "description": "bleak-web SPA: live event networking app on bleak-node",
+  "description": "notext-web harness SPA: the A2A Conversations Hub UI",
   "type": "module",
   "scripts": {
     "dev": "vite dev --port 5173",

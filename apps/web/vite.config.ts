@@ -37,14 +37,14 @@ export default defineConfig({
     port: 5173,
     proxy: {
       // ARCHITECTURE §5.3: the dev proxy forwards BOTH the API and the
-      // A2A surface to notext-node (same-origin — BLEAK_NODE_URL is the
+      // A2A surface to notext-node (same-origin — NOTEXT_NODE_URL is the
       // notext-node address when working on the harness).
       '/api': {
-        target: process.env.BLEAK_NODE_URL || 'http://localhost:8080',
+        target: process.env.NOTEXT_NODE_URL || 'http://localhost:8080',
         changeOrigin: true
       },
       '/a2a': {
-        target: process.env.BLEAK_NODE_URL || 'http://localhost:8080',
+        target: process.env.NOTEXT_NODE_URL || 'http://localhost:8080',
         changeOrigin: true
       }
     }

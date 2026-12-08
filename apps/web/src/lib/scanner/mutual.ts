@@ -8,14 +8,14 @@
  * own persona Bearer (auto-injected by the `api` context — the module stays
  * pure and receives the injected surface) plus the scanned `u` and `m`.
  * The backend creates both directed handshakes and BURNS the one-time code
- * (bleak-node §7.3) — even for already-mutual pairs, so there is
+ * (legacy contract §7.3) — even for already-mutual pairs, so there is
  * deliberately NO client already-mutual precheck: the endpoint is called
  * and success is success (no second chat is created server-side).
  *
  * A `?u=` deep link WITHOUT `m` degrades to the single-direction variant:
  * one idempotent `POST /api/handshake` (`from` = me, my Bearer).
  *
- * Retry semantics (bleak-node §7.3.4): a FAILED attempt (NetworkError,
+ * Retry semantics (legacy contract §7.3.4): a FAILED attempt (NetworkError,
  * 403, 410 …) never burns the one-time code — only successful server
  * verification does — so a NetworkError retry may safely re-send `u` + `m`.
  * A 410 means the code is dead: the state copy offers no Retry.
@@ -29,7 +29,7 @@ import { ApiError, NetworkError } from '@bleak/api-client';
 import { findChatWith } from '#lib/room/relationships';
 import { apiErrorText } from '#lib/join';
 
-/** The slice of the bleak-node surface the routine needs (injectable). */
+/** The slice of the API surface the routine needs (injectable). */
 export interface ScannerApi {
   /** `POST /api/handshake/mutual` (the scanner's Bearer is auto-injected). */
   createMutualHandshake(request: { user_address: string; mutual_code: string }): Promise<unknown>;

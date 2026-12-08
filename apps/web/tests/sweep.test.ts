@@ -861,3 +861,109 @@ describe('sweep: the favicon assets (DESIGN §22.3)', () => {
     expect(manifest).toMatch(/"src":\s*"\/icons\/icon\.svg"/);
   });
 });
+
+/**
+ * The legacy-name removal sweep (Concept §24.1+§25, DESIGN §23.1 — pass 10).
+ *
+ * Pins: (1) a repo-wide zero-occurrence sweep over the worker-editable scope
+ * (node_modules, .svelte-kit/, dist/, build/ and the generated outputs are
+ * excluded; the devops-owned files — AGENTS.md, Makefile, scripts/**,
+ * .opencode/** — the concept-owned docs/Concept.md, the process-owned
+ * docs/DESIGN.md (§23 self-references) and docs/sessions/**, and the local
+ * runtime artifacts (tasks.db*, *.db*, *.log, data/, docs/logs/, .env) are
+ * out of scope per the §24.1 rules); (2) the neutral renames survive
+ * (NOTEXT_NODE_URL / VITE_NOTEXT_NODE_URL); (3) no dangling references to
+ * the old identifiers anywhere, and the ApiError/NetworkError prefixes are
+ * the service-neutral `api …` forms.
+ *
+ * NOTE: this file never spells the removed name literally — the target
+ * pattern is assembled from fragments so the zero-occurrence pin cannot
+ * flag its own source.
+ */
+describe('sweep: the legacy-name removal (Concept §24.1+§25, DESIGN §23.1)', () => {
+  const REPO_ROOT = join(WEB_ROOT, '..', '..');
+
+  const SKIP_DIRS = new Set([
+    'node_modules',
+    '.svelte-kit',
+    'dist',
+    'build',
+    '.git',
+    // runtime artifacts + logs (reported, never swept — §24.1.5)
+    'data',
+    'docs/logs',
+    // devops-owned (report-only, §24.1.4)
+    '.opencode',
+    'scripts'
+  ]);
+  const SKIP_FILES = /^(AGENTS\.md|Makefile|tasks\.db.*|\.env|.*\.log|.*\.db.*|docs[/\\]sessions[/\\].*|docs[/\\]Concept\.md|docs[/\\]DESIGN\.md)$/;
+
+  // assembled from fragments: the sweep pin must not contain its own target
+  const TARGET = new RegExp(['bleak', '-[_ ]?', 'node'].join(''), 'i');
+
+  function collectRepoFiles(root: string): string[] {
+    const out: string[] = [];
+    const walk = (dir: string, relDir: string): void => {
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        const relEntry = relDir ? `${relDir}/${entry}` : entry;
+        if (statSync(full).isDirectory()) {
+          if (!SKIP_DIRS.has(entry)) walk(full, relEntry);
+        } else if (!SKIP_FILES.test(relEntry)) {
+          out.push(full);
+        }
+      }
+    };
+    walk(root, '');
+    return out;
+  }
+
+  it('zero occurrences repo-wide in the sweepable scope (§24.1.1, exclusions per §23.1)', () => {
+    const files = collectRepoFiles(REPO_ROOT);
+    const offenders = files
+      .filter((f) => {
+        try {
+          return TARGET.test(readFileSync(f, 'utf8'));
+        } catch {
+          return false; // binary/unreadable — not a content hit
+        }
+      })
+      .map(rel);
+    expect(offenders, `legacy-name occurrences: ${offenders.join(', ')}`).toEqual([]);
+    // the search is not vacuous: the worker-editable scope really was scanned
+    expect(files.length).toBeGreaterThan(300);
+  });
+
+  it('the neutral renames survive (NOTEXT_NODE_URL / VITE_NOTEXT_NODE_URL)', () => {
+    const configSrc = readFileSync(join(WEB_ROOT, 'src/lib/config.ts'), 'utf8');
+    expect(configSrc).toMatch(/import\.meta\.env\.VITE_NOTEXT_NODE_URL/);
+    const viteSrc = readFileSync(join(WEB_ROOT, 'vite.config.ts'), 'utf8');
+    expect(viteSrc).toMatch(/process\.env\.NOTEXT_NODE_URL \|\| 'http:\/\/localhost:8080'/);
+    // both dev-proxy surfaces (/api and /a2a) are re-pointed
+    expect(viteSrc.match(/process\.env\.NOTEXT_NODE_URL/g)?.length).toBe(2);
+    const envExample = readFileSync(join(REPO_ROOT, '.env.example'), 'utf8');
+    expect(envExample).toMatch(/^NOTEXT_NODE_URL=http:\/\/localhost:8080$/m);
+    expect(envExample).toMatch(/^VITE_NOTEXT_NODE_URL=$/m);
+  });
+
+  it('the ApiError/NetworkError prefixes are the service-neutral `api …` forms (§23.1)', () => {
+    const errorsSrc = readFileSync(
+      join(REPO_ROOT, 'packages/api-client/src/errors.ts'),
+      'utf8'
+    );
+    expect(errorsSrc).toMatch(/super\(`api \$\{status\} on \$\{endpoint\}: \$\{message\}`\)/);
+    expect(errorsSrc).toMatch(/super\(`api unreachable on \$\{endpoint\}`\)/);
+    expect(errorsSrc).not.toMatch(TARGET);
+  });
+
+  it('no dangling references: no source file reads the old identifiers (§24.1.2)', () => {
+    for (const file of [...ALL_SOURCE, ...collectFiles(join(REPO_ROOT, 'packages'), ['.ts'])]) {
+      const src = readFileSync(file, 'utf8');
+      expect(src, `old identifier in ${rel(file)}`).not.toMatch(
+        new RegExp(
+          ['BLEAK', '_NODE_', 'URL|VITE_', 'BLEAK', '_NODE_URL'].join('')
+        )
+      );
+    }
+  });
+});

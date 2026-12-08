@@ -3,7 +3,7 @@
  *
  * notext-node error bodies are `{error: {code, message}}` (e.g. 409
  * `agent_limit`, 409 `reserved_slug` / `slug_cooldown` / `conflict`, 400
- * `invalid_slug`, 401 `unauthorized`) — different from the bleak-node plain
+ * `invalid_slug`, 401 `unauthorized`) — different from the legacy plain
  * text bodies, hence a dedicated error type in its own module (no name
  * collisions with the bleak errors, same shape philosophy).
  */

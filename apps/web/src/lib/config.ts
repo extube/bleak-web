@@ -5,7 +5,7 @@
  * and a same-origin production deployment work without CORS. For a split
  * deployment, bake absolute URLs via VITE_* vars at build time.
  */
-export const API_BASE: string = import.meta.env.VITE_BLEAK_NODE_URL || '';
+export const API_BASE: string = import.meta.env.VITE_NOTEXT_NODE_URL || '';
 
 /**
  * DESIGN §18.5a (owner override of the §9.5 never-recompose rule): the A2A

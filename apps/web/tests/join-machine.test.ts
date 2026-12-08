@@ -125,13 +125,13 @@ describe('codeErrorOf (§3.1 interaction states)', () => {
     );
   });
 
-  it('maps a deleted room (bleak-node 404) to the gone card state', () => {
+  it('maps a deleted room (api 404) to the gone card state', () => {
     expect(codeErrorOf(new ApiError(404, '/api/room/0xroom123', 'room not found')).kind).toBe(
       'gone'
     );
   });
 
-  it('maps other bleak-node errors to the api banner with server text', () => {
+  it('maps other api errors to the api banner with server text', () => {
     const err = new ApiError(500, '/api/room', 'boom');
     const mapped = codeErrorOf(err);
     expect(mapped.kind).toBe('api');

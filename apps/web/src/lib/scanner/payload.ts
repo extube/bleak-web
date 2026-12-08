@@ -1,6 +1,6 @@
 /**
- * QR payload parsing (DESIGN §3.8, v2 binding payload of bleak-node
- * §7.3.5): the QR formats are
+ * QR payload parsing (DESIGN §3.8, v2 binding payload of the legacy
+ * contract §7.3.5): the QR formats are
  *   invite QR  — `{INVITE_URL_BASE}?code=NNNNNN` (host share kit)
  *   persona QR — `{INVITE_URL_BASE}?u={userAddress}&m={mutualCode}`
  *                (profile badge; the one-time mutual code `m` is the

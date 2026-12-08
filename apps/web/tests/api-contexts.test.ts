@@ -303,7 +303,7 @@ describe('credential attachment (behavioral)', () => {
   });
 
   it('createRoomWithInvite prefers the invite code minted at creation — no extra mint', async () => {
-    // Regression (2026-11-24): bleak-node returns the room's FIRST invite
+    // Regression (2026-11-24): the backend returns the room's FIRST invite
     // code in the creation response (`CreateRoomResponse.invite_code`);
     // minting a second one inflated the room's invite list.
     const calls = stubFetch((url) => {

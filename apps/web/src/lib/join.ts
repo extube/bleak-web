@@ -397,7 +397,7 @@ export function listErrorOf(err: unknown): { kind: ListError; text: string | nul
   return { kind: 'api', text: err instanceof ApiError ? apiErrorText(err) : String(err) };
 }
 
-/** ApiError.message = "bleak-node <status> on <endpoint>: <server text>" —
+/** ApiError.message = "api <status> on <endpoint>: <server text>" —
  * the UI surfaces only the server's plain-text body. */
 export function apiErrorText(err: ApiError): string {
   const marker = ': ';

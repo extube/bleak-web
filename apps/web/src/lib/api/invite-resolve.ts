@@ -3,7 +3,7 @@
  *
  * The helper's code→room-address mapping was retired in v2 (§10.10); the
  * join flow resolves the 6-digit code through THIS single function. Its
- * implementation adapts to whatever bleak-node ships (§6.9b candidates: a
+ * implementation adapts to whatever the backend ships (§6.9b candidates: a
  * small public resolve endpoint, or globally-unique codes resolved another
  * way) — no page rewrite needed when the backend shape lands: this one
  * function changes.
@@ -33,7 +33,7 @@ export class InviteResolveError extends Error {
 
 const CODE_PATTERN = /^\d{6}$/;
 
-// Reconciled 2026-11-16 (WP-6): bleak-node landed the public resolve route
+// Reconciled 2026-11-16 (WP-6): the backend landed the public resolve route
 // exactly on the proposed shape (`GET /api/invite/{code}` →
 // `{"room": "<address>"}`); the adapter below is final.
 const RESOLVE_PATH = '/api/invite';

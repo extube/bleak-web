@@ -1,8 +1,8 @@
 /**
  * Last-message cache (Concept §10.1.6, DESIGN §4.11.6 — owner decision
  * 2026-11-18): the /chats list shows each dialog's LAST MESSAGE preview +
- * its time. bleak-node has no last-message field on the chat, so the client
- * fetches each listed chat's transcript (`listChatMessages` — the messages
+ * its time. The legacy backend has no last-message field on the chat, so the
+ * client fetches each listed chat's transcript (`listChatMessages` — the messages
  * endpoint; chats are capped ≈26 messages, so the owner ruled the fetch
  * light) and takes the last message.
  *

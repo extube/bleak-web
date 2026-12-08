@@ -1,7 +1,7 @@
 /**
  * Tests for the BleakClient transport/mapping layer.
  * fetch is injected, so no server is needed: we assert that every endpoint
- * maps to the exact method+path from /mount/bleak-node/docs/swagger.json and
+ * maps to the exact method+path from the legacy backend's swagger.json and
  * that bodies/errors are handled per the contract.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -346,7 +346,7 @@ describe('Attachment policy — Bearer is sent on credentialed calls only', () =
       call: (client) => client.revokeInvite(R, '123456', TOKEN),
       expectedPath: `/api/room/${R}/invite/123456`
     },
-    // --- v3 (bleak-node #34/#35): persona-gated writes + recipient read ------
+    // --- v3 (legacy backend #34/#35): persona-gated writes + recipient read ------
     {
       name: 'addUserInterests (that persona token)',
       call: (client) =>
@@ -490,7 +490,7 @@ describe('Credential errors map to ApiError.status verbatim (plain-text bodies k
         client.createMutualHandshake('tok', { user_address: '0xu', mutual_code: 'code' }),
       what: 'the mutual code already used'
     },
-    // --- v3 (bleak-node #34/#35) --------------------------------------------
+    // --- v3 (legacy backend #34/#35) --------------------------------------------
     {
       status: 409,
       body: 'contact already shared',
@@ -533,7 +533,7 @@ describe('Credential errors map to ApiError.status verbatim (plain-text bodies k
 });
 
 // ---------------------------------------------------------------------------
-// v3 contract (2026-11-19, Concept §13 / DESIGN §4.13, bleak-node #34/#35)
+// v3 contract (2026-11-19, Concept §13 / DESIGN §4.13, legacy backend #34/#35)
 // ---------------------------------------------------------------------------
 
 describe('BleakClient v3 endpoint mapping (interests / match / hard-match / contacts)', () => {

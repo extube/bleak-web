@@ -218,7 +218,7 @@ on the owner checklist (§8).
 ## 7. Contract reconciliation status — `TBD(WP-6)` (item 9)
 
 One-shot grep of `packages/api-client`: **9 markers, all STILL PENDING.**
-The backend contract deliverable (`/mount/bleak-node/docs/swagger.json`,
+The backend contract deliverable (the legacy backend's swagger.json,
 rev. 0.1.0) contains **none** of the v2 credential endpoints — no
 `/api/handshake/mutual`, no `…/mutual-code`, no `…/token` rotation, no
 `…/invite`, no `x-create-token` header, no `mutual_code_live` field — so

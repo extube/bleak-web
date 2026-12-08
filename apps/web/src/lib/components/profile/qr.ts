@@ -1,6 +1,6 @@
 /**
  * Persona-QR payload (DESIGN rev. 3 §3.6 / §3.8 binding format): the badge
- * encodes the v2 binding payload (bleak-node §7.3.5)
+ * encodes the v2 binding payload (the legacy contract §7.3.5)
  * `{INVITE_URL_BASE}?u={userAddress}&m={mutualCode}` — the user address plus
  * the ONE-TIME mutual code from the `mutualCode` store (ARCHITECTURE §10.8).
  * The raw code is visible only inside this QR image — never as copyable
@@ -9,7 +9,7 @@
  * The invite base is NOT baked into the SPA build — the web app has no
  * runtime source for it. Resolution order:
  *   1. build-time `VITE_INVITE_URL_BASE` (optional bake for split
- *      deployments, mirroring VITE_BLEAK_NODE_URL in lib/config.ts);
+ *      deployments, mirroring VITE_NOTEXT_NODE_URL in lib/config.ts);
  *   2. the SPA's own origin (`window.location.origin`) — in dev this is
  *      `http://localhost:5173/`, so the payload points at the join page;
  *   3. non-browser fallback (tests/SSR): the same dev default.

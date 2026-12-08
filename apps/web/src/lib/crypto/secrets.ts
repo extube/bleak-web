@@ -3,7 +3,7 @@
  * tokens, room tokens, and one-time mutual codes, plus SHA-256 hashing for
  * mutual-code registration (Concept §6.3: the registration call carries the
  * code's HASH — never the raw code). Zero external dependencies — WebCrypto
- * only; randomness is ≥32 bytes per bleak-node CONCEPT §7.4.
+ * only; randomness is ≥32 bytes per CONCEPT §7.4.
  *
  * **Secure-context note (binding, ARCH §10.5):** `crypto.subtle` (and
  * full-strength `crypto.getRandomValues`) require a SECURE CONTEXT — HTTPS,

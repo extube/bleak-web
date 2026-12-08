@@ -193,7 +193,7 @@ flows, return-to-event round-trip.
 The §1c backend-TODO items closed by this round (Concept §13.2), verified
 delivered end-to-end by this sweep (backend feature + client integration):
 
-- **Private contact exchange** — implemented in bleak-node #35; client
+- **Private contact exchange** — implemented in the legacy backend (#35); client
   feature per §13.1.3 (this sweep item 3: the slide, the 409/201 shared
   state, the local card, the received list). CLOSED.
 - **Interests field on the user profile** — implemented in #34; mock

@@ -329,7 +329,7 @@ transcript meta lines with the primary text token — see note in F7).
 ### 7.5 Pending owner (manual, interactive)
 
 A human keyboard-only walk + screen-reader pass over a running stack
-(`make dev` + bleak-node) remains: tab order feels, focus visibility on real
+(`make dev` + the legacy backend) remains: tab order feels, focus visibility on real
 browsers, sheet Escape semantics. Recorded as checklist item §9.3.
 
 ---
@@ -374,7 +374,7 @@ browsers, sheet Escape semantics. Recorded as checklist item §9.3.
 3. Interactive a11y keyboard-only walk + screen reader (§7.5).
 4. Visual responsive confirmation: `/people` two-column ≥720px, `/host`
    two-column ≥900px (source-verified, not screenshot-verified).
-5. End-to-end flows against a real bleak-node (create room → join →
+5. End-to-end flows against a real legacy backend (create room → join →
    handshake → dialog → kickoff) with real agent data.
 
 ---

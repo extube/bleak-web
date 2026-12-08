@@ -74,7 +74,7 @@ bleak-web/                              # repo name stays; product = notext-web
             │   ├── harness/settings/+page.svelte   # ★ NEW
             │   └── harness/token/+page.svelte      # ★ NEW (deep-link → settings#token)
             ├── lib/
-            │   ├── api/client.ts       # bleak-node client singleton — untouched
+            │   ├── api/client.ts       # legacy REST client singleton — untouched
             │   ├── notext/             # ★ NEW web-side notext layer
             │   │   ├── flags.ts        # PRODUCT / API_MOCKS / isLegacyRoute
             │   │   ├── api.ts          # NotextClient singleton (mock-aware)
@@ -303,7 +303,7 @@ attachment, body/response shapes, error mapping).
 (same-origin `''` by default — the Vite dev proxy forwards `/api` and
 `/a2a` to notext-node; production is same-origin behind the reverse proxy).
 This is the same proxy story as the bleak client — **dev note:** the proxy
-target is `BLEAK_NODE_URL` (default `http://localhost:8080`), which is now
+target is `NOTEXT_NODE_URL` (default `http://localhost:8080`), which is now
 the notext-node address when you work on the harness (notext-node's default
 listen addr is also `:8080` — don't run both backends at once in dev, or
 repoint the env var). For a split deployment, bake a base and enable CORS on
@@ -392,7 +392,7 @@ harness entry; a session 401 clears the fallback token + store.
   A split-origin deployment breaks the cookie flow — the `a2u_` JSON
   fallback (popup `postMessage` or the storage write) becomes mandatory
   then. Flag for the deployment notes.
-- **Both backends in dev:** bleak-node and notext-node both default to
+- **Both backends in dev:** the legacy backend and notext-node both default to
   `:8080`; the dev proxy points at one. Harness work needs notext-node
   running (its own repo, read-only for us).
 - **`slug_cooldown` (24 h)** after agent delete — the register UI must

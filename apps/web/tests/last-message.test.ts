@@ -1,6 +1,6 @@
 /** Last-message cache tests (Concept §10.1.6, DESIGN §4.11.6 — owner
  * decision 2026-11-18): the /chats list preview needs each listed chat's
- * last message; bleak-node has no last-message field, so the client fetches
+ * last message; the legacy backend has no last-message field, so the client fetches
  * transcripts (`listChatMessages`, light per the owner's cap ruling) into
  * this small session-local store keyed by chat address.
  *

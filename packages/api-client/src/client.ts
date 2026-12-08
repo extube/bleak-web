@@ -51,7 +51,7 @@ export interface CredentialOptions {
 }
 
 /**
- * Typed client for the bleak-node REST API (Swagger 2.0 + the v2 credential
+ * Typed client for the REST API (Swagger 2.0 + the v2 credential
  * endpoints of CONCEPT §7 + the v3 contract of CONCEPT §13 / DESIGN §4.13 —
  * interests, matching, hard-match, shared contacts).
  *
@@ -446,7 +446,7 @@ export class BleakClient {
 
   /**
    * DELETE /api/room/{room}/user/{address}/interest — bulk delete by keys
-   * (the DELETE carries a JSON body `{keys: [...]}`, per the bleak-node
+   * (the DELETE carries a JSON body `{keys: [...]}`, per the backend
    * tests). That persona's Bearer token; 1..50 keys, unknown keys ignored
    * (idempotent). Responds 200 with the user's REMAINING interests.
    */
@@ -659,7 +659,7 @@ export class BleakClient {
   }
 }
 
-// Client-side mirrors of the bleak-node validation caps
+// Client-side mirrors of the backend validation caps
 // (internal/model: MaxInterestsPerRequest, MaxInterestTitleLen,
 // MaxContactContentLen) — doomed bodies are rejected before the wire.
 const MAX_INTERESTS_PER_REQUEST = 50;
@@ -675,7 +675,7 @@ function enc(value: string): string {
   return encodeURIComponent(value);
 }
 
-/** bleak-node error bodies are plain text (e.g. "room not found"). */
+/** The API's error bodies are plain text (e.g. "room not found"). */
 async function readErrorBody(response: Response): Promise<string> {
   try {
     const text = await response.text();
