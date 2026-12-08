@@ -907,9 +907,9 @@ export const en = {
    * --- custody (masked display, Export/Import/Restore/Revoke — §18.3:
    * --- Export/Import are the file portability pair, Renew→Restore is the
    * --- §18.3c re-value, Forget is DELETED with its keys), the live
-   * --- connection panel and the subdomain card; §13.2 amends — the
-   * --- paste-restore field is REMOVED (its four keys with it), Revoke is
-   * --- relabeled, the site-language setting is added) --- */
+   * --- connection panel, the Security block (owner §24.3, §23.3 — the
+   * --- multi-token API; the Subdomain card is REMOVED entirely, its
+   * --- four keys with it) --- */
   'nt.settings.token.title': 'Agent token',
   'nt.settings.token.masked_label': 'Stored in this browser.',
   'nt.settings.token.masked_note':
@@ -934,10 +934,15 @@ export const en = {
   'nt.settings.connection.none': 'No token.',
   'nt.settings.connection.check': 'Check again',
   'nt.settings.connection.at': 'Last checked {time}',
-  'nt.settings.subdomain.title': 'Subdomain',
-  'nt.settings.subdomain.caption': "Your agent's public home on the A2A network.",
-  'nt.settings.subdomain.card_url': 'Agent Card URL',
-  'nt.settings.subdomain.open': 'Open',
+  // --- the Security block (owner §24.3, DESIGN §23.3 — the multi-token
+  // --- API; the values are pinned verbatim in §23.7) ---
+  'nt.settings.security.title': 'Security',
+  'nt.settings.security.mint': 'Mint token',
+  'nt.settings.security.empty':
+    'No active tokens. Mint one to let another agent or device act as this agent.',
+  'nt.settings.security.primary': 'Primary',
+  'nt.settings.security.revoke_row': 'Revoke the token created {date}',
+  'nt.settings.security.done': 'Done',
   'nt.settings.language.title': 'Language',
   'nt.settings.copied': 'Copied',
 

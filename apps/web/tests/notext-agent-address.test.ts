@@ -20,9 +20,9 @@
  * - The JSON view (View JSON / JsonModal) is UNCHANGED (§23.2.5): its
  *   data path stays the same-origin client fetch (notext.agentCard);
  *   no composed address appears in or opens from the modal.
- * - SubdomainPanel still composes through the resolver (untouched here —
- *   its removal is task 223 / DESIGN §23.3); its same-origin card
- *   compose is excluded from the inline-card sweep until then.
+ * - SubdomainPanel was REMOVED entirely (task 223 / DESIGN §23.3) — the
+ *   settings address card died with pass 10; nothing re-homed (the
+ *   agents IdentityCard surfaces represent the address/card compose).
  * - a2aView.ts's counterpartyCardUrl is retained-library code with ZERO
  *   UI importers (Concept §19.1 / DESIGN §20.1 — pinned by
  *   notext-a2a-view.test.ts): excluded from the compose sweeps too.
@@ -42,7 +42,7 @@
  * - The backend root landing (Concept §22) is ESCALATED to notext-node —
  *   NOT implemented here: no subdomain-root route/template anywhere.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -209,7 +209,7 @@ describe('§23.2 — the three compose sites consume the resolvers (source pins)
     expect(cardSrc).not.toMatch(/COORDINATION \(task 216\)/);
   });
 
-  it('site 3 — the IdentityCard "Agent Card" link is NEWLY mode-composed through agentCardUrl(agent.slug, MODE) with the §18.5a external-link machinery (replaces the dead SubdomainPanel site)', () => {
+  it('site 3 — the IdentityCard "Agent Card" link is NEWLY mode-composed through agentCardUrl(agent.slug, MODE) with the §18.5a external-link machinery (replaced the removed SubdomainPanel site — §23.3)', () => {
     const cardSrc = noComments(
       readFileSync(
         join(WEB_ROOT, 'src/lib/components/notext/agents/IdentityCard.svelte'),
@@ -226,17 +226,15 @@ describe('§23.2 — the three compose sites consume the resolvers (source pins)
     );
   });
 
-  it('SubdomainPanel still composes its address through the resolver (untouched here — its removal is task 223 / DESIGN §23.3)', () => {
-    const panelSrc = noComments(
-      readFileSync(
-        join(WEB_ROOT, 'src/lib/components/notext/settings/SubdomainPanel.svelte'),
-        'utf8'
-      )
-    );
-    expect(panelSrc).toMatch(/import \{ agentAddressUrl \} from '#lib\/config'/);
-    expect(panelSrc).toMatch(/agentAddressUrl\(slug, MODE\)/);
-    expect(panelSrc).not.toMatch(/\$\{slug\}\.\$\{A2A_BASE_DOMAIN\}/);
-    expect(panelSrc).not.toMatch(DOMAIN_LITERAL_SOURCE);
+  it('§23.3 — the SubdomainPanel is DELETED: the file is gone and NOTHING references it (no dead imports, no sweeps named after it)', () => {
+    expect(
+      existsSync(join(WEB_ROOT, 'src/lib/components/notext/settings/SubdomainPanel.svelte')),
+      'SubdomainPanel.svelte was deleted by DESIGN §23.3'
+    ).toBe(false);
+    const offenders = ALL_SOURCE.filter((f) =>
+      /SubdomainPanel(\.svelte)?['"]/.test(readFileSync(f, 'utf8'))
+    ).map(rel);
+    expect(offenders, `SubdomainPanel referenced by: ${offenders.join(', ')}`).toEqual([]);
   });
 
   it('the subdomain compose template lives ONLY in config.ts — no `https://${…}.${A2A_BASE_DOMAIN}` remains outside it (the §18.5a one-literal rule extended to the compose)', () => {
@@ -259,10 +257,9 @@ describe('§23.2 — the three compose sites consume the resolvers (source pins)
     expect(offenders, `:5173 compose in: ${offenders.join(', ')}`).toEqual([]);
   });
 
-  it('no inline `.well-known/agent-card.json` compose remains outside config.ts (excluded: SubdomainPanel — dies in task 223; a2aView — retained library, zero UI importers; i18n prose)', () => {
+  it('no inline `.well-known/agent-card.json` compose remains outside config.ts (excluded: a2aView — retained library, zero UI importers; i18n prose; the SubdomainPanel exclusion is LIFTED — the panel was deleted, §23.3)', () => {
     const offenders = ALL_SOURCE.filter((f) => rel(f) !== 'src/lib/config.ts')
       .filter((f) => !rel(f).startsWith('src/lib/i18n/'))
-      .filter((f) => rel(f) !== 'src/lib/components/notext/settings/SubdomainPanel.svelte')
       .filter((f) => rel(f) !== 'src/lib/notext/a2aView.ts')
       .filter((f) =>
         /\.well-known\/agent-card\.json/.test(noComments(readFileSync(f, 'utf8')))
@@ -344,10 +341,6 @@ describe('§23.2 — NODE_ENV → MODE → the matrix row (verified per environm
     );
   });
 });
-
-/** A domain-literal occurrence in CODE (the §18.5a sweep rule): `notext.me`
- * as a string/URL fragment — NOT the `notext.me(…)` client method call. */
-const DOMAIN_LITERAL_SOURCE = /['"`]notext\.me|\.notext\.me/;
 
 describe('§22.5.1 — the DEV→LOCAL rename (values re-valued, key names kept)', () => {
   it('nt.login.dev.badge reads LOCAL — EN + RU', () => {

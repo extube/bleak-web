@@ -3,8 +3,9 @@
  * decision): the token URL mounts the SAME SettingsView as
  * /harness/settings (no redirect, the URL preserved), scrolls #token
  * into view and — since §13.2.2 removed the paste field — focuses the
- * RENEW button once; the in-page anchors #token/#connection/#subdomain
- * exist; the sidebar highlights Settings for both URLs.
+ * RENEW button once; the in-page anchors #token/#connection/#security
+ * exist (the #subdomain anchor retired with the Subdomain panel, §23.3);
+ * the sidebar highlights Settings for both URLs.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
@@ -19,6 +20,10 @@ const { fetchFake, pageMock, gotoMock, replaceStateMock } = vi.hoisted(() => {
     }
     if (path === '/api/me') {
       return respond(200, { user: { id: 'u1', login: 'octo' }, agents: [AGENT_MOCK] });
+    }
+    // the Security block's multi-token surface (owner §24.3): an empty list
+    if (path === '/api/me/agents/a1/tokens') {
+      return respond(200, { tokens: [] });
     }
     return respond(404, { error: { code: 'not_found', message: 'unmocked' } });
   };
@@ -75,7 +80,11 @@ describe('/harness/token renders Settings (RENDER, not redirect)', () => {
     // the same shared view: the token panel (and the other panels) render
     await waitFor(() => screen.getByText(t('nt.settings.token.title')));
     expect(screen.getByText(t('nt.settings.connection.title'))).toBeTruthy();
-    expect(screen.getByText(t('nt.settings.subdomain.title'))).toBeTruthy();
+    expect(screen.getByText(t('nt.settings.security.title'))).toBeTruthy();
+    // the removed Subdomain panel renders nowhere (its deep-link-free
+    // anchor retired with it — §23.3)
+    expect(screen.queryByText('Subdomain')).toBeNull();
+    expect(document.getElementById('subdomain')).toBeNull();
     // the token section is anchored on the page
     expect(document.getElementById('token')).toBeTruthy();
     // RENDER: no redirect machinery fired — the URL stays /harness/token
@@ -91,13 +100,17 @@ describe('/harness/token renders Settings (RENDER, not redirect)', () => {
     expect(screen.queryByLabelText('Paste another token')).toBeNull();
   });
 
-  it('the in-page anchors #token / #connection / #subdomain all exist', async () => {
+  it('the in-page anchors #token / #connection / #security all exist; #subdomain is gone (§23.3)', async () => {
     pageMock.url = new URL('http://localhost/harness/token');
     render(TokenPage);
     await waitFor(() => screen.getByText(t('nt.settings.token.title')));
-    for (const id of ['token', 'connection', 'subdomain']) {
+    for (const id of ['token', 'connection', 'security']) {
       expect(document.getElementById(id)).toBeTruthy();
     }
+    // the Subdomain anchor retired with the panel — the deep-link is
+    // UNAFFECTED (§23.3: it mounts SettingsView with focusToken → the
+    // #token scroll + the Restore focus)
+    expect(document.getElementById('subdomain')).toBeNull();
   });
 });
 

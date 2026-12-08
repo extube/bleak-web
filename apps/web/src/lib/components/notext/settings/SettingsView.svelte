@@ -1,13 +1,14 @@
 <script lang="ts">
   /**
-   * SettingsView (DESIGN §4.6, §13.2, TZ §8.5; §18.3): the connection
-   * cockpit — shared by BOTH routes (/harness/settings and the
+   * SettingsView (DESIGN §4.6, §13.2, TZ §8.5; §18.3; §23.3): the
+   * connection cockpit — shared by BOTH routes (/harness/settings and the
    * /harness/token deep-link, which renders in place with no redirect).
-   * Three panels in order: token (custody: masked display, Export/Import/
+   * Panels in order: token (custody: masked display, Export/Import/
    * Restore/Revoke — the paste-restore field and the Forget button are
    * REMOVED per §13.2.2/§18.3d) → connection (live health, entry +
-   * token-change + manual only — no idle polling) → subdomain (address +
-   * Agent Card URL); then the site-language panel and the Log out button
+   * token-change + manual only — no idle polling) → security (owner
+   * §24.3: the server-stored token list + mint/revoke; the Subdomain
+   * card is REMOVED entirely — §23.3) → language → the Log out button
    * (§13.2.3–13.2.4).
    *
    * Custody (TZ §I4/§I5): tokens are read/written ONLY through
@@ -25,6 +26,17 @@
    * session-scoped: 401 → the store clears + the login redirect with
    * next; 404 → the gone copy + a me-refresh. The page-agnostic
    * TokenReveal receives its pre-resolved href (resolve() lives here).
+   *
+   * The Security block (§23.3): server-state only — the three
+   * listAgentTokens/createAgentToken/revokeAgentToken calls go out
+   * WITHOUT any bearer (the httpOnly cookie session flows) and NO
+   * custody/`a2h_` material ever reaches them (an a2h_ token cannot
+   * mint). The minted plaintext lives in `minted` — memory-only, never
+   * persisted, never logged, never a custody write; it dies with the
+   * mount and is never displayed again after the Done dismissal. After
+   * every revoke the list re-fetches and `tokenVersion` bumps so the
+   * ConnectionPanel re-checks (the revoked token may be this browser's
+   * own).
    */
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
@@ -38,10 +50,10 @@
   import { clearChats } from '#lib/notext/chatState';
   import TokenPanel from './TokenPanel.svelte';
   import ConnectionPanel, { type ConnectionStatus } from './ConnectionPanel.svelte';
-  import SubdomainPanel from './SubdomainPanel.svelte';
+  import SecurityPanel from './SecurityPanel.svelte';
   import LanguageSetting from './LanguageSetting.svelte';
   import TokenReveal from '#lib/components/notext/register/TokenReveal.svelte';
-  import type { NotextApiError, OwnedAgent } from '@bleak/api-client/notext';
+  import type { AgentToken, NotextApiError, OwnedAgent, TokenCreated } from '@bleak/api-client/notext';
 
   interface Props {
     /** /harness/token: scroll #token into view + focus the Restore button
@@ -175,6 +187,101 @@
     }
   }
 
+  // --- the Security block (§23.3 — server-state only; the three calls
+  // --- carry NO bearer and NO custody/`a2h_` material: the cookie flows,
+  // --- the backend's session middleware accepts the a2u_ session only) ---
+  let securityTokens = $state<AgentToken[]>([]);
+  let securityLoading = $state(true);
+  /** Non-reactive per-mount once-flag: only the FIRST fetch shows the
+   * loading note (re-fetches after mint/revoke update the rows in place). */
+  let securityLoadedOnce = false;
+  let securityError = $state<{ message: string; code: string } | null>(null);
+  let securitySeq = 0;
+
+  async function loadAgentTokens(agentId: string): Promise<void> {
+    const seq = ++securitySeq;
+    if (!securityLoadedOnce) securityLoading = true;
+    try {
+      const tokens = await notext.listAgentTokens(agentId); // NO bearer — the cookie flows
+      if (seq !== securitySeq) return; // a newer fetch superseded this one
+      securityTokens = tokens;
+      securityError = null;
+    } catch (error) {
+      if (seq !== securitySeq) return;
+      mapSecurityError(error);
+    } finally {
+      if (seq === securitySeq) {
+        securityLoading = false;
+        securityLoadedOnce = true;
+      }
+    }
+  }
+
+  /** The Security block's error mapping (§23.3 states): 401 → the login
+   * redirect; 404 → the gone copy + a me-refresh (the list self-heals);
+   * network/unexpected → the block's inline ErrorCard. */
+  function mapSecurityError(error: unknown): void {
+    if (isApiError(error) && error.status === 401) {
+      redirectToLogin();
+      return;
+    }
+    if (isApiError(error) && error.status === 404) {
+      lifecycleError = {
+        message: translate($locale, 'nt.agents.danger.gone' as MessageKey),
+        code: error.code
+      };
+      void refreshSession();
+      return;
+    }
+    securityError = { message: humanMessage(error), code: isApiError(error) ? error.code : '' };
+  }
+
+  /** The once-only mint reveal — memory-only: never persisted, never
+   * logged, never a custody write (an extra token minted for another
+   * agent/device must never overwrite this browser's connection token). */
+  let minted = $state<TokenCreated | null>(null);
+  let minting = $state(false);
+  let revokingId = $state<string | null>(null);
+
+  async function mintToken(): Promise<void> {
+    if (agent === null || minting) return;
+    const agentId = agent.id;
+    minting = true;
+    try {
+      minted = await notext.createAgentToken(agentId); // plaintext ONCE; memory only
+      await loadAgentTokens(agentId); // the new row appears; deletable via its id
+    } catch (error) {
+      mapSecurityError(error);
+    } finally {
+      minting = false;
+    }
+  }
+
+  /** Direct revoke (no confirm) + refresh-on-delete: the list re-fetches
+   * (the 204 is idempotent — an already-revoked/unknown id lands in the
+   * same refreshed view) and tokenVersion bumps so the connection
+   * re-checks. */
+  async function revokeToken(tokenId: string): Promise<void> {
+    if (agent === null || revokingId !== null) return;
+    const agentId = agent.id;
+    revokingId = tokenId;
+    try {
+      await notext.revokeAgentToken(agentId, tokenId); // NO bearer — cookie only
+      tokenVersion += 1;
+      await loadAgentTokens(agentId);
+    } catch (error) {
+      mapSecurityError(error);
+    } finally {
+      revokingId = null;
+    }
+  }
+
+  $effect(() => {
+    if (agent === null) return;
+    const agentId = agent.id;
+    void loadAgentTokens(agentId);
+  });
+
   // --- §18.3a: Export token — the browser-local custody download (NO
   // --- network call, no saving flip; the §12.u owner-discipline override:
   // --- the token goes to a plaintext LOCAL file, never logged, never in
@@ -292,7 +399,17 @@
       {checkedAt}
       oncheck={() => void checkConnection(agent.id)}
     />
-    <SubdomainPanel slug={agent.slug} />
+    <SecurityPanel
+      tokens={securityTokens}
+      loading={securityLoading}
+      error={securityError}
+      {minted}
+      busy={minting || revokingId !== null}
+      {revokingId}
+      onmint={() => void mintToken()}
+      onrevoke={(tokenId) => void revokeToken(tokenId)}
+      ondismiss={() => (minted = null)}
+    />
     <LanguageSetting />
     <div class="logout-row">
       <button type="button" class="btn logout" aria-label={logoutLabel} onclick={() => void logout()}>

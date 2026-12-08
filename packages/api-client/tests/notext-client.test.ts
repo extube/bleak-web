@@ -168,6 +168,83 @@ describe('session surface (a2u_ bearer fallback / cookie)', () => {
     await expect(c.invalidateAgentToken('a1', 'a2u_tok')).resolves.toBeUndefined();
     await expect(c.deleteMyAgent('a1', 'a2u_tok')).resolves.toBeUndefined();
   });
+
+  // --- multi-token management (owner §24.3; openapi.json v1.2.0) ---
+
+  it('listAgentTokens: GET …/tokens, unwraps {tokens}, bearer only when given', async () => {
+    const rec = recordingFetch(() =>
+      ok({
+        tokens: [
+          { id: 't1', created_at: '2026-12-01T10:00:00Z', primary: true },
+          { id: 't2', created_at: '2026-12-07T09:30:00Z' }
+        ]
+      })
+    );
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const tokens = await c.listAgentTokens('a1', 'a2u_tok');
+    expect(rec.calls[0]?.url).toBe('/api/me/agents/a1/tokens');
+    expect(rec.calls[0]?.method).toBe('GET');
+    expect(rec.calls[0]?.headers['Authorization']).toBe('Bearer a2u_tok');
+    // ids + dates only, in served order (oldest first is the server's job)
+    expect(tokens).toEqual([
+      { id: 't1', created_at: '2026-12-01T10:00:00Z', primary: true },
+      { id: 't2', created_at: '2026-12-07T09:30:00Z' }
+    ]);
+    // the cookie flow: no Authorization header without an explicit token
+    await c.listAgentTokens('a1');
+    expect(rec.calls[1]?.headers['Authorization']).toBeUndefined();
+  });
+
+  it('listAgentTokens: a nil `tokens` (null slice) coalesces to [] (the listChats precedent)', async () => {
+    const rec = recordingFetch(() => ok({ tokens: null }));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    await expect(c.listAgentTokens('a1')).resolves.toEqual([]);
+  });
+
+  it('createAgentToken: POST …/tokens, 201, returns the once-only {token, id}', async () => {
+    const rec = recordingFetch(() =>
+      created({ token: 'a2h_fresh', id: 't3', created_at: '2026-12-08T12:00:00Z' })
+    );
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const res = await c.createAgentToken('a1', 'a2u_tok');
+    expect(rec.calls[0]?.url).toBe('/api/me/agents/a1/tokens');
+    expect(rec.calls[0]?.method).toBe('POST');
+    expect(rec.calls[0]?.headers['Authorization']).toBe('Bearer a2u_tok');
+    // no request body (the endpoint takes none) and no Content-Type
+    expect(rec.calls[0]?.body).toBeUndefined();
+    expect(rec.calls[0]?.headers['Content-Type']).toBeUndefined();
+    expect(res.token).toBe('a2h_fresh');
+    expect(res.id).toBe('t3');
+  });
+
+  it('revokeAgentToken: DELETE …/tokens/{token_id}, 204 void (the id is path-encoded)', async () => {
+    const rec = recordingFetch(() => noContent());
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    await expect(c.revokeAgentToken('a1', 't3', 'a2u_tok')).resolves.toBeUndefined();
+    expect(rec.calls[0]?.url).toBe('/api/me/agents/a1/tokens/t3');
+    expect(rec.calls[0]?.method).toBe('DELETE');
+    expect(rec.calls[0]?.headers['Authorization']).toBe('Bearer a2u_tok');
+  });
+
+  it('token CRUD 401/404 map to NotextApiError with the status + code', async () => {
+    for (const [status, code] of [
+      [401, 'unauthorized'],
+      [404, 'not_found']
+    ] as const) {
+      for (const call of [
+        (c: NotextClient) => c.listAgentTokens('a1'),
+        (c: NotextClient) => c.createAgentToken('a1'),
+        (c: NotextClient) => c.revokeAgentToken('a1', 't3')
+      ]) {
+        const rec = recordingFetch(() => err(status, code, 'm'));
+        const c = new NotextClient({ fetch: rec.fetchImpl });
+        const e = (await call(c).catch((error: unknown) => error)) as NotextApiError;
+        expect(e).toBeInstanceOf(NotextApiError);
+        expect(e.status).toBe(status);
+        expect(e.code).toBe(code);
+      }
+    }
+  });
 });
 
 describe('agent surface (a2h_ bearer required)', () => {

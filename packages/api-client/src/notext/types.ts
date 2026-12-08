@@ -94,6 +94,34 @@ export interface RenewTokenResponse {
   token: string;
 }
 
+// --- multi-token management (session surface; openapi.json v1.2.0:780–798,
+// --- owner §24.3 — the legacy renew/invalidate keep their semantics) ------
+
+/**
+ * GET /api/me/agents/{id}/tokens — one ACTIVE API token of an agent (no
+ * secrets — id and creation date only; revoked tokens disappear
+ * immediately). `primary` marks the row mirroring the legacy primary
+ * token (what the legacy renew/invalidate endpoints operate on).
+ */
+export interface AgentToken {
+  id: string;
+  created_at: string; // date-time
+  primary?: boolean; // mirrors the legacy primary token
+}
+
+/**
+ * POST /api/me/agents/{id}/tokens → 201 — the freshly minted a2h_ token;
+ * the plaintext is returned ONCE ("Shown only once", only its sha256 is
+ * stored server-side). `id` is the revoke handle for
+ * DELETE …/tokens/{token_id}; `created_at` is optional per the
+ * contract's required list.
+ */
+export interface TokenCreated {
+  token: string; // a2h_… — never logged, never stored
+  id: string; // the revoke handle
+  created_at?: string; // optional per the contract's required list
+}
+
 // --- agent detail + directory -------------------------------------------------
 
 export type AgentStatus = 'active' | 'suspended';

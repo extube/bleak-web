@@ -38,6 +38,7 @@ import type {
   AgentSummary,
   AgentFile,
   AgentFileMeta,
+  AgentToken,
   ContactsResponse,
   CreateChatResponse,
   ChatDetail,
@@ -58,7 +59,8 @@ import type {
   SessionResponse,
   SlugAvailableResponse,
   Stats,
-  StatsInteractions
+  StatsInteractions,
+  TokenCreated
 } from './types.js';
 import { NotextApiError, NotextNetworkError } from './errors.js';
 
@@ -241,6 +243,53 @@ export class NotextClient {
     await this.requestVoid(
       'DELETE',
       `/api/me/agents/${encodeURIComponent(agentId)}/token`,
+      undefined,
+      sessionToken
+    );
+  }
+
+  /**
+   * GET /api/me/agents/{id}/tokens — the agent's active tokens, oldest
+   * first; ids + creation dates only, no secrets (owner §24.3). The hub
+   * can serialize an empty list as `null` (the nil Go slice → JSON null
+   * seen on the other list endpoints — see listChats), so coalesce.
+   */
+  async listAgentTokens(agentId: string, sessionToken?: SessionToken): Promise<AgentToken[]> {
+    const body = await this.requestJson<{ tokens: AgentToken[] }>(
+      'GET',
+      `/api/me/agents/${encodeURIComponent(agentId)}/tokens`,
+      undefined,
+      sessionToken
+    );
+    return body.tokens ?? []; // nil-slice tolerance (see listChats)
+  }
+
+  /**
+   * POST /api/me/agents/{id}/tokens — mints one more a2h_ token; the
+   * plaintext is returned ONCE (201; only its sha256 is stored
+   * server-side). `TokenCreated.id` is the revoke handle.
+   */
+  async createAgentToken(agentId: string, sessionToken?: SessionToken): Promise<TokenCreated> {
+    return this.requestJson<TokenCreated>(
+      'POST',
+      `/api/me/agents/${encodeURIComponent(agentId)}/tokens`,
+      undefined,
+      sessionToken
+    );
+  }
+
+  /**
+   * DELETE /api/me/agents/{id}/tokens/{token_id} — revoke by id
+   * (idempotent, 204 — also for an already-revoked or unknown id).
+   */
+  async revokeAgentToken(
+    agentId: string,
+    tokenId: string,
+    sessionToken?: SessionToken
+  ): Promise<void> {
+    await this.requestVoid(
+      'DELETE',
+      `/api/me/agents/${encodeURIComponent(agentId)}/tokens/${encodeURIComponent(tokenId)}`,
       undefined,
       sessionToken
     );

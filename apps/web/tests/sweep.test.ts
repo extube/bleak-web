@@ -388,14 +388,11 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
 
   it('backend (A2A / Agent Card) links are computed strings on rel="external" — never resolved client routes', () => {
     // the surfaces that link out to the hub, pinned by name: IdentityCard
-    // (the Agent Card link), SubdomainPanel (the card URL) and AgentHeader
-    // (the canonical interaction URL). TaskRow (the counterparty card) is
-    // GONE (Concept §19.1, DESIGN §20.1 — the Network block was deleted).
-    const BACKEND_LINK_SURFACES = [
-      'agents/IdentityCard.svelte',
-      'settings/SubdomainPanel.svelte',
-      'sessions/AgentHeader.svelte'
-    ];
+    // (the Agent Card link) and AgentHeader (the canonical interaction
+    // URL). TaskRow (the counterparty card) is GONE (Concept §19.1,
+    // DESIGN §20.1 — the Network block was deleted) and SubdomainPanel is
+    // GONE too (pass 10 §23.3 — the settings address card was removed).
+    const BACKEND_LINK_SURFACES = ['agents/IdentityCard.svelte', 'sessions/AgentHeader.svelte'];
     for (const suffix of BACKEND_LINK_SURFACES) {
       const file = NOTEXT_WEB.find((f) => rel(f).endsWith(`components/notext/${suffix}`));
       expect(file, `expected a backend-link surface: ${suffix}`).toBeTruthy();
@@ -489,18 +486,11 @@ describe('sweep: copy-icon pattern (Concept §17.1, DESIGN §18.1)', () => {
 
   it('the four straggler sites render the kit IconCopyButton with the pinned values (same data copied)', () => {
     const SITES: Record<string, RegExp[]> = {
-      'settings/SubdomainPanel.svelte': [
-        /import IconCopyButton from '#lib\/components\/notext\/kit\/IconCopyButton\.svelte';/,
-        // site 1: the domain row copies the composed domain
-        /<IconCopyButton value=\{domain\} label=\{copyLabel\} copiedLabel=\{copiedLabel\} \/>/,
-        // site 2: the Agent Card URL row copies the absolute card URL
-        /<IconCopyButton value=\{cardUrl\} label=\{copyLabel\} copiedLabel=\{copiedLabel\} \/>/
-      ],
       'agents/IdentityCard.svelte': [
         /import IconCopyButton from '#lib\/components\/notext\/kit\/IconCopyButton\.svelte';/,
-        // site 3: the username chip copies the slug
+        // site 1: the username chip copies the slug
         /<IconCopyButton value=\{agent\.slug\} label=\{copyLabel\} copiedLabel=\{copiedLabel\} \/>/,
-        // site 4: the domain block copies the same composed URL the
+        // site 2: the domain block copies the same composed URL the
         // §22.1 link opens (§22.1.2 — copy copies the same composed URL)
         /<IconCopyButton value=\{domainUrl\} label=\{copyLabel\} copiedLabel=\{copiedLabel\} \/>/
       ]
@@ -671,7 +661,8 @@ describe('sweep: the Network-block retention boundary (Concept §19.1, DESIGN §
 /* ------------------------------------------------------------------ */
 /* §18.5a (pass 4, owner §17.5) + §22.5.2 (pass 8): the A2A base domain   */
 /* — ONE constant in lib/config.ts, and every agent-subdomain compose    */
-/* (the Sessions header link, SubdomainPanel, the IdentityCard link)     */
+/* (the Sessions header link and the IdentityCard link — SubdomainPanel    */
+/* died in pass 10 §23.3)                                                  */
 /* resolves through the agentAddressUrl(slug, mode) resolver there       */
 /* (the owner override of the §9.5 never-recompose rule).                */
 /* ------------------------------------------------------------------ */
@@ -689,7 +680,7 @@ describe('sweep: the A2A base domain constant (Concept §17.5, DESIGN §18.5a)',
    * NOT the `notext.me(…)` API method call (`notext` client, session.me). */
   const DOMAIN_LITERAL = /['"`]notext\.me|\.notext\.me/;
 
-  it("the domain literal lives in EXACTLY ONE source file — lib/config.ts as A2A_BASE_DOMAIN (i18n copy templates are translation copy, not construction; pass 8 §22.1.3: the agents IdentityCard literal converted too — the one-literal rule finally covers all three sites: the header link, SubdomainPanel and the IdentityCard)", () => {
+  it("the domain literal lives in EXACTLY ONE source file — lib/config.ts as A2A_BASE_DOMAIN (i18n copy templates are translation copy, not construction; pass 8 §22.1.3: the agents IdentityCard literal converted too — the one-literal rule spans the header link and the IdentityCard; the SubdomainPanel site died in pass 10 §23.3)", () => {
     const config = readFileSync(join(WEB_ROOT, 'src/lib/config.ts'), 'utf8');
     expect(config).toMatch(/export const A2A_BASE_DOMAIN = 'notext\.me'/);
     const offenders = ALL_SOURCE.filter((f) => rel(f) !== 'src/lib/config.ts')
@@ -712,12 +703,12 @@ describe('sweep: the A2A base domain constant (Concept §17.5, DESIGN §18.5a)',
     }
     // §22.1.3 (pass 8): the former agents/ exclusion is LIFTED —
     // IdentityCard's `{agent.slug}.notext.me` construction converted to the
-    // A2A_BASE_DOMAIN compose (the agents address link), so the
-    // one-literal rule now spans the header link + SubdomainPanel +
-    // IdentityCard; the assertion above is no longer vacuous either way.
+    // A2A_BASE_DOMAIN compose (the agents address link); the settings
+    // SubdomainPanel site died in pass 10 §23.3 (the file is gone — no
+    // exclusion remains).
   });
 
-  it('the three compose sites (the Sessions header link, SubdomainPanel, the IdentityCard link) compose through the §22.5.2 agentAddressUrl resolver — no in-component subdomain template remains; the public_url / agentCard driver is still GONE from the /harness page', () => {
+  it('the compose sites (the Sessions header link, the IdentityCard link) compose through the §22.5.2/§23.2 agentAddressUrl resolver — no in-component subdomain template remains; the public_url / agentCard driver is still GONE from the /harness page', () => {
     const pageSrc = noComments(
       readFileSync(join(WEB_ROOT, 'src/routes/harness/+page.svelte'), 'utf8')
     );
@@ -730,16 +721,6 @@ describe('sweep: the A2A base domain constant (Concept §17.5, DESIGN §18.5a)',
     // the served-card machinery no longer feeds the header link
     expect(pageSrc).not.toMatch(/\.agentCard\(/);
     expect(pageSrc).not.toMatch(/public_url/);
-    // AC 15: SubdomainPanel renders the same resolved address
-    const panelSrc = noComments(
-      readFileSync(
-        join(WEB_ROOT, 'src/lib/components/notext/settings/SubdomainPanel.svelte'),
-        'utf8'
-      )
-    );
-    expect(panelSrc).toMatch(/import \{ agentAddressUrl \} from '#lib\/config'/);
-    expect(panelSrc).toMatch(/agentAddressUrl\(slug, MODE\)/);
-    expect(panelSrc).not.toMatch(DOMAIN_LITERAL);
     // the IdentityCard link composes through the same resolver (the
     // task-214 in-component https compose removed)
     const cardSrc = noComments(

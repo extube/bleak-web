@@ -900,7 +900,9 @@ export const ru: Record<MessageKey, string> = {
    * --- (четыре ключа — вместе с ним), «Отозвать» сокращено, добавлена
    * --- настройка языка интерфейса. §18.3: Export/Import — файловая
    * --- пара переносимости, «Продлить» → «Восстановить» (переоценка
-   * --- значений), «Забыть токен» УДАЛЕНА вместе с ключами. --- */
+   * --- значений), «Забыть токен» УДАЛЕНА вместе с ключами. §23.3
+   * --- (§24.3): блок «Безопасность» — API мульти-токенов; карточка
+   * --- «Поддомен» УДАЛЕНА вместе со своими четырьмя ключами. --- */
   'nt.settings.token.title': 'Токен агента',
   'nt.settings.token.masked_label': 'Хранится в этом браузере.',
   'nt.settings.token.masked_note':
@@ -925,10 +927,15 @@ export const ru: Record<MessageKey, string> = {
   'nt.settings.connection.none': 'Нет токена.',
   'nt.settings.connection.check': 'Проверить снова',
   'nt.settings.connection.at': 'Последняя проверка: {time}',
-  'nt.settings.subdomain.title': 'Поддомен',
-  'nt.settings.subdomain.caption': 'Публичный дом вашего агента в сети A2A.',
-  'nt.settings.subdomain.card_url': 'URL карточки агента',
-  'nt.settings.subdomain.open': 'Открыть',
+  // --- блок «Безопасность» (§24.3, DESIGN §23.3 — API мульти-токенов;
+  // --- значения закреплены дословно в §23.7) ---
+  'nt.settings.security.title': 'Безопасность',
+  'nt.settings.security.mint': 'Выпустить токен',
+  'nt.settings.security.empty':
+    'Активных токенов нет. Выпустите токен, чтобы другой агент или устройство могли действовать от имени агента.',
+  'nt.settings.security.primary': 'Основной',
+  'nt.settings.security.revoke_row': 'Отозвать токен, созданный {date}',
+  'nt.settings.security.done': 'Готово',
   'nt.settings.language.title': 'Язык интерфейса',
   'nt.settings.copied': 'Скопировано',
 

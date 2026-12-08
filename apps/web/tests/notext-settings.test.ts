@@ -30,6 +30,11 @@ const { state, calls, fetchFake, gotoMock } = vi.hoisted(() => {
     renewStatus: 201 as number,
     revokeStatus: 204 as number,
     logoutStatus: 204 as number,
+    tokensStatus: 200 as number,
+    mintStatus: 201 as number,
+    revokeTokenStatus: 204 as number,
+    tokens: [] as Array<Record<string, unknown>>,
+    minted: null as Record<string, unknown> | null,
     meAgents: [] as Array<Record<string, unknown>>
   };
   const calls: Array<{ method: string; path: string; auth: string | null }> = [];
@@ -89,6 +94,37 @@ const { state, calls, fetchFake, gotoMock } = vi.hoisted(() => {
       }
       return new Response(null, { status: 204 });
     }
+    // --- the Security block's multi-token surface (owner §24.3) ---
+    if (path === '/api/me/agents/a1/tokens' && method === 'GET') {
+      if (state.tokensStatus !== 200) {
+        return respond(state.tokensStatus, {
+          error: {
+            code: state.tokensStatus === 404 ? 'not_found' : 'unauthorized',
+            message: 'nope'
+          }
+        });
+      }
+      return respond(200, { tokens: state.tokens });
+    }
+    if (path === '/api/me/agents/a1/tokens' && method === 'POST') {
+      if (state.mintStatus !== 201) {
+        return respond(state.mintStatus, {
+          error: { code: state.mintStatus === 404 ? 'not_found' : 'unauthorized', message: 'nope' }
+        });
+      }
+      return respond(201, state.minted);
+    }
+    if (path.startsWith('/api/me/agents/a1/tokens/') && method === 'DELETE') {
+      if (state.revokeTokenStatus !== 204) {
+        return respond(state.revokeTokenStatus, {
+          error: {
+            code: state.revokeTokenStatus === 404 ? 'not_found' : 'unauthorized',
+            message: 'nope'
+          }
+        });
+      }
+      return new Response(null, { status: 204 });
+    }
     return respond(404, { error: { code: 'not_found', message: 'unmocked' } });
   };
 
@@ -107,7 +143,6 @@ vi.mock('#lib/notext/api', async () => {
 import Page from '../src/routes/harness/settings/+page.svelte';
 import TokenPanel from '../src/lib/components/notext/settings/TokenPanel.svelte';
 import ConnectionPanel from '../src/lib/components/notext/settings/ConnectionPanel.svelte';
-import SubdomainPanel from '../src/lib/components/notext/settings/SubdomainPanel.svelte';
 import LanguageSetting from '../src/lib/components/notext/settings/LanguageSetting.svelte';
 import { session } from '../src/lib/notext/session';
 import { chats } from '../src/lib/notext/chatState';
@@ -193,6 +228,11 @@ beforeEach(() => {
   state.renewStatus = 201;
   state.revokeStatus = 204;
   state.logoutStatus = 204;
+  state.tokensStatus = 200;
+  state.mintStatus = 201;
+  state.revokeTokenStatus = 204;
+  state.tokens = [];
+  state.minted = null;
   state.meAgents = [AGENT];
   gotoMock.mockReset();
   setLocale('en');
@@ -658,16 +698,17 @@ describe('lifecycle error mapping', () => {
 /* ------------------------------------------------------------------ */
 
 describe('the site-language setting (§13.2.3)', () => {
-  it('renders a radiogroup of EN/RU after the Subdomain panel (compact panel at the column bottom)', async () => {
+  it('renders a radiogroup of EN/RU after the Security panel (compact panel at the column bottom)', async () => {
     render(Page);
     await waitFor(() => screen.getByText(t('nt.settings.language.title')));
     expect(screen.getByText(t('nt.settings.language.title'))).toBeTruthy();
-    // placement: the language panel comes AFTER the subdomain panel
-    const subdomain = document.getElementById('subdomain');
+    // placement: the language panel comes AFTER the security panel (the
+    // Subdomain card it followed is REMOVED — §23.3)
+    const security = document.getElementById('security');
     const language = document.getElementById('language');
-    expect(subdomain).toBeTruthy();
+    expect(security).toBeTruthy();
     expect(language).toBeTruthy();
-    expect(subdomain!.compareDocumentPosition(language!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(security!.compareDocumentPosition(language!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     const group = screen.getByRole('radiogroup');
     const radios = within(group).getAllByRole('radio');
@@ -813,53 +854,26 @@ describe('component smoke', () => {
     expect(document.querySelector('.checked')).toBeNull();
   });
 
-  it('SubdomainPanel alone renders the resolved address, the absolute card URL and the external Open (§22.5.2 — the LOCAL display form in this DEV runtime)', () => {
-    render(SubdomainPanel, { props: { slug: 'ada' } });
-    // the resolver URL minus the scheme: `localhost:8080/a2a/ada` in LOCAL
-    // (the address the user can actually open locally — pass 10 §23.2
-    // re-pointed the resolver at the hub's 8080); the canonical
-    // `slug.notext.me` form returns in STAGE/PROD
-    expect(screen.getByText('localhost:8080/a2a/ada')).toBeTruthy();
-    expect(screen.getByText(t('nt.settings.subdomain.caption'))).toBeTruthy();
-    const open = screen.getByText(t('nt.settings.subdomain.open')).closest('a');
-    expect(open?.getAttribute('href')).toBe(
-      `${window.location.origin}/a2a/ada/.well-known/agent-card.json`
-    );
-    expect(open?.getAttribute('rel')).toBe('external');
-    expect(open?.getAttribute('target')).toBe('_blank');
-  });
-
-  it('SubdomainPanel copy rows are the §18.1 IconCopyButton (no text copy label) — the domain and the absolute card URL are what gets copied, announced via role=status', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-      writable: true
-    });
-    render(SubdomainPanel, { props: { slug: 'ada' } });
-    // two icon controls, no visible text "Copy" label anywhere
-    const buttons = screen.getAllByRole('button', { name: t('nt.common.copy') });
-    expect(buttons).toHaveLength(2);
-    expect(screen.queryByText(t('nt.common.copy'))).toBeNull();
-    for (const button of buttons) {
-      expect(button.classList.contains('icon-copy')).toBe(true);
-      expect(button.getAttribute('title')).toBe(t('nt.common.copy'));
-      expect(button.getAttribute('aria-label')).toBe(t('nt.common.copy'));
+  it('§23.3: the Subdomain panel is REMOVED — the file is gone, nothing references it, and its four keys are gone from BOTH dictionaries', async () => {
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.language.title')));
+    // the panel's anchor and copy render NOWHERE in the settings column
+    expect(document.getElementById('subdomain')).toBeNull();
+    expect(screen.queryByText('Subdomain')).toBeNull();
+    expect(screen.queryByText('Поддомен')).toBeNull();
+    // the four subdomain keys are gone from both dictionaries
+    for (const key of [
+      'nt.settings.subdomain.title',
+      'nt.settings.subdomain.caption',
+      'nt.settings.subdomain.card_url',
+      'nt.settings.subdomain.open'
+    ] as const) {
+      expect(Object.hasOwn(en, key)).toBe(false);
+      expect(Object.hasOwn(ru, key)).toBe(false);
     }
-    const [domainButton, cardButton] = buttons;
-    if (!domainButton || !cardButton) throw new Error('expected two copy buttons');
-    // site 1: the domain row copies the resolved address — the scheme-free
-    // LOCAL display form in this DEV runtime (§23.2: the hub's 8080)
-    await fireEvent.click(domainButton);
-    expect(writeText).toHaveBeenCalledWith('localhost:8080/a2a/ada');
-    await waitFor(() => {
-      expect(document.querySelector('[role="status"]')?.textContent).toBe(t('nt.settings.copied'));
-    });
-    // site 2: the card URL row copies the absolute card URL
-    await fireEvent.click(cardButton);
-    expect(writeText).toHaveBeenCalledWith(
-      `${window.location.origin}/a2a/ada/.well-known/agent-card.json`
-    );
+    // the surviving keys stay (IconCopyButton consumers elsewhere)
+    expect(Object.hasOwn(en, 'nt.common.copy')).toBe(true);
+    expect(Object.hasOwn(en, 'nt.settings.copied')).toBe(true);
   });
 
   it('TokenPanel alone renders the no-token state with Restore as the primary action; no paste field remains', async () => {
