@@ -1138,7 +1138,7 @@ describe('§17.5 mobile pins (DESIGN §18.5b–d) — source pins', () => {
     expect(mobile).toMatch(/\.agent \.avatar\s*\{[^}]*display:\s*none/);
     expect(mobile).toMatch(/\.agent\s*\{[^}]*gap:\s*0/);
     // desktop is UNCHANGED: the base rules keep the flex row geometry —
-    // 20px avatar, purple ring, flex:none, the --nt-space-2 gap — and the
+    // 20px pixel-agent avatar, flex:none, the --nt-space-2 gap — and the
     // avatar drop lives ONLY in the mobile block
     const agentRule = firstRule(src, '\\.agent');
     expect(agentRule).toMatch(/display:\s*flex/);
@@ -1146,8 +1146,11 @@ describe('§17.5 mobile pins (DESIGN §18.5b–d) — source pins', () => {
     const avatarRule = firstRule(src, '\\.agent \\.avatar');
     expect(avatarRule).toMatch(/flex:\s*none/);
     expect(avatarRule).not.toMatch(/display:\s*none/);
-    expect(src).toMatch(/<GradientLogo size=\{20\} \/>/);
-    expect(src).toMatch(/--accent-purple/);
+    // §23.5: the avatar carries the favicon's pixel agent (static,
+    // decorative) — the gradient disc is gone
+    expect(src).toMatch(/<BleakMascot size=\{20\} idle=\{false\} \/>/);
+    expect(src).not.toMatch(/GradientLogo/);
+    expect(src).not.toMatch(/--accent-purple/);
   });
 
   it('§18.5c: on mobile .md pre gains max-width:100% (the code scrolls inside the block); the desktop pre carries no width cap', () => {

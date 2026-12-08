@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * AgentHeader (DESIGN §10, §4.3 state C; §18.5a): the compact 48px
+   * AgentHeader (DESIGN §10, §4.3 state C; §18.5a; §23.5): the compact 48px
    * header — left: the agent's icon + name as ONE clickable HTTP link to
    * the agent's subdomain address https://<slug>.notext.me (recomposed by
    * the /harness page from the shared A2A_BASE_DOMAIN constant — the
@@ -8,8 +8,12 @@
    * target="_blank" rel="external" + the full URL as the title). Right:
    * the connection status chip (nt.chat.status.*), linked to
    * /harness/settings#token in the two problem states.
+   *
+   * §23.5 (pass 10): the in-app icon is the favicon's pixel agent —
+   * BleakMascot at 20px, static (`idle={false}`), decorative, no plate —
+   * in BOTH branches; the old gradient-disc artwork left the header.
    */
-  import GradientLogo from '#lib/components/notext/kit/GradientLogo.svelte';
+  import BleakMascot from '#lib/components/BleakMascot.svelte';
   import StatusChip from '#lib/components/notext/kit/StatusChip.svelte';
   import { resolve } from '$app/paths';
   import { locale, translate } from '#lib/i18n/locale';
@@ -30,12 +34,12 @@
 <header class="header">
   {#if url !== null && url !== ''}
     <a class="agent" href={url} target="_blank" rel="external" title={url} aria-label={openLabel}>
-      <span class="icon"><GradientLogo size={20} /></span>
+      <span class="icon"><BleakMascot size={20} idle={false} /></span>
       <span class="name">{name}</span>
     </a>
   {:else}
     <span class="agent plain">
-      <span class="icon"><GradientLogo size={20} /></span>
+      <span class="icon"><BleakMascot size={20} idle={false} /></span>
       <span class="name">{name}</span>
     </span>
   {/if}

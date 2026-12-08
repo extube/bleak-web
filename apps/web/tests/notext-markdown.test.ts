@@ -404,9 +404,10 @@ describe('MessageTurn — markdown on BOTH branches (§17.9 item 17)', () => {
     expect(src).toMatch(/\.user\s+\.text\.md\s*\{[^}]*border:\s*1px solid var\(--border-default\)/);
     expect(src).toMatch(/\.user\s+\.text\.md\s*\{[^}]*border-radius:\s*var\(--nt-radius-panel\)/);
     expect(src).toMatch(/@media \(max-width:\s*767px\)[\s\S]*\.user \.text\.md\s*\{[^}]*max-width:\s*85%/);
-    // the avatar row survives (20px gradient logo + purple ring)
-    expect(src).toMatch(/<GradientLogo size=\{20\} \/>/);
-    expect(src).toMatch(/--accent-purple/);
+    // the avatar row survives (20px pixel agent — BleakMascot, §23.5)
+    expect(src).toMatch(/<BleakMascot size=\{20\} idle=\{false\} \/>/);
+    expect(src).not.toMatch(/GradientLogo/);
+    expect(src).not.toMatch(/--accent-purple/);
   });
 
   it('pre-wrap is REMOVED on the markdown container; the .md styles carry the §17.6 pins (source pins)', () => {

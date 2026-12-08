@@ -1,11 +1,18 @@
 <script lang="ts">
   /**
-   * MessageTurn (DESIGN §10, §4.3; §17.5–§17.6): user turns render as
-   * right-aligned bubbles (bg overlay, border, radius 12px, max-width
+   * MessageTurn (DESIGN §10, §4.3; §17.5–§17.6; §23.5): user turns render
+   * as right-aligned bubbles (bg overlay, border, radius 12px, max-width
    * 70% — 85% on mobile); agent turns render as full-width left-anchored
-   * blocks with a 20px gradient-logo avatar (purple ring) at the left of
-   * the first line. A `timestamp` (full date-time) rides on the `title`
-   * attribute only.
+   * blocks with a 20px pixel-agent avatar (BleakMascot, static, no plate)
+   * at the left of the first line. A `timestamp` (full date-time) rides
+   * on the `title` attribute only.
+   *
+   * §23.5 (pass 10): the avatar's artwork changed — the 20px gradient
+   * disc (the kit gradient logo + the 50% radius + the purple
+   * box-shadow ring) became the favicon's pixel agent:
+   * `<BleakMascot size={20} idle={false} />` directly on the canvas;
+   * `.agent .avatar` keeps `flex: none; margin-top: 2px` and drops the
+   * disc-only styling.
    *
    * §17.5 (pass 3): the agent branch wraps text + copy icon in a
    * `.text-col` so the icon sits BELOW the text aligned with its LEFT
@@ -29,7 +36,7 @@
    * x; and `.md pre` gains max-width: 100% so a fenced block never
    * exceeds the screen (the code scrolls inside it). Desktop unchanged.
    */
-  import GradientLogo from '#lib/components/notext/kit/GradientLogo.svelte';
+  import BleakMascot from '#lib/components/BleakMascot.svelte';
   import IconCopyButton from '#lib/components/notext/kit/IconCopyButton.svelte';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import { renderMarkdown } from '#lib/notext/markdown';
@@ -55,7 +62,7 @@
 {:else}
   <div class="agent" title={timestamp || undefined}>
     <span class="avatar">
-      <GradientLogo size={20} />
+      <BleakMascot size={20} idle={false} />
     </span>
     <div class="text-col">
       <!-- the HTML comes from renderMarkdown() — escape-by-construction
@@ -107,8 +114,8 @@
     flex: none;
     margin-top: 2px;
     display: inline-flex;
-    border-radius: 50%;
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-purple) 55%, transparent);
+    /* §23.5: no plate — the pixel figure carries itself directly on the
+     * canvas; the gradient disc's radius + purple ring are gone. */
   }
   /* §17.5: the agent turn's text column — the copy icon left-aligns with
    * the TEXT edge (not the avatar), purely additive (no geometry change
