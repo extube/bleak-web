@@ -15,7 +15,9 @@
    * the live aria-hidden counter. The 409/400 map is nt.errors.*; a 401
    * redirects to /login?next=%2Frecord (the return literal updated with
    * the move, §18.6a). The reveal is memory-only — a refresh never
-   * re-shows the token. No Poller here (TZ §I7).
+   * re-shows the token. The page wires no Poller of its own (TZ §I7) —
+   * the UI24-02 intro block rides the ChatEmptyState rotation (the
+   * pinned component exception).
    *
    * §18.6a accessibility by default: on mount the page runs
    * `refreshSession()` and reads the session store (the exact /login
@@ -24,6 +26,19 @@
    * /login?next=%2Frecord), `session !== null` → the create-agent submit
    * button. While the check is in flight the form renders fully and the
    * ACTION SLOT is empty (a reserved row — no wrong-button flash).
+   *
+   * UI24-02 (Concept §26.1/§26.5): UNDER the page header, ABOVE the
+   * form, the SAME block as the new-chat empty state (ChatEmptyState —
+   * the pixel-agent mascot + the §26.1 caption + the 10 s rotating
+   * questions) renders in BOTH auth states (Q2) as static page furniture:
+   * `displayOnly` — the questions are inert (Q3: no send, no
+   * accent-click, no focus steal), the block is an in-flow element with
+   * CONSTANT surrounding spacing (the rotation never shifts the form),
+   * and the copy comes from nt.record.block.text via
+   * lib/notext/recordBlockCopy.ts (the /harness instance keeps its own
+   * copy untouched). The page still wires no Poller of its own — the
+   * rotation rides the component's pinned one (TZ §I7, the sanctioned
+   * ChatEmptyState exception).
    *
    * §18.6b form survival: every form change persists the draft
    * (lib/notext/registerDraft.ts, key `notext.registerDraft` — the only
@@ -64,6 +79,8 @@
   import TokenReveal from '#lib/components/notext/register/TokenReveal.svelte';
   import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
+  import ChatEmptyState from '#lib/components/notext/sessions/ChatEmptyState.svelte';
+  import { recordBlockCaptionParts } from '#lib/notext/recordBlockCopy';
 
   /** The pinned 401 / sign-in return path (DESIGN §18.6a — /login?next=%2Frecord). */
   const RETURN_PATH = '/record';
@@ -142,6 +159,11 @@
       n: String(partialFailures)
     })
   );
+
+  // UI24-02 (Concept §26.1): the intro block's head/lead/outro parts —
+  // the §26.1 verbatim copy split at the glue lead (Например: / For
+  // example:); locale-reactive like the rest of the page copy.
+  const blockParts = $derived(recordBlockCaptionParts($locale));
 
   // §13.4.2: completing all three slots clears the required alert.
   $effect(() => {
@@ -246,6 +268,24 @@
     </section>
   {:else}
     <h1 class="page-title">{translate($locale, 'nt.harness.empty.title' as MessageKey)}</h1>
+    <!-- UI24-02 (Concept §26.1): the SAME block as the new-chat empty
+      * state — image + text + rotating questions — under the header,
+      * ABOVE the form content, in BOTH auth states (Q2: it is static
+      * page furniture of the form view). `displayOnly` makes the
+      * questions INERT (Q3: no send, no accent-click, no focus steal)
+      * and the root an in-flow block; the spacing around it is CONSTANT
+      * (the .record-block rule below) and the rotation never shifts the
+      * form (the faces grid's max-of-two heights). The copy is the
+      * §26.1 verbatim text (nt.record.block.text). -->
+    <div class="record-block">
+      <ChatEmptyState
+        head={blockParts.head}
+        lead={blockParts.lead}
+        outro={blockParts.outro}
+        displayOnly
+        onask={() => {}}
+      />
+    </div>
     <section class="register">
     {#if sessionReady && alreadyOwned}
       <div class="owned" role="status">
@@ -371,16 +411,29 @@
     font-size: 20px;
     color: var(--text-primary);
   }
+  /* UI24-02 (Concept §26.1): the intro block's CONSTANT spacing — the
+   * §13.3.2 title gap (--nt-space-6) repeated BELOW the block, before
+   * the form. CONSTANT only: the block itself is static page furniture
+   * (rendered in both auth states), so its height is part of the
+   * page's settled layout and the rotation never moves the form (the
+   * faces grid keeps the max-of-two-heights cell). Disclosed constant:
+   * the 32px gap below the block. */
+  .record-block {
+    margin: 0 0 var(--nt-space-6);
+  }
   @media (min-width: 768px) {
     .page {
       padding: var(--nt-space-6) var(--nt-space-8);
-      /* §23.4: the WHOLE page column (title + content) is capped and
-       * centered as one unit — cap 560px (the `.register` inner column);
-       * /record has no left panel, so the rule centers it in the
-       * viewport. Desktop-only (mobile stays full-width, §14.2.1); no
-       * vertical-space change (§13.3.1 pane scroll + the pass-2/5
-       * margin pins stand). */
-      max-width: calc(560px + 2 * var(--nt-space-8));
+      /* §23.4 + UI24-02 (§26.5): the WHOLE page column (title + intro
+       * block + content) is capped and centered as one unit — the cap
+       * composes through the ONE shared token (760px, the process
+       * design decision disclosed in the amendment):
+       * var(--nt-page-content-max). /record has no left panel, so the
+       * rule centers it in the viewport; the intro block centers with
+       * the page content (the component's own centered grid). Desktop-
+       * only (mobile stays full-width, §14.2.1); no vertical-space
+       * change (§13.3.1 pane scroll + the pass-2/5 margin pins stand). */
+      max-width: calc(var(--nt-page-content-max) + 2 * var(--nt-space-8));
       margin-inline: auto;
     }
   }

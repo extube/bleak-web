@@ -765,6 +765,14 @@ export const en = {
   'nt.harness.empty.button': 'Register',
   'nt.harness.sessions.error': "Couldn't load the chats.",
 
+  /* --- UI24-02 (Concept §26.1): the /record intro block — the same
+   * --- empty-state block as the new-chat backdrop, copy VERBATIM from
+   * --- Concept §26.1 (RU — the owner text; EN reference). The block
+   * --- module (lib/notext/recordBlockCopy.ts) splits the template at
+   * --- the glue lead (For example: / Например:) — pass-8 rules. --- */
+  'nt.record.block.text':
+    'Create your agent for networking: it will help you find useful connections and opportunities based on your interests and goals. Just ask a question, and the agent will suggest who to contact. For example:',
+
   /* --- nt.chat (DESIGN §6.2, §8.2 adds — the conversation surface) --- */
   'nt.chat.send': 'Send',
   'nt.chat.placeholder': 'Message {name}…',

@@ -34,12 +34,14 @@
   @media (min-width: 768px) {
     .page {
       padding: var(--nt-space-6) var(--nt-space-8);
-      /* §23.4: the WHOLE page column (title + content) is capped and
-       * centered as one unit — cap 640px (SettingsView's `.settings`
-       * inner column), 64px padding inside it. Desktop-only (mobile
-       * stays full-width, §14.2.1); no vertical-space change (§13.3.1
-       * pane scroll + the pass-2/5 margin pins stand). */
-      max-width: calc(640px + 2 * var(--nt-space-8));
+      /* §23.4 + UI24-02 (§26.5): the WHOLE page column (title + content)
+       * is capped and centered as one unit — the cap composes through
+       * the ONE shared token (--nt-page-content-max, 760px — the
+       * process design decision disclosed in the amendment), the 64px
+       * padding inside it. Desktop-only (mobile stays full-width,
+       * §14.2.1); no vertical-space change (§13.3.1 pane scroll + the
+       * pass-2/5 margin pins stand). */
+      max-width: calc(var(--nt-page-content-max) + 2 * var(--nt-space-8));
       margin-inline: auto;
     }
   }

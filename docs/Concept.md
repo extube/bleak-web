@@ -452,6 +452,16 @@ Palette (CSS custom properties, dark-only v1):
   displayed user messages) support Markdown; the input stays plain text;
   copies take the raw source; rendering is escaped/sanitized (no HTML
   injection) and must not alter the bubble layout.
+- **Tokens block** (§26.2): rows are masked (`a2h_***`) + creation date +
+  a single delete icon; a token's plaintext is shown exactly once at mint
+  (copy feedback then) and can never be copied again afterwards; the
+  current (browser-saved) row is highlighted and top-sorted; destructive
+  deletes are confirm-guarded.
+- **Rotating questions** (§21.4, reused on /record per §26.1): the 3D
+  cube-flip carousel over the 48-question list — random per render,
+  10-second cadence, pauses on hidden tab, `prefers-reduced-motion`
+  instant swap; presentational outside the chat (on /record the questions
+  do not submit anything).
 - **Copy-to-clipboard pattern** (cross-cutting, §13): every copy affordance
   gives instant visual feedback — the icon swaps to a checkmark
   (green `--success-text`) for ~1.5s and/or a small "Copied" label; the
@@ -866,6 +876,27 @@ tests per endpoint in `internal/api`.
   favicon pixel-agent artwork — recorded in full as §24; devops-owned
   residue tracked as §25. Blanket pre-approval applies; routing via the
   process agent, design-first.
+- **§12.ab UI/UX revision pass 10** (owner, 2026-12-08): polish + Tokens
+  rework — /record gains the empty-state block (image + text + the
+  rotating 48 questions, purely presentational); the "Agent token" block
+  is deleted and the Security block becomes "Tokens" in its place (icon
+  import/+ top-right, masked rows a2h_*** + date + delete, NO row copy
+  buttons, current token highlighted and top-sorted, confirm-guarded
+  deletion, browser keeps exactly one saved token); Connection's check
+  button → green "Ping"; every new login ADDS a token (accumulation, no
+  deletions); shared centered content width on all pages except chats —
+  recorded in full as **§26**. **EXECUTION DEFERRED** (owner: do not start
+  until the concept agent resolves the token-consumption item and the
+  other changes; keep for next sessions) — resolutions R1–R4 and open
+  questions Q1–Q4 recorded in §26.7–§26.8; §26.6 rule: no separate sweep
+  agent is spawned for this pass.
+- **§12.ac Agent token-budget conservation** (owner, 2026-12-08): the
+  §26.7 deferral is resolved — "token consumption" meant the agents'
+  subscription token burn (~60% of the limit in one week). Standing
+  conservation rules recorded as §27 (no sweep agents ever, batched
+  tasks, design-first only for visual/copy passes, lean prompts, concise
+  reports, one round at a time); devops-owned levers flagged for the
+  owner to direct. Pass 10 executes under these rules.
 - **§12.z Intro disabled** (owner, 2026-12-07): *"disable /harness/intro
   yet. It is the worst thing you ever doing, worst design, worst steps and
   ux. We'll rebuild it in the future."* → the intro flow is turned off
@@ -1781,8 +1812,7 @@ change it to the **same pixel agent character** used for the favicon
 
 - The bleak-node removal must leave **zero occurrences** of the name in
   the repo (repo-wide search, §24.1.1 exclusions) while keeping all tests
-  green (no dangling imports/config).
-- The three address modes must be verified in **each NODE_ENV**.
+  green (no dangling imports/config).- The three address modes must be verified in **each NODE_ENV**.
 - The Security block must handle **401 / 404 / empty** gracefully;
   deleting a token must **refresh the list** and **never display secrets
   after creation**; the block must **not be reachable without a web
@@ -1800,3 +1830,168 @@ list as reported by the process at round end — expected members:
 runtime artifacts (`bleak-node.db*`). The devops agent cleans them at the
 owner's direction; the repo-wide zero-occurrence verification is
 re-run after that cleanup (recorded in the verification note).
+
+---
+
+## 26. Owner UI/UX revision pass 10 (2026-12-08) — polish + Tokens rework
+
+**⚠️ EXECUTION DEFERRED (owner, 2026-12-08):** do NOT route this pass to
+the process agent until the concept agent has resolved the
+token-consumption item and the other open points ("Also dont start while
+you dont resolving the token consumption … and another changes. Keep this
+changes in next sessions for Concept agent."). The spec below is the
+recorded plan; the resolutions (R1–R4) and open questions (Q1–Q4) at the
+end are what must be settled first. When execution is green-lit, route
+via the process agent as usual (design-first), with the §26.6 no-sweep-
+agent rule.
+
+All frontend work; the Tokens rework integrates the multi-token API from
+notext-node revision pass 1 (contract: `/mount/notext-node/internal/
+swagger/openapi.json` v1.2.0 — read it first; the endpoints were already
+verified 2026-12-08: GET/POST `/api/me/agents/{id}/tokens`,
+DELETE `/api/me/agents/{id}/tokens/{token_id}`, schemas `AgentToken`
+/`TokenCreated`).
+
+### 26.1 `/record` (agent creation page)
+
+1. Under the page header, but above the rest of the content, add the **same
+   block as in the new-chat empty state**: image + text.
+2. Block text (RU verbatim): «Создайте своего агента для нетворкинга: он
+   поможет находить полезные знакомства и возможности, опираясь на ваши
+   интересы и цели. Просто задайте вопрос, а агент подскажет, с кем стоит
+   связаться. Например:» (English: "Create your agent for networking: it
+   will help you find useful connections and opportunities based on your
+   interests and goals. Just ask a question, and the agent will suggest
+   who to contact. For example:").
+3. Under the text: the **rotating example questions**, exactly like the
+   `/harness` new chat (the same 48-question hardcoded list, random pick,
+   10-second rotation with the 3D cube flip animation, same styles).
+4. The block must **not push or shift the form content** (the same
+   purely-presentational rule as the chat empty state).
+
+### 26.2 Settings — Tokens rework
+
+1. **Delete the "Agent token" block entirely**; move the Security block
+   into its place.
+2. Rename the Security block to **"Tokens"**. Layout:
+   - **top-right corner of the block: two icon buttons** — **import**
+     (upload a token file) and **+** (generate a new token);
+   - each token row: **masked token (`a2h_***`)** first, then its
+     **creation date**, then on the right a single icon button: **delete**;
+   - **NO copy button on rows** — a token's plaintext is generated ONCE
+     and can **never be copied again** afterwards;
+   - the row of the **CURRENT token** is **highlighted** and **sorted to
+     the top**.
+3. Deleting a token asks for **CONFIRMATION** before it is executed.
+4. If a new token is added and saved to the browser, the **OLD token is
+   removed from localStorage** — the browser always keeps **exactly one
+   saved token** (localStorage ends up with exactly one saved token after
+   each save).
+5. API mapping (a2u_ session surface, openapi.json v1.2.0): list = GET
+   `/api/me/agents/{id}/tokens`; generate = POST (plaintext shown once);
+   delete = DELETE `/api/me/agents/{id}/tokens/{token_id}`.
+6. Handle **401** (no session), **404** (agent not owned) and **empty
+   lists** gracefully; deletion is **confirm-guarded**, refreshes the
+   list and re-sorts/highlights afterwards.
+
+### 26.3 Settings > Connection
+
+Replace the "check again" button with **"Ping"** — a **green** button.
+
+### 26.4 Login → tokens
+
+On **every NEW login, a NEW token must be ADDED** (existing tokens must
+**NOT** be deleted) — tokens accumulate per login instead of being
+replaced. (Flow: after the session is established, the browser mints one
+token via POST and saves it as its single stored token; older localStorage
+content is replaced by the new pair.)
+
+### 26.5 Global layout
+
+The **centered content area must have the SAME width on all pages**
+(except the chats page) — shared width across `/harness/agents`,
+`/harness/settings` and `/record`, verified.
+
+### 26.6 Execution rule for this pass
+
+**No separate "last agent" sweep worker is spawned** for pass 10 — the
+verification note + docs landing is handled directly by the process as
+docs-only work (disclosed in the trail), not by spawning a final sweep
+agent/task. The ONE pre-merge CI round still runs per feat branch;
+design-first still applies.
+
+### 26.7 Concept resolutions (recorded 2026-12-08, to settle before
+execution)
+
+- **R1 — Token consumption / lifecycle:** the browser **consumes exactly
+  one token**: the latest saved pair (localStorage holds exactly one
+  `{token, id}` per agent). Server-side tokens **accumulate** per §26.4
+  and are **never auto-deleted** (owner's explicit rule); the Tokens
+  block is the manual cleanup surface. No cap, no garbage collection.
+- **R2 — Current-row matching:** the 201 mint response returns
+  `{token, id, created_at}` — the browser stores the **id alongside the
+  plaintext**; the CURRENT highlighted row = the row whose `id` matches
+  the stored id. Legacy/imported plaintexts without a stored id render
+  **unhighlighted** (never falsely highlighted). The export/import file
+  content stays plaintext-only (the §17.7 filename format is pinned);
+  imported tokens are saved with an unknown id.
+- **R3 — Legacy endpoints:** deleting the PRIMARY row uses the new
+  `DELETE /tokens/{token_id}` (idempotent) like every other row; the
+  legacy renew/invalidate endpoints keep their server semantics but get
+  **no UI controls** in the rework (the deleted "Agent token" block took
+  them away; "Restore" becomes moot until the owner asks otherwise).
+- **R4 — Registration reveal untouched:** the /record token-reveal screen
+  (§3.3.5/§13.5) is out of scope for this pass; the mint-once reveal in
+  the Tokens block follows the §13.5 copy rules minus any persistent
+  display.
+
+### 26.8 Open questions (kept for the next sessions)
+
+- **Q1:** re-login on the SAME device mints another server token
+  (per §26.4 "every NEW login") — confirm this is intended even when the
+  browser already holds a valid saved token.
+- **Q2:** should the /record empty-state block (image + text + rotating
+  questions) also show in the **unauthenticated sign-in state**, or only
+  once the create-agent form is shown?
+- **Q3:** the rotating questions on /record are **non-interactive there**
+  (they rotate and are styled the same, but /record has no chat to send
+  into) — confirm they are display-only on /record (clicking does not
+  submit the form).
+- **Q4:** server-side token accumulation is unbounded by design (R1) —
+  confirm no cap is wanted even though each login adds a row.
+
+---
+
+## 27. Owner directive (2026-12-08) — agent token-budget conservation
+
+Owner clarification: "token consumption" in §12.ab/§26 meant the **AI
+agents' subscription token burn** (~60% of the limit in one week), not an
+API-token lifecycle issue. Root cause: ten passes in seven days, each
+spawning 4–6 agent instances (process, design, per-area workers, sweep),
+each re-reading full docs, plus verbose reports and oversized close
+reports. Standing conservation rules — effective immediately, enforced by
+the concept agent at routing time:
+
+1. **No sweep/verification agents, ever** (extends §26.6 to all future
+   passes): the verification note + docs landing is process docs-only
+   work, disclosed in the trail.
+2. **Batch related areas**: prefer 1–2 worker tasks per pass over 4–5
+   (one feat branch per cohesive batch → one worker → one CI round).
+3. **Design-first only when the pass changes visual language or copy**;
+   purely mechanical passes get a dated note written by the process
+   itself (the §23 precedent) — no design instance.
+4. **Lean, self-contained prompts**: point to the exact doc sections and
+   files; forbid re-reading whole documents and repo-wide scans unless
+   the task genuinely requires them (targeted searches only).
+5. **Concise reports**: per-area results, commits, CI counts, deviations
+   only — no multi-thousand-character session close reports.
+6. **One round at a time; no idle background spawns.**
+
+Devops-owned levers (only devops, at the owner's direction): worker steps
+caps, per-agent model tiers for routine tasks, compaction/log settings.
+Concept does not edit agent configs — these are requested from devops
+when the owner wants them.
+
+Pass 10 (§26) is executed under these rules: two batched worker tasks +
+process docs work, Q1–Q4 defaulting to the recorded R1–R4 resolutions
+unless the owner overrides later.

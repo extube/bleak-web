@@ -4,10 +4,13 @@
  * (1) CENTERED CONTENT PAGES — /harness/agents, /harness/settings and
  *     /record center their WHOLE page column (title + content) relative
  *     to the content area excluding the left panel: at ≥768px each
- *     page's `.page` gains `max-width: calc(<CAP> + 2 *
- *     var(--nt-space-8))` + `margin-inline: auto`, with CAP = the
- *     page's existing inner-column cap (agents 760 / settings 640 /
- *     record 560, disclosed per §23.4). Desktop-only — the rule lives
+ *     page's `.page` carries `max-width: calc(var(--nt-page-content-max)
+ *     + 2 * var(--nt-space-8))` + `margin-inline: auto`. UI24-02
+ *     (Concept §26.5) amends §23.4: the three per-page caps (agents 760 /
+ *     settings 640 / record 560, disclosed per §23.4) compose through
+ *     ONE shared token — --nt-page-content-max: 760px in
+ *     tokens-notext.css (the process design decision, disclosed in the
+ *     amendment; chats excluded). Desktop-only — the rule lives
  *     inside the ≥768px media query and the base `.page` rule (mobile,
  *     §14.2.1) stays untouched. No vertical-space change (the §13.3.1
  *     pane-scroll + pass-2/5 margin pins stand; notext-shell.test.ts
@@ -75,18 +78,30 @@ function basePageRule(src: string): string {
   return match![2] ?? '';
 }
 
-describe('§23.4 — the three pages center their whole column at ≥768px (Concept §24.4)', () => {
+describe('§23.4 + §26.5 — the three pages center their whole column through the ONE shared cap token at ≥768px (Concept §24.4/§26.5)', () => {
+  it('the shared cap token exists with the pinned 760px value (UI24-02 §26.5 — tokens-notext.css, beside the --nt-space-* ladder)', () => {
+    expect(source('src/lib/components/notext/tokens-notext.css')).toMatch(
+      /--nt-page-content-max:\s*760px/
+    );
+  });
+
   it.each([
-    ['agents', AGENTS_PAGE, '760px'],
-    ['settings', SETTINGS_PAGE, '640px'],
-    ['record', RECORD_PAGE, '560px']
-  ])('%s: the desktop .page rule carries the pinned cap formula + margin-inline auto (%s)', (_name, file, cap) => {
+    ['agents', AGENTS_PAGE],
+    ['settings', SETTINGS_PAGE],
+    ['record', RECORD_PAGE]
+  ])('%s: the desktop .page rule composes the SHARED token formula + margin-inline auto (%s)', (_name, file) => {
     const src = source(file);
     const block = desktopBlock(src, file);
     const rule = pageRule(block);
-    // the §23.4-pinned formula: max-width: calc(<CAP> + 2 * var(--nt-space-8))
+    // the §26.5-pinned formula: the ONE token composes the cap on all
+    // three pages (760px value pinned above; the §23.4 per-page caps
+    // agents 760 / settings 640 / record 560 are superseded)
     expect(rule, `${file} max-width formula`).toMatch(
-      new RegExp(`max-width:\\s*calc\\(${cap}\\s*\\+\\s*2\\s*\\*\\s*var\\(--nt-space-8\\)\\)`)
+      /max-width:\s*calc\(var\(--nt-page-content-max\)\s*\+\s*2\s*\*\s*var\(--nt-space-8\)\)/
+    );
+    // no per-page literal cap survives the token (the ONE-width rule)
+    expect(rule, `${file} carries no literal cap`).not.toMatch(
+      /max-width:\s*calc\(\d+px\s*\+\s*2\s*\*\s*var\(--nt-space-8\)\)/
     );
     expect(rule, `${file} centering`).toMatch(/margin-inline:\s*auto/);
     // the §14.2.1 desktop padding is UNTOUCHED inside the same rule (the

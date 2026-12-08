@@ -3930,6 +3930,11 @@ behavior is unchanged.
 
 ### 18.3 Settings > Agent token — Export/Import token, Renew→Restore, Forget deleted (owner §17.3)
 
+> **SUPERSEDED (2026-12-08):** the Agent token block was DELETED in pass
+> 10 (§24.1) — this section remains as the historical record of the
+> §18.3 export/import mechanics (the file rules live on in the Tokens
+> block's Import action).
+
 **(a) "Export token" — browser-local file download.**
 
 - **Button:** a bordered default §2.4-style button labeled
@@ -5231,6 +5236,10 @@ block and the danger zone disappears).
   appear NOWHERE in `src` after the change (sweep-pinned).
 
 ### 20.2 Settings > Agent token — Export/Import become ICONS at the top of the form (owner §19.2)
+
+> **SUPERSEDED (2026-12-08):** the Agent token block was DELETED in pass
+> 10 (§24.1) — its Export/Import icon-button pattern survives as the
+> Tokens block's head actions (Import + "+"). Historical record below.
 
 **Placement (pinned):** a small icon row at the TOP-RIGHT of the token
 panel, on the panel-title line — the `h2` ("Agent token") stays
@@ -7695,6 +7704,12 @@ header-link fixture changes in `tests/notext-sessions-page.test.ts`.
 
 ### 23.3 Settings — the NEW "Security" block + the Subdomain removal (owner §24.3)
 
+> **SUPERSEDED (2026-12-08):** the Security block was reworked into the
+> **Tokens** block in pass 10 (§24.1) — first in the order, masked rows,
+> confirm-guarded delete, current-row highlight, custody pair, mint-once
+> reveal; the "after Connection" placement and the Primary chip below
+> are historical.
+
 **(a) The api-client methods + types (§24.3.6 — the UI never
 hand-builds the requests):** three methods join the session-surface
 section of `packages/api-client/src/notext/client.ts`, in the exact
@@ -7909,6 +7924,11 @@ copy feedback is the IconCopyButton/CopyButton green-check + one
 `role="status"` announce (no chattiness).
 
 ### 23.4 Centered content pages (owner §24.4)
+
+> **PARTIALLY SUPERSEDED (2026-12-08):** the centering mechanism and the
+> ≥768px/mobile scoping below stand; the per-page pixel caps were
+> replaced by the ONE shared token `--nt-page-content-max: 760px`
+> (§24.2 — same width on agents/settings/record, §26.5).
 
 **Current state (§23.0d):** the three pages pad their `.page` (16px
 mobile / 64px L/R + 32px TB desktop, §14.2.1) and cap their inner
@@ -8199,3 +8219,97 @@ T4 last (it shares the settings page with T3). The owner's §24.6
 "three modes verified in each NODE_ENV" and the §25 re-run of the
 zero-occurrence search are acceptance/bookkeeping steps for the
 process + concept, not worker tasks.
+
+---
+
+## 24. UI/UX amendment pass 10 continued (owner §26 + §27, 2026-12-08)
+
+> Source: Concept §26 (polish + Tokens rework) + §27 (agent token-budget
+> conservation). **Author: the process itself** (§27 rule 3 — a purely
+> mechanical pass gets a dated process note, no design instance; the
+> §23 precedent). No sweep worker (§27 rule 1); two batched worker tasks;
+> Q1–Q4 default to the recorded resolutions R1–R4 (+ Q2/Q3 defaults).
+> Contract unchanged: `/mount/notext-node/internal/swagger/openapi.json`
+> v1.2.0; the tokens methods/types exist since pass-9 task 223 and are
+> reused unchanged. No backend changes in this repo.
+
+### 24.1 Tokens rework + Ping (Concept §26.2–§26.4; R1–R4)
+
+1. **The "Agent token" block is DELETED** — `TokenPanel.svelte` gone
+   with its wiring and its `nt.settings.token.*`/`renew.*`/`revoke*`
+   keys. The `/harness/token` deep-link survives, repointed to the new
+   block's anchor (`#tokens`, focus lands on the Import action).
+2. **The Tokens block** (ex-SecurityPanel → `TokensPanel.svelte`, keys
+   `nt.settings.security.*` → `nt.settings.tokens.*`) is FIRST in the
+   Settings order (tokens → connection → language → logout; §23.3's
+   "after Connection" order is superseded):
+   - head top-right: TWO icon buttons — **import** (token file via the
+     §17.3/§18.3b file rules, plaintext-only) and **"+"** (generate);
+   - rows: constant **masked `a2h_***`**, `YYYY-MM-DD HH:MM`
+     `created_at`, right ONE delete icon button; **no copy buttons on
+     rows, no Primary chip** — plaintext can never be displayed again
+     after creation;
+   - **delete = CONFIRM-guarded** (ConfirmDialog) → DELETE
+     `/tokens/{token_id}` (204 idempotent; unknown/already-revoked =
+     success) → refresh + re-sort;
+   - **CURRENT row** (id === the browser-stored pair id) **highlighted +
+     sorted top**; id-less rows (legacy/imported) render unhighlighted
+     (R2);
+   - **"+"** mints via POST — plaintext shown ONCE in the inline reveal
+     strip (warn + click-to-copy + green check + `role="status"`, the
+     §13.5 copy rules minus persistent display, R4) that disappears on
+     dismiss; afterwards NO UI path shows any plaintext;
+   - 401 → session cleared + `/login?next=…`; 404 → gone copy + me
+     refresh; empty/loading/error states per §23.3; bearer-less `a2u_`
+     wiring and session-only reachability unchanged.
+3. **Custody pair (R1):** `notext.agentToken.<agentId>` stores ONE JSON
+   pair `{token, id}` per agent — every save/import/mint REPLACES it
+   (exactly one saved pair per agent). Legacy raw plaintexts read as
+   `{token, id: null}`. `saveAgentToken(agentId, token)` keeps working
+   (id-null pair); `saveAgentTokenPair`/`getAgentTokenPair` added.
+   Server tokens are **never auto-deleted** (no cap, no GC — R1/Q4).
+4. **Mint-on-login (§26.4, Q1 default):** on EVERY new login, after
+   `session.set` succeeds with ≥1 agent, the browser mints ONE token
+   via POST for the FIRST agent in `me.agents` and saves the pair
+   (best-effort — failure never breaks login). The dev-login adopt path
+   runs the same helper. Server-side tokens accumulate.
+5. **Connection:** the "Check again" button becomes **"Ping"** — green
+   (`--accent-green`), same re-check action.
+6. **Legacy endpoints (R3):** renew/invalidate keep their server
+   semantics with NO UI controls (they left with the Agent token block);
+   deleting the PRIMARY row uses the idempotent DELETE like every row.
+
+### 24.2 /record block + shared centered width (Concept §26.1, §26.5)
+
+1. **/record block:** under the page header, above the form content,
+   the same block as the new-chat empty state — pixel-agent image +
+   text + the rotating example questions, reusing
+   `ChatEmptyState.svelte` exactly (new `displayOnly` mode: faces render
+   disabled with a guarded no-op handler — **display-only on /record,
+   Q3 default**; clicking submits nothing). Copy VERBATIM from §26.1
+   (RU verbatim; EN reference), one key `nt.record.block.text`, split at
+   the glue lead `Например:` / `For example:` (pass-8 colon/quote glue
+   rules). The block shows in **BOTH auth states** (Q2 default). It must
+   **not push or shift the form content** — the purely-presentational
+   rule; the only added spacing is a constant `0 0 var(--nt-space-6)`
+   margin (disclosed). The /harness empty-state instance is untouched
+   behaviorally (`onask` stays a required prop; /record passes a no-op —
+   disclosed).
+2. **Shared centered content width (§26.5):** ONE shared token
+   `--nt-page-content-max: 760px` (tokens-notext.css) composes the
+   ≥768px cap on `/harness/agents`, `/harness/settings` and `/record`
+   (chats excluded). **Value decision (process):** 760px — the existing
+   agents cap — so no page narrows; consequence disclosed:
+   settings/record page columns are wider than their inner columns
+   (SettingsView 640px cap, `.register` 560px cap stay untouched,
+   flush-left per §23.4). The §23.4 centering mechanism, mobile
+   unscoping, pass-2/5 margins and no-page-scroll rules are unchanged;
+   §23.4's per-page pixel values are superseded by the token.
+
+### 24.3 Execution record (§27)
+
+Two serial workers: task 226 (Tokens rework + Ping, worker 76ded5a8) and
+task 227 (/record block + shared width, worker 9a196681). No design
+instance, no sweep worker; the verification note + docs landing are
+process docs-only work. Supersession pointers added at §18.3, §20.2,
+§23.3 and §23.4.

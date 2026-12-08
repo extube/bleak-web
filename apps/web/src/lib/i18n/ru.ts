@@ -759,6 +759,14 @@ export const ru: Record<MessageKey, string> = {
   'nt.harness.empty.button': 'Зарегистрировать',
   'nt.harness.sessions.error': 'Не удалось загрузить чаты.',
 
+  /* --- UI24-02 (Concept §26.1): the /record intro block — the same
+   * --- empty-state block as the new-chat backdrop, copy VERBATIM from
+   * --- Concept §26.1 (RU — текст владельца; EN — reference). The block
+   * --- module (lib/notext/recordBlockCopy.ts) splits the template at
+   * --- the glue lead (Например: / For example:) — pass-8 rules. --- */
+  'nt.record.block.text':
+    'Создайте своего агента для нетворкинга: он поможет находить полезные знакомства и возможности, опираясь на ваши интересы и цели. Просто задайте вопрос, а агент подскажет, с кем стоит связаться. Например:',
+
   /* --- nt.chat (DESIGN §6.2, §8.2 добавляет — поверхность диалога) --- */
   'nt.chat.send': 'Отправить',
   'nt.chat.placeholder': 'Сообщение {name}…',

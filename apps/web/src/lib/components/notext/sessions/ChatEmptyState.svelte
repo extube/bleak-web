@@ -101,6 +101,22 @@
     /** Clicking the question (and ONLY it) sends it as the first
      * message through the page's normal send flow (§20.3). */
     onask: (question: string) => void;
+    /**
+     * UI24-02 (Concept §26.1/§26.5): the /record DISPLAY-ONLY instance —
+     * the same block (image + caption + rotating questions) rendered as
+     * static page furniture between the /record header and the form, in
+     * BOTH auth states (Q2). Two consequences, both pinned by
+     * tests/notext-record-block.test.ts:
+     * - the questions are INERT (Q3): the faces render as DISABLED
+     *   controls — no click reaches `onask`, nothing is submitted, the
+     *   accent-click send affordance is gone and the controls cannot
+     *   take focus (no focus steal);
+     * - the root is NOT the §21.1 absolute overlay: it is an in-flow
+     *   block (position static) whose surrounding spacing is CONSTANT
+     *   and owned by the page — the rotation itself never shifts layout
+     *   (the faces grid keeps the max-of-two-heights shared cell).
+     * Default false — the /harness backdrop is untouched behaviorally. */
+    displayOnly?: boolean;
     /** TEST override of the FIRST random pick; production callers omit it. */
     question?: string;
     /** TEST sequence seeding both faces + the rotation; production
@@ -114,6 +130,7 @@
     lead,
     outro,
     onask,
+    displayOnly = false,
     question: questionOverride,
     questions: questionsOverride
   }: Props = $props();
@@ -255,14 +272,17 @@
   });
 </script>
 
-<div class="empty-overlay">
+<div class="empty-overlay" class:display-only={displayOnly}>
   <div class="empty-inner">
     <BleakMascot size={96} idle />
     <!-- §22.4.2: the glue span wraps the lead + the rotator (nowrap);
      * the head stays outside (free wrapping). The click sends the
      * face's question VERBATIM — it already ends with ? (§21.3: the
      * questions carry their own trailing ?; the template must NOT
-     * double it, §21.2a). -->
+     * double it, §21.2a). UI24-02: in the display-only /record instance
+     * the faces render DISABLED — a disabled control neither clicks nor
+     * takes focus (the Q3 inertness: no send, no accent-click, no focus
+     * steal) — and the guarded onclick never reaches `onask`. -->
     <p class="empty-caption">{head}<span class="glue">{lead}<span
           class="rotator"
           bind:this={rotatorEl}
@@ -275,11 +295,17 @@
             type="button"
             class="empty-question face"
             class:front={frontIsA}
-            onclick={() => onask(faceA)}>{faceA}</button><button
+            disabled={displayOnly}
+            onclick={() => {
+              if (!displayOnly) onask(faceA);
+            }}>{faceA}</button><button
             type="button"
             class="empty-question face"
             class:front={!frontIsA}
-            onclick={() => onask(faceB)}>{faceB}</button>
+            disabled={displayOnly}
+            onclick={() => {
+              if (!displayOnly) onask(faceB);
+            }}>{faceB}</button>
         </span></span></span>{outro}</p>
   </div>
 </div>
@@ -407,6 +433,27 @@
   .empty-question:focus-visible {
     outline: 2px solid var(--accent-blue);
     box-shadow: var(--nt-focus-ring);
+  }
+  /* UI24-02 (Concept §26.1/§26.5): the /record display-only instance —
+   * the SAME block as plain page furniture: the root is an in-FLOW
+   * block between the page header and the content (the §21.1 absolute
+   * overlay positioning is inert here), with CONSTANT surrounding
+   * spacing owned by the page. The rotation itself can never shift
+   * layout: the faces grid keeps the max-of-two-heights shared cell
+   * (the §22.4.1 mechanics, unchanged). */
+  .empty-overlay.display-only {
+    position: static;
+    inset: auto;
+    z-index: auto;
+  }
+  /* Q3 (display-only): the question affordance is INERT — no send, no
+   * accent-click, no focus steal: the faces render disabled (a disabled
+   * control neither clicks nor takes focus) and pointer-events are off
+   * on top of it. Declared AFTER the base .empty-question rule — the
+   * §20.3/§22.4.1 interactive pins read THAT rule. */
+  .empty-overlay.display-only .empty-question {
+    pointer-events: none;
+    cursor: default;
   }
   /* §22.4.1: prefers-reduced-motion (standing rule) — the 600ms
    * transition collapses to an instant swap (the swap mechanics run
