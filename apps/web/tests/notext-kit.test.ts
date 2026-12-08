@@ -274,6 +274,62 @@ describe('IconCopyButton (DESIGN §13.0)', () => {
     expect(document.querySelector('[role="status"]')?.textContent).toBe('');
   });
 
+  it('NO Clipboard API (plain-HTTP insecure context — the 2026-12-08 iPad/iPhone bug): the iOS-hardened execCommand fallback runs and a successful copy announces', async () => {
+    // happy-dom has a NATIVE clipboard — shadow it with an own undefined
+    // property: insecure contexts have NO usable navigator.clipboard at
+    // all (the exact device-smoke condition).
+    Object.defineProperty(navigator, 'clipboard', {
+      value: undefined,
+      configurable: true,
+      writable: true
+    });
+    // happy-dom has no execCommand at all — define it; the mock captures
+    // the fallback textarea's value AT CALL TIME (the helper removes the
+    // textarea before returning).
+    let copiedValue: string | null = null;
+    Object.defineProperty(document, 'execCommand', {
+      value: vi.fn(() => {
+        copiedValue = document.querySelector('textarea')?.value ?? null;
+        return true;
+      }),
+      configurable: true,
+      writable: true
+    });
+    try {
+      render(IconCopyButton, { props: { value: 'x', label: 'Copy', copiedLabel: 'Copied' } });
+      await screen.getByRole('button', { name: 'Copy' }).click();
+      await waitFor(() => {
+        expect(document.querySelector('[role="status"]')?.textContent).toBe('Copied');
+      });
+      // The fallback copied THE VALUE through the off-screen textarea.
+      expect(copiedValue).toBe('x');
+    } finally {
+      Reflect.deleteProperty(document, 'execCommand');
+    }
+  });
+
+  it('the fallback failing (execCommand unavailable/false) stays silent — no announce', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: undefined,
+      configurable: true,
+      writable: true
+    });
+    // execCommand exists but fails (false).
+    Object.defineProperty(document, 'execCommand', {
+      value: vi.fn().mockReturnValue(false),
+      configurable: true,
+      writable: true
+    });
+    try {
+      render(IconCopyButton, { props: { value: 'x', label: 'Copy', copiedLabel: 'Copied' } });
+      await screen.getByRole('button', { name: 'Copy' }).click();
+      await tick();
+      expect(document.querySelector('[role="status"]')?.textContent).toBe('');
+    } finally {
+      Reflect.deleteProperty(document, 'execCommand');
+    }
+  });
+
   it('defaults the labels to the nt.common.copy / nt.settings.copied keys', () => {
     setLocale('en');
     render(IconCopyButton, { props: { value: 'x' } });

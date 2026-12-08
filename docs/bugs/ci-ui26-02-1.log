@@ -1,0 +1,37 @@
+# CI red — UI26-02 polish + tokens states (task 231, feat/07264ba8-ui26-02-polish-tokens)
+
+**Date:** 2026-12-10 · **Process:** 891ec059 · **Worker:** 07264ba8
+**Round:** pass 12 (Concept §29), feat-branch pre-merge CI, round 2
+**Failure:** `make lint` — 1 error / 0 warnings
+
+## Failure
+
+```
+npm run lint
+
+> bleak-web@0.1.0 lint
+> eslint .
+
+/workspace/apps/web/tests/notext-security.test.ts
+  609:36  error  'blob' is defined but never used. Allowed unused args must match /^_/u  @typescript-eslint/no-unused-vars
+
+✖ 1 problem (1 error, 0 warnings)
+
+make: *** [Makefile:37: lint] Error 1
+```
+
+## Root cause
+
+The Export-token download test's capture callback declares `blob` but
+never uses it (the assertion pins the filename, not the blob payload).
+eslint's `no-unused-vars` with the `^_` allowlist rejects it. The
+worker's local lint gate passed on the sub branch before the last
+test-file edit added the unused binding — a gate-order slip on the
+final iteration.
+
+## Sanctioned fix
+
+One-line rename in `apps/web/tests/notext-security.test.ts:609`
+(`blob` → `_blob`, matching the allowlist) or use the binding in the
+assertion. No product code involved. Worker resumes on
+`bug/07264ba8-ui26-02-polish-tokens`.

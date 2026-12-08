@@ -36,6 +36,7 @@
   import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
   import { exportTokenFileName } from '#lib/notext/tokenFiles';
+  import { execCommandCopy, hasClipboardApi } from '#lib/clipboard';
   import type { AgentToken, TokenCreated } from '@bleak/api-client/notext';
 
   interface Props {
@@ -173,10 +174,18 @@
 
   async function copyMinted(): Promise<void> {
     if (minted === null) return;
-    try {
-      await navigator.clipboard.writeText(minted.token);
-    } catch {
-      return; // clipboard unavailable — no feedback (the kit rule)
+    // The clipboard fallback (lib/clipboard.ts): the API + the
+    // iOS-hardened execCommand fallback when it is absent (plain-HTTP
+    // device smoke); false → no feedback (the kit rule: a failed copy
+    // leaves the copy glyph).
+    if (hasClipboardApi()) {
+      try {
+        await navigator.clipboard.writeText(minted.token);
+      } catch {
+        return; // clipboard blocked — no feedback (the kit rule)
+      }
+    } else if (!execCommandCopy(minted.token)) {
+      return; // the fallback failed too — no feedback (the kit rule)
     }
     copied = true;
   }

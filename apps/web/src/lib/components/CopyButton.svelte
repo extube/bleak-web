@@ -4,6 +4,12 @@
    * «Скопировано» feedback (§3.7 share kit, §3.1 code card).
    */
   import { locale, translate } from '#lib/i18n/locale';
+  // The clipboard fallback (lib/clipboard.ts): the Clipboard API exists
+  // ONLY in secure contexts — over plain HTTP (the LAN device smoke)
+  // `navigator.clipboard` is UNDEFINED: the 2026-12-08 iPad/iPhone bug.
+  // There the iOS-hardened execCommand fallback runs synchronously
+  // inside the gesture; the API path keeps the original await shape.
+  import { execCommandCopy, hasClipboardApi } from '#lib/clipboard';
 
   interface Props {
     /** Value written to the clipboard. */
@@ -20,28 +26,15 @@
   const idleLabel = $derived(label || translate($locale, 'common.copy'));
   const copiedLabel = $derived(translate($locale, 'common.copied'));
 
-  function fallbackCopy(text: string): void {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.setAttribute('readonly', 'readonly');
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    try {
-      document.execCommand('copy');
-    } catch {
-      /* clipboard unavailable — nothing else we can do in-place */
-    }
-    textarea.remove();
-  }
-
   async function copy(): Promise<void> {
-    try {
-      if (navigator.clipboard) await navigator.clipboard.writeText(value);
-      else fallbackCopy(value);
-    } catch {
-      fallbackCopy(value);
+    if (hasClipboardApi()) {
+      try {
+        await navigator.clipboard.writeText(value);
+      } catch {
+        /* clipboard blocked — nothing else we can do in-place */
+      }
+    } else {
+      execCommandCopy(value);
     }
     copied = true;
     if (timer) clearTimeout(timer);

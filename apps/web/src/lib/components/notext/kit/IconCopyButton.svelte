@@ -10,6 +10,14 @@
    * keys; the caller can pass explicit strings.
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
+  // The clipboard fallback (lib/clipboard.ts): the Clipboard API exists
+  // ONLY in secure contexts — over plain HTTP (the LAN device smoke,
+  // http://192.168.1.x) `navigator.clipboard` is UNDEFINED and a bare
+  // writeText could only fail: the 2026-12-08 iPad/iPhone bug (the copy
+  // did nothing). There the iOS-hardened execCommand fallback runs
+  // synchronously inside the gesture. A REJECTING API (denied
+  // permission) stays silent-fail.
+  import { execCommandCopy, hasClipboardApi } from '#lib/clipboard';
 
   interface Props {
     value: string;
@@ -28,11 +36,15 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   async function copy(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(value);
-    } catch {
-      /* clipboard unavailable — no feedback (the CopyButton rule) */
-      return;
+    if (hasClipboardApi()) {
+      try {
+        await navigator.clipboard.writeText(value);
+      } catch {
+        /* clipboard blocked — no feedback (the CopyButton rule) */
+        return;
+      }
+    } else if (!execCommandCopy(value)) {
+      return; // the fallback failed too — no feedback (the CopyButton rule)
     }
     copied = true;
     clearTimeout(timer);
