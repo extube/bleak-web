@@ -526,7 +526,10 @@ describe('partial-upload accounting (TZ §8.3 d)', () => {
     expect(register).toBeTruthy();
     expect(register?.body).toEqual({ slug: 'ada', url_mode: 'path' });
     // the auto-save happened via the owning module (BEFORE anything else)
-    expect(localStorage.getItem('notext.agentToken.a1')).toBe(ISSUED_TOKEN);
+    // — the §26.3 pair shape: {token, id: null} (the legacy issue has no id)
+    expect(localStorage.getItem('notext.agentToken.a1')).toBe(
+      JSON.stringify({ token: ISSUED_TOKEN, id: null })
+    );
     // every picked file uploaded, in slot order (SOUL → SKILL → IDENTITY)
     const puts = calls.filter((c) => c.method === 'PUT');
     expect(puts).toHaveLength(3);
@@ -686,7 +689,7 @@ describe('component smoke (TZ §8.3 e)', () => {
     // uploads carried the issued token as the Bearer agent token
     const put = calls.find((c) => c.method === 'PUT');
     expect(put?.auth).toBe(`Bearer ${ISSUED_TOKEN}`);
-    expect(state.tokenAtPut).toBe(ISSUED_TOKEN); // saved BEFORE the uploads
+    expect(state.tokenAtPut).toBe(JSON.stringify({ token: ISSUED_TOKEN, id: null })); // the §26.3 pair, saved BEFORE the uploads
     // the single forward CTA resolves to the dialog (the settings CTA is
     // removed per §13.5.4)
     expect(screen.getAllByRole('link')).toHaveLength(1);

@@ -1,16 +1,20 @@
-/** Agent/session token custody (Concept §2.3/§5): one namespaced localStorage
- * key per agent token, shape validation, clear-on-demand; the session
- * fallback key under `notext.session`. Tokens are never logged — the
- * storage inventory is the enforceable custody rule. */
+/** Agent/session token custody (Concept §2.3/§5; §26.3 — the ONE
+ * {token, id} JSON pair per agent, legacy plaintext still readable):
+ * one namespaced localStorage key per agent, shape validation,
+ * clear-on-demand; the session fallback key under `notext.session`.
+ * Tokens are never logged — the storage inventory is the enforceable
+ * custody rule. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AGENT_TOKEN_RE,
   clearAgentToken,
   clearSessionToken,
   getAgentToken,
+  getAgentTokenPair,
   maskAgentLine,
   readStoredSessionToken,
   saveAgentToken,
+  saveAgentTokenPair,
   storeSessionToken
 } from '../src/lib/notext/agentTokens';
 
@@ -21,26 +25,55 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-describe('agent token storage', () => {
-  it('saves + reads under notext.agentToken.<agentId>', () => {
+describe('agent token storage (§26.3 — the ONE {token, id} pair per agent)', () => {
+  it('saves + reads under notext.agentToken.<agentId> as the JSON pair (saveAgentToken = the legacy form, id unknown)', () => {
     expect(saveAgentToken('a1', a2h())).toBe(true);
     expect(getAgentToken('a1')).toBe(a2h());
-    expect(localStorage.getItem('notext.agentToken.a1')).toBe(a2h());
+    // the raw value IS the JSON pair: {token, id: null}
+    expect(localStorage.getItem('notext.agentToken.a1')).toBe(
+      JSON.stringify({ token: a2h(), id: null })
+    );
+    expect(getAgentTokenPair('a1')).toEqual({ token: a2h(), id: null });
   });
 
-  it('refuses malformed tokens (wrong prefix / too short / junk)', () => {
-    expect(saveAgentToken('a1', 'sk-1234567890')).toBe(false);
+  it('saveAgentTokenPair stores the FULL pair (id from the server row); every save REPLACES the old pair', () => {
+    expect(saveAgentToken('a1', a2h('one'))).toBe(true);
+    // the mint path saves the full pair — it REPLACES the old value
+    expect(saveAgentTokenPair('a1', { token: a2h('two'), id: 'tok_2' })).toBe(true);
+    expect(getAgentTokenPair('a1')).toEqual({ token: a2h('two'), id: 'tok_2' });
+    expect(getAgentToken('a1')).toBe(a2h('two'));
+    // the key still holds exactly ONE JSON pair (the plaintext is inside it)
+    expect(localStorage.getItem('notext.agentToken.a1')).toBe(
+      JSON.stringify({ token: a2h('two'), id: 'tok_2' })
+    );
+    // and an id-less save replaces the pair again (import — unknown id)
+    expect(saveAgentTokenPair('a1', { token: a2h('three'), id: null })).toBe(true);
+    expect(getAgentTokenPair('a1')).toEqual({ token: a2h('three'), id: null });
+  });
+
+  it('LEGACY plaintext values stay readable (treated as {token, id: null})', () => {
+    const legacy = a2h('legacy');
+    localStorage.setItem('notext.agentToken.a1', legacy); // the pre-§26.3 raw write
+    expect(getAgentToken('a1')).toBe(legacy);
+    expect(getAgentTokenPair('a1')).toEqual({ token: legacy, id: null });
+  });
+
+  it('refuses malformed pairs (bad token shape / junk id) and never writes', () => {
+    expect(saveAgentTokenPair('a1', { token: 'sk-1234567890', id: 'tok_1' })).toBe(false);
+    expect(saveAgentTokenPair('a1', { token: a2h(), id: '' })).toBe(false);
     expect(saveAgentToken('a1', 'a2h_short')).toBe(false);
     expect(saveAgentToken('a1', 'a2h_!!!not-bas64url!!!')).toBe(false);
     expect(getAgentToken('a1')).toBeNull();
+    expect(getAgentTokenPair('a1')).toBeNull();
   });
 
   it('the key is per-agent — two agents never share a token', () => {
     saveAgentToken('a1', a2h('one'));
     saveAgentToken('a2', a2h('two'));
     expect(getAgentToken('a1')).not.toBe(getAgentToken('a2'));
-    expect(localStorage.getItem('notext.agentToken.a1')).toMatch(/^a2h_one/);
-    expect(localStorage.getItem('notext.agentToken.a2')).toMatch(/^a2h_two/);
+    expect(getAgentTokenPair('a1')?.token).toMatch(/^a2h_one/);
+    expect(getAgentTokenPair('a2')?.token).toMatch(/^a2h_two/);
+    expect(getAgentTokenPair('a2')?.id).toBeNull();
   });
 
   it('clear ("forget from this browser") removes the key only', () => {
@@ -48,6 +81,7 @@ describe('agent token storage', () => {
     saveAgentToken('a2', a2h());
     clearAgentToken('a1');
     expect(getAgentToken('a1')).toBeNull();
+    expect(getAgentTokenPair('a1')).toBeNull();
     expect(getAgentToken('a2')).not.toBeNull();
   });
 

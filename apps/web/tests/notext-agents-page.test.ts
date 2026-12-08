@@ -850,7 +850,7 @@ describe('page — danger zone (delete)', () => {
     });
     expect(gotoMock).not.toHaveBeenCalled();
     const localToken = localStorage.getItem(agentTokenKey('a1'));
-    expect(localToken).toBe(TOKEN); // nothing was cleared on failure
+    expect(localToken).toBe(JSON.stringify({ token: TOKEN, id: null })); // nothing was cleared on failure (the §26.3 pair)
   });
 });
 

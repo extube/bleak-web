@@ -1,40 +1,36 @@
 <script lang="ts">
   /**
-   * SettingsView (DESIGN §4.6, §13.2, TZ §8.5; §18.3; §23.3): the
-   * connection cockpit — shared by BOTH routes (/harness/settings and the
-   * /harness/token deep-link, which renders in place with no redirect).
-   * Panels in order: token (custody: masked display, Export/Import/
-   * Restore/Revoke — the paste-restore field and the Forget button are
-   * REMOVED per §13.2.2/§18.3d) → connection (live health, entry +
-   * token-change + manual only — no idle polling) → security (owner
-   * §24.3: the server-stored token list + mint/revoke; the Subdomain
-   * card is REMOVED entirely — §23.3) → language → the Log out button
-   * (§13.2.3–13.2.4).
+   * SettingsView (DESIGN §4.6; §26.2–§26.4): the connection cockpit —
+   * shared by BOTH routes (/harness/settings and the /harness/token
+   * deep-link, which renders in place with no redirect). Panels in order:
+   * tokens (the server-stored token list: masked rows, import + "+" mint
+   * in the head, confirm-guarded delete, the once-only mint reveal) →
+   * connection (live health, entry + token-change + manual only — no idle
+   * polling) → language → the Log out button. The legacy "Agent token"
+   * custody panel is DELETED (§26.2): the custody pair is written by the
+   * owning module at registration/import/mint — no custody UI controls
+   * remain (the legacy renew/invalidate endpoints keep their server
+   * semantics with NO UI controls).
    *
    * Custody (TZ §I4/§I5): tokens are read/written ONLY through
-   * lib/notext/agentTokens; a token never appears in an error message, a
-   * URL or a log. Export (§18.3a) downloads the stored token as a
-   * browser-local Blob named `a2h_<slug>-<Date.now() ms>.txt` — an
-   * explicit owner decision (the §12.u override): no network call, the
-   * token never logged, never in URLs, on-screen masking unchanged.
-   * Import (§18.3b) trims + validates the picked file's text with the
-   * SAME client-side rule the former paste field used and saves into the
-   * CURRENT agent's custody — NO token reveal (import is a restore, not
-   * an issuance). The renew flow auto-saves the fresh token (owning
-   * module) BEFORE the §8.3 TokenReveal renders it once (a fresh reveal
-   * per issuance — the copied-state resets). renew/revoke are
-   * session-scoped: 401 → the store clears + the login redirect with
-   * next; 404 → the gone copy + a me-refresh. The page-agnostic
-   * TokenReveal receives its pre-resolved href (resolve() lives here).
+   * lib/notext/agentTokens — now the ONE `{token, id}` pair per agent
+   * (§26.3): mint saves the full pair (id from the 201), import saves the
+   * plaintext with an unknown id (id: null), and every save REPLACES the
+   * old pair. A token never appears in an error message, a URL or a log.
+   * Import (§26.2) trims + validates the picked file's text with the
+   * SAME client-side rule (readImportedToken → AGENT_TOKEN_RE) and saves
+   * into the CURRENT agent's custody — NO token reveal (import is a
+   * restore, not an issuance). The minted plaintext lives in `minted` —
+   * memory-only, never persisted beyond the pair custody write (the
+   * token itself is in the pair), never logged; it dies with the mount
+   * and is never displayed again after the Done dismissal.
    *
-   * The Security block (§23.3): server-state only — the three
+   * The Tokens block (§26.2): server-state only — the three
    * listAgentTokens/createAgentToken/revokeAgentToken calls go out
    * WITHOUT any bearer (the httpOnly cookie session flows) and NO
    * custody/`a2h_` material ever reaches them (an a2h_ token cannot
-   * mint). The minted plaintext lives in `minted` — memory-only, never
-   * persisted, never logged, never a custody write; it dies with the
-   * mount and is never displayed again after the Done dismissal. After
-   * every revoke the list re-fetches and `tokenVersion` bumps so the
+   * mint). After every delete the list re-fetches and re-sorts (the
+   * current row back on top) and `tokenVersion` bumps so the
    * ConnectionPanel re-checks (the revoked token may be this browser's
    * own).
    */
@@ -45,26 +41,28 @@
   import { session, refreshSession, logoutSession } from '#lib/notext/session';
   import { activeAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
-  import { getAgentToken, saveAgentToken } from '#lib/notext/agentTokens';
-  import { tokenFileName, readImportedToken } from '#lib/notext/tokenFiles';
+  import {
+    getAgentToken,
+    getAgentTokenPair,
+    saveAgentTokenPair,
+    maskAgentLine
+  } from '#lib/notext/agentTokens';
+  import { readImportedToken } from '#lib/notext/tokenFiles';
   import { clearChats } from '#lib/notext/chatState';
-  import TokenPanel from './TokenPanel.svelte';
   import ConnectionPanel, { type ConnectionStatus } from './ConnectionPanel.svelte';
-  import SecurityPanel from './SecurityPanel.svelte';
+  import TokensPanel from './TokensPanel.svelte';
   import LanguageSetting from './LanguageSetting.svelte';
-  import TokenReveal from '#lib/components/notext/register/TokenReveal.svelte';
   import type { AgentToken, NotextApiError, OwnedAgent, TokenCreated } from '@bleak/api-client/notext';
 
   interface Props {
-    /** /harness/token: scroll #token into view + focus the Restore button
-     * once; the URL stays as-is (RENDER, not redirect). */
+    /** /harness/token: scroll the Tokens block (#tokens) into view + focus
+     * its Import action once; the URL stays as-is (RENDER, not redirect). */
     focusToken?: boolean;
   }
 
   let { focusToken = false }: Props = $props();
 
   const RETURN_PATH = '/harness/settings';
-  const dialogHref = resolve('/harness');
   const loginHref = resolve('/login');
   const registerHref = resolve('/record');
 
@@ -82,23 +80,19 @@
   });
 
   // --- token custody state (reads/writes only via agentTokens) ------------------
-  /** Bumped after every custody mutation — re-reads the key + re-checks
+  /** Bumped after every custody mutation — re-reads the pair + re-checks
    * the connection. */
   let tokenVersion = $state(0);
-  const tokenPresent = $derived.by(() => {
-    void tokenVersion; // re-read after save/import/renew/revoke
-    return agent !== null && getAgentToken(agent.id) !== null;
+  /** The browser-stored pair's id (the CURRENT row — the Tokens block
+   * highlights + sorts it top); null when none/legacy/imported. */
+  const currentTokenId = $derived.by<string | null>(() => {
+    void tokenVersion; // re-read after import/mint/delete
+    if (agent === null) return null;
+    return getAgentTokenPair(agent.id)?.id ?? null;
   });
-  let serverInvalidated = $state(false);
-  let revealToken = $state<string | null>(null);
-  let saving = $state(false);
-  let lifecycleError = $state<{ message: string; code: string } | null>(null);
-
-  // reset the per-agent revoked flag when the selection changes
-  $effect(() => {
-    void agent?.id;
-    serverInvalidated = false;
-  });
+  /** The CONSTANT masked line (a2h_ + dots) — built here from the owning
+   * custody module; the Tokens panel never imports it. */
+  const maskedLine = $derived(maskAgentLine());
 
   // --- the shared error helpers (structural, no instanceof coupling) -------------
   function isApiError(error: unknown): error is NotextApiError {
@@ -136,57 +130,6 @@
     void goto(`${resolve('/login')}?next=${encodeURIComponent(RETURN_PATH)}`);
   }
 
-  /** renew/revoke 404 → the gone copy + a me-refresh (the list self-heals). */
-  function mapLifecycleError(error: unknown): void {
-    if (isApiError(error) && error.status === 404) {
-      lifecycleError = {
-        message: translate($locale, 'nt.agents.danger.gone' as MessageKey),
-        code: error.code
-      };
-      void refreshSession();
-      return;
-    }
-    if (isApiError(error) && error.status === 401) {
-      redirectToLogin();
-      return;
-    }
-    lifecycleError = { message: humanMessage(error), code: isApiError(error) ? error.code : '' };
-  }
-
-  // --- the live lifecycle (TZ §8.5 — all LIVE, no disabled phase) ----------------
-  async function renew(): Promise<void> {
-    if (agent === null || saving) return;
-    const agentId = agent.id;
-    saving = true;
-    lifecycleError = null;
-    try {
-      const token = await notext.renewAgentToken(agentId);
-      saveAgentToken(agentId, token); // auto-save BEFORE the once-only reveal
-      tokenVersion += 1;
-      revealToken = token; // a fresh reveal → the copied-state resets
-    } catch (error) {
-      mapLifecycleError(error);
-    } finally {
-      saving = false;
-    }
-  }
-
-  async function revoke(): Promise<void> {
-    if (agent === null || saving) return;
-    const agentId = agent.id;
-    saving = true;
-    lifecycleError = null;
-    try {
-      await notext.invalidateAgentToken(agentId); // 204, idempotent
-      serverInvalidated = true; // the masked line flips; the local copy is dead
-      tokenVersion += 1; // the connection re-checks (401 expected)
-    } catch (error) {
-      mapLifecycleError(error);
-    } finally {
-      saving = false;
-    }
-  }
-
   // --- the Security block (§23.3 — server-state only; the three calls
   // --- carry NO bearer and NO custody/`a2h_` material: the cookie flows,
   // --- the backend's session middleware accepts the a2u_ session only) ---
@@ -217,7 +160,7 @@
     }
   }
 
-  /** The Security block's error mapping (§23.3 states): 401 → the login
+  /** The Tokens block's error mapping (§26.2 states): 401 → the login
    * redirect; 404 → the gone copy + a me-refresh (the list self-heals);
    * network/unexpected → the block's inline ErrorCard. */
   function mapSecurityError(error: unknown): void {
@@ -226,7 +169,7 @@
       return;
     }
     if (isApiError(error) && error.status === 404) {
-      lifecycleError = {
+      securityError = {
         message: translate($locale, 'nt.agents.danger.gone' as MessageKey),
         code: error.code
       };
@@ -236,9 +179,10 @@
     securityError = { message: humanMessage(error), code: isApiError(error) ? error.code : '' };
   }
 
-  /** The once-only mint reveal — memory-only: never persisted, never
-   * logged, never a custody write (an extra token minted for another
-   * agent/device must never overwrite this browser's connection token). */
+  /** The once-only mint reveal — the plaintext is memory-only (never
+   * logged, never re-displayed after dismissal); the CUSTODY write is
+   * the pair (§26.3): the minted token + its id REPLACE the old pair
+   * (exactly one saved pair per agent). */
   let minted = $state<TokenCreated | null>(null);
   let minting = $state(false);
   let revokingId = $state<string | null>(null);
@@ -247,8 +191,11 @@
     if (agent === null || minting) return;
     const agentId = agent.id;
     minting = true;
+    securityError = null;
     try {
       minted = await notext.createAgentToken(agentId); // plaintext ONCE; memory only
+      saveAgentTokenPair(agentId, { token: minted.token, id: minted.id }); // the pair replaces the old one
+      tokenVersion += 1; // the connection re-checks with the fresh token
       await loadAgentTokens(agentId); // the new row appears; deletable via its id
     } catch (error) {
       mapSecurityError(error);
@@ -257,14 +204,15 @@
     }
   }
 
-  /** Direct revoke (no confirm) + refresh-on-delete: the list re-fetches
-   * (the 204 is idempotent — an already-revoked/unknown id lands in the
-   * same refreshed view) and tokenVersion bumps so the connection
-   * re-checks. */
+  /** Confirm-guarded delete (the panel owns the ConfirmDialog) +
+   * refresh-on-delete: the list re-fetches and re-sorts (the 204 is
+   * idempotent — an already-revoked/unknown id lands in the same
+   * refreshed view) and tokenVersion bumps so the connection re-checks. */
   async function revokeToken(tokenId: string): Promise<void> {
     if (agent === null || revokingId !== null) return;
     const agentId = agent.id;
     revokingId = tokenId;
+    securityError = null;
     try {
       await notext.revokeAgentToken(agentId, tokenId); // NO bearer — cookie only
       tokenVersion += 1;
@@ -282,35 +230,20 @@
     void loadAgentTokens(agentId);
   });
 
-  // --- §18.3a: Export token — the browser-local custody download (NO
-  // --- network call, no saving flip; the §12.u owner-discipline override:
-  // --- the token goes to a plaintext LOCAL file, never logged, never in
-  // --- URLs — the object URL is a blob: reference, not token material).
-  function exportToken(): void {
-    if (agent === null) return;
-    const token = getAgentToken(agent.id); // custody read via the owning module
-    if (token === null) return; // the disabled button guards this
-    const blob = new Blob([token], { type: 'text/plain' }); // the RAW token, nothing else
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = tokenFileName(agent.slug); // EXACTLY a2h_<slug>-<Date.now() ms>.txt
-    anchor.click();
-    URL.revokeObjectURL(url);
-  }
-
-  // --- §18.3b: Import token — the file-based successor of the removed
-  // --- paste field. Trim + validate with the SAME client-side rule
-  // --- (readImportedToken → AGENT_TOKEN_RE), save via saveAgentToken
-  // --- (the custody module validates again and is the only writer).
-  // --- NO token reveal (import is a restore, not an issuance), no toast
-  // --- — the masked row + the connection re-check carry the feedback.
+  // --- §26.2: Import token — the file-based custody restore. Trim +
+  // --- validate with the SAME client-side rule (readImportedToken →
+  // --- AGENT_TOKEN_RE), save via saveAgentTokenPair (the custody module
+  // --- validates again and is the only writer) — the file carries the
+  // --- plaintext ONLY, so the pair's id is UNKNOWN (id: null). NO token
+  // --- reveal (import is a restore, not an issuance), no toast — the
+  // --- refreshed rows + the connection re-check carry the feedback.
   // --- The active agent is NOT changed by an import.
   function importToken(text: string): 'saved' | 'invalid' {
     if (agent === null) return 'invalid';
     const token = readImportedToken(text);
-    if (token === null || !saveAgentToken(agent.id, token)) return 'invalid';
-    tokenVersion += 1; // the masked row + the connection panel re-check update
+    if (token === null) return 'invalid';
+    if (!saveAgentTokenPair(agent.id, { token, id: null })) return 'invalid';
+    tokenVersion += 1; // the current-row + connection re-reads bump
     return 'saved';
   }
 
@@ -359,22 +292,17 @@
     void checkConnection(agentId);
   });
 
-  // --- deep-link: scroll #token into view once (/harness/token) -------------------
-  // (the focus itself moved to the Restore button — TokenPanel focusRenew)
+  // --- deep-link: scroll the Tokens block (#tokens) into view once
+  // --- (/harness/token); the focus itself moved to the block's Import
+  // --- action (TokensPanel focusImport)
   onMount(() => {
     if (!focusToken) return;
-    document.getElementById('token')?.scrollIntoView({ block: 'start' });
+    document.getElementById('tokens')?.scrollIntoView({ block: 'start' });
   });
 </script>
 
 <div class="settings">
-  {#if revealToken !== null}
-    <!-- the §8.3 reveal (shared with registration/import): the token was
-         already auto-saved by the owning module — shown ONCE here -->
-    {#key revealToken}
-      <TokenReveal token={revealToken} {dialogHref} />
-    {/key}
-  {:else if $session === null}
+  {#if $session === null}
     <p class="note">{loadingLabel}</p>
   {:else if agents.length === 0}
     <div class="no-agent">
@@ -383,32 +311,25 @@
       <a class="register-link" href={registerHref}>{registerLabel}</a>
     </div>
   {:else if agent !== null}
-    <TokenPanel
-      {tokenPresent}
-      {serverInvalidated}
-      {saving}
-      error={lifecycleError}
-      onexport={exportToken}
-      onimport={importToken}
-      onrenew={() => void renew()}
-      onrevoke={() => void revoke()}
-      focusRenew={focusToken}
-    />
-    <ConnectionPanel
-      status={connStatus}
-      {checkedAt}
-      oncheck={() => void checkConnection(agent.id)}
-    />
-    <SecurityPanel
+    <TokensPanel
       tokens={securityTokens}
+      currentId={currentTokenId}
+      masked={maskedLine}
       loading={securityLoading}
       error={securityError}
       {minted}
       busy={minting || revokingId !== null}
       {revokingId}
       onmint={() => void mintToken()}
-      onrevoke={(tokenId) => void revokeToken(tokenId)}
+      ondelete={(tokenId) => void revokeToken(tokenId)}
+      onimport={importToken}
       ondismiss={() => (minted = null)}
+      focusImport={focusToken}
+    />
+    <ConnectionPanel
+      status={connStatus}
+      {checkedAt}
+      oncheck={() => void checkConnection(agent.id)}
     />
     <LanguageSetting />
     <div class="logout-row">

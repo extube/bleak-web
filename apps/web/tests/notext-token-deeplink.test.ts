@@ -1,11 +1,11 @@
 /**
- * The /harness/token deep-link (TZ §8.5, DESIGN §4.6 + §13.2 — the RENDER
- * decision): the token URL mounts the SAME SettingsView as
- * /harness/settings (no redirect, the URL preserved), scrolls #token
- * into view and — since §13.2.2 removed the paste field — focuses the
- * RENEW button once; the in-page anchors #token/#connection/#security
- * exist (the #subdomain anchor retired with the Subdomain panel, §23.3);
- * the sidebar highlights Settings for both URLs.
+ * The /harness/token deep-link (TZ §8.5, DESIGN §4.6; §26.2 — the anchor
+ * repoint): the token URL mounts the SAME SettingsView as
+ * /harness/settings (no redirect, the URL preserved), scrolls the Tokens
+ * block (#tokens) into view and focuses its Import action once; the
+ * in-page anchors #tokens/#connection exist (the #token custody anchor
+ * and the #subdomain anchor retired with the deleted panels); the
+ * sidebar highlights Settings for both URLs.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
@@ -74,55 +74,55 @@ afterEach(() => {
 });
 
 describe('/harness/token renders Settings (RENDER, not redirect)', () => {
-  it('mounts the SAME SettingsView content, keeps the URL, focuses the Renew button (§13.2.2 retarget)', async () => {
+  it('mounts the SAME SettingsView content, keeps the URL, focuses the Tokens block Import action (§26.2 repoint)', async () => {
     pageMock.url = new URL('http://localhost/harness/token');
     render(TokenPage);
-    // the same shared view: the token panel (and the other panels) render
-    await waitFor(() => screen.getByText(t('nt.settings.token.title')));
+    // the same shared view: the Tokens block first (and the other panels)
+    await waitFor(() => screen.getByText(t('nt.settings.tokens.title')));
     expect(screen.getByText(t('nt.settings.connection.title'))).toBeTruthy();
-    expect(screen.getByText(t('nt.settings.security.title'))).toBeTruthy();
-    // the removed Subdomain panel renders nowhere (its deep-link-free
-    // anchor retired with it — §23.3)
+    // the removed "Agent token" panel and the Subdomain panel render
+    // nowhere (their anchors retired with them — §26.2/§23.3)
+    expect(screen.queryByText('Agent token')).toBeNull();
     expect(screen.queryByText('Subdomain')).toBeNull();
     expect(document.getElementById('subdomain')).toBeNull();
-    // the token section is anchored on the page
-    expect(document.getElementById('token')).toBeTruthy();
+    expect(document.getElementById('token')).toBeNull();
+    // the Tokens section is anchored on the page
+    expect(document.getElementById('tokens')).toBeTruthy();
     // RENDER: no redirect machinery fired — the URL stays /harness/token
     expect(pageMock.url.pathname).toBe('/harness/token');
     expect(gotoMock).not.toHaveBeenCalled();
     expect(replaceStateMock).not.toHaveBeenCalled();
-    // the deep-link moves focus to the Renew button (the paste field it
-    // retargets away from is removed entirely — §13.2.2)
+    // the deep-link moves focus to the Tokens block's Import action (the
+    // custody-restore path — the §26.2 repoint of the old Restore focus)
     await waitFor(() => {
-      expect(document.activeElement?.id).toBe('nt-settings-renew');
+      expect(document.activeElement?.id).toBe('nt-settings-tokens-import');
     });
-    // the paste field is gone for good
-    expect(screen.queryByLabelText('Paste another token')).toBeNull();
   });
 
-  it('the in-page anchors #token / #connection / #security all exist; #subdomain is gone (§23.3)', async () => {
+  it('the in-page anchors #tokens / #connection exist; #token and #subdomain are gone (§26.2/§23.3)', async () => {
     pageMock.url = new URL('http://localhost/harness/token');
     render(TokenPage);
-    await waitFor(() => screen.getByText(t('nt.settings.token.title')));
-    for (const id of ['token', 'connection', 'security']) {
+    await waitFor(() => screen.getByText(t('nt.settings.tokens.title')));
+    for (const id of ['tokens', 'connection']) {
       expect(document.getElementById(id)).toBeTruthy();
     }
-    // the Subdomain anchor retired with the panel — the deep-link is
-    // UNAFFECTED (§23.3: it mounts SettingsView with focusToken → the
-    // #token scroll + the Restore focus)
+    // the retired anchors died with their panels — the deep-link is
+    // UNAFFECTED (it mounts SettingsView with focusToken → the #tokens
+    // scroll + the Import focus)
+    expect(document.getElementById('token')).toBeNull();
     expect(document.getElementById('subdomain')).toBeNull();
   });
 });
 
 describe('/harness/settings mounts the same view without the deep-link focus', () => {
-  it('renders the identical panels; the Renew button is NOT auto-focused', async () => {
+  it('renders the identical panels; the Import action is NOT auto-focused', async () => {
     pageMock.url = new URL('http://localhost/harness/settings');
     render(SettingsPage);
-    await waitFor(() => screen.getByText(t('nt.settings.token.title')));
-    expect(document.getElementById('token')).toBeTruthy();
+    await waitFor(() => screen.getByText(t('nt.settings.tokens.title')));
+    expect(document.getElementById('tokens')).toBeTruthy();
     expect(gotoMock).not.toHaveBeenCalled();
     // no deep-link focus on the plain settings URL
-    expect(document.activeElement?.id).not.toBe('nt-settings-renew');
+    expect(document.activeElement?.id).not.toBe('nt-settings-tokens-import');
   });
 });
 

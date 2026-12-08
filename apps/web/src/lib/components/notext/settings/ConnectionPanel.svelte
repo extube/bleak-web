@@ -7,8 +7,8 @@
    * invalid — paste or renew." / 403 → yellow "Agent suspended." / no
    * token → neutral "No token." / network → neutral generic error copy.
    * The last-checked time shows tertiary with the full time in the title
-   * attribute; "Check again" re-runs the check. No fetch, no storage
-   * (TZ §I3).
+   * attribute; "Ping" (§26.7 — the GREEN §2.4 accent button, the same
+   * re-check action) re-runs the check. No fetch, no storage (TZ §I3).
    *
    * Pass 8 (DESIGN §22.2): the last-checked timestamp moved to the
    * section's TOP-RIGHT corner — the panel is a two-row grid: the header
@@ -89,8 +89,7 @@
   </div>
   <div class="row">
     <StatusChip status={chip.status} label={chip.label} />
-    <button type="button" class="check" onclick={oncheck}>{checkLabel}</button>
-  </div>
+    <button type="button" class="check" onclick={oncheck}>{checkLabel}</button>  </div>
 </section>
 
 <style>
@@ -135,21 +134,24 @@
     color: var(--text-tertiary);
     overflow-wrap: normal;
   }
+  /* §26.7: "Ping" — the GREEN §2.4 accent button (the same re-check
+     action; the green fill is the accent convention shared with the
+     registration primary buttons) */
   .check {
     min-height: var(--nt-control-h);
     padding: 0 var(--nt-space-4);
     margin-left: auto;
-    background: var(--bg-overlay);
-    border: 1px solid var(--border-default);
+    background: var(--accent-green);
+    border: none;
     border-radius: var(--nt-radius-input);
     font-family: var(--nt-font-sans);
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 600;
     cursor: pointer;
-    color: var(--text-primary);
+    color: var(--nt-on-accent);
   }
-  .check:hover {
-    background: color-mix(in srgb, var(--text-primary) 6%, var(--bg-overlay));
+  .check:hover:not(:disabled) {
+    background: var(--accent-green-hover);
   }
   .check:focus-visible {
     outline: 2px solid var(--accent-blue);

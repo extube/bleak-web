@@ -1200,7 +1200,7 @@ describe('nt.* RU translation audit (TZ §8.7 — no EN-mirror strings left)', (
     expect(ru['nt.chat.thinking']).toBe('думает…');
     expect(ru['nt.register.submit']).toBe('Создать агента');
     expect(ru['nt.reveal.title']).toBe('Это единственный раз, когда ваш токен показан');
-    expect(ru['nt.settings.renew']).toBe('Восстановить');
+    expect(ru['nt.settings.tokens.title']).toBe('Токены');
     expect(ru['nt.agents.status.suspended']).toBe('Приостановлен');
     expect(ru['nt.gate.title']).toBe('Этот продукт изменился.');
     expect(translate('ru', 'nt.chat.placeholder', { name: 'ada' })).toBe('Сообщение ada…');
@@ -1323,15 +1323,9 @@ describe('§22.4.3 — the Sessions → Chats rename (six keys, both locales)', 
  * this amendment's areas — pinned verbatim in BOTH dictionaries.
  */
 describe('UI13 §13.8 — settings + copy-token screens (UI13-02) key table', () => {
-  it('the re-valued §13.2/§13.5 keys carry the verbatim owner copy in BOTH dictionaries', () => {
-    // (§13.2.1) "Revoke on server" → "Revoke" (same destructive action)
-    expect(en['nt.settings.revoke']).toBe('Revoke');
-    expect(ru['nt.settings.revoke']).toBe('Отозвать');
-    // (§13.2.2) the "paste or renew" references re-valued to "renew"
-    expect(en['nt.settings.revoke.done']).toBe(
-      'Invalidated on the server — renew a token to reconnect.'
-    );
-    expect(ru['nt.settings.revoke.done']).toBe('Отозван на сервере — обновите токен, чтобы восстановить связь.');
+  it('the surviving §13.2/§13.5 keys carry the verbatim owner copy in BOTH dictionaries', () => {
+    // (§13.2.2) the "paste or renew" references (the keys survive §26 —
+    // the Connection block keeps its copy; its BUTTON is now "Ping")
     expect(en['nt.settings.connection.invalid']).toBe('Token invalid — renew it.');
     expect(ru['nt.settings.connection.invalid']).toBe('Токен недействителен — обновите его.');
     expect(en['nt.agents.token.invalid']).toBe('Token invalid — renew it in Settings.');
@@ -1346,10 +1340,16 @@ describe('UI13 §13.8 — settings + copy-token screens (UI13-02) key table', ()
     expect(ru['nt.reveal.cta.dialog']).toBe('Перейти в чат');
   });
 
-  it('the removed keys are GONE from BOTH dictionaries (the paste field + the settings CTA)', () => {
+  it('the removed keys are GONE from BOTH dictionaries (the paste field, the settings CTA, the §26.2 custody panel + the §26 rename)', () => {
     for (const dict of [en, ru]) {
       expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.paste'))).toEqual([]);
       expect(dict).not.toHaveProperty('nt.reveal.cta.settings');
+      // §26.2: the "Agent token" custody panel died with all of its keys,
+      // and the Security block was renamed to Tokens (its keys renamed)
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.token.'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.renew'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.revoke'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.security.'))).toEqual([]);
     }
   });
 
@@ -1401,59 +1401,73 @@ describe('UI15 §15.3 — sessions chat (UI15-01) key table', () => {
 });
 
 /**
- * UI17 §18.8 (UI17-03, Concept §17.3 / DESIGN §18.3): the token panel's
- * slice of the pass-4 key delta — 3 NEW (Export/Import/import_invalid),
- * 4 RE-VALUED (Renew→Restore ×3 + the masked_note) and 2 REMOVED (the
- * Forget pair) — all pinned verbatim in BOTH dictionaries.
+ * UI24 §26 (UI24-01, Concept §26.2–§26.4): the Settings Tokens block —
+ * the "Agent token" custody panel is DELETED (its seven keys with it),
+ * the Security block is RENAMED to Tokens (its six keys renamed; the
+ * Primary chip died), the delete is CONFIRM-guarded (a three-key confirm
+ * set + the per-row delete name), Import keeps the §18.3b copy, and the
+ * Connection "Check again" is re-labeled "Ping" (§26.7). Pinned verbatim
+ * in BOTH dictionaries.
  */
-describe('UI17 §18.8 — the token-panel key delta (UI17-03) key table', () => {
-  it('the 3 NEW keys carry the §18.8 verbatim copy in BOTH dictionaries (RU not an EN mirror)', () => {
-    expect(en['nt.settings.token.export']).toBe('Export token');
-    expect(ru['nt.settings.token.export']).toBe('Экспортировать токен');
-    expect(en['nt.settings.token.import']).toBe('Import token');
-    expect(ru['nt.settings.token.import']).toBe('Импортировать токен');
-    expect(en['nt.settings.token.import_invalid']).toBe(
+describe('UI24 §26 — the Tokens block + the Ping re-label (UI24-01) key table', () => {
+  it('the ten Tokens keys carry the §26 verbatim copy in BOTH dictionaries (RU not an EN mirror)', () => {
+    expect(en['nt.settings.tokens.title']).toBe('Tokens');
+    expect(ru['nt.settings.tokens.title']).toBe('Токены');
+    expect(en['nt.settings.tokens.mint']).toBe('Mint token');
+    expect(ru['nt.settings.tokens.mint']).toBe('Выпустить токен');
+    expect(en['nt.settings.tokens.import']).toBe('Import token');
+    expect(ru['nt.settings.tokens.import']).toBe('Импортировать токен');
+    expect(en['nt.settings.tokens.import_invalid']).toBe(
       "That file doesn't contain a valid agent token — it must start with a2h_."
     );
-    expect(ru['nt.settings.token.import_invalid']).toBe(
+    expect(ru['nt.settings.tokens.import_invalid']).toBe(
       'В этом файле нет действительного токена агента — он должен начинаться с a2h_.'
     );
-    expect(ru['nt.settings.token.import_invalid']).not.toBe(
-      en['nt.settings.token.import_invalid']
+    expect(ru['nt.settings.tokens.import_invalid']).not.toBe(
+      en['nt.settings.tokens.import_invalid']
     );
+    expect(en['nt.settings.tokens.empty']).toBe(
+      'No active tokens. Mint one to let another agent or device act as this agent.'
+    );
+    expect(ru['nt.settings.tokens.empty']).toBe(
+      'Активных токенов нет. Выпустите токен, чтобы другой агент или устройство могли действовать от имени агента.'
+    );
+    expect(en['nt.settings.tokens.delete_row']).toBe('Delete the token created {date}');
+    expect(ru['nt.settings.tokens.delete_row']).toBe('Удалить токен, созданный {date}');
+    expect(en['nt.settings.tokens.delete_confirm.title']).toBe('Delete the token?');
+    expect(ru['nt.settings.tokens.delete_confirm.title']).toBe('Удалить токен?');
+    expect(en['nt.settings.tokens.delete_confirm.body']).toBe(
+      'Anything acting as this agent with the token loses access immediately.'
+    );
+    expect(ru['nt.settings.tokens.delete_confirm.body']).toBe(
+      'Все, кто действует от имени агента с этим токеном, потеряют доступ немедленно.'
+    );
+    expect(en['nt.settings.tokens.delete_confirm.confirm']).toBe('Delete');
+    expect(ru['nt.settings.tokens.delete_confirm.confirm']).toBe('Удалить');
+    expect(en['nt.settings.tokens.done']).toBe('Done');
+    expect(ru['nt.settings.tokens.done']).toBe('Готово');
   });
 
-  it('the 4 RE-VALUED keys say Restore / Восстановить (the key NAMES stay — no churn)', () => {
-    expect(en['nt.settings.renew']).toBe('Restore');
-    expect(ru['nt.settings.renew']).toBe('Восстановить');
-    expect(en['nt.settings.renew.confirm.title']).toBe('Restore the token?');
-    expect(ru['nt.settings.renew.confirm.title']).toBe('Восстановить токен?');
-    expect(en['nt.settings.renew.confirm.body']).toBe(
-      'Restoring invalidates the current token immediately — agents using it stop working until you update them.'
-    );
-    expect(ru['nt.settings.renew.confirm.body']).toBe(
-      'Восстановление немедленно делает текущий токен недействительным — агенты, которые его используют, перестанут работать, пока вы их не обновите.'
-    );
-    expect(en['nt.settings.token.masked_note']).toBe(
-      'It can never be shown in full again — copy happened once at issue (or Restore issues a fresh one).'
-    );
-    expect(ru['nt.settings.token.masked_note']).toBe(
-      'Он больше никогда не будет показан целиком — копирование произошло один раз при выдаче (или «Восстановить» выдаст новый).'
-    );
+  it('the Connection "Check again" is re-labeled "Ping" (§26.7 — the same re-check action, the green button)', () => {
+    expect(en['nt.settings.connection.check']).toBe('Ping');
+    expect(ru['nt.settings.connection.check']).toBe('Пинг');
+    // the rest of the connection copy is untouched
+    expect(en['nt.settings.connection.at']).toBe('Last checked {time}');
+    expect(ru['nt.settings.connection.at']).toBe('Последняя проверка: {time}');
   });
 
-  it('the 2 REMOVED Forget keys are GONE from BOTH dictionaries (the consumer died in the same change)', () => {
+  it('the deleted "Agent token" panel + the old Security family are GONE from BOTH dictionaries (the consumers died in the same change)', () => {
     for (const dict of [en, ru]) {
-      expect(dict).not.toHaveProperty('nt.settings.forget');
-      expect(dict).not.toHaveProperty('nt.settings.forget.confirm');
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.token.'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.security.'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.renew'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.revoke'))).toEqual([]);
     }
   });
 
-  it('the kept lowercase-verb "renew" copy STAYS (nt.settings.connection.invalid / nt.settings.revoke.done read as a verb — §18.3c)', () => {
+  it('the kept lowercase-verb "renew" copy STAYS (nt.settings.connection.invalid reads as a verb — §18.3c)', () => {
     expect(en['nt.settings.connection.invalid']).toBe('Token invalid — renew it.');
-    expect(en['nt.settings.revoke.done']).toBe(
-      'Invalidated on the server — renew a token to reconnect.'
-    );
+    expect(ru['nt.settings.connection.invalid']).toBe('Токен недействителен — обновите его.');
   });
 });
 

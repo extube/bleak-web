@@ -14,7 +14,9 @@ import {
   clearAgentToken,
   clearSessionToken,
   getAgentToken,
+  getAgentTokenPair,
   saveAgentToken,
+  saveAgentTokenPair,
   storeSessionToken
 } from '../src/lib/notext/agentTokens';
 import {
@@ -134,11 +136,24 @@ describe('activeAgent store (TZ §I4 — persisted selection, cleared on logout/
   });
 });
 
-describe('agent-token custody roundtrip through the owning module (TZ §I4)', () => {
+describe('agent-token custody roundtrip through the owning module (TZ §I4; §26.3 pair)', () => {
   it('save → read → clear leaves nothing', () => {
     expect(saveAgentToken('a9', a2h())).toBe(true);
     expect(getAgentToken('a9')).toBe(a2h());
     clearAgentToken('a9');
     expect(getAgentToken('a9')).toBeNull();
+  });
+
+  it('the FULL pair roundtrips (§26.3): the minted pair saves + reads + clears; the family key set is unchanged', () => {
+    expect(saveAgentTokenPair('a9', { token: a2h(), id: 'tok_9' })).toBe(true);
+    expect(getAgentTokenPair('a9')).toEqual({ token: a2h(), id: 'tok_9' });
+    expect(getAgentToken('a9')).toBe(a2h());
+    // the inventory: still EXACTLY the one agentToken key (the pair is
+    // the value — no extra keys ever appear)
+    expect(storageKeys().filter((k) => k.startsWith('notext.agentToken'))).toEqual([
+      'notext.agentToken.a9'
+    ]);
+    clearAgentToken('a9');
+    expect(getAgentTokenPair('a9')).toBeNull();
   });
 });

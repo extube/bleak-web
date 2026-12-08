@@ -1,15 +1,21 @@
 /**
- * The Security block (owner §24.3, DESIGN §23.3): the server-stored
- * multi-token surface in Settings — the list rows (the deterministic
- * `YYYY-MM-DD HH:MM` created stamp with the full ISO in the title attr,
- * the PRIMARY chip, the 28px §13.0 trash icon button that revokes
- * DIRECTLY, no confirm), the Mint flow (plaintext shown ONCE in the
- * inline reveal — the nt.reveal.warn line + the click-to-copy row +
- * the Done dismiss; memory-only, no custody write, never displayed
- * again), the states (loading note / empty copy / 401 → login redirect
- * / 404 → gone + me-refresh / ErrorCard) and the web-session-only
- * reachability (NO `a2h_` material ever reaches the three calls — the
- * cookie session flows; the calls carry no Authorization header).
+ * The Tokens block (Concept §26.2–§26.4): the server-stored multi-token
+ * surface in Settings — FIRST in the panel order — with the head's TWO
+ * §13.0 icon buttons (Import + "+"/Mint), the rows (the CONSTANT masked
+ * `a2h_` line, the deterministic `YYYY-MM-DD HH:MM` created stamp with
+ * the full ISO in the title attr, ONE delete icon button — NO copy
+ * buttons on rows; the delete is CONFIRM-guarded and lands in the
+ * idempotent-204 revoke + refresh + re-sort), the CURRENT row (the
+ * browser-stored pair's id) highlighted + sorted top (rows without a
+ * stored id render unhighlighted), the mint flow (plaintext shown ONCE
+ * in the inline reveal strip — the nt.reveal.warn line + the
+ * click-to-copy row + the Done dismiss; the mint ALSO writes the custody
+ * pair {token, id} — §26.3 — and the plaintext is never displayed again
+ * after dismissal), the states (loading note / empty copy with the head
+ * actions reachable / 401 → login redirect / 404 → gone + me-refresh /
+ * ErrorCard) and the web-session-only reachability (NO `a2h_` material
+ * ever reaches the three calls — the cookie session flows; the calls
+ * carry no Authorization header).
  * The transport is a controllable fake — no real network, token
  * material never asserted into logs/URLs.
  */
@@ -53,7 +59,7 @@ const { state, calls, fetchFake, gotoMock } = vi.hoisted(() => {
     if (path === '/api/me' && method === 'GET') {
       return respond(200, { user: USER_MOCK, agents: [AGENT_MOCK] });
     }
-    // --- the multi-token surface (owner §24.3) ---
+    // --- the multi-token surface (§26.2) ---
     if (path === '/api/me/agents/a1/tokens' && method === 'GET') {
       if (state.tokensStatus !== 200) {
         return respond(state.tokensStatus, {
@@ -101,15 +107,15 @@ vi.mock('#lib/notext/api', async () => {
 });
 
 import Page from '../src/routes/harness/settings/+page.svelte';
-import SecurityPanel from '../src/lib/components/notext/settings/SecurityPanel.svelte';
+import TokensPanel from '../src/lib/components/notext/settings/TokensPanel.svelte';
 import { session } from '../src/lib/notext/session';
 import { setActiveAgent } from '../src/lib/notext/activeAgent';
-import { saveAgentToken } from '../src/lib/notext/agentTokens';
+import { getAgentTokenPair, saveAgentToken, saveAgentTokenPair } from '../src/lib/notext/agentTokens';
 import { en } from '../src/lib/i18n/en';
 import { ru } from '../src/lib/i18n/ru';
 import { setLocale } from '#lib/i18n/locale';
 
-// TZ §8.7 sweep: EN locale pinned (the §23.3 EN copy is asserted verbatim);
+// TZ §8.7 sweep: EN locale pinned (the §26 copy is asserted verbatim);
 // the RU values are spot-checked in the i18n delta suite below.
 setLocale('en');
 
@@ -127,11 +133,14 @@ const ROW_NEW = { id: 'tok_2', created_at: '2026-12-07T09:30:00Z' };
 const ROW_MINTED = { id: 'tok_new', created_at: '2026-12-08T12:00:00Z' };
 
 const t = (key: keyof typeof en): string => en[key];
+const MASKED = `a2h_${'•'.repeat(16)}`;
 
 const tokenCalls = (): Array<{ method: string; path: string; auth: string | null }> =>
   calls.filter((c) => c.path.startsWith('/api/me/agents/a1/tokens'));
 const agentGets = (): Array<{ method: string; path: string; auth: string | null }> =>
   calls.filter((c) => c.path === '/api/agents/a1' && c.method === 'GET');
+const deleteAria = (date: string): string =>
+  t('nt.settings.tokens.delete_row').replace('{date}', date);
 
 beforeEach(() => {
   localStorage.clear();
@@ -153,109 +162,203 @@ afterEach(() => {
 });
 
 /* ------------------------------------------------------------------ */
-/* component smoke — SecurityPanel alone (transport-free)               */
+/* component smoke — TokensPanel alone (transport-free)                 */
 /* ------------------------------------------------------------------ */
 
-describe('SecurityPanel component (the §23.3 row anatomy)', () => {
+describe('TokensPanel component (the §26.2 row anatomy)', () => {
   const base = {
     tokens: [ROW_OLD, ROW_NEW] as never[],
+    currentId: null as string | null,
+    masked: MASKED,
     loading: false,
     error: null,
     minted: null,
     busy: false,
     revokingId: null,
     onmint: vi.fn(),
-    onrevoke: vi.fn(),
+    ondelete: vi.fn(),
+    onimport: vi.fn(() => 'saved' as const),
     ondismiss: vi.fn()
   };
 
-  it('renders the rows in served order with the YYYY-MM-DD HH:MM stamp (full ISO in the title attr) and the PRIMARY chip on the mirroring row', () => {
-    render(SecurityPanel, { props: { ...base, onmint: vi.fn(), onrevoke: vi.fn(), ondismiss: vi.fn() } });
-    expect(screen.getByText(t('nt.settings.security.title'))).toBeTruthy();
+  function fresh(): typeof base {
+    return { ...base, onmint: vi.fn(), ondelete: vi.fn(), onimport: vi.fn(() => 'saved' as const), ondismiss: vi.fn() };
+  }
+
+  it('renders the rows with the CONSTANT masked line + the YYYY-MM-DD HH:MM stamp (full ISO in the title attr); NO primary chip, NO copy buttons on rows', () => {
+    render(TokensPanel, { props: fresh() });
+    expect(screen.getByText(t('nt.settings.tokens.title'))).toBeTruthy();
     // the deterministic i18n-free stamp: the ISO sliced, no Intl
     expect(screen.getByText('2026-12-01 10:00')).toBeTruthy();
     expect(screen.getByText('2026-12-07 09:30')).toBeTruthy();
     const old = screen.getByText('2026-12-01 10:00');
     expect(old.getAttribute('title')).toBe('2026-12-01T10:00:00Z');
-    // served order (oldest first) renders verbatim
+    // the masked line: a2h_ + dots ONLY, on EVERY row, never a token character
+    const masked = screen.getAllByLabelText('Agent token (masked)');
+    expect(masked).toHaveLength(2);
+    for (const m of masked) {
+      expect(m.textContent).toBe(MASKED);
+      expect(m.textContent).toMatch(/^a2h_•+$/);
+    }
+    // served order (oldest first) renders verbatim (no stored id → no lift)
     const rows = document.querySelectorAll('.rows > .row');
     expect(rows[0]?.textContent).toContain('2026-12-01 10:00');
     expect(rows[1]?.textContent).toContain('2026-12-07 09:30');
-    // the PRIMARY chip: only on the mirroring row, the pinned copy
-    const chips = screen.getAllByText(t('nt.settings.security.primary'));
-    expect(chips).toHaveLength(1);
-    expect(chips[0]?.closest('.row')).toBe(rows[0]);
+    // the PRIMARY chip is GONE (§26.2 — the key died with the rename)
+    expect(screen.queryByText('Primary')).toBeNull();
+    expect(Object.hasOwn(en, 'nt.settings.security.primary')).toBe(false);
+    // NO copy buttons on rows: each row carries EXACTLY ONE button (the delete)
+    for (const row of rows) {
+      expect(row.querySelectorAll('button')).toHaveLength(1);
+    }
+    // no reveal → no copy affordance anywhere
+    expect(screen.queryByRole('button', { name: t('nt.reveal.copy') })).toBeNull();
+    // and the plaintext characters never render
+    expect(document.body.textContent).not.toContain('storedtoken');
   });
 
-  it('the per-row revoke: a 28px §13.0 trash icon button with the interpolated accessible name; DIRECT revoke on click (no confirm dialog ever)', async () => {
-    const onrevoke = vi.fn();
-    render(SecurityPanel, { props: { ...base, onrevoke } });
-    const aria1 = t('nt.settings.security.revoke_row').replace('{date}', '2026-12-01 10:00');
-    const aria2 = t('nt.settings.security.revoke_row').replace('{date}', '2026-12-07 09:30');
+  it('the head row: the title left, the TWO §13.0 icon buttons right (Import then "+"/Mint), real labeled buttons with the §18.3b glyphs', () => {
+    render(TokensPanel, { props: fresh() });
+    const importBtn = screen.getByRole('button', { name: t('nt.settings.tokens.import') });
+    const mintBtn = screen.getByRole('button', { name: t('nt.settings.tokens.mint') });
+    const title = document.getElementById('nt-settings-tokens-title') as HTMLElement;
+    // the head wraps title + icons on ONE row; Import precedes Mint
+    const head = importBtn.closest('.tokens-head');
+    expect(head).toBeTruthy();
+    expect(head?.contains(title)).toBe(true);
+    expect(
+      importBtn.compareDocumentPosition(mintBtn) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      title.compareDocumentPosition(importBtn) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // the §13.0 pattern pins: real <button> (keyboard-activatable), the
+    // native title + a MATCHING aria-label, the §18.3b down-tray glyph on
+    // the import, the "+" cross on the mint (16×16 viewBox, stroke
+    // currentColor, no fill)
+    for (const btn of [importBtn, mintBtn]) {
+      expect(btn.tagName).toBe('BUTTON');
+      expect((btn as HTMLButtonElement).type).toBe('button');
+      expect(btn.getAttribute('title')).toBeTruthy();
+      expect(btn.getAttribute('aria-label')).toBe(btn.getAttribute('title'));
+      expect(btn.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 16 16');
+      const glyph = btn.querySelector('svg path');
+      expect(glyph?.getAttribute('stroke')).toBe('currentColor');
+      expect(glyph?.getAttribute('fill')).toBe('none');
+    }
+    expect(importBtn.getAttribute('title')).toBe(t('nt.settings.tokens.import'));
+    expect(mintBtn.getAttribute('title')).toBe(t('nt.settings.tokens.mint'));
+    expect(importBtn.id).toBe('nt-settings-tokens-import');
+    expect(mintBtn.id).toBe('nt-settings-tokens-mint');
+  });
+
+  it('the per-row delete: a 28px §13.0 trash icon button with the interpolated accessible name; CONFIRM-guarded (the kit dialog) — confirm fires the handler with the row id, cancel does nothing', async () => {
+    const ondelete = vi.fn();
+    render(TokensPanel, { props: { ...fresh(), ondelete } });
+    const aria1 = deleteAria('2026-12-01 10:00');
+    const aria2 = deleteAria('2026-12-07 09:30');
     const btn1 = screen.getByRole('button', { name: aria1 }) as HTMLButtonElement;
     const btn2 = screen.getByRole('button', { name: aria2 });
     // title + aria-label carry the SAME interpolated name (the §13.0 kit
     // tooltip pattern; the date disambiguates for screen readers)
     expect(btn1.getAttribute('title')).toBe(aria1);
-    // the §13.0 pattern pins: real button, 28px ghost, the trash glyph
     expect(btn1.tagName).toBe('BUTTON');
     expect((btn1 as HTMLButtonElement).type).toBe('button');
     expect(btn1.className).toContain('icon-btn');
     const glyph = btn1.querySelector('svg path');
-    expect(btn1.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 16 16');
-    expect(glyph?.getAttribute('stroke')).toBe('currentColor');
     expect(glyph?.getAttribute('stroke-width')).toBe('1.3');
-    expect(glyph?.getAttribute('fill')).toBe('none');
-    // DIRECT revoke: click fires the handler with the row's id — and NO
-    // confirm dialog renders anywhere
+    // CONFIRM-guarded: the first click opens the kit ConfirmDialog —
+    // NOTHING is deleted yet
     await fireEvent.click(btn1);
-    expect(onrevoke).toHaveBeenCalledWith('tok_1');
-    expect(screen.queryByRole('dialog')).toBeNull();
+    const dialog = await waitFor(() => screen.getByRole('dialog'));
+    expect(within(dialog).getByText(t('nt.settings.tokens.delete_confirm.body'))).toBeTruthy();
+    expect(ondelete).not.toHaveBeenCalled();
+    // cancel → the dialog closes, no delete
+    await fireEvent.click(within(dialog).getByRole('button', { name: t('nt.common.cancel') }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(ondelete).not.toHaveBeenCalled();
+    // confirm → the parent's delete handler fires with the row's id
+    await fireEvent.click(btn1);
+    await fireEvent.click(
+      within(await waitFor(() => screen.getByRole('dialog'))).getByRole('button', {
+        name: t('nt.settings.tokens.delete_confirm.confirm')
+      })
+    );
+    await waitFor(() => expect(ondelete).toHaveBeenCalledWith('tok_1'));
     // the other row's button is independent
     await fireEvent.click(btn2);
-    expect(onrevoke).toHaveBeenCalledWith('tok_2');
-    expect(onrevoke).toHaveBeenCalledTimes(2);
+    await fireEvent.click(
+      within(await waitFor(() => screen.getByRole('dialog'))).getByRole('button', {
+        name: t('nt.settings.tokens.delete_confirm.confirm')
+      })
+    );
+    await waitFor(() => expect(ondelete).toHaveBeenCalledWith('tok_2'));
+    expect(ondelete).toHaveBeenCalledTimes(2);
   });
 
-  it("while a revoke is in flight only THAT row's button disables (the others stay interactive); the Mint button disables while busy", async () => {
-    render(SecurityPanel, {
-      props: { ...base, busy: true, revokingId: 'tok_1', onmint: vi.fn(), onrevoke: vi.fn(), ondismiss: vi.fn() }
+  it("while a delete is in flight only THAT row's button disables (the others stay interactive); the head icons disable while busy", async () => {
+    render(TokensPanel, {
+      props: { ...fresh(), busy: true, revokingId: 'tok_1' }
     });
-    const aria1 = t('nt.settings.security.revoke_row').replace('{date}', '2026-12-01 10:00');
-    const aria2 = t('nt.settings.security.revoke_row').replace('{date}', '2026-12-07 09:30');
-    expect((screen.getByRole('button', { name: aria1 }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: aria2 }) as HTMLButtonElement).disabled).toBe(false);
-    // Mint: disabled while any load/mint/revoke is in flight
-    const mint = screen.getByRole('button', { name: t('nt.settings.security.mint') }) as HTMLButtonElement;
-    expect(mint.disabled).toBe(true);
+    expect((screen.getByRole('button', { name: deleteAria('2026-12-01 10:00') }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: deleteAria('2026-12-07 09:30') }) as HTMLButtonElement).disabled).toBe(false);
+    // the head icons: disabled while busy (mint + import)
+    expect(
+      (screen.getByRole('button', { name: t('nt.settings.tokens.mint') }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: t('nt.settings.tokens.import') }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
   });
 
-  it('the states: loading note (first fetch) / empty copy with Mint reachable / the inline ErrorCard', () => {
-    const { unmount } = render(SecurityPanel, {
-      props: { ...base, tokens: [], loading: true, onmint: vi.fn(), onrevoke: vi.fn(), ondismiss: vi.fn() }
+  it('§26.2 the CURRENT row (currentId) is highlighted (.row.current) and sorted TOP; rows without a stored id render unhighlighted in served order', () => {
+    // currentId = tok_new (a minted pair) — the row lifts above both
+    // served rows and carries the highlight
+    const { unmount } = render(TokensPanel, {
+      props: { ...fresh(), tokens: [ROW_OLD, ROW_NEW, ROW_MINTED] as never[], currentId: 'tok_new' }
+    });
+    const rows = document.querySelectorAll('.rows > .row');
+    expect(rows[0]?.textContent).toContain('2026-12-08 12:00'); // the current row first
+    expect(rows[0]?.classList.contains('current')).toBe(true);
+    expect(rows[1]?.classList.contains('current')).toBe(false);
+    expect(rows[2]?.classList.contains('current')).toBe(false);
+    unmount();
+    cleanup();
+
+    // no stored id (legacy/imported custody) → NO row is highlighted,
+    // the served order renders verbatim
+    render(TokensPanel, { props: { ...fresh(), tokens: [ROW_OLD, ROW_NEW] as never[], currentId: null } });
+    expect(document.querySelectorAll('.rows > .row.current')).toHaveLength(0);
+    const rows2 = document.querySelectorAll('.rows > .row');
+    expect(rows2[0]?.textContent).toContain('2026-12-01 10:00');
+  });
+
+  it('the states: loading note (first fetch) / empty copy with the head actions reachable / the inline ErrorCard', () => {
+    const { unmount } = render(TokensPanel, {
+      props: { ...fresh(), tokens: [], loading: true }
     });
     expect(screen.getByText(t('nt.common.loading'))).toBeTruthy();
     unmount();
     cleanup();
 
-    render(SecurityPanel, {
-      props: { ...base, tokens: [], onmint: vi.fn(), onrevoke: vi.fn(), ondismiss: vi.fn() }
-    });
-    expect(screen.getByText(t('nt.settings.security.empty'))).toBeTruthy();
-    // no dead end: the Mint button is present and enabled
-    const mint = screen.getByRole('button', { name: t('nt.settings.security.mint') }) as HTMLButtonElement;
-    expect(mint.disabled).toBe(false);
+    render(TokensPanel, { props: { ...fresh(), tokens: [] } });
+    expect(screen.getByText(t('nt.settings.tokens.empty'))).toBeTruthy();
+    // no dead end: BOTH head actions are present and enabled
+    expect(
+      (screen.getByRole('button', { name: t('nt.settings.tokens.mint') }) as HTMLButtonElement)
+        .disabled
+    ).toBe(false);
+    expect(
+      (screen.getByRole('button', { name: t('nt.settings.tokens.import') }) as HTMLButtonElement)
+        .disabled
+    ).toBe(false);
     unmount();
     cleanup();
 
-    render(SecurityPanel, {
-      props: {
-        ...base,
-        error: { message: 'token table exploded', code: 'boom' },
-        onmint: vi.fn(),
-        onrevoke: vi.fn(),
-        ondismiss: vi.fn()
-      }
+    render(TokensPanel, {
+      props: { ...fresh(), error: { message: 'token table exploded', code: 'boom' } }
     });
     const alert = screen.getByRole('alert');
     expect(within(alert).getByText('token table exploded')).toBeTruthy();
@@ -270,9 +373,10 @@ describe('SecurityPanel component (the §23.3 row anatomy)', () => {
       writable: true
     });
     const ondismiss = vi.fn();
-    const { rerender } = render(SecurityPanel, {
-      props: { ...base, minted: MINTED as never, onmint: vi.fn(), onrevoke: vi.fn(), ondismiss }
-    });    // the warning line reuses the existing nt.reveal.warn copy
+    const { rerender } = render(TokensPanel, {
+      props: { ...fresh(), minted: MINTED as never, ondismiss }
+    });
+    // the warning line reuses the existing nt.reveal.warn copy
     expect(screen.getByText(t('nt.reveal.warn'))).toBeTruthy();
     // the plaintext renders ONCE (the click-to-copy field)
     expect(screen.getByText(MINTED.token)).toBeTruthy();
@@ -295,73 +399,133 @@ describe('SecurityPanel component (the §23.3 row anatomy)', () => {
 
     // Done dismisses → the parent clears `minted` → the plaintext is
     // NEVER displayed again
-    await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.security.done') }));
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.tokens.done') }));
     expect(ondismiss).toHaveBeenCalledTimes(1);
-    rerender({
-      tokens: base.tokens as never[],
-      loading: false,
-      error: null,
-      minted: null,
-      busy: false,
-      revokingId: null,
-      onmint: vi.fn(),
-      onrevoke: vi.fn(),
-      ondismiss
-    });
+    rerender({ ...base, minted: null, onmint: vi.fn(), ondelete: vi.fn(), onimport: vi.fn(() => 'saved' as const), ondismiss });
     await waitFor(() => {
       expect(screen.queryByText(MINTED.token)).toBeNull();
       expect(screen.queryByText(t('nt.reveal.warn'))).toBeNull();
     });
   });
 
-  it('the Mint button fires the parent handler directly (no confirm)', async () => {
+  it('the "+" Mint icon fires the parent handler directly (no confirm); Import picks the hidden .txt file and hands the RAW text to the parent (an invalid verdict renders role="alert")', async () => {
     const onmint = vi.fn();
-    render(SecurityPanel, { props: { ...base, onmint } });
-    await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.security.mint') }));
+    const onimport = vi.fn(() => 'saved' as const);
+    const { unmount } = render(TokensPanel, { props: { ...fresh(), onmint, onimport } });
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.tokens.mint') }));
     expect(onmint).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
+    // the hidden picker exists (accept=.txt); a picked file hands the
+    // RAW text over — the parent trims + validates
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input?.getAttribute('accept')).toBe('.txt,text/plain');
+    Object.defineProperty(input, 'files', {
+      value: [new File([`  ${TOKEN}\n`], 'a2h_ada-1765000000000.txt', { type: 'text/plain' })],
+      configurable: true
+    });
+    await fireEvent.change(input);
+    await waitFor(() => expect(onimport).toHaveBeenCalledWith(`  ${TOKEN}\n`));
+    expect(screen.queryByRole('alert')).toBeNull();
+    unmount();
+    cleanup();
+
+    // an invalid verdict → the parent returns 'invalid' → the inline alert
+    const rejecting = vi.fn(() => 'invalid' as const);
+    render(TokensPanel, { props: { ...fresh(), onimport: rejecting } });
+    const input2 = document.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(input2, 'files', {
+      value: [new File(['garbage'], 'a2h_ada-1.txt', { type: 'text/plain' })],
+      configurable: true
+    });
+    await fireEvent.change(input2);
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe(t('nt.settings.tokens.import_invalid'));
+    });
   });
 
-  it('i18n delta (§23.7): the six new keys carry the verbatim EN/RU copy; the four subdomain keys are gone', () => {
-    expect(en['nt.settings.security.title']).toBe('Security');
-    expect(ru['nt.settings.security.title']).toBe('Безопасность');
-    expect(en['nt.settings.security.mint']).toBe('Mint token');
-    expect(ru['nt.settings.security.mint']).toBe('Выпустить токен');
-    expect(en['nt.settings.security.empty']).toBe(
+  it('deep-link focus (focusImport) moves focus to the Import icon button', async () => {
+    render(TokensPanel, { props: { ...fresh(), focusImport: true } });
+    await waitFor(() => {
+      expect(document.activeElement?.id).toBe('nt-settings-tokens-import');
+    });
+  });
+
+  it('i18n delta (§26): the ten Tokens keys carry the verbatim EN/RU copy; the Ping re-label; the dead key families are gone from BOTH dictionaries', () => {
+    expect(en['nt.settings.tokens.title']).toBe('Tokens');
+    expect(ru['nt.settings.tokens.title']).toBe('Токены');
+    expect(en['nt.settings.tokens.mint']).toBe('Mint token');
+    expect(ru['nt.settings.tokens.mint']).toBe('Выпустить токен');
+    expect(en['nt.settings.tokens.import']).toBe('Import token');
+    expect(ru['nt.settings.tokens.import']).toBe('Импортировать токен');
+    expect(en['nt.settings.tokens.import_invalid']).toBe(
+      "That file doesn't contain a valid agent token — it must start with a2h_."
+    );
+    expect(ru['nt.settings.tokens.import_invalid']).toBe(
+      'В этом файле нет действительного токена агента — он должен начинаться с a2h_.'
+    );
+    expect(en['nt.settings.tokens.empty']).toBe(
       'No active tokens. Mint one to let another agent or device act as this agent.'
     );
-    expect(ru['nt.settings.security.empty']).toBe(
+    expect(ru['nt.settings.tokens.empty']).toBe(
       'Активных токенов нет. Выпустите токен, чтобы другой агент или устройство могли действовать от имени агента.'
     );
-    expect(en['nt.settings.security.primary']).toBe('Primary');
-    expect(ru['nt.settings.security.primary']).toBe('Основной');
-    expect(en['nt.settings.security.revoke_row']).toBe('Revoke the token created {date}');
-    expect(ru['nt.settings.security.revoke_row']).toBe('Отозвать токен, созданный {date}');
-    expect(en['nt.settings.security.done']).toBe('Done');
-    expect(ru['nt.settings.security.done']).toBe('Готово');
-    for (const key of [
-      'nt.settings.subdomain.title',
-      'nt.settings.subdomain.caption',
-      'nt.settings.subdomain.card_url',
-      'nt.settings.subdomain.open'
-    ] as const) {
-      expect(Object.hasOwn(en, key)).toBe(false);
-      expect(Object.hasOwn(ru, key)).toBe(false);
+    expect(en['nt.settings.tokens.delete_row']).toBe('Delete the token created {date}');
+    expect(ru['nt.settings.tokens.delete_row']).toBe('Удалить токен, созданный {date}');
+    expect(en['nt.settings.tokens.delete_confirm.title']).toBe('Delete the token?');
+    expect(ru['nt.settings.tokens.delete_confirm.title']).toBe('Удалить токен?');
+    expect(en['nt.settings.tokens.delete_confirm.body']).toBe(
+      'Anything acting as this agent with the token loses access immediately.'
+    );
+    expect(ru['nt.settings.tokens.delete_confirm.body']).toBe(
+      'Все, кто действует от имени агента с этим токеном, потеряют доступ немедленно.'
+    );
+    expect(en['nt.settings.tokens.delete_confirm.confirm']).toBe('Delete');
+    expect(ru['nt.settings.tokens.delete_confirm.confirm']).toBe('Удалить');
+    expect(en['nt.settings.tokens.done']).toBe('Done');
+    expect(ru['nt.settings.tokens.done']).toBe('Готово');
+    // the Connection re-label (§26.7): "Check again" → "Ping"
+    expect(en['nt.settings.connection.check']).toBe('Ping');
+    expect(ru['nt.settings.connection.check']).toBe('Пинг');
+    // the dead families are gone from BOTH dictionaries
+    for (const dict of [en, ru]) {
+      for (const key of [
+        'nt.settings.token.title',
+        'nt.settings.token.masked_label',
+        'nt.settings.token.masked_note',
+        'nt.settings.token.none',
+        'nt.settings.token.export',
+        'nt.settings.token.import',
+        'nt.settings.token.import_invalid',
+        'nt.settings.renew',
+        'nt.settings.renew.confirm.title',
+        'nt.settings.renew.confirm.body',
+        'nt.settings.revoke',
+        'nt.settings.revoke.confirm',
+        'nt.settings.revoke.done',
+        'nt.settings.security.title',
+        'nt.settings.security.mint',
+        'nt.settings.security.empty',
+        'nt.settings.security.primary',
+        'nt.settings.security.revoke_row',
+        'nt.settings.security.done'
+      ] as const) {
+        expect(Object.hasOwn(dict, key)).toBe(false);
+      }
     }
   });
 });
 
 /* ------------------------------------------------------------------ */
-/* integration through the SettingsView (the §23.3 state machine)       */
+/* integration through the SettingsView (the §26.2 state machine)       */
 /* ------------------------------------------------------------------ */
 
-describe('the Security block on /harness/settings', () => {
-  it('renders in the order token → connection → security → language → log out, and lists the served tokens', async () => {
+describe('the Tokens block on /harness/settings', () => {
+  it('renders FIRST in the order tokens → connection → language → log out, and lists the served tokens', async () => {
     state.tokens = [ROW_OLD, ROW_NEW];
     render(Page);
     await waitFor(() => screen.getByText('2026-12-01 10:00'));
-    // the block order (§23.3: the Subdomain slot)
-    const ids: string[] = ['token', 'connection', 'security', 'language'];
+    // the block order (§26.2: the Tokens block is FIRST)
+    const ids: string[] = ['tokens', 'connection', 'language'];
     for (let i = 0; i < ids.length - 1; i++) {
       const a = document.getElementById(ids[i] ?? '');
       const b = document.getElementById(ids[i + 1] ?? '');
@@ -369,32 +533,37 @@ describe('the Security block on /harness/settings', () => {
       expect(b).toBeTruthy();
       expect(a!.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
-    // the primary row carries the chip
-    expect(screen.getByText(t('nt.settings.security.primary'))).toBeTruthy();
+    // the "Agent token" block is gone entirely (§26.2)
+    expect(document.getElementById('token')).toBeNull();
+    expect(screen.queryByText('Check again')).toBeNull();
     expect(screen.getByText('2026-12-07 09:30')).toBeTruthy();
   });
 
   it('the loading note shows while the first fetch is in flight (no skeletons); the fetch lands into a single GET', async () => {
     render(Page);
-    const security = document.getElementById('security') as HTMLElement;
-    // the initial render carries the loading note inside the security
+    const tokens = document.getElementById('tokens') as HTMLElement;
+    // the initial render carries the loading note inside the tokens
     // panel (the first fetch has not resolved in the same sync tick)
-    expect(within(security).getByText(t('nt.common.loading'))).toBeTruthy();
+    expect(within(tokens).getByText(t('nt.common.loading'))).toBeTruthy();
     // the first fetch lands: the empty copy replaces it after ONE GET
-    await waitFor(() => within(security).getByText(t('nt.settings.security.empty')));
+    await waitFor(() => within(tokens).getByText(t('nt.settings.tokens.empty')));
     expect(tokenCalls().filter((c) => c.method === 'GET')).toHaveLength(1);
   });
 
-  it('empty list → the pinned empty copy with Mint reachable', async () => {
+  it('empty list → the pinned empty copy with the head actions reachable', async () => {
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.settings.security.empty')));
+    await waitFor(() => screen.getByText(t('nt.settings.tokens.empty')));
     expect(
-      (screen.getByRole('button', { name: t('nt.settings.security.mint') }) as HTMLButtonElement)
+      (screen.getByRole('button', { name: t('nt.settings.tokens.mint') }) as HTMLButtonElement)
+        .disabled
+    ).toBe(false);
+    expect(
+      (screen.getByRole('button', { name: t('nt.settings.tokens.import') }) as HTMLButtonElement)
         .disabled
     ).toBe(false);
   });
 
-  it('mint: click → POST (no bearer) → the plaintext shown ONCE in the reveal → the refreshed list gains the row → THAT row is deletable via its id; NO custody write, nothing persisted', async () => {
+  it('mint: click "+" → POST (no bearer) → the plaintext shown ONCE in the reveal → the pair custody write {token, id} → the refreshed list gains the row → THAT row is deletable via its id', async () => {
     state.tokens = [ROW_OLD];
     state.minted = MINTED;
     render(Page);
@@ -403,7 +572,7 @@ describe('the Security block on /harness/settings', () => {
     // the server's list gains the minted row between the POST and the
     // re-fetch (the mock reads the array at call time)
     state.tokens = [ROW_OLD, ROW_MINTED];
-    await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.security.mint') }));
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.tokens.mint') }));
     // the POST went out with NO Authorization header (cookie session only)
     await waitFor(() => {
       const post = tokenCalls().find((c) => c.method === 'POST');
@@ -412,59 +581,86 @@ describe('the Security block on /harness/settings', () => {
     });
     // the reveal shows the plaintext once
     await waitFor(() => screen.getByText(MINTED.token));
-    // simultaneously the list re-fetched: the new row appears
+    // the mint REPLACES the old pair (§26.3): exactly ONE saved pair —
+    // the minted token + its server id
+    expect(getAgentTokenPair('a1')).toEqual({ token: MINTED.token, id: 'tok_new' });
+    expect(localStorage.getItem('notext.agentToken.a1')).toBe(
+      JSON.stringify({ token: MINTED.token, id: 'tok_new' })
+    );
+    // simultaneously the list re-fetched: the new row appears (CURRENT —
+    // highlighted, sorted top)
     await waitFor(() => {
       expect(tokenCalls().filter((c) => c.method === 'GET')).toHaveLength(2);
       expect(screen.getByText('2026-12-08 12:00')).toBeTruthy();
     });
-    // deleting THAT row again works via its id (the owner's explicit check)
-    const newAria = t('nt.settings.security.revoke_row').replace('{date}', '2026-12-08 12:00');
-    const deleteNew = screen.getByRole('button', { name: newAria });
+    const rows = document.querySelectorAll('.rows > .row');
+    expect(rows[0]?.classList.contains('current')).toBe(true);
+    expect(rows[0]?.textContent).toContain('2026-12-08 12:00');
+    // the connection re-checked with the FRESH token (the pair replaced)
+    await waitFor(() => {
+      expect(agentGets().at(-1)?.auth).toBe(`Bearer ${MINTED.token}`);
+    });
+    // deleting THAT row again works via its id (confirm-guarded)
     state.tokens = [ROW_OLD];
-    await fireEvent.click(deleteNew);
+    await fireEvent.click(screen.getByRole('button', { name: deleteAria('2026-12-08 12:00') }));
+    await fireEvent.click(
+      within(await waitFor(() => screen.getByRole('dialog'))).getByRole('button', {
+        name: t('nt.settings.tokens.delete_confirm.confirm')
+      })
+    );
     await waitFor(() => {
       expect(
-        tokenCalls().find((c) => c.method === 'DELETE' && c.path === '/api/me/agents/a1/tokens/tok_new')
+        tokenCalls().find(
+          (c) => c.method === 'DELETE' && c.path === '/api/me/agents/a1/tokens/tok_new'
+        )
       ).toBeTruthy();
     });
     // the refreshed list dropped the row
     await waitFor(() => expect(screen.queryByText('2026-12-08 12:00')).toBeNull());
-    // NO custody write: no NEW storage keys, no plaintext persisted, the
-    // browser's own token is untouched
+    // no NEW storage keys appeared (the pair lives under the same key)
     const keys = Object.keys(localStorage).filter((k) => k !== 'sentinel');
     expect(keys.sort()).toEqual(['bleak.locale', 'notext.activeAgent', 'notext.agentToken.a1']);
-    for (const key of keys) {
-      expect(localStorage.getItem(key)).not.toContain(MINTED.token);
-    }
   });
 
-  it('Done dismisses the reveal — afterwards NO UI path displays the plaintext again (the list carries ids + dates only)', async () => {
+  it('Done dismisses the reveal — afterwards NO UI path displays the plaintext again (the list carries the masked line + dates only)', async () => {
     state.tokens = [ROW_OLD];
     state.minted = MINTED;
     render(Page);
     await waitFor(() => screen.getByText('2026-12-01 10:00'));
     state.tokens = [ROW_OLD, ROW_MINTED];
     // mint → the once-only reveal
-    await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.security.mint') }));
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.tokens.mint') }));
     await waitFor(() => screen.getByText(MINTED.token));
     // Done dismisses → the parent clears `minted` → the plaintext is
     // NEVER displayed again
-    await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.security.done') }));
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.tokens.done') }));
     await waitFor(() => expect(screen.queryByText(MINTED.token)).toBeNull());
-    // the list keeps rendering WITHOUT the plaintext (ids + dates only)
+    // the list keeps rendering WITHOUT the plaintext (masked lines + dates)
     expect(screen.getByText('2026-12-01 10:00')).toBeTruthy();
     expect(screen.getByText('2026-12-08 12:00')).toBeTruthy();
     expect(document.body.textContent).not.toContain(MINTED.token);
   });
 
-  it('revoke: DIRECT (no confirm) → DELETE with the row id (no bearer) → refresh-on-delete (the row disappears) + the connection re-checks (tokenVersion bump)', async () => {
+  it('delete: CONFIRM-guarded → DELETE with the row id (no bearer) → refresh-on-delete + re-sort (the current row back on top) + the connection re-checks', async () => {
+    // the browser's own custody pair mirrors tok_1 → the CURRENT row
+    saveAgentTokenPair('a1', { token: TOKEN, id: 'tok_1' });
     state.tokens = [ROW_OLD, ROW_NEW];
     render(Page);
     await waitFor(() => screen.getByText('2026-12-01 10:00'));
+    // the current row is highlighted + sorted top despite the served order
+    let rows = document.querySelectorAll('.rows > .row');
+    expect(rows[0]?.classList.contains('current')).toBe(true);
+    expect(rows[0]?.textContent).toContain('2026-12-01 10:00');
     const beforeAgentGets = agentGets().length;
-    const aria = t('nt.settings.security.revoke_row').replace('{date}', '2026-12-07 09:30');
-    state.tokens = [ROW_OLD]; // the server's post-revoke list
-    await fireEvent.click(screen.getByRole('button', { name: aria }));
+    // the server's post-delete list (the mock reads the array at call time)
+    state.tokens = [ROW_OLD];
+    // delete the NON-current row (tok_2): confirm-guarded
+    await fireEvent.click(screen.getByRole('button', { name: deleteAria('2026-12-07 09:30') }));
+    const dialog = await waitFor(() => screen.getByRole('dialog'));
+    expect(within(dialog).getByText(t('nt.settings.tokens.delete_confirm.title'))).toBeTruthy();
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: t('nt.settings.tokens.delete_confirm.confirm') })
+    );
     await waitFor(() => {
       const del = tokenCalls().find((c) => c.method === 'DELETE');
       expect(del).toBeTruthy();
@@ -476,26 +672,70 @@ describe('the Security block on /harness/settings', () => {
       expect(screen.queryByText('2026-12-07 09:30')).toBeNull();
       expect(screen.getByText('2026-12-01 10:00')).toBeTruthy();
     });
-    // the connection re-checked (tokenVersion bumped by the revoke)
+    // the current row STAYS highlighted + on top after the re-sort
+    rows = document.querySelectorAll('.rows > .row');
+    expect(rows[0]?.classList.contains('current')).toBe(true);
+    // the connection re-checked (tokenVersion bumped by the delete)
     await waitFor(() => expect(agentGets().length).toBeGreaterThan(beforeAgentGets));
-    // no confirm dialog was ever involved
-    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('idempotent 204: revoking an already-revoked/unknown id still lands in a refreshed, consistent list', async () => {
+  it('idempotent 204: deleting an already-revoked/unknown id still lands in a refreshed, consistent list', async () => {
     state.tokens = [ROW_OLD];
     render(Page);
     await waitFor(() => screen.getByText('2026-12-01 10:00'));
     state.revokeTokenStatus = 204; // the backend answers 204 for ANY id
     state.tokens = [ROW_OLD]; // nothing changed server-side
-    const aria = t('nt.settings.security.revoke_row').replace('{date}', '2026-12-01 10:00');
-    await fireEvent.click(screen.getByRole('button', { name: aria }));
+    await fireEvent.click(screen.getByRole('button', { name: deleteAria('2026-12-01 10:00') }));
+    await fireEvent.click(
+      within(await waitFor(() => screen.getByRole('dialog'))).getByRole('button', {
+        name: t('nt.settings.tokens.delete_confirm.confirm')
+      })
+    );
     await waitFor(() => {
       expect(tokenCalls().filter((c) => c.method === 'GET')).toHaveLength(2);
     });
     // the list is consistent: the remaining row still renders
     expect(screen.getByText('2026-12-01 10:00')).toBeTruthy();
-    expect(screen.getByText(t('nt.settings.security.primary'))).toBeTruthy();
+  });
+
+  it('the CURRENT row: a legacy/no-id custody (plain saveAgentToken) renders every row unhighlighted, served order intact', async () => {
+    state.tokens = [ROW_OLD, ROW_NEW];
+    render(Page); // the beforeEach wrote a raw-token-shaped pair (id: null)
+    await waitFor(() => screen.getByText('2026-12-01 10:00'));
+    expect(getAgentTokenPair('a1')?.id).toBeNull();
+    expect(document.querySelectorAll('.rows > .row.current')).toHaveLength(0);
+    const rows = document.querySelectorAll('.rows > .row');
+    expect(rows[0]?.textContent).toContain('2026-12-01 10:00');
+  });
+
+  it('import through the block: a valid file is saved as the pair {token, id: null} (§26.3 — the file carries the plaintext ONLY) and the connection re-checks; NO reveal', async () => {
+    localStorage.clear(); // import into an empty browser
+    render(Page);
+    await waitFor(() => screen.getByText(t('nt.settings.tokens.empty')));
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', {
+      value: [new File([`  ${TOKEN}\n`], 'a2h_ada-1765000000000.txt', { type: 'text/plain' })],
+      configurable: true
+    });
+    await fireEvent.change(input);
+    await waitFor(() => {
+      expect(getAgentTokenPair('a1')).toEqual({ token: TOKEN, id: null });
+      expect(agentGets().at(-1)?.auth).toBe(`Bearer ${TOKEN}`);
+    });
+    // import is a restore, not an issuance: NO reveal anywhere
+    expect(screen.queryByText(t('nt.reveal.warn'))).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    // an invalid file shows the inline alert and writes NOTHING
+    const before = getAgentTokenPair('a1');
+    Object.defineProperty(input, 'files', {
+      value: [new File(['not a token at all'], 'a2h_ada-2.txt', { type: 'text/plain' })],
+      configurable: true
+    });
+    await fireEvent.change(input);
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe(t('nt.settings.tokens.import_invalid'));
+    });
+    expect(getAgentTokenPair('a1')).toEqual(before);
   });
 
   it('401 (no session): the store clears + the login redirect /login?next=/harness/settings', async () => {
@@ -529,27 +769,35 @@ describe('the Security block on /harness/settings', () => {
     await waitFor(() => screen.getByText('2026-12-01 10:00'));
     // mint: the POST + the re-fetch go out bearer-less
     state.tokens = [ROW_OLD, ROW_NEW, ROW_MINTED];
-    await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.security.mint') }));
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.settings.tokens.mint') }));
     await waitFor(() => screen.getByText('2026-12-08 12:00'));
-    const aria = t('nt.settings.security.revoke_row').replace('{date}', '2026-12-08 12:00');
+    // the server's post-delete list (the mock reads the array at call time)
     state.tokens = [ROW_OLD];
-    await fireEvent.click(screen.getByRole('button', { name: aria }));
+    await fireEvent.click(screen.getByRole('button', { name: deleteAria('2026-12-08 12:00') }));
+    await fireEvent.click(
+      within(await waitFor(() => screen.getByRole('dialog'))).getByRole('button', {
+        name: t('nt.settings.tokens.delete_confirm.confirm')
+      })
+    );
     await waitFor(() => expect(screen.queryByText('2026-12-08 12:00')).toBeNull());
     // ALL token-surface calls went out bearer-less; the custody bearer
-    // appears ONLY on the agent-surface connection check
+    // appears ONLY on the agent-surface connection check — the FIRST
+    // check ran with the pre-mint custody, the LAST one with the fresh
+    // pair (the mint replaced the pair, §26.3)
     const tokenSurface = tokenCalls();
     expect(tokenSurface.length).toBeGreaterThan(2);
     for (const call of tokenSurface) {
       expect(call.auth).toBeNull();
     }
-    for (const call of agentGets()) {
-      expect(call.auth).toBe(`Bearer ${TOKEN}`);
-    }
+    const gets = agentGets();
+    expect(gets.length).toBeGreaterThan(1);
+    expect(gets[0]?.auth).toBe(`Bearer ${TOKEN}`);
+    expect(gets.at(-1)?.auth).toBe(`Bearer ${MINTED.token}`);
   });
 
-  it('source pin: the SecurityPanel wiring passes no custody/agent-token material — the panel imports no agentTokens module and the SettingsView calls are bearer-less', () => {
+  it('source pin: the TokensPanel wiring passes no custody/agent-token material — the panel imports no agentTokens module and the SettingsView calls are bearer-less', () => {
     const panelSrc = readFileSync(
-      join(WEB_ROOT, 'src/lib/components/notext/settings/SecurityPanel.svelte'),
+      join(WEB_ROOT, 'src/lib/components/notext/settings/TokensPanel.svelte'),
       'utf8'
     );
     // no custody module, no a2h_ material: the panel is presentational
@@ -563,8 +811,9 @@ describe('the Security block on /harness/settings', () => {
     expect(viewSrc).toMatch(/notext\.listAgentTokens\(agentId\)/);
     expect(viewSrc).toMatch(/notext\.createAgentToken\(agentId\)/);
     expect(viewSrc).toMatch(/notext\.revokeAgentToken\(agentId, tokenId\)/);
-    // and the minted state is memory-only: never persisted (no
-    // saveAgentToken/minted coupling), never logged
+    // the minted plaintext is memory-only; the custody write is the PAIR
+    // (§26.3) — the token + its id replace the old pair via the module
     expect(viewSrc).toMatch(/minted = await notext\.createAgentToken\(agentId\)/);
+    expect(viewSrc).toMatch(/saveAgentTokenPair\(agentId, \{ token: minted\.token, id: minted\.id \}\)/);
   });
 });

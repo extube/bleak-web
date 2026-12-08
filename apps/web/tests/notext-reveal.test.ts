@@ -510,7 +510,10 @@ describe('auto-save BEFORE any copy (register page flow, TZ §8.3)', () => {
       expect(screen.getAllByRole('button', { name: en['nt.reveal.copy'] }).length).toBe(2);
     });
     // the token was auto-saved BEFORE the copy button was even offered
-    expect(localStorage.getItem('notext.agentToken.a1')).toBe(TOKEN);
+    // (the §26.3 pair shape: {token, id: null})
+    expect(localStorage.getItem('notext.agentToken.a1')).toBe(
+      JSON.stringify({ token: TOKEN, id: null })
+    );
     // the reveal shows the token; copying writes it to the clipboard
     expect(screen.getByText(TOKEN)).toBeTruthy();
     const writeText = vi.fn().mockResolvedValue(undefined);

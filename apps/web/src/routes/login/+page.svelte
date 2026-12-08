@@ -28,8 +28,10 @@
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
   import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
   import { notext } from '#lib/notext/api';
+  import { saveAgentTokenPair } from '#lib/notext/agentTokens';
   import { loadDevLoginScreen, type DevAuthScreenComponent } from '#lib/notext/devLogin';
   import { adoptSession, refreshSession, session } from '#lib/notext/session';
+  import type { OwnedAgent } from '@bleak/api-client/notext';
   import {
     LoginMachine,
     LOGIN_ERROR_COPY,
@@ -74,6 +76,22 @@
     };
   }
 
+  /** §26.4 mint-on-login: the session is established with at least one
+   * agent → mint ONE token for the FIRST owned agent and save the
+   * custody pair (the id comes from the 201 response). BEST-EFFORT — a
+   * failed mint never breaks the login. Server tokens are never deleted
+   * by the browser; every save REPLACES the old pair (§26.3). */
+  async function mintLoginToken(agents: OwnedAgent[]): Promise<void> {
+    const first = agents[0];
+    if (first === undefined) return;
+    try {
+      const created = await notext.createAgentToken(first.id);
+      saveAgentTokenPair(first.id, { token: created.token, id: created.id });
+    } catch {
+      /* best-effort: the mint is skipped, the login carries on */
+    }
+  }
+
   const machine = new LoginMachine({
     startUrl: () => notext.githubStartUrl(),
     openPopup: openGithubPopup,
@@ -84,6 +102,7 @@
       try {
         const me = await notext.me();
         session.set({ user: me.user, agents: me.agents, viaFallbackToken: false });
+        void mintLoginToken(me.agents); // §26.4 — best-effort, never blocks the routing
         return true;
       } catch {
         return false;
@@ -128,6 +147,7 @@
     try {
       const { token } = await notext.devLogin(login);
       await adoptSession(token);
+      void mintLoginToken(get(session)?.agents ?? []); // §26.4 — best-effort
       // currentTarget() is resolve(safeNext(...)) — the validated route
       // eslint-disable-next-line svelte/no-navigation-without-resolve
       await goto(currentTarget());

@@ -10,7 +10,7 @@
  * injectable/mocked — no real popup, no real network (TZ §I7).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/svelte';
+import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { join, sep } from 'node:path';
@@ -300,10 +300,11 @@ describe('safeNext — the ^/harness(/|$) rule (DESIGN §1.1/§3.4, TZ §I6)', (
 /* mocked; window.open stubbed; vitest fake timers drive the polls.    */
 /* ------------------------------------------------------------------ */
 
-const { pageMock, gotoMock, meMock } = vi.hoisted(() => ({
+const { pageMock, gotoMock, meMock, createMock } = vi.hoisted(() => ({
   pageMock: { url: new URL('http://localhost/login') },
   gotoMock: vi.fn(),
-  meMock: vi.fn()
+  meMock: vi.fn(),
+  createMock: vi.fn()
 }));
 
 vi.mock('$app/state', () => ({ page: pageMock }));
@@ -312,6 +313,7 @@ vi.mock('$app/paths', () => ({ resolve: (route: string) => route }));
 vi.mock('#lib/notext/api', () => ({
   notext: {
     me: meMock,
+    createAgentToken: createMock,
     githubStartUrl: () => '/api/auth/github/start'
   }
 }));
@@ -359,6 +361,7 @@ beforeEach(() => {
   pageMock.url = new URL('http://localhost/login');
   gotoMock.mockClear();
   meMock.mockReset();
+  createMock.mockReset();
   meMock.mockRejectedValue(new Error('notext-node 401 (unauthorized) on /api/me'));
 });
 
@@ -449,6 +452,68 @@ describe('/login page (DESIGN §4.2)', () => {
     // the card never flashes back — the busy area holds until navigation
     expect(screen.queryByRole('button', { name: 'Sign in with GitHub' })).toBeNull();
     expect(get(session)?.user.login).toBe('octo');
+  });
+
+  it('§26.4 mint-on-login: the successful poll mints ONE token for the FIRST owned agent and saves the custody pair {token, id}; the plaintext never renders', async () => {
+    vi.useFakeTimers();
+    const { openMock } = fakeGithubWindow();
+    vi.stubGlobal('open', openMock);
+    // the MOUNT auth check must fail (call 1); the machine's poll succeeds
+    meMock.mockRejectedValueOnce(new Error('notext-node 401 (unauthorized) on /api/me'));
+    meMock.mockResolvedValue({
+      user: idleUser,
+      agents: [
+        { id: 'agent-1', slug: 'ada', name: 'Ada' },
+        { id: 'agent-2', slug: 'grace', name: 'Grace' }
+      ]
+    });
+    createMock.mockResolvedValue({
+      token: 'a2h_mintedlogintoken9999',
+      id: 'tok_login',
+      created_at: '2026-12-08T12:00:00Z'
+    });
+    await renderSettled();
+
+    await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
+    await vi.advanceTimersByTimeAsync(1600);
+    await tick();
+
+    // the login routed; the session is set
+    expect(gotoMock).toHaveBeenCalledWith('/harness');
+    expect(get(session)?.user.login).toBe('octo');
+    // ONE mint, for the FIRST agent only (me.agents[0])
+    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+    expect(createMock).toHaveBeenCalledWith('agent-1');
+    // the custody pair saved: the minted token + its server id — the §26.3
+    // pair REPLACES whatever was stored (the JSON pair under the ONE key)
+    expect(localStorage.getItem('notext.agentToken.agent-1')).toBe(
+      JSON.stringify({ token: 'a2h_mintedlogintoken9999', id: 'tok_login' })
+    );
+    // the plaintext never renders on the login page
+    expect(document.body.textContent).not.toContain('a2h_mintedlogintoken9999');
+  });
+
+  it('§26.4 the mint is BEST-EFFORT: a failed POST never breaks the login (the session + the routing carry on)', async () => {
+    vi.useFakeTimers();
+    const { openMock } = fakeGithubWindow();
+    vi.stubGlobal('open', openMock);
+    meMock.mockRejectedValueOnce(new Error('notext-node 401 (unauthorized) on /api/me'));
+    meMock.mockResolvedValue({
+      user: idleUser,
+      agents: [{ id: 'agent-1', slug: 'ada', name: 'Ada' }]
+    });
+    createMock.mockRejectedValue(new Error('notext-node 500 (server_error) on /api/me/agents/a1/tokens'));
+    await renderSettled();
+
+    await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
+    await vi.advanceTimersByTimeAsync(1600);
+    await tick();
+
+    expect(gotoMock).toHaveBeenCalledWith('/harness');
+    expect(get(session)?.user.login).toBe('octo');
+    expect(createMock).toHaveBeenCalledTimes(1);
+    // nothing was written into custody
+    expect(localStorage.getItem('notext.agentToken.agent-1')).toBeNull();
   });
 
   it('the mapped error card renders with role=alert + "Try again"; Try again restarts the flow', async () => {

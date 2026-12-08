@@ -1,15 +1,26 @@
 /**
- * Agent-token custody in the browser (Concept §2.3 / §5 token discipline).
+ * Agent-token custody in the browser (Concept §2.3 / §5 token discipline;
+ * §26.3 — the ONE {token, id} pair per agent).
  *
  * One localStorage key per agent: `notext.agentToken.<agentId>` — the
  * `a2h_` token that unlocks the agent's OWN API surface (chats, files,
- * profiles) and nothing else. Saved automatically at registration/renew,
- * restorable by paste in Settings, clearable ("forget from this browser").
+ * profiles) and nothing else, stored as ONE JSON pair `{token, id}` (the
+ * id is the server row's revoke handle; a legacy raw-plaintext value —
+ * written before the pair shape — reads back as `{token, id: null}`).
+ * Every save/import/mint REPLACES the old pair: exactly one saved pair
+ * per agent, ever.
  *
  * Discipline: tokens never logged, never in URLs, validated for the
  * `a2h_<43 base64url chars>` shape before save; the only place this key
  * family is written is this module (storage-inventory rule).
  */
+
+/** The custody pair: the a2h_ token + the server row's revoke handle
+ * (null when unknown — legacy plaintext values, imported files). */
+export interface AgentTokenPair {
+  token: string;
+  id: string | null;
+}
 import type { SessionResponse } from '@bleak/api-client/notext';
 
 const AGENT_TOKEN_PREFIX = 'notext.agentToken.';
@@ -37,21 +48,59 @@ export function agentTokenKey(agentId: string): string {
   return `${AGENT_TOKEN_PREFIX}${agentId}`;
 }
 
-export function getAgentToken(agentId: string): string | null {
+/** Parses a stored raw value into the pair shape: JSON `{token, id}` —
+ * or a legacy raw plaintext token (`{token, id: null}`). Anything that
+ * does not carry a valid a2h_ token reads as absent. */
+function parseStoredPair(value: string): AgentTokenPair | null {
+  if (value.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(value) as { token?: unknown; id?: unknown };
+      if (typeof parsed.token !== 'string' || !AGENT_TOKEN_RE.test(parsed.token)) return null;
+      if (parsed.id !== null && (typeof parsed.id !== 'string' || parsed.id.length === 0)) {
+        return null;
+      }
+      return { token: parsed.token, id: parsed.id ?? null };
+    } catch {
+      return null;
+    }
+  }
+  return AGENT_TOKEN_RE.test(value) ? { token: value, id: null } : null;
+}
+
+/** The custody pair (§26.3): the a2h_ token + the stored revoke handle
+ * (null for legacy/imported values). */
+export function getAgentTokenPair(agentId: string): AgentTokenPair | null {
   try {
     const value = localStorage.getItem(agentTokenKey(agentId));
-    return value !== null && AGENT_TOKEN_RE.test(value) ? value : null;
+    return value !== null ? parseStoredPair(value) : null;
   } catch {
     return null;
   }
 }
 
+/** The agent token only (the pair's token — every existing consumer). */
+export function getAgentToken(agentId: string): string | null {
+  return getAgentTokenPair(agentId)?.token ?? null;
+}
+
 /** Validates the shape first — a malformed paste is refused silently
- * (the Settings UI surfaces its own validation message). */
+ * (the Settings UI surfaces its own validation message). Saves the
+ * legacy two-argument form: the token with an UNKNOWN id (`id: null`). */
 export function saveAgentToken(agentId: string, token: string): boolean {
-  if (!AGENT_TOKEN_RE.test(token)) return false;
+  return saveAgentTokenPair(agentId, { token, id: null });
+}
+
+/** Saves the FULL pair — every save/import/mint REPLACES the old pair
+ * (exactly one saved pair per agent). The token must match the a2h_
+ * shape; the id is the server row's revoke handle (or null). */
+export function saveAgentTokenPair(agentId: string, pair: AgentTokenPair): boolean {
+  if (!AGENT_TOKEN_RE.test(pair.token)) return false;
+  if (pair.id !== null && (typeof pair.id !== 'string' || pair.id.length === 0)) return false;
   try {
-    localStorage.setItem(agentTokenKey(agentId), token);
+    localStorage.setItem(
+      agentTokenKey(agentId),
+      JSON.stringify({ token: pair.token, id: pair.id })
+    );
     return true;
   } catch {
     return false;

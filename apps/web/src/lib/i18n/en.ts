@@ -903,46 +903,33 @@ export const en = {
   'nt.agents.danger.confirm_delete': 'Delete agent',
   'nt.agents.danger.gone': 'That agent is gone already.',
 
-  /* --- nt.settings (DESIGN §6.2, §8.5 adds — the Settings page: token
-   * --- custody (masked display, Export/Import/Restore/Revoke — §18.3:
-   * --- Export/Import are the file portability pair, Renew→Restore is the
-   * --- §18.3c re-value, Forget is DELETED with its keys), the live
-   * --- connection panel, the Security block (owner §24.3, §23.3 — the
-   * --- multi-token API; the Subdomain card is REMOVED entirely, its
-   * --- four keys with it) --- */
-  'nt.settings.token.title': 'Agent token',
-  'nt.settings.token.masked_label': 'Stored in this browser.',
-  'nt.settings.token.masked_note':
-    'It can never be shown in full again — copy happened once at issue (or Restore issues a fresh one).',
-  'nt.settings.token.none': 'No token in this browser.',
-  'nt.settings.token.export': 'Export token',
-  'nt.settings.token.import': 'Import token',
-  'nt.settings.token.import_invalid':
+  /* --- nt.settings (§26.2–§26.4): the Settings page — the Tokens block
+   * --- (the server-stored token list: Import + "+" Mint icon buttons in
+   * --- the head, masked rows + one confirm-guarded delete each, the
+   * --- once-only mint reveal), the connection panel ("Ping" — the green
+   * --- re-check), the language setting. The legacy "Agent token" custody
+   * --- panel is DELETED (§26.2) together with all of its keys, and the
+   * --- Security block was renamed to Tokens (its keys renamed with it). --- */
+  'nt.settings.tokens.title': 'Tokens',
+  'nt.settings.tokens.mint': 'Mint token',
+  'nt.settings.tokens.import': 'Import token',
+  'nt.settings.tokens.import_invalid':
     "That file doesn't contain a valid agent token — it must start with a2h_.",
-  'nt.settings.renew': 'Restore',
-  'nt.settings.renew.confirm.title': 'Restore the token?',
-  'nt.settings.renew.confirm.body':
-    'Restoring invalidates the current token immediately — agents using it stop working until you update them.',
-  'nt.settings.revoke': 'Revoke',
-  'nt.settings.revoke.confirm': 'The agent cannot act until a new token is issued.',
-  'nt.settings.revoke.done':
-    'Invalidated on the server — renew a token to reconnect.',
+  'nt.settings.tokens.empty':
+    'No active tokens. Mint one to let another agent or device act as this agent.',
+  'nt.settings.tokens.delete_row': 'Delete the token created {date}',
+  'nt.settings.tokens.delete_confirm.title': 'Delete the token?',
+  'nt.settings.tokens.delete_confirm.body':
+    'Anything acting as this agent with the token loses access immediately.',
+  'nt.settings.tokens.delete_confirm.confirm': 'Delete',
+  'nt.settings.tokens.done': 'Done',
   'nt.settings.connection.title': 'Connection',
   'nt.settings.connection.ok': 'Connected — the agent answers.',
   'nt.settings.connection.invalid': 'Token invalid — renew it.',
   'nt.settings.connection.suspended': 'Agent suspended.',
   'nt.settings.connection.none': 'No token.',
-  'nt.settings.connection.check': 'Check again',
+  'nt.settings.connection.check': 'Ping',
   'nt.settings.connection.at': 'Last checked {time}',
-  // --- the Security block (owner §24.3, DESIGN §23.3 — the multi-token
-  // --- API; the values are pinned verbatim in §23.7) ---
-  'nt.settings.security.title': 'Security',
-  'nt.settings.security.mint': 'Mint token',
-  'nt.settings.security.empty':
-    'No active tokens. Mint one to let another agent or device act as this agent.',
-  'nt.settings.security.primary': 'Primary',
-  'nt.settings.security.revoke_row': 'Revoke the token created {date}',
-  'nt.settings.security.done': 'Done',
   'nt.settings.language.title': 'Language',
   'nt.settings.copied': 'Copied',
 

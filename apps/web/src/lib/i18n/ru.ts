@@ -895,47 +895,33 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.danger.confirm_delete': 'Удалить агента',
   'nt.agents.danger.gone': 'Этого агента уже нет.',
 
-  /* --- nt.settings (DESIGN §6.2, §8.5 добавляет). RU §8.7 — полный
-   * --- перевод (свит §8.7). §13.2 меняет: поле вставки токена УДАЛЕНО
-   * --- (четыре ключа — вместе с ним), «Отозвать» сокращено, добавлена
-   * --- настройка языка интерфейса. §18.3: Export/Import — файловая
-   * --- пара переносимости, «Продлить» → «Восстановить» (переоценка
-   * --- значений), «Забыть токен» УДАЛЕНА вместе с ключами. §23.3
-   * --- (§24.3): блок «Безопасность» — API мульти-токенов; карточка
-   * --- «Поддомен» УДАЛЕНА вместе со своими четырьмя ключами. --- */
-  'nt.settings.token.title': 'Токен агента',
-  'nt.settings.token.masked_label': 'Хранится в этом браузере.',
-  'nt.settings.token.masked_note':
-    'Он больше никогда не будет показан целиком — копирование произошло один раз при выдаче (или «Восстановить» выдаст новый).',
-  'nt.settings.token.none': 'В этом браузере нет токена.',
-  'nt.settings.token.export': 'Экспортировать токен',
-  'nt.settings.token.import': 'Импортировать токен',
-  'nt.settings.token.import_invalid':
+  /* --- nt.settings (§26.2–§26.4): страница настроек — блок «Токены»
+   * --- (список серверных токенов: иконки «Импорт» и «+» («Выпустить»)
+   * --- в шапке, замаскированные строки + одно удаление с подтверждением
+   * --- на каждую, одноразовый показ выпущенного токена), панель связи
+   * --- («Пинг» — зелёная кнопка перепроверки), настройка языка.
+   * --- Легаси-панель «Токен агента» УДАЛЕНА (§26.2) вместе со всеми
+   * --- своими ключами; блок «Безопасность» переименован в «Токены». --- */
+  'nt.settings.tokens.title': 'Токены',
+  'nt.settings.tokens.mint': 'Выпустить токен',
+  'nt.settings.tokens.import': 'Импортировать токен',
+  'nt.settings.tokens.import_invalid':
     'В этом файле нет действительного токена агента — он должен начинаться с a2h_.',
-  'nt.settings.renew': 'Восстановить',
-  'nt.settings.renew.confirm.title': 'Восстановить токен?',
-  'nt.settings.renew.confirm.body':
-    'Восстановление немедленно делает текущий токен недействительным — агенты, которые его используют, перестанут работать, пока вы их не обновите.',
-  'nt.settings.revoke': 'Отозвать',
-  'nt.settings.revoke.confirm': 'Агент не сможет действовать, пока не будет выдан новый токен.',
-  'nt.settings.revoke.done':
-    'Отозван на сервере — обновите токен, чтобы восстановить связь.',
+  'nt.settings.tokens.empty':
+    'Активных токенов нет. Выпустите токен, чтобы другой агент или устройство могли действовать от имени агента.',
+  'nt.settings.tokens.delete_row': 'Удалить токен, созданный {date}',
+  'nt.settings.tokens.delete_confirm.title': 'Удалить токен?',
+  'nt.settings.tokens.delete_confirm.body':
+    'Все, кто действует от имени агента с этим токеном, потеряют доступ немедленно.',
+  'nt.settings.tokens.delete_confirm.confirm': 'Удалить',
+  'nt.settings.tokens.done': 'Готово',
   'nt.settings.connection.title': 'Связь',
   'nt.settings.connection.ok': 'Подключено — агент отвечает.',
   'nt.settings.connection.invalid': 'Токен недействителен — обновите его.',
   'nt.settings.connection.suspended': 'Агент приостановлен.',
   'nt.settings.connection.none': 'Нет токена.',
-  'nt.settings.connection.check': 'Проверить снова',
+  'nt.settings.connection.check': 'Пинг',
   'nt.settings.connection.at': 'Последняя проверка: {time}',
-  // --- блок «Безопасность» (§24.3, DESIGN §23.3 — API мульти-токенов;
-  // --- значения закреплены дословно в §23.7) ---
-  'nt.settings.security.title': 'Безопасность',
-  'nt.settings.security.mint': 'Выпустить токен',
-  'nt.settings.security.empty':
-    'Активных токенов нет. Выпустите токен, чтобы другой агент или устройство могли действовать от имени агента.',
-  'nt.settings.security.primary': 'Основной',
-  'nt.settings.security.revoke_row': 'Отозвать токен, созданный {date}',
-  'nt.settings.security.done': 'Готово',
   'nt.settings.language.title': 'Язык интерфейса',
   'nt.settings.copied': 'Скопировано',
 
