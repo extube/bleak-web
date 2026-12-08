@@ -192,7 +192,7 @@ import { activeAgent as activeAgentStore, setActiveAgent } from '../src/lib/note
 import { saveAgentToken, clearAgentToken, agentTokenKey } from '../src/lib/notext/agentTokens';
 import { en } from '../src/lib/i18n/en';
 import { ru } from '../src/lib/i18n/ru';
-import { agentAddressUrl } from '../src/lib/config';
+import { agentAddressUrl, agentCardUrl } from '../src/lib/config';
 import { setLocale } from '#lib/i18n/locale';
 
 // TZ §8.7 sweep: the RU dictionary is fully translated now (the mirrors are
@@ -247,19 +247,24 @@ describe('page — identity card (render + edit PUT)', () => {
     // the LOCAL localhost form (§22.5.2)
     expect(screen.getByText('ada.notext.me')).toBeTruthy();
     expect(screen.getByText(t('nt.agents.domain.caption'))).toBeTruthy();
-    // §22.1 + §22.5.2: the address is a real LINK resolved through the
-    // §22.5.2 resolver — target=_blank rel=external (the §18.5a
+    // §22.1 + §23.2: the address is a real LINK resolved through the
+    // §23.2 resolver — target=_blank rel=external (the §18.5a
     // backend-URL pattern), title = the full URL, aria-label =
-    // nt.agents.domain.open; DEV → http://localhost:5173/a2a/<slug>
+    // nt.agents.domain.open; DEV → http://localhost:8080/a2a/<slug>
     const address = screen.getByText('ada.notext.me').closest('a');
     expect(address?.getAttribute('href')).toBe(agentAddressUrl('ada', 'DEV'));
     expect(address?.getAttribute('target')).toBe('_blank');
     expect(address?.getAttribute('rel')).toBe('external');
     expect(address?.getAttribute('title')).toBe(agentAddressUrl('ada', 'DEV'));
     expect(address?.getAttribute('aria-label')).toBe(t('nt.agents.domain.open'));
+    // §23.2: the "Agent Card" link is NEWLY mode-composed through
+    // agentCardUrl — the §18.5a external-link pattern (target=_blank,
+    // title = the full URL); in this DEV runtime it opens the hub's card
     const card = screen.getByText(t('nt.agents.identity.card')).closest('a');
-    expect(card?.getAttribute('href')).toBe('/a2a/ada/.well-known/agent-card.json');
+    expect(card?.getAttribute('href')).toBe(agentCardUrl('ada', 'DEV'));
+    expect(card?.getAttribute('target')).toBe('_blank');
     expect(card?.getAttribute('rel')).toBe('external');
+    expect(card?.getAttribute('title')).toBe(agentCardUrl('ada', 'DEV'));
     expect(screen.getByText(t('nt.agents.status.active'))).toBeTruthy();
   });
 
@@ -1015,20 +1020,27 @@ describe('pass 8 §22.1 — the domain caption + the address link', () => {
     expect(ru['nt.agents.domain.open']).toBe('Открыть публичный адрес агента');
   });
 
-  it('the IdentityCard link composes through agentAddressUrl — the task-214 in-component https compose is REMOVED (the §18.5a one-literal rule covers all three sites)', () => {
+  it('the IdentityCard address link composes through agentAddressUrl and the card link through agentCardUrl — no in-component compose remains (the §18.5a one-literal rule covers all the sites)', () => {
     const src = readFileSync(
       join(WEB_ROOT, 'src/lib/components/notext/agents/IdentityCard.svelte'),
       'utf8'
     );
-    expect(src).toMatch(/import \{ A2A_BASE_DOMAIN, agentAddressUrl \} from '#lib\/config'/);
-    // the link resolves through the ONE §22.5.2 resolver (the display
-    // keeps the canonical `{agent.slug}.{A2A_BASE_DOMAIN}` text — no
-    // inline notext.me literal, §18.5a)
+    expect(src).toMatch(
+      /import \{ A2A_BASE_DOMAIN, agentAddressUrl, agentCardUrl \} from '#lib\/config'/
+    );
+    // the address link resolves through the §23.2 agentAddressUrl resolver
+    // (the display keeps the canonical `{agent.slug}.{A2A_BASE_DOMAIN}`
+    // text — no inline notext.me literal, §18.5a)
     expect(src).toMatch(/agentAddressUrl\(agent\.slug, MODE\)/);
     expect(src).not.toMatch(/https:\/\/\$\{agent\.slug\}/);
-    // the §18.5a sweep covers the IdentityCard: no inline literal
-    // (block + line comments stripped — the doc note may mention it)
-    const body = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+    // the card link resolves through the §23.2 agentCardUrl resolver —
+    // the pass-8 same-origin card compose is gone (comments stripped)
+    const body = src
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/\/\/[^\n]*/g, '');
     expect(body).not.toMatch(/notext\.me/);
+    expect(body).not.toMatch(/\.well-known/);
+    expect(body).toMatch(/agentCardUrl\(agent\.slug, MODE\)/);
   });
 });

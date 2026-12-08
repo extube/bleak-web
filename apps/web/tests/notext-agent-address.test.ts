@@ -1,18 +1,37 @@
 /**
- * The agent-address resolver + the §22.5 subdomain-frontend pins (pass 8,
- * owner §21.5 frontend; task 216).
+ * The agent-address + agent-card resolvers and the §23.2 compose pins
+ * (pass 10, owner §24.2; task 222).
  *
- * - `agentAddressUrl(slug, mode)` (DESIGN §22.5.2): the ONE compose —
- *   DEV → the LOCALHOST equivalent `http://localhost:5173/a2a/<slug>`
- *   (the pinned vite dev-server port; `/a2a` proxies to notext-node),
- *   STAGE/PROD → the production subdomain AT ITS ROOT
- *   `https://<slug>.notext.me/` (explicit trailing `/`, §21.1.2) —
- *   byte-identical to the pre-§22.5 links modulo that slash, so the
- *   production links are unaffected (§21.8).
- * - The three compose sites adopt the resolver: the Sessions header link
- *   (harness/+page.svelte), SubdomainPanel's display+copy domain, and the
- *   IdentityCard address link (the task-214 in-component compose is
- *   removed). Source-pinned here AND in sweep.test.ts (§18.5a rewrite).
+ * - `agentAddressUrl(slug, mode)` (DESIGN §23.2): re-pointed at the
+ *   THREE-mode matrix — DEV (LOCAL) → the hub directly
+ *   `http://localhost:8080/a2a/<slug>`, STAGE (DEVELOP) →
+ *   `http://0.0.0.0:8080/a2a/<slug>`, PROD → the production subdomain AT
+ *   ITS ROOT `https://<slug>.notext.me/` (explicit trailing `/`,
+ *   §21.1.2). The pass-8 `LOCAL_DEV_PORT = 5173` constant is RETIRED —
+ *   `NOTEXT_NODE_PORT = 8080` replaces it (the hub's listen port, the
+ *   vite dev-proxy default target).
+ * - `agentCardUrl(slug, mode)` (NEW, §23.2): the per-tenant Agent Card
+ *   URL, same matrix with the `.well-known/agent-card.json` card path;
+ *   PROD https is assumed and pinned.
+ * - The compose sites: the Sessions header link (harness/+page.svelte),
+ *   the IdentityCard address link + copy, and the IdentityCard "Agent
+ *   Card" link (NEWLY mode-composed through agentCardUrl). Source-pinned
+ *   here (the sweep.test.ts §18.5a pins keep covering the resolver use).
+ * - The JSON view (View JSON / JsonModal) is UNCHANGED (§23.2.5): its
+ *   data path stays the same-origin client fetch (notext.agentCard);
+ *   no composed address appears in or opens from the modal.
+ * - SubdomainPanel still composes through the resolver (untouched here —
+ *   its removal is task 223 / DESIGN §23.3); its same-origin card
+ *   compose is excluded from the inline-card sweep until then.
+ * - a2aView.ts's counterpartyCardUrl is retained-library code with ZERO
+ *   UI importers (Concept §19.1 / DESIGN §20.1 — pinned by
+ *   notext-a2a-view.test.ts): excluded from the compose sweeps too.
+ * - NODE_ENV → MODE: the SPA never reads a runtime NODE_ENV; the mode
+ *   driver is the build-time MODE flag (flags.ts resolveMode). The
+ *   owner's "verified in each NODE_ENV" = the three resolution paths,
+ *   unit-pinned below (dev default → the LOCAL row;
+ *   PUBLIC_NODE_ENV=STAGE → the DEVELOP row; no-var build → the PROD
+ *   row); the manual three-run check is the owner's acceptance step.
  * - The DEV→LOCAL rename (§22.5.1): the nt.login.dev.* VALUES re-valued
  *   EN+RU, key NAMES kept (pass-3 lesson).
  * - The STAGE→DEVELOP standing mapping rule (§22.5.1): zero user-visible
@@ -26,7 +45,12 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { A2A_BASE_DOMAIN, agentAddressUrl } from '../src/lib/config';
+import {
+  A2A_BASE_DOMAIN,
+  agentAddressUrl,
+  agentCardUrl
+} from '../src/lib/config';
+import { resolveMode } from '../src/lib/notext/flags';
 import { en } from '../src/lib/i18n/en';
 import { ru } from '../src/lib/i18n/ru';
 
@@ -61,41 +85,98 @@ const noComments = (src: string): string =>
     .filter((line) => !line.trim().startsWith('//'))
     .join('\n');
 
-describe('agentAddressUrl — the §22.5.2 resolver unit table', () => {
-  it('DEV → the LOCALHOST equivalent: http://localhost:5173/a2a/<slug> (the pinned vite dev-server port)', () => {
-    expect(agentAddressUrl('ada', 'DEV')).toBe('http://localhost:5173/a2a/ada');
+describe('agentAddressUrl — the §23.2 resolver unit table (three modes)', () => {
+  it("DEV (LOCAL) → the hub directly: http://localhost:8080/a2a/<slug> (NOTEXT_NODE_PORT; the 5173 dev-server port is retired)", () => {
+    expect(agentAddressUrl('ada', 'DEV')).toBe('http://localhost:8080/a2a/ada');
     expect(agentAddressUrl('ada-lovelace', 'DEV')).toBe(
-      'http://localhost:5173/a2a/ada-lovelace'
+      'http://localhost:8080/a2a/ada-lovelace'
     );
     // the slug is path-encoded (the §22.5.2 signature composes encodeURIComponent)
-    expect(agentAddressUrl('a b', 'DEV')).toBe('http://localhost:5173/a2a/a%20b');
+    expect(agentAddressUrl('a b', 'DEV')).toBe('http://localhost:8080/a2a/a%20b');
   });
 
-  it('STAGE → the production subdomain AT ITS ROOT: https://<slug>.notext.me/ (the explicit trailing `/`, §21.1.2)', () => {
-    expect(agentAddressUrl('ada', 'STAGE')).toBe('https://ada.notext.me/');
+  it("STAGE (DEVELOP) → the hub on its listen address: http://0.0.0.0:8080/a2a/<slug>", () => {
+    expect(agentAddressUrl('ada', 'STAGE')).toBe('http://0.0.0.0:8080/a2a/ada');
     expect(agentAddressUrl('ada-lovelace', 'STAGE')).toBe(
+      'http://0.0.0.0:8080/a2a/ada-lovelace'
+    );
+    expect(agentAddressUrl('a b', 'STAGE')).toBe('http://0.0.0.0:8080/a2a/a%20b');
+  });
+
+  it('PROD → the production subdomain AT ITS ROOT: https://<slug>.notext.me/ (the explicit trailing `/`, §21.1.2 — disclosed, kept)', () => {
+    expect(agentAddressUrl('ada', 'PROD')).toBe('https://ada.notext.me/');
+    expect(agentAddressUrl('ada-lovelace', 'PROD')).toBe(
       'https://ada-lovelace.notext.me/'
+    );
+    // the PROD row is byte-identical to the pass-8 production links
+    // (§21.8): built from the ONE A2A_BASE_DOMAIN literal (§18.5a)
+    expect(agentAddressUrl('ada', 'PROD')).toBe(`https://ada.${A2A_BASE_DOMAIN}/`);
+  });
+});
+
+describe('agentCardUrl — the §23.2 card-resolver unit table (NEW, same matrix)', () => {
+  it("DEV (LOCAL) → the hub's card: http://localhost:8080/a2a/<slug>/.well-known/agent-card.json", () => {
+    expect(agentCardUrl('ada', 'DEV')).toBe(
+      'http://localhost:8080/a2a/ada/.well-known/agent-card.json'
+    );
+    expect(agentCardUrl('a b', 'DEV')).toBe(
+      'http://localhost:8080/a2a/a%20b/.well-known/agent-card.json'
     );
   });
 
-  it('PROD → byte-identical to STAGE — the production links are UNTOUCHED (§21.8, §22.5.2)', () => {
-    expect(agentAddressUrl('ada', 'PROD')).toBe('https://ada.notext.me/');
-    expect(agentAddressUrl('ada', 'PROD')).toBe(agentAddressUrl('ada', 'STAGE'));
-    // the compose is built from the ONE A2A_BASE_DOMAIN literal (§18.5a)
-    expect(agentAddressUrl('ada', 'PROD')).toBe(`https://ada.${A2A_BASE_DOMAIN}/`);
+  it("STAGE (DEVELOP) → the hub's card on its listen address: http://0.0.0.0:8080/a2a/<slug>/.well-known/agent-card.json", () => {
+    expect(agentCardUrl('ada', 'STAGE')).toBe(
+      'http://0.0.0.0:8080/a2a/ada/.well-known/agent-card.json'
+    );
   });
 
-  it('the signature composes from lib/config.ts only — the resolver lives next to A2A_BASE_DOMAIN (§22.5.2)', () => {
+  it('PROD → the subdomain card, https ASSUMED and pinned (no scheme-free href is ever rendered)', () => {
+    expect(agentCardUrl('ada', 'PROD')).toBe(
+      `https://ada.${A2A_BASE_DOMAIN}/.well-known/agent-card.json`
+    );
+    expect(agentCardUrl('ada-lovelace', 'PROD')).toBe(
+      'https://ada-lovelace.notext.me/.well-known/agent-card.json'
+    );
+    // every row carries a scheme (the UI never renders a scheme-free href)
+    for (const mode of ['DEV', 'STAGE', 'PROD'] as const) {
+      expect(agentCardUrl('ada', mode)).toMatch(/^https?:\/\//);
+    }
+  });
+
+  it('the card URL is the address URL + the pinned card path (the matrix is one shape)', () => {
+    // DEV/STAGE addresses end at the slug — the card appends the slash +
+    // path; the PROD address already carries its trailing `/` (§21.1.2)
+    expect(agentCardUrl('ada', 'DEV')).toBe(
+      `${agentAddressUrl('ada', 'DEV')}/.well-known/agent-card.json`
+    );
+    expect(agentCardUrl('ada', 'STAGE')).toBe(
+      `${agentAddressUrl('ada', 'STAGE')}/.well-known/agent-card.json`
+    );
+    expect(agentCardUrl('ada', 'PROD')).toBe(
+      `${agentAddressUrl('ada', 'PROD')}.well-known/agent-card.json`
+    );
+  });
+
+  it('both resolvers live in lib/config.ts next to A2A_BASE_DOMAIN, with NOTEXT_NODE_PORT = 8080 (the 5173 constant retired)', () => {
     const config = readFileSync(join(WEB_ROOT, 'src/lib/config.ts'), 'utf8');
     expect(config).toMatch(/export const A2A_BASE_DOMAIN = 'notext\.me'/);
     expect(config).toMatch(
       /export function agentAddressUrl\(slug: string, mode: 'DEV' \| 'STAGE' \| 'PROD'\): string/
     );
-    expect(config).toMatch(/http:\/\/localhost:\$\{LOCAL_DEV_PORT\}\/a2a/);
+    expect(config).toMatch(
+      /export function agentCardUrl\(slug: string, mode: 'DEV' \| 'STAGE' \| 'PROD'\): string/
+    );
+    expect(config).toMatch(/const NOTEXT_NODE_PORT = 8080/);
+    // the pass-8 dev-server port constant is retired — no 5173 in the
+    // config CODE (comment-stripped; the doc note may name the retired
+    // constant)
+    expect(noComments(config)).not.toMatch(/5173/);
+    expect(noComments(config)).toMatch(/http:\/\/localhost:\$\{NOTEXT_NODE_PORT\}\/a2a/);
+    expect(noComments(config)).toMatch(/http:\/\/0\.0\.0\.0:\$\{NOTEXT_NODE_PORT\}\/a2a/);
   });
 });
 
-describe('§22.5.2 — the three compose sites consume the resolver (source pins)', () => {
+describe('§23.2 — the three compose sites consume the resolvers (source pins)', () => {
   it('site 1 — the Sessions header link composes through agentAddressUrl(slug, MODE); the https template is GONE from the /harness page', () => {
     const pageSrc = noComments(
       readFileSync(join(WEB_ROOT, 'src/routes/harness/+page.svelte'), 'utf8')
@@ -109,7 +190,43 @@ describe('§22.5.2 — the three compose sites consume the resolver (source pins
     expect(pageSrc).not.toMatch(/public_url/);
   });
 
-  it('site 2 — SubdomainPanel composes display+copy through the resolver; the scheme-free display form is local to the panel', () => {
+  it('site 2 — the IdentityCard address link + copy compose through agentAddressUrl(agent.slug, MODE); the copy copies the same composed URL', () => {
+    const cardSrc = noComments(
+      readFileSync(
+        join(WEB_ROOT, 'src/lib/components/notext/agents/IdentityCard.svelte'),
+        'utf8'
+      )
+    );
+    expect(cardSrc).toMatch(
+      /import \{ A2A_BASE_DOMAIN, agentAddressUrl, agentCardUrl \} from '#lib\/config'/
+    );
+    expect(cardSrc).toMatch(/agentAddressUrl\(agent\.slug, MODE\)/);
+    expect(cardSrc).not.toMatch(/https:\/\/\$\{agent\.slug\}/);
+    // the copy rides the same composed URL (the IconCopyButton value)
+    expect(cardSrc).toMatch(/value=\{domainUrl\}/);
+    expect(cardSrc).toMatch(/const domainUrl = \$derived\(agentAddressUrl\(agent\.slug, MODE\)\)/);
+    // the task-214 coordination note is gone (the unification happened)
+    expect(cardSrc).not.toMatch(/COORDINATION \(task 216\)/);
+  });
+
+  it('site 3 — the IdentityCard "Agent Card" link is NEWLY mode-composed through agentCardUrl(agent.slug, MODE) with the §18.5a external-link machinery (replaces the dead SubdomainPanel site)', () => {
+    const cardSrc = noComments(
+      readFileSync(
+        join(WEB_ROOT, 'src/lib/components/notext/agents/IdentityCard.svelte'),
+        'utf8'
+      )
+    );
+    expect(cardSrc).toMatch(/const cardUrl = \$derived\(agentCardUrl\(agent\.slug, MODE\)\)/);
+    // the in-component same-origin card compose is REMOVED
+    expect(cardSrc).not.toMatch(/\/a2a\/\$\{encodeURIComponent\(agent\.slug\)\}/);
+    // the §18.5a external-link pattern: href + target=_blank + rel=external
+    // + the full URL as the title
+    expect(cardSrc).toMatch(
+      /href=\{cardUrl\} target="_blank" rel="external" title=\{cardUrl\}/
+    );
+  });
+
+  it('SubdomainPanel still composes its address through the resolver (untouched here — its removal is task 223 / DESIGN §23.3)', () => {
     const panelSrc = noComments(
       readFileSync(
         join(WEB_ROOT, 'src/lib/components/notext/settings/SubdomainPanel.svelte'),
@@ -122,20 +239,6 @@ describe('§22.5.2 — the three compose sites consume the resolver (source pins
     expect(panelSrc).not.toMatch(DOMAIN_LITERAL_SOURCE);
   });
 
-  it('site 3 — IdentityCard composes the LINK through the resolver; the task-214 in-component https compose is REMOVED', () => {
-    const cardSrc = noComments(
-      readFileSync(
-        join(WEB_ROOT, 'src/lib/components/notext/agents/IdentityCard.svelte'),
-        'utf8'
-      )
-    );
-    expect(cardSrc).toMatch(/import \{ A2A_BASE_DOMAIN, agentAddressUrl \} from '#lib\/config'/);
-    expect(cardSrc).toMatch(/agentAddressUrl\(agent\.slug, MODE\)/);
-    expect(cardSrc).not.toMatch(/https:\/\/\$\{agent\.slug\}/);
-    // the task-214 coordination note is gone (the unification happened)
-    expect(cardSrc).not.toMatch(/COORDINATION \(task 216\)/);
-  });
-
   it('the subdomain compose template lives ONLY in config.ts — no `https://${…}.${A2A_BASE_DOMAIN}` remains outside it (the §18.5a one-literal rule extended to the compose)', () => {
     const offenders = ALL_SOURCE.filter((f) => rel(f) !== 'src/lib/config.ts')
       .filter((f) => !rel(f).startsWith('src/lib/i18n/'))
@@ -144,6 +247,101 @@ describe('§22.5.2 — the three compose sites consume the resolver (source pins
       )
       .map(rel);
     expect(offenders, `in-component subdomain compose in: ${offenders.join(', ')}`).toEqual([]);
+  });
+
+  it('no :5173 address compose remains — the retired port survives nowhere in config.ts CODE or in any component/route (the legacy gated bleak QR base in profile/qr.ts is a separate product surface, not an agent address)', () => {
+    expect(noComments(readFileSync(join(WEB_ROOT, 'src/lib/config.ts'), 'utf8'))).not.toMatch(
+      /5173/
+    );
+    const offenders = ALL_SOURCE.filter((f) => rel(f).endsWith('.svelte')).filter((f) =>
+      /:5173/.test(noComments(readFileSync(f, 'utf8')))
+    ).map(rel);
+    expect(offenders, `:5173 compose in: ${offenders.join(', ')}`).toEqual([]);
+  });
+
+  it('no inline `.well-known/agent-card.json` compose remains outside config.ts (excluded: SubdomainPanel — dies in task 223; a2aView — retained library, zero UI importers; i18n prose)', () => {
+    const offenders = ALL_SOURCE.filter((f) => rel(f) !== 'src/lib/config.ts')
+      .filter((f) => !rel(f).startsWith('src/lib/i18n/'))
+      .filter((f) => rel(f) !== 'src/lib/components/notext/settings/SubdomainPanel.svelte')
+      .filter((f) => rel(f) !== 'src/lib/notext/a2aView.ts')
+      .filter((f) =>
+        /\.well-known\/agent-card\.json/.test(noComments(readFileSync(f, 'utf8')))
+      )
+      .map(rel);
+    expect(offenders, `inline card compose in: ${offenders.join(', ')}`).toEqual([]);
+  });
+});
+
+describe('§23.2 — the JSON view is UNCHANGED (the disclosed §23.2.5 interpretation)', () => {
+  it('the View JSON data path stays the same-origin client fetch: agents/+page.svelte wires loadCard={() => notext.agentCard(agentSlug)}', () => {
+    const pageSrc = noComments(
+      readFileSync(join(WEB_ROOT, 'src/routes/harness/agents/+page.svelte'), 'utf8')
+    );
+    expect(pageSrc).toMatch(/loadCard=\{\(\) => notext\.agentCard\(agentSlug\)\}/);
+    // the page composes NO card URL of its own (the fetch goes through
+    // the same-origin client; the modal displays the fetched card only)
+    expect(pageSrc).not.toMatch(/\.well-known/);
+    expect(pageSrc).not.toMatch(/agentAddressUrl|agentCardUrl/);
+  });
+
+  it('JsonModal composes no address: it renders the fetched value only — no resolver import, no card-path, no scheme-free or absolute href machinery', () => {
+    const modalSrc = noComments(
+      readFileSync(join(WEB_ROOT, 'src/lib/components/notext/kit/JsonModal.svelte'), 'utf8')
+    );
+    expect(modalSrc).not.toMatch(/agentAddressUrl|agentCardUrl/);
+    expect(modalSrc).not.toMatch(/\.well-known/);
+    expect(modalSrc).not.toMatch(/https?:\/\//);
+  });
+});
+
+describe('§23.2 — NODE_ENV → MODE → the matrix row (verified per environment, source pins + unit)', () => {
+  /**
+   * The SPA never reads a runtime NODE_ENV — the mode driver is the
+   * build-time MODE flag (flags.ts): PUBLIC_NODE_ENV wins
+   * (case-insensitive), then VITE_NODE_ENV, else the dev server → DEV /
+   * a build → PROD. The owner's three environments map to the three
+   * matrix rows; the resolver is pure, so the rows are pinned without
+   * three CI builds (the manual three-run check is the owner's
+   * acceptance step, DESIGN §23.2 / §23.8).
+   */
+  it('the source pin: MODE = resolveMode(PUBLIC_NODE_ENV, VITE_NODE_ENV, import.meta.env.DEV) in flags.ts', () => {
+    const flags = noComments(
+      readFileSync(join(WEB_ROOT, 'src/lib/notext/flags.ts'), 'utf8')
+    );
+    expect(flags).toMatch(
+      /export const MODE: Mode = resolveMode\(\s*import\.meta\.env\.PUBLIC_NODE_ENV,\s*import\.meta\.env\.VITE_NODE_ENV,\s*import\.meta\.env\.DEV\s*\)/
+    );
+  });
+
+  it('dev default (no env vars, dev server) → DEV → the LOCAL row (localhost:8080)', () => {
+    expect(resolveMode(undefined, undefined, true)).toBe('DEV');
+    expect(agentAddressUrl('ada', resolveMode(undefined, undefined, true))).toBe(
+      'http://localhost:8080/a2a/ada'
+    );
+    expect(agentCardUrl('ada', resolveMode(undefined, undefined, true))).toBe(
+      'http://localhost:8080/a2a/ada/.well-known/agent-card.json'
+    );
+  });
+
+  it('PUBLIC_NODE_ENV=STAGE (case-insensitive) → STAGE → the DEVELOP row (0.0.0.0:8080)', () => {
+    expect(resolveMode('stage', undefined, true)).toBe('STAGE');
+    expect(resolveMode('STAGE', 'DEV', false)).toBe('STAGE');
+    expect(agentAddressUrl('ada', resolveMode('STAGE', undefined, true))).toBe(
+      'http://0.0.0.0:8080/a2a/ada'
+    );
+    expect(agentCardUrl('ada', resolveMode('STAGE', undefined, true))).toBe(
+      'http://0.0.0.0:8080/a2a/ada/.well-known/agent-card.json'
+    );
+  });
+
+  it('no-var build → PROD → the PROD row (the https subdomain + the subdomain card)', () => {
+    expect(resolveMode(undefined, undefined, false)).toBe('PROD');
+    expect(agentAddressUrl('ada', resolveMode(undefined, undefined, false))).toBe(
+      'https://ada.notext.me/'
+    );
+    expect(agentCardUrl('ada', resolveMode(undefined, undefined, false))).toBe(
+      'https://ada.notext.me/.well-known/agent-card.json'
+    );
   });
 });
 

@@ -815,10 +815,11 @@ describe('component smoke', () => {
 
   it('SubdomainPanel alone renders the resolved address, the absolute card URL and the external Open (§22.5.2 — the LOCAL display form in this DEV runtime)', () => {
     render(SubdomainPanel, { props: { slug: 'ada' } });
-    // the resolver URL minus the scheme: `localhost:5173/a2a/ada` in LOCAL
-    // (the address the user can actually open locally); the canonical
-    // `slug.notext.me` form returns in STAGE/PROD (§22.5.2)
-    expect(screen.getByText('localhost:5173/a2a/ada')).toBeTruthy();
+    // the resolver URL minus the scheme: `localhost:8080/a2a/ada` in LOCAL
+    // (the address the user can actually open locally — pass 10 §23.2
+    // re-pointed the resolver at the hub's 8080); the canonical
+    // `slug.notext.me` form returns in STAGE/PROD
+    expect(screen.getByText('localhost:8080/a2a/ada')).toBeTruthy();
     expect(screen.getByText(t('nt.settings.subdomain.caption'))).toBeTruthy();
     const open = screen.getByText(t('nt.settings.subdomain.open')).closest('a');
     expect(open?.getAttribute('href')).toBe(
@@ -848,9 +849,9 @@ describe('component smoke', () => {
     const [domainButton, cardButton] = buttons;
     if (!domainButton || !cardButton) throw new Error('expected two copy buttons');
     // site 1: the domain row copies the resolved address — the scheme-free
-    // LOCAL display form in this DEV runtime (§22.5.2)
+    // LOCAL display form in this DEV runtime (§23.2: the hub's 8080)
     await fireEvent.click(domainButton);
-    expect(writeText).toHaveBeenCalledWith('localhost:5173/a2a/ada');
+    expect(writeText).toHaveBeenCalledWith('localhost:8080/a2a/ada');
     await waitFor(() => {
       expect(document.querySelector('[role="status"]')?.textContent).toBe(t('nt.settings.copied'));
     });

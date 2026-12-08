@@ -18,26 +18,27 @@ export const API_BASE: string = import.meta.env.VITE_NOTEXT_NODE_URL || '';
 export const A2A_BASE_DOMAIN = 'notext.me';
 
 /**
- * The pinned dev-server port (vite.config.ts `server.port`) — the LOCAL
- * address constant of §22.5.2. No env var: it is the dev-server
- * convention, disclosed at the pass-8 design review.
+ * Pass 10 (DESIGN §23.2, owner §24.2): the notext-node hub's listen port —
+ * the dev-proxy default target (vite.config.ts `NOTEXT_NODE_URL ||
+ * 'http://localhost:8080'`) and the owner's three-mode table. Replaces the
+ * pass-8 LOCAL_DEV_PORT = 5173 constant (retired — the LOCAL/DEVELOP
+ * addresses hit the hub directly on 8080, no longer the SPA dev server).
  */
-const LOCAL_DEV_PORT = 5173;
+const NOTEXT_NODE_PORT = 8080;
 
 /**
- * Pass 8 (DESIGN §22.5.2, owner §21.5 item 2): THE one agent-address
- * resolver. Every in-site link to the agent subdomain composes through
- * it — no `https://${…}.${A2A_BASE_DOMAIN}` template remains anywhere
- * else (the §18.5a one-literal rule extends from the domain literal to
- * the compose).
+ * The agent's public address — the mode-composed URL the UI OPENS and
+ * COPIES (pass 10, DESIGN §23.2 / owner §24.2; re-points the pass-8
+ * §22.5.2 resolver). One resolver, THREE rows:
  *
- * - `mode === 'DEV'` → the LOCALHOST equivalent:
- *   `http://localhost:5173/a2a/<slug>` — same-origin through the dev
- *   proxy (vite.config.ts forwards `/a2a` to notext-node).
- * - `mode !== 'DEV'` → the production subdomain AT ITS ROOT:
+ * - `mode === 'DEV'` (LOCAL) → the hub directly:
+ *   `http://localhost:8080/a2a/<slug>` — the dev proxy forwards `/a2a`
+ *   to notext-node on 8080 (vite.config.ts default target).
+ * - `mode === 'STAGE'` (DEVELOP) → the hub on its listen address:
+ *   `http://0.0.0.0:8080/a2a/<slug>`.
+ * - `mode === 'PROD'` → the production subdomain AT ITS ROOT:
  *   `https://<slug>.notext.me/` (the explicit trailing `/`, §21.1.2) —
- *   byte-identical to the pre-§22.5 links modulo that slash, so the
- *   production links are unaffected (§21.8).
+ *   byte-identical to the pass-8 production links.
  *
  * STAGE→DEVELOP standing mapping rule (§22.5.1): the `mode` parameter
  * keeps the code-identifier spelling (`Mode` / `MODE` / `'DEV' |
@@ -47,7 +48,31 @@ const LOCAL_DEV_PORT = 5173;
  */
 export function agentAddressUrl(slug: string, mode: 'DEV' | 'STAGE' | 'PROD'): string {
   if (mode === 'DEV') {
-    return `http://localhost:${LOCAL_DEV_PORT}/a2a/${encodeURIComponent(slug)}`;
+    return `http://localhost:${NOTEXT_NODE_PORT}/a2a/${encodeURIComponent(slug)}`;
+  }
+  if (mode === 'STAGE') {
+    return `http://0.0.0.0:${NOTEXT_NODE_PORT}/a2a/${encodeURIComponent(slug)}`;
   }
   return `https://${slug}.${A2A_BASE_DOMAIN}/`;
+}
+
+/**
+ * NEW (pass 10, DESIGN §23.2 / owner §24.2): the per-tenant Agent Card
+ * URL, same three-mode matrix — the card link composes through it (the
+ * IdentityCard "Agent Card" external link). The owner's PROD card cell is
+ * scheme-free; https is ASSUMED and pinned (PROD is always TLS at the
+ * nginx edge — the UI never renders a scheme-free href).
+ */
+export function agentCardUrl(slug: string, mode: 'DEV' | 'STAGE' | 'PROD'): string {
+  if (mode === 'DEV') {
+    return `http://localhost:${NOTEXT_NODE_PORT}/a2a/${encodeURIComponent(
+      slug
+    )}/.well-known/agent-card.json`;
+  }
+  if (mode === 'STAGE') {
+    return `http://0.0.0.0:${NOTEXT_NODE_PORT}/a2a/${encodeURIComponent(
+      slug
+    )}/.well-known/agent-card.json`;
+  }
+  return `https://${slug}.${A2A_BASE_DOMAIN}/.well-known/agent-card.json`;
 }

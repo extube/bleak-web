@@ -288,10 +288,12 @@
     knownEmpty.clear();
     // §17.5 (DESIGN §18.5a, owner override of the §9.5 never-recompose
     // rule): the header link IS the agent's subdomain address — composed
-    // through the ONE §22.5.2 resolver (LOCAL → the localhost form,
-    // STAGE/PROD → the https root). The served public_url / Agent Card
-    // URL no longer drive the header (the card stays on the agents
-    // page, IdentityCard).
+    // through `agentAddressUrl(slug, MODE)`. Pass 10 (DESIGN §23.2,
+    // owner §24.2): the resolver is re-pointed at the three-mode matrix
+    // (DEV/LOCAL → the hub directly on localhost:8080, STAGE/DEVELOP →
+    // 0.0.0.0:8080, PROD → the https root). The served public_url /
+    // Agent Card URL no longer drive the header (the card stays on the
+    // agents page, IdentityCard).
     headerUrl = agentAddressUrl(currentAgent.slug, MODE);
     connection = 'none';
     void checkConnection();

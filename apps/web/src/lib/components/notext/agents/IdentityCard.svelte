@@ -15,11 +15,14 @@
    * pinned composition, §21.1.2), target=_blank rel=external (a backend-
    * served URL, exempt from the route-resolve rule — the §18.5a pattern),
    * title = the full URL, aria-label = nt.agents.domain.open. The link
-   * composes through the ONE `agentAddressUrl(slug, mode)` resolver in
-   * lib/config.ts (§22.5.2 — the same source as the Sessions header link
-   * and SubdomainPanel; DEV/LOCAL → http://localhost:5173/a2a/<slug>,
-   * STAGE/PROD → https://<slug>.notext.me/); the display keeps the
-   * canonical `{slug}.notext.me` text composed from the shared
+   * composes through `agentAddressUrl(slug, mode)` in lib/config.ts.
+   * Pass 10 (DESIGN §23.2, owner §24.2): the resolver is RE-POINTED at the
+   * three-mode matrix (DEV/LOCAL → http://localhost:8080/a2a/<slug>,
+   * STAGE/DEVELOP → http://0.0.0.0:8080/a2a/<slug>, PROD → the https root)
+   * and the "Agent Card" link is NEWLY mode-composed through
+   * `agentCardUrl(slug, mode)` (the §18.5a external-link pattern) — the
+   * card link follows the same matrix. The display keeps the canonical
+   * `{slug}.notext.me` text composed from the shared
    * A2A_BASE_DOMAIN literal (§18.5a one-literal rule — no inline
    * notext.me here).
    * §8.7 sweep: the post-JsonModal-refactor dead scope styles (.scrim/
@@ -29,7 +32,7 @@
    * role="status" announcement).
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
-  import { A2A_BASE_DOMAIN, agentAddressUrl } from '#lib/config';
+  import { A2A_BASE_DOMAIN, agentAddressUrl, agentCardUrl } from '#lib/config';
   import { MODE } from '#lib/notext/flags';
   import type { AgentCard, NotextAgent } from '@bleak/api-client/notext';
   import IconCopyButton from '#lib/components/notext/kit/IconCopyButton.svelte';
@@ -72,13 +75,13 @@
   const statusSuspended = $derived(
     translate($locale, 'nt.agents.status.suspended' as MessageKey)
   );
-  // Pass 8 (§22.5.2): the link composes through the ONE shared resolver
-  // (the same source as the header link + SubdomainPanel) — in LOCAL its
-  // href resolves to the localhost form; in STAGE/PROD it stays the
-  // production subdomain AT ITS ROOT (the explicit trailing `/` is part
-  // of the pinned composition, §21.1.2). The copy button copies the same
-  // composed URL; the display keeps the canonical `{slug}.notext.me`
-  // text (§22.1.2 — only the href is mode-resolved).
+  // Pass 10 (§23.2): the address link composes through `agentAddressUrl`
+  // (the same source as the header link) — in LOCAL/DEVELOP its href
+  // resolves to the hub form (localhost:8080 / 0.0.0.0:8080); in PROD it
+  // stays the production subdomain AT ITS ROOT (the explicit trailing `/`
+  // is part of the pinned composition, §21.1.2). The copy button copies
+  // the same composed URL; the display keeps the canonical
+  // `{slug}.notext.me` text (§22.1.2 — only the href is mode-resolved).
   const domain = $derived(`${agent.slug}.${A2A_BASE_DOMAIN}`);
   const domainUrl = $derived(agentAddressUrl(agent.slug, MODE));
   const displayName = $derived(
@@ -86,9 +89,13 @@
   );
   const status = $derived(agent.status === 'suspended' ? 'suspended' : 'active');
   const statusText = $derived(status === 'active' ? statusActive : statusSuspended);
-  const cardUrl = $derived(
-    `/a2a/${encodeURIComponent(agent.slug)}/.well-known/agent-card.json`
-  );
+  // Pass 10 (§23.2): the "Agent Card" link is NEWLY mode-composed through
+  // `agentCardUrl(slug, MODE)` — the same three-mode matrix as the
+  // address (LOCAL/DEVELOP → the hub directly on 8080; PROD → the
+  // subdomain's card at the pinned `.well-known/agent-card.json` path,
+  // https pinned). The JSON view's DATA path (loadCard → JsonModal) is
+  // unchanged — it stays the same-origin client fetch, §23.2.5.
+  const cardUrl = $derived(agentCardUrl(agent.slug, MODE));
 
   // --- the inline edit -------------------------------------------------------
   let editing = $state(false);
@@ -258,9 +265,11 @@
   </div>
 
   <div class="links">
-    <!-- backend URL (the hub serves it), not a client route — rel=external
-         exempts it from the route-resolve rule -->
-    <a class="link" href={cardUrl} rel="external">{cardLabel}</a>
+    <!-- backend URL (the hub / the subdomain serves it), not a client
+         route — rel=external exempts it from the route-resolve rule.
+         §23.2: mode-composed via agentCardUrl; the §18.5a external-link
+         pattern (target=_blank rel=external, title = the full URL). -->
+    <a class="link" href={cardUrl} target="_blank" rel="external" title={cardUrl}>{cardLabel}</a>
     <button type="button" class="view-json" onclick={() => void openJson()}>{viewJsonLabel}</button>
   </div>
 
