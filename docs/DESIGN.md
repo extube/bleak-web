@@ -4925,36 +4925,28 @@ stays (Agents/Settings keep scrolling it as before); **no
      uniformly (Agents/Settings keep their pane scroll — the gate
      changes only the shell's height KEYING, not the pane's overflow);
      the join flow (`.app-shell > .join`) does not match it.
-   - **§CHAT VIEW MIRROR — AMENDED (2026-12-09, owner directive
-     "simplify the chat logic per the established patterns"; the
-     bug-record-2.mp4 jump round):** the harness runs the driver in the
-     **fixed-shell mode** — the established Telegram-Web/ChatGPT-style
-     pattern (the app view is `position: fixed` and mirrors the visual
-     viewport directly). The gate becomes:
-
-     ```css
-     .app-shell:has(> .shell) {
-       position: fixed; left: 0; right: 0;
-       top: var(--app-top, 0px);          /* the visible top = the pan offset */
-       height: … var(--app-height, 100dvh); /* the visible px (unchanged trio) */
-     }
-     ```
-
-     The driver writes `--app-top` (= `scrollY + offsetTop`, `0px` when
-     no pan) beside `--app-height` and writes **NO body transform** for
-     the harness (`startAppHeight({ panCompensation: false })`; the
-     legacy bleak JoinFlow keeps the default body `translateY`
-     compensation, byte-identical contract). The stale body transform
-     WAS the "content jumps out of the screen" mechanism: Safari 26
-     settles its viewport without a final event, the transform never
-     cleared (bug-record-2.mp4). The old bounded ~700ms focus burst is
-     replaced by a **§SELF-HEAL loop** — a continuous rAF loop while an
-     editable element is focused that re-reads the visualViewport and
-     re-writes the mirror EVERY frame (+ a ~700ms grace after focusout
-     for the close animation): the values converge within one frame of
-     ANY settle timing, so no late re-pan or silent settle can leave
-     them stale. Zero offset + full height = the no-keyboard rendering
-     is byte-identical to the plain in-flow 100dvh.
+   - **§CHAT VIEW — FINAL STATE (2026-12-09, after the bug-report-4
+     round):** the harness runs the driver in the **DEFAULT legacy mode**
+     (`startAppHeight()` — the body `translateY` pan compensation, the
+     device-verified mechanism from the §PAN-COMPENSATION round), now
+     upgraded with the **§SELF-HEAL loop** (a continuous rAF loop while
+     an editable element is focused re-reads the visualViewport and
+     re-writes the values every frame, + a ~700ms grace after focusout —
+     the values converge within one frame of ANY settle timing, closing
+     the stale-value class of bugs). The driver also writes `--app-top`
+     (the pan offset) for diagnostics. The 0164142 fixed-shell variant
+     was RETIRED: it never actually reached the device, because **this
+     dev setup serves component CSS RAW** — the vite@8.3.8 +
+     @sveltejs/vite-plugin-svelte@7.3.1 mismatch fails the virtual css
+     module load ("failed to load virtual css module", the vite log) and
+     raw CSS drops every `:global()` selector as invalid — so the
+     fixed-shell gate was silently dead while the JS removed the body
+     transform: the uncompensated pan jumped the content out of the
+     screen (bug-report-4.mp4). Rule going forward: component CSS that
+     must work in dev avoids `:global()` (scoped selectors + local
+     state); devops follow-up: align vite-plugin-svelte with vite 8.
+     With no keyboard the compensation writes no transform — the
+     rendering is byte-identical to the plain 100dvh.
    - The iOS pan suppression follows the accepted task-134 pattern
      (documentElement overflow lock + window scroll pin during the
      pan, fully restored on teardown — `JoinFlow.svelte:545–560`,
@@ -5944,20 +5936,25 @@ report: "the text is not clickable at all" while the caption is visible.
 > canvas) was NOT a layout change and STANDS.
 >
 > **§KEYBOARD BACKDROP — the keyboard-safe fix (2026-12-09,
-> bug-record-3.mov):** the overflow is resolved by HIDING the
-> interactive chat backdrop while the on-screen keyboard is open —
-> `html[data-keyboard-open]` (written by the §19.2 appHeight driver's
-> §KEYBOARD STATE: visualViewport.height > 100px below clientHeight —
-> the iOS keyboard signature; Android resizes both together → no
-> detection, unchanged behavior). The decorative mascot + caption hide
-> while typing and return on keyboard close; the /record display-only
-> instance is excluded (in-flow furniture, never overlaps). NO
-> viewport-fixed elements near the screen edges — the sampler strips
-> (f275f6e) were reverted for the same reason: any such element flips
-> Safari 26 into its solid-chrome mode with different keyboard/pan
-> semantics. The chrome color falls back to Safari's transparent-bars
-> sampling over the uniformly dark page (matches by itself) plus the
-> theme-color meta for Safari ≤ 18 / Chrome / installed apps.
+> bug-record-3.mov, finalized after the bug-report-4 diagnosis):** the
+> overflow is resolved by HIDING the interactive chat backdrop while the
+> on-screen keyboard is open. The keyboard state is the §19.2 driver's
+> `html[data-keyboard-open]` attribute (visualViewport.height > 100px
+> below clientHeight — the iOS keyboard signature; Android resizes both
+> together → no detection, unchanged behavior); the component mirrors it
+> into a LOCAL `keyboard-hidden` class through a MutationObserver, and
+> the hide rule is a plain SCOPED selector
+> (`.empty-overlay.keyboard-hidden:not(.display-only)`) — **no
+> `:global()`**: this dev setup serves component CSS raw (the
+> vite@8/plugin@7 mismatch — see §19.2), where a `:global()` selector is
+> invalid and the whole rule is dropped (the 3877790 :global form never
+> applied on the device). The /record display-only instance is excluded.
+> NO viewport-fixed elements near the screen edges — the sampler strips
+> (f275f6e) and the fixed shell (0164142) were reverted for the same
+> class of breakage; the chrome color falls back to Safari's
+> transparent-bars sampling over the uniformly dark page (matches by
+> itself) plus the theme-color meta for Safari ≤ 18 / Chrome / installed
+> apps.
 
 **The structural fix (pinned):**
 

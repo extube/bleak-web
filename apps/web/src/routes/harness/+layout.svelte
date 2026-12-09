@@ -269,17 +269,21 @@
   // equals the layout viewport height: the rendering is byte-identical to
   // the plain 100dvh. The driver also carries the task-134 pan-suppression
   // locks (body + documentElement overflow hidden, the window pinned
-  // §CHAT VIEW MIRROR (2026-12-09, owner directive — the established
-  // Telegram/ChatGPT-style pattern): the harness runs the driver in the
-  // fixed-shell mode — `--app-height` + `--app-top` mirror the visual
-  // viewport (the gate below consumes them) and the driver writes NO body
-  // transform (a stale `translateY` on the body was the "content jumps
-  // out of the screen" mechanism, bug-record-2.mp4). The self-heal loop
-  // re-writes the mirror every frame while an input is focused. The
-  // document lock still applies (no /harness page has document overflow).
+  // §CHAT VIEW (2026-12-09, bug-report-4.mp4 diagnosis): the harness runs
+  // the driver in the DEFAULT (legacy) mode — the body `translateY` pan
+  // compensation, the mechanism verified working on the owner's device
+  // (bug-record.mov → the fix; bug-record-3 after the strips revert) —
+  // now upgraded with the §SELF-HEAL loop (per-frame convergence). The
+  // 0164142 fixed-shell variant is RETIRED: the `:global()` gate CSS is
+  // dead in this dev setup (the vite@8 + plugin@7 mismatch serves
+  // component CSS raw — `:global()` selectors are dropped by the
+  // browser), so the fixed shell never actually applied while the JS
+  // removed the body transform — the raw uncompensated pan jumped the
+  // content out of the screen. The driver still writes `--app-top`
+  // (diagnostic, consumed by no CSS in this mode).
   $effect(() => {
     if (bootFailed || !ready) return;
-    return startAppHeight({ panCompensation: false });
+    return startAppHeight();
   });
 
   // --- session switching / deletion / logout --------------------------------
@@ -419,23 +423,7 @@
    * scroll containers (Agents/Settings keep scrolling the pane; the
    * Sessions messages area keeps its own scroller). The join flow
    * (`.app-shell > .join`) does not match it. */
-  /* §CHAT VIEW MIRROR (2026-12-09, owner directive — the established
-   * Telegram/ChatGPT-style fixed-shell pattern): the shell is a FIXED
-   * surface that mirrors the visual viewport — height = --app-height
-   * (the visible px, the existing trio) AND top = --app-top (the visible
-   * area's top edge = the pan offset, 0px with no keyboard). The shell
-   * always covers EXACTLY the visible area: the composer rides above the
-   * keyboard, the header pins to the visible top, and NO body transform
-   * exists (the stale body translate was the jump). The self-heal loop in
-   * the driver re-writes both variables every frame while an input is
-   * focused. Zero offset + full height = the no-keyboard rendering is
-   * byte-identical to the plain in-flow 100dvh (the fixed box then
-   * coincides with the viewport). */
   :global(.app-shell:has(> .shell)) {
-    position: fixed;
-    left: 0;
-    right: 0;
-    top: var(--app-top, 0px);
     min-height: 0;
     height: 100vh;
     height: 100dvh;

@@ -863,15 +863,20 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*inset:\s*0/);
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*pointer-events:\s*none/);
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*z-index:\s*2/);
-    // §KEYBOARD BACKDROP (2026-12-09, bug-record-3.mov): while the
-    // keyboard is open (html[data-keyboard-open] — the §19.2 driver's
-    // §KEYBOARD STATE attribute) the interactive chat backdrop HIDES
-    // (the shrunken transcript region cannot fit the centered mascot +
-    // caption — they overflowed the composer); the /record display-only
-    // instance is excluded
+    // §KEYBOARD BACKDROP (2026-12-09, bug-record-3.mov → the
+    // bug-report-4 diagnosis): the backdrop HIDES while the keyboard is
+    // open. The state rides the driver's html[data-keyboard-open]
+    // attribute, mirrored into a LOCAL class by the component's
+    // MutationObserver — the rule must stay :global-FREE (this dev
+    // pipeline serves component CSS raw, where a :global() selector is
+    // invalid CSS and the WHOLE rule is dropped by the browser — the
+    // 3877790 form never applied on the device); a plain scoped selector
+    // works in dev AND build.
     expect(emptyStateSrc).toMatch(
-      /:global\(html\[data-keyboard-open\]\)\s+\.empty-overlay:not\(\.display-only\)\s*\{[^}]*display:\s*none/
+      /\.empty-overlay\.keyboard-hidden:not\(\.display-only\)\s*\{[^}]*display:\s*none/
     );
+    expect(emptyStateSrc).not.toMatch(/:global\(html\[data-keyboard-open\]\)/);
+    expect(emptyStateSrc).toMatch(/new MutationObserver/);
     const transcriptSrc = readFileSync(
       join(WEB_ROOT, 'src/lib/components/notext/sessions/Transcript.svelte'),
       'utf8'
