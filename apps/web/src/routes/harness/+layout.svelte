@@ -269,21 +269,16 @@
   // equals the layout viewport height: the rendering is byte-identical to
   // the plain 100dvh. The driver also carries the task-134 pan-suppression
   // locks (body + documentElement overflow hidden, the window pinned
-  // §CHAT VIEW (2026-12-09, bug-report-4.mp4 diagnosis): the harness runs
-  // the driver in the DEFAULT (legacy) mode — the body `translateY` pan
-  // compensation, the mechanism verified working on the owner's device
-  // (bug-record.mov → the fix; bug-record-3 after the strips revert) —
-  // now upgraded with the §SELF-HEAL loop (per-frame convergence). The
-  // 0164142 fixed-shell variant is RETIRED: the `:global()` gate CSS is
-  // dead in this dev setup (the vite@8 + plugin@7 mismatch serves
-  // component CSS raw — `:global()` selectors are dropped by the
-  // browser), so the fixed shell never actually applied while the JS
-  // removed the body transform — the raw uncompensated pan jumped the
-  // content out of the screen. The driver still writes `--app-top`
-  // (diagnostic, consumed by no CSS in this mode).
+  // §TWO-LEVEL CHAT (2026-12-09): the harness runs the driver in the
+  // fixed-shell... no — the NO-TRANSFORM mode (`panCompensation: false`):
+  // the body `translateY` compensation is RETIRED for the chat — the
+  // level 2 composer's `top` (= --app-top + --app-height, the visible
+  // viewport's bottom edge) IS the compensation, driven per-frame by the
+  // §SELF-HEAL loop. A body transform would double-count the offset (the
+  // fixed layers would anchor to the transformed body box).
   $effect(() => {
     if (bootFailed || !ready) return;
-    return startAppHeight();
+    return startAppHeight({ panCompensation: false });
   });
 
   // --- session switching / deletion / logout --------------------------------

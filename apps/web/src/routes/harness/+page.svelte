@@ -386,6 +386,24 @@
     return '';
   });
 
+  // §TWO-LEVEL CHAT (2026-12-09): the level 2 composer block's height is
+  // MEASURED (the textarea auto-grows to 6 rows) and fed to the level 1
+  // footer placeholder — the placeholder always matches the real input
+  // block exactly.
+  let composerLayerEl: HTMLDivElement | null = null;
+  let composerBlockH = $state(0);
+  $effect(() => {
+    const el = composerLayerEl;
+    if (el === null) return;
+    const sync = (): void => {
+      composerBlockH = el.offsetHeight;
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    return () => observer.disconnect();
+  });
+
   // --- the §QUOTA attention line (owner request 2026-12-08): when the
   // daily limit is reached the chat shows a warning-tinted line with a
   // LIVE countdown to the midnight-UTC renewal; when the countdown hits
@@ -793,6 +811,14 @@
    * message), the empty-state backdrop behind it, and Enter runs the
    * unchanged create-first API sequence. -->
   <section class="dialog">
+    <!-- §TWO-LEVEL CHAT (owner directive 2026-12-09, the simplification
+     * round): LEVEL 1 — the whole dialog except the input, ONE fixed
+     * full-screen layer. The keyboard NEVER changes its height or width
+     * (it simply overlays the bottom — the footer placeholder and the
+     * last message may sit behind the keyboard, owner-accepted); in the
+     * input's place this level carries a footer placeholder with the
+     * SAME height as the input block (measured, below). -->
+    <div class="chat-layer">
     <AgentHeader name={agentName} url={headerUrl} status={connection} {quotaPercent} />
     {#if sendError === 'token'}
       <div class="banner" role="alert">
@@ -900,13 +926,27 @@
         {/if}
       </div>
     {/if}
-    <div class="composer-area">
-      <Composer
-        agentName={agentName}
-        {busy}
-        bind:value={composerValue}
-        onsend={(message) => void send(message)}
-      />
+    <!-- the LEVEL 1 footer placeholder — the input block's spot: the
+     * SAME height as the level 2 composer block (measured live — the
+     * textarea auto-grows), so the layout is identical whether the
+     * composer rides the keyboard or rests in place. -->
+    <div class="composer-footer" aria-hidden="true" style:height="{composerBlockH}px"></div>
+    </div>
+    <!-- LEVEL 2 — the input block ALONE, a separate fixed layer whose
+     * bottom edge is pinned to the VISIBLE viewport's bottom edge
+     * (--app-top + --app-height from the §19.2 driver): the keyboard
+     * changes nothing in the layout — the composer just rides the
+     * keyboard's top edge, above level 1 (z-index 10), and settles back
+     * onto the footer placeholder when the keyboard closes. -->
+    <div class="composer-layer" bind:this={composerLayerEl}>
+      <div class="composer-area">
+        <Composer
+          agentName={agentName}
+          {busy}
+          bind:value={composerValue}
+          onsend={(message) => void send(message)}
+        />
+      </div>
     </div>
   </section>
 {/if}
@@ -1003,6 +1043,57 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
+  }
+  /* §TWO-LEVEL CHAT (owner directive 2026-12-09) — MOBILE (<768px):
+   * LEVEL 1 (.chat-layer) — the whole dialog except the input, ONE fixed
+   * full-screen layer the keyboard can never resize (it just overlays
+   * the bottom: the footer placeholder and possibly the last message sit
+   * behind the keyboard — owner-accepted). LEVEL 2 (.composer-layer) —
+   * the input block ALONE, fixed, its bottom edge pinned to the VISIBLE
+   * viewport's bottom (--app-top + --app-height from the §19.2 driver):
+   * the keyboard changes nothing in the layout — the composer rides the
+   * keyboard's top edge (z-index 10, above level 1, below the
+   * drawer/scrim 30 and the modals 40) and settles back onto the footer
+   * placeholder when the keyboard closes. Both layers are opaque
+   * (--bg-canvas). No viewport-fixed element here touches anything the
+   * keyboard machinery needs, and NO body transform exists in this mode
+   * (panCompensation: false) — the composer's `top` IS the
+   * compensation. */
+  .chat-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-canvas);
+  }
+  .composer-layer {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: calc(var(--app-top, 0px) + var(--app-height, 100dvh));
+    transform: translateY(-100%);
+    z-index: 10;
+    flex: none;
+    background: var(--bg-canvas);
+  }
+  .composer-footer {
+    flex: none;
+  }
+  /* §TWO-LEVEL CHAT — DESKTOP (≥768px): no keyboard machinery needed —
+   * the plain in-flow column (the pre-two-level layout), the footer
+   * placeholder hidden. */
+  @media (min-width: 768px) {
+    .chat-layer,
+    .composer-layer {
+      position: static;
+      transform: none;
+    }
+    .composer-footer {
+      display: none;
+    }
   }
   /* §21.1: the transcript region's relative wrapper — the host of the
    * empty-state backdrop (absolute, z-index 2 above the transcript's

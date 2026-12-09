@@ -293,30 +293,6 @@
     faceB = pickAgent(faceA);
   });
 
-  /**
-   * §KEYBOARD BACKDROP (2026-12-09, bug-record-3.mov): while the
-   * on-screen keyboard is open the transcript region shrinks below the
-   * backdrop's height and the centered mascot + caption overflow the
-   * composer — the decorative backdrop HIDES while typing and returns on
-   * keyboard close. The keyboard state is the §19.2 driver's
-   * `html[data-keyboard-open]` attribute; this component mirrors it into
-   * a local `keyboardHidden` state through a MutationObserver (NOT
-   * through a `:global(html[...])` CSS selector — see the note at the
-   * rule below: this repo's dev pipeline serves component CSS raw, where
-   * `:global()` selectors are invalid and the whole rule is dropped).
-   */
-  let keyboardHidden = $state(false);
-  $effect(() => {
-    const root = document.documentElement;
-    const read = (): void => {
-      keyboardHidden = root.dataset.keyboardOpen === 'true';
-    };
-    read();
-    const observer = new MutationObserver(read);
-    observer.observe(root, { attributes: true, attributeFilter: ['data-keyboard-open'] });
-    return () => observer.disconnect();
-  });
-
   // §22.4.1: --face-d = half the measured face height (plain DOM, no
   // library) — re-measured whenever the pair takes the faces (mount, a
   // rotation pick, a locale re-pick), after the DOM update and BEFORE
@@ -404,7 +380,7 @@
   });
 </script>
 
-<div class="empty-overlay" class:display-only={displayOnly} class:keyboard-hidden={keyboardHidden}>
+<div class="empty-overlay" class:display-only={displayOnly}>
   <div class="empty-inner">
     <BleakMascot size={96} idle />
     <!-- §22.4.2: the glue span wraps the lead + the rotator (nowrap);
@@ -633,21 +609,6 @@
   .empty-overlay.display-only .empty-question {
     pointer-events: none;
     cursor: default;
-  }
-  /* §KEYBOARD BACKDROP (2026-12-09, bug-record-3.mov): while the
-   * on-screen keyboard is open the transcript region shrinks below the
-   * backdrop's height and the centered mascot + caption overflow the
-   * composer — the backdrop HIDES (the keyboardHidden mirror of the
-   * driver's html[data-keyboard-open] attribute, the MutationObserver in
-   * the script; the /record display-only instance is excluded via the
-   * :not below… and in THIS dev setup the rule must stay :global-FREE:
-   * the vite@8 + vite-plugin-svelte@7 mismatch serves component CSS RAW,
-   * where a `:global()` selector is invalid CSS and the WHOLE rule is
-   * dropped by the browser — the 3877790 :global form never applied on
-   * the device, bug-record-4.mp4. A plain scoped selector works in BOTH
-   * the raw dev CSS and the compiled build.) */
-  .empty-overlay.keyboard-hidden:not(.display-only) {
-    display: none;
   }
   /* §22.4.1: prefers-reduced-motion (standing rule) — the 600ms
    * transition collapses to an instant swap (the swap mechanics run

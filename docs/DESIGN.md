@@ -4925,28 +4925,35 @@ stays (Agents/Settings keep scrolling it as before); **no
      uniformly (Agents/Settings keep their pane scroll — the gate
      changes only the shell's height KEYING, not the pane's overflow);
      the join flow (`.app-shell > .join`) does not match it.
-   - **§CHAT VIEW — FINAL STATE (2026-12-09, after the bug-report-4
-     round):** the harness runs the driver in the **DEFAULT legacy mode**
-     (`startAppHeight()` — the body `translateY` pan compensation, the
-     device-verified mechanism from the §PAN-COMPENSATION round), now
-     upgraded with the **§SELF-HEAL loop** (a continuous rAF loop while
-     an editable element is focused re-reads the visualViewport and
-     re-writes the values every frame, + a ~700ms grace after focusout —
-     the values converge within one frame of ANY settle timing, closing
-     the stale-value class of bugs). The driver also writes `--app-top`
-     (the pan offset) for diagnostics. The 0164142 fixed-shell variant
-     was RETIRED: it never actually reached the device, because **this
-     dev setup serves component CSS RAW** — the vite@8.3.8 +
-     @sveltejs/vite-plugin-svelte@7.3.1 mismatch fails the virtual css
-     module load ("failed to load virtual css module", the vite log) and
-     raw CSS drops every `:global()` selector as invalid — so the
-     fixed-shell gate was silently dead while the JS removed the body
-     transform: the uncompensated pan jumped the content out of the
-     screen (bug-report-4.mp4). Rule going forward: component CSS that
-     must work in dev avoids `:global()` (scoped selectors + local
-     state); devops follow-up: align vite-plugin-svelte with vite 8.
-     With no keyboard the compensation writes no transform — the
-     rendering is byte-identical to the plain 100dvh.
+   - **§TWO-LEVEL CHAT — FINAL STATE (2026-12-09, owner directive; the
+     simplification after the bug-report-4/5 rounds):** the harness chat
+     is a **two-level structure**, mobile (<768px):
+     **LEVEL 1** — the whole dialog except the input, ONE fixed
+     full-screen layer (`.chat-layer`, inset 0) the keyboard can NEVER
+     resize (it just overlays the bottom — the footer placeholder and
+     possibly the last message sit behind the keyboard,
+     **owner-accepted**); in the input's place it carries a **footer
+     placeholder** with the SAME height as the input block (measured via
+     a ResizeObserver — the textarea auto-grows to 6 rows). **LEVEL 2**
+     — the input block ALONE (`.composer-layer`), fixed, its bottom edge
+     pinned to the VISIBLE viewport's bottom edge:
+     `top: calc(var(--app-top, 0px) + var(--app-height, 100dvh))` +
+     `translateY(-100%)` — the keyboard changes nothing in the layout;
+     the composer rides the keyboard's top edge (z-index 10: above level
+     1, below the drawer/scrim 30 and the modals 40) and settles back
+     onto the placeholder when the keyboard closes. The harness runs the
+     driver in the **no-transform mode** (`panCompensation: false`): the
+     body `translateY` is RETIRED — the level 2 `top` IS the
+     compensation, rewritten every frame by the **§SELF-HEAL loop** (the
+     continuous rAF loop while an editable is focused + the ~700ms
+     focusout grace — the values converge within one frame of any settle
+     timing). Desktop (≥768px): both layers static — the plain in-flow
+     column, the placeholder hidden (no keyboard machinery needed). The
+     backdrop-hide machinery (3877790/3404529) is RETIRED with the
+     structure: level 1 never shrinks, so the centered backdrop can never
+     overflow the composer. Devops follow-up stands: align
+     vite-plugin-svelte with vite 8 (the raw-CSS dev pipeline drops
+     `:global()` rules — see the §21.1 note).
    - The iOS pan suppression follows the accepted task-134 pattern
      (documentElement overflow lock + window scroll pin during the
      pan, fully restored on teardown — `JoinFlow.svelte:545–560`,
@@ -5935,26 +5942,19 @@ report: "the text is not clickable at all" while the caption is visible.
 > The body-background half of that commit (site background = the chat
 > canvas) was NOT a layout change and STANDS.
 >
-> **§KEYBOARD BACKDROP — the keyboard-safe fix (2026-12-09,
-> bug-record-3.mov, finalized after the bug-report-4 diagnosis):** the
-> overflow is resolved by HIDING the interactive chat backdrop while the
-> on-screen keyboard is open. The keyboard state is the §19.2 driver's
-> `html[data-keyboard-open]` attribute (visualViewport.height > 100px
-> below clientHeight — the iOS keyboard signature; Android resizes both
-> together → no detection, unchanged behavior); the component mirrors it
-> into a LOCAL `keyboard-hidden` class through a MutationObserver, and
-> the hide rule is a plain SCOPED selector
-> (`.empty-overlay.keyboard-hidden:not(.display-only)`) — **no
-> `:global()`**: this dev setup serves component CSS raw (the
-> vite@8/plugin@7 mismatch — see §19.2), where a `:global()` selector is
-> invalid and the whole rule is dropped (the 3877790 :global form never
-> applied on the device). The /record display-only instance is excluded.
-> NO viewport-fixed elements near the screen edges — the sampler strips
-> (f275f6e) and the fixed shell (0164142) were reverted for the same
-> class of breakage; the chrome color falls back to Safari's
-> transparent-bars sampling over the uniformly dark page (matches by
-> itself) plus the theme-color meta for Safari ≤ 18 / Chrome / installed
-> apps.
+> **§KEYBOARD BACKDROP — RETIRED with the two-level structure
+> (2026-12-09, the owner's simplification):** the overflow is resolved
+> STRUCTURALLY now — level 1 is a fixed FULL-SCREEN layer the keyboard
+> never resizes (the §19.2 two-level note), so the transcript never
+> shrinks and the centered backdrop can never overflow the level 2
+> composer (which rides the keyboard's top edge in its own layer). The
+> hide rules (3877790's `:global()` form, 3404529's MutationObserver +
+> local class) are removed. NO viewport-fixed element touches the
+> keyboard machinery's edge-sampling behavior... (the sampler strips
+> f275f6e were reverted separately); the chrome color falls back to
+> Safari's transparent-bars sampling over the uniformly dark page
+> (matches by itself) plus the theme-color meta for Safari ≤ 18 / Chrome
+> / installed apps.
 
 **The structural fix (pinned):**
 

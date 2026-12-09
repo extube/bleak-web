@@ -415,9 +415,7 @@ describe('§27.2 — the agents-variant faces are REAL agent addresses (supersed
     const src = source(EMPTY_STATE);
     // the root: in-flow (the §21.1 absolute overlay stays pinned on the
     // BASE rule — the display-only instance overrides it)
-    expect(src).toMatch(
-      /<div class="empty-overlay" class:display-only=\{displayOnly\} class:keyboard-hidden=\{keyboardHidden\}>/
-    );
+    expect(src).toMatch(/<div class="empty-overlay" class:display-only=\{displayOnly\}>/);
     const css = src.replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).toMatch(
       /\.empty-overlay\.display-only\s*\{[^}]*position:\s*static/

@@ -863,20 +863,13 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*inset:\s*0/);
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*pointer-events:\s*none/);
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*z-index:\s*2/);
-    // §KEYBOARD BACKDROP (2026-12-09, bug-record-3.mov → the
-    // bug-report-4 diagnosis): the backdrop HIDES while the keyboard is
-    // open. The state rides the driver's html[data-keyboard-open]
-    // attribute, mirrored into a LOCAL class by the component's
-    // MutationObserver — the rule must stay :global-FREE (this dev
-    // pipeline serves component CSS raw, where a :global() selector is
-    // invalid CSS and the WHOLE rule is dropped by the browser — the
-    // 3877790 form never applied on the device); a plain scoped selector
-    // works in dev AND build.
-    expect(emptyStateSrc).toMatch(
-      /\.empty-overlay\.keyboard-hidden:not\(\.display-only\)\s*\{[^}]*display:\s*none/
-    );
-    expect(emptyStateSrc).not.toMatch(/:global\(html\[data-keyboard-open\]\)/);
-    expect(emptyStateSrc).toMatch(/new MutationObserver/);
+    // §TWO-LEVEL CHAT (2026-12-09): the backdrop needs NO keyboard-hide
+    // machinery — level 1 is a fixed FULL-SCREEN layer (the keyboard
+    // overlays its bottom; the transcript never shrinks), so the centered
+    // backdrop can never overflow the level 2 composer. The 3877790/
+    // 3404529 hide rules are RETIRED with the two-level structure.
+    expect(emptyStateSrc).not.toMatch(/keyboard-hidden/);
+    expect(emptyStateSrc).not.toMatch(/MutationObserver/);
     const transcriptSrc = readFileSync(
       join(WEB_ROOT, 'src/lib/components/notext/sessions/Transcript.svelte'),
       'utf8'
@@ -1488,7 +1481,15 @@ describe('§19 pass-5 pins (DESIGN §19.4) — overflow root causes + the bounde
     });
     const dialog = document.querySelector('section.dialog');
     expect(dialog).toBeTruthy();
-    const area = dialog?.querySelector(':scope > div.transcript-area');
+    // §TWO-LEVEL CHAT (2026-12-09): the transcript chain is INSIDE the
+    // level 1 layer (.chat-layer), and the composer area lives in the
+    // level 2 layer (.composer-layer) — the two fixed siblings of
+    // section.dialog.
+    const chatLayer = dialog?.querySelector(':scope > div.chat-layer');
+    expect(chatLayer).toBeTruthy();
+    const composerLayer = dialog?.querySelector(':scope > div.composer-layer');
+    expect(composerLayer).toBeTruthy();
+    const area = chatLayer?.querySelector(':scope > div.transcript-area');
     expect(area).toBeTruthy();
     const transcript = area?.querySelector(':scope > div.transcript');
     expect(transcript).toBeTruthy();
@@ -1497,12 +1498,13 @@ describe('§19 pass-5 pins (DESIGN §19.4) — overflow root causes + the bounde
     const turn = scroller?.querySelector(':scope > div.turn');
     expect(turn).toBeTruthy();
     expect(turn?.querySelector(':scope .text.md')).toBeTruthy();
-    // the composer area is pinned at the column's bottom — the LAST flow
-    // child of the dialog (after transcript-area / banner / thinking)
-    const composerArea = dialog?.querySelector(':scope > div.composer-area');
+    // the composer area rides the level 2 layer; the level 1 layer ends
+    // with the footer placeholder (the input block's reserved spot)
+    const composerArea = composerLayer?.querySelector(':scope > div.composer-area');
     expect(composerArea).toBeTruthy();
-    const flowChildren = [...(dialog?.children ?? [])];
-    expect(flowChildren[flowChildren.length - 1]).toBe(composerArea);
+    expect(chatLayer?.querySelector(':scope > div.composer-footer')).toBeTruthy();
+    const layerChildren = [...(composerLayer?.children ?? [])];
+    expect(layerChildren[layerChildren.length - 1]).toBe(composerArea);
   });
 
   it('§19.4 item 6a (long-content fixture): a 200-character unbreakable string renders INSIDE the pinned .agent .text.md container — the source rules rendering it are the §19.1 set (the geometry itself is the manual smoke)', () => {

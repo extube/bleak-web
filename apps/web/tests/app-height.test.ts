@@ -74,7 +74,8 @@ describe('appHeight driver — the single-writer sweep (DESIGN §19.4 item 4)', 
       [
         join(WEB_ROOT, 'src/lib/notext/appHeight.ts'),
         join(WEB_ROOT, 'src/lib/components/join/JoinFlow.svelte'),
-        join(WEB_ROOT, 'src/routes/harness/+layout.svelte')
+        join(WEB_ROOT, 'src/routes/harness/+layout.svelte'),
+        join(WEB_ROOT, 'src/routes/harness/+page.svelte')
       ].sort()
     );
     // the visualViewport machinery lives ONLY in the driver module
@@ -108,17 +109,16 @@ describe('appHeight driver — the single-writer sweep (DESIGN §19.4 item 4)', 
     expect(delegateAt).toBeGreaterThan(guardAt);
   });
 
-  it('the harness layout mounts the driver in the DEFAULT legacy mode (the body pan compensation — the device-verified mechanism; the fixed-shell variant retired) while the shell is rendered and its gate keys on > .shell', () => {
+  it('the harness layout mounts the driver in the NO-TRANSFORM mode (panCompensation: false — the level 2 composer top IS the compensation) while the shell is rendered and its gate keys on > .shell', () => {
     const layout = stripComments(source('src/routes/harness/+layout.svelte'));
     expect(layout).toMatch(/import \{ startAppHeight \} from '#lib\/notext\/appHeight';/);
     expect(layout).toMatch(
-      /\$effect\(\(\) => \{\s*if \(bootFailed \|\| !ready\) return;\s*return startAppHeight\(\);\s*\}\);/
+      /\$effect\(\(\) => \{\s*if \(bootFailed \|\| !ready\) return;\s*return startAppHeight\({ panCompensation: false }\);\s*\}\);/
     );
     expect(layout).toMatch(/:global\(\.app-shell:has\(> \.shell\)\)/);
-    // the retired fixed-shell mode must NOT come back (dead in dev — the
+    // the retired fixed-shell GATE must NOT come back (dead in dev — the
     // raw-CSS pipeline drops :global() rules — and double-compensating in
-    // the build alongside the body transform)
-    expect(layout).not.toMatch(/panCompensation:\s*false/);
+    // the build alongside the composer's own top)
     expect(layout).not.toMatch(/position:\s*fixed[^;]*top:\s*var\(--app-top/);
   });
 });
