@@ -5902,22 +5902,16 @@ report: "the text is not clickable at all" while the caption is visible.
 
 ### 21.1 BUG 1 fix spec — the question becomes REALLY clickable (owner §20.1)
 
-> **Amended (2026-12-09, owner directive — §FULL-SCREEN BACKDROP):** the
-> overlay's positioning is re-specified — `position: absolute` →
-> **`position: fixed; inset: 0; height: 100dvh`**. The icon + intro text
-> now stay pinned at the center of the WHOLE screen, keyboard-agnostic:
-> when the iOS keyboard opens, the §19.2 shell shrink + the
-> §PAN-COMPENSATION body translate used to re-center the backdrop inside
-> the shrunken transcript area, overflowing the composer's input block.
-> 100dvh is the layout viewport — which the iOS keyboard never shrinks —
-> and the body's pan transform makes body the containing block for the
-> fixed descendant with its top pinned to the visible top, so the box
-> still spans the full screen. No keyboard (desktop) → the fixed box IS
-> the viewport. The container stays `pointer-events: none` (only the
-> question button re-enables events — the header/composer are never
-> blocked), `z-index: 2` and the isolation/z-order pins below stand; the
-> display-only /record variant resets `height: auto` with its
-> `position: static`.
+> **REVERTED (2026-12-09, owner directive):** the same-day §FULL-SCREEN
+> BACKDROP amendment (position fixed + height 100dvh — the icon + intro
+> text pinned at the whole-screen center, keyboard-agnostic) BROKE the
+> keyboard flow on iOS 26 Safari — opening the composer keyboard jumped
+> all content behind the screen (a viewport-fixed element touching both
+> edges changes Safari's keyboard/pan handling). The §21.1 absolute
+> centering below is RESTORED verbatim; the icon-over-composer overflow
+> the fixed variant used to mask is accepted until a keyboard-safe fix.
+> The body-background half of that commit (site background = the chat
+> canvas) was NOT a layout change and STANDS.
 
 **The structural fix (pinned):**
 
