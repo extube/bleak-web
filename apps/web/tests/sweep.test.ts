@@ -841,30 +841,6 @@ describe('sweep: the favicon assets (DESIGN §22.3)', () => {
     expect(manifest).toMatch(/"src":\s*"\/icons\/icon\.svg"/);
   });
 
-  it('§SAFARI-26 CHROME TINT (owner directive 2026-12-09): the invisible sampler strips are mounted app-wide from the root layout and carry the canvas color with the mask hack', () => {
-    const layout = readFileSync(join(WEB_ROOT, 'src/routes/+layout.svelte'), 'utf8');
-    expect(layout).toContain('BrowserChromeTint');
-    const src = readFileSync(
-      join(WEB_ROOT, 'src/lib/components/notext/BrowserChromeTint.svelte'),
-      'utf8'
-    );
-    // both edges, fixed, canvas-colored
-    expect(src).toMatch(/class="chrome-tint top"/);
-    expect(src).toMatch(/class="chrome-tint bottom"/);
-    const css = src.replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(css).toMatch(/\.chrome-tint\s*\{[^}]*position:\s*fixed/);
-    expect(css).toMatch(/\.chrome-tint\s*\{[^}]*background:\s*var\(--bg-canvas\)/);
-    expect(css).toMatch(/\.chrome-tint\.top\s*\{[^}]*top:\s*0/);
-    expect(css).toMatch(/\.chrome-tint\.bottom\s*\{[^}]*bottom:\s*0/);
-    // the mask trick: invisible to the user, sampleable by Safari 26+
-    expect(css).toMatch(/mask-image:\s*linear-gradient\(to right, transparent, transparent\)/);
-    // never interactive, never announced
-    expect(css).toMatch(/\.chrome-tint\s*\{[^}]*pointer-events:\s*none/);
-    expect(src).toMatch(/aria-hidden="true"/);
-    // no raw hex in the notext tree (TZ §I7) — the color rides the token
-    expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
-  });
-
   it('§SITE BACKGROUND (owner directive 2026-12-09): theme-color + the manifest colors = the CHAT canvas #0D1117 — the iPhone browser chrome matches the page, the old #1A1C20 is gone', () => {
     const appHtml = readFileSync(join(WEB_ROOT, 'src/app.html'), 'utf8');
     expect(appHtml).toMatch(/name="theme-color"\s+content="#0D1117"/);

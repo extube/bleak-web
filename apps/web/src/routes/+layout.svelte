@@ -24,7 +24,6 @@
   import { evaluateToastEvents } from '#lib/stores/toastPrefs';
   import { api } from '#lib/api/client';
   import TabBar from '#lib/components/TabBar.svelte';
-  import BrowserChromeTint from '#lib/components/notext/BrowserChromeTint.svelte';
   import ToastStack from '#lib/components/toast/ToastStack.svelte';
   // notext pivot (Concept §3/§7): legacy routes are gated behind the
   // PUBLIC_PRODUCT flag; in notext mode they render a short "this product
@@ -98,10 +97,16 @@
   {/if}
 </div>
 
-<!-- §SAFARI-26 CHROME TINT (owner directive 2026-12-09): the invisible
-     edge strips that give iOS 26 Safari's chrome sampler the site's
-     canvas color — see the component's header comment. -->
-<BrowserChromeTint />
+<!-- (§SAFARI-26 CHROME TINT — REVERTED, owner directive 2026-12-09: the
+     fixed edge strips flipped iOS 26 Safari into its solid-chrome mode
+     (a viewport-constrained element near an edge triggers the "top bar
+     tint" extension with DIFFERENT keyboard/pan semantics) and broke
+     the §PAN-COMPENSATION keyboard flow — the whole chat slid out of
+     view on keyboard open, bug-record-2.mp4. With the strips gone the
+     sampler finds no qualifying element and the bars stay
+     transparent-ish, showing the uniformly dark page beneath — the
+     chrome matches by itself; the theme-color meta still covers
+     Safari ≤ 18 / Chrome / installed apps.) -->
 
 <!-- §4.40.H (TZ16-05): the root toast overlay — ONE fixed container at the
      top of the viewport (below the safe-area, full-width, content padding),
