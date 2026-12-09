@@ -24,6 +24,7 @@
   import { evaluateToastEvents } from '#lib/stores/toastPrefs';
   import { api } from '#lib/api/client';
   import TabBar from '#lib/components/TabBar.svelte';
+  import VvDebug from '#lib/components/notext/VvDebug.svelte';
   import ToastStack from '#lib/components/toast/ToastStack.svelte';
   // notext pivot (Concept §3/§7): legacy routes are gated behind the
   // PUBLIC_PRODUCT flag; in notext mode they render a short "this product
@@ -107,6 +108,10 @@
      transparent-ish, showing the uniformly dark page beneath — the
      chrome matches by itself; the theme-color meta still covers
      Safari ≤ 18 / Chrome / installed apps.) -->
+
+<!-- §VV DEBUG (temporary diagnostic): the live viewport readout,
+     active only with ?vvdebug=1 in the URL (see the component header). -->
+<VvDebug />
 
 <!-- §4.40.H (TZ16-05): the root toast overlay — ONE fixed container at the
      top of the viewport (below the safe-area, full-width, content padding),
