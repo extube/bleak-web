@@ -50,18 +50,18 @@ function heightDeclarations(rule: string): string[] {
 }
 
 describe('appHeight driver — the single-writer sweep (DESIGN §19.4 item 4)', () => {
-  it('lib/notext/appHeight.ts exists and is the ONE writer: exactly one file app-wide contains setProperty(\'--app-height\', and its live write site (the visualViewport px) appears exactly once in it', () => {
+  it('lib/notext/appHeight.ts exists and is the ONE writer: exactly one file app-wide writes --app-height (the live write via setRootVar; the teardown restore is not a writer)', () => {
     const files = srcFiles();
     const writerFiles = files.filter((f) =>
-      stripComments(readFileSync(f, 'utf8')).includes(`setProperty('--app-height'`)
+      stripComments(readFileSync(f, 'utf8')).includes(`'--app-height'`)
     );
     expect(writerFiles).toEqual([join(WEB_ROOT, 'src/lib/notext/appHeight.ts')]);
     const driver = stripComments(source('src/lib/notext/appHeight.ts'));
-    // the LIVE write (the keyboard-shrunk px) is one site; the second
-    // occurrence is the teardown restoring the PRIOR value (not a writer
-    // of new values).
+    // the LIVE write (the keyboard-shrunk px) is ONE site (the §CHAT VIEW
+    // MIRROR setRootVar helper); the teardown occurrence restores the
+    // PRIOR value (not a writer of new values).
     expect(
-      [...driver.matchAll(/setProperty\('--app-height',\s*`[$][{]viewport\.height}px`/g)]
+      [...driver.matchAll(/setRootVar\('--app-height',\s*`[$][{]viewport\.height}px`/g)]
     ).toHaveLength(1);
   });
 
@@ -108,11 +108,11 @@ describe('appHeight driver — the single-writer sweep (DESIGN §19.4 item 4)', 
     expect(delegateAt).toBeGreaterThan(guardAt);
   });
 
-  it('the harness layout mounts the driver while the shell is rendered (the boot screens excluded) and its gate keys on > .shell', () => {
+  it('the harness layout mounts the driver in the FIXED-SHELL mode (panCompensation: false — no body transform, the §CHAT VIEW MIRROR) while the shell is rendered (the boot screens excluded) and its gate keys on > .shell', () => {
     const layout = stripComments(source('src/routes/harness/+layout.svelte'));
     expect(layout).toMatch(/import \{ startAppHeight \} from '#lib\/notext\/appHeight';/);
     expect(layout).toMatch(
-      /\$effect\(\(\) => \{\s*if \(bootFailed \|\| !ready\) return;\s*return startAppHeight\(\);\s*\}\);/
+      /\$effect\(\(\) => \{\s*if \(bootFailed \|\| !ready\) return;\s*return startAppHeight\(\{ panCompensation: false \}\);\s*\}\);/
     );
     expect(layout).toMatch(/:global\(\.app-shell:has\(> \.shell\)\)/);
   });
@@ -255,8 +255,37 @@ describe('appHeight driver — behavior (the hoisted JoinFlow machinery, verbati
     stop();
   });
 
-  it('§KEYBOARD STATE (2026-12-09, bug-record-3.mov): every resize writes html[data-keyboard-open] when visualViewport.height shrinks >100px below clientHeight (the iOS keyboard signature) and clears it on close; stop deletes the attribute', () => {
+  it('§CHAT VIEW MIRROR (2026-12-09, the established fixed-shell pattern): the driver ALWAYS writes --app-top (the pan offset, 0px when none); the FIXED-SHELL mode (panCompensation: false) writes NO body transform; the legacy default keeps the body translateY (JoinFlow)', () => {
+    // --- fixed-shell mode (the harness) ---
     const mock = installViewport(document.documentElement.clientHeight);
+    const stop = startAppHeight({ panCompensation: false });
+    const root = document.documentElement;
+    // no pan → the top edge is 0px (byte-identical rendering)
+    expect(root.style.getPropertyValue('--app-top')).toBe('0px');
+    expect(document.body.style.transform).toBe(''); // NO transform, ever
+    // iOS pans (offsetTop) → --app-top mirrors it, the body stays clean
+    mock.setOffsetTop(300);
+    for (const cb of [...mock.scrollListeners]) cb();
+    expect(root.style.getPropertyValue('--app-top')).toBe('300px');
+    expect(document.body.style.transform).toBe('');
+    mock.setOffsetTop(0);
+    for (const cb of [...mock.scrollListeners]) cb();
+    expect(root.style.getPropertyValue('--app-top')).toBe('0px');
+    stop();
+    expect(root.style.getPropertyValue('--app-top')).toBe('');
+
+    // --- legacy default (JoinFlow): the body compensation stays ---
+    const legacy = installViewport(document.documentElement.clientHeight);
+    const stopLegacy = startAppHeight();
+    legacy.setOffsetTop(300);
+    for (const cb of [...legacy.scrollListeners]) cb();
+    expect(document.body.style.transform).toBe('translateY(300px)');
+    expect(document.documentElement.style.getPropertyValue('--app-top')).toBe('300px');
+    stopLegacy();
+    expect(document.body.style.transform).toBe('');
+  });
+
+  it('§KEYBOARD STATE (2026-12-09, bug-record-3.mov): every resize writes html[data-keyboard-open] when visualViewport.height shrinks >100px below clientHeight (the iOS keyboard signature) and clears it on close; stop deletes the attribute', () => {    const mock = installViewport(document.documentElement.clientHeight);
     const stop = startAppHeight();
     const root = document.documentElement;
     // no keyboard: the attribute is absent

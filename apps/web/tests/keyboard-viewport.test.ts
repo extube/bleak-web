@@ -146,8 +146,9 @@ describe('Keyboard viewport (Concept §44.4, DESIGN §4.31.1) — the dynamic vi
     expect(driverGuardAt).toBeGreaterThan(-1);
     const driverViewportAt = driver.indexOf('visualViewport');
     expect(driverViewportAt).toBeGreaterThan(driverGuardAt);
-    // The listeners are REMOVED on teardown (no leaks — both types).
-    expect(driver).toMatch(/removeEventListener\('resize', onViewportResize\)/);
+    // The listeners are REMOVED on teardown (no leaks — both types; the
+    // §CHAT VIEW MIRROR restructure routes both types through pinWindow).
+    expect(driver).toMatch(/removeEventListener\('resize', pinWindow\)/);
     expect(driver).toMatch(/removeEventListener\('scroll', pinWindow\)/);
     // The documentElement overflow is LOCKED and restored (iOS panning).
     expect(driver).toMatch(/root\.style\.overflow = 'hidden'/);

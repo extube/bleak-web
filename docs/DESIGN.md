@@ -4925,6 +4925,36 @@ stays (Agents/Settings keep scrolling it as before); **no
      uniformly (Agents/Settings keep their pane scroll — the gate
      changes only the shell's height KEYING, not the pane's overflow);
      the join flow (`.app-shell > .join`) does not match it.
+   - **§CHAT VIEW MIRROR — AMENDED (2026-12-09, owner directive
+     "simplify the chat logic per the established patterns"; the
+     bug-record-2.mp4 jump round):** the harness runs the driver in the
+     **fixed-shell mode** — the established Telegram-Web/ChatGPT-style
+     pattern (the app view is `position: fixed` and mirrors the visual
+     viewport directly). The gate becomes:
+
+     ```css
+     .app-shell:has(> .shell) {
+       position: fixed; left: 0; right: 0;
+       top: var(--app-top, 0px);          /* the visible top = the pan offset */
+       height: … var(--app-height, 100dvh); /* the visible px (unchanged trio) */
+     }
+     ```
+
+     The driver writes `--app-top` (= `scrollY + offsetTop`, `0px` when
+     no pan) beside `--app-height` and writes **NO body transform** for
+     the harness (`startAppHeight({ panCompensation: false })`; the
+     legacy bleak JoinFlow keeps the default body `translateY`
+     compensation, byte-identical contract). The stale body transform
+     WAS the "content jumps out of the screen" mechanism: Safari 26
+     settles its viewport without a final event, the transform never
+     cleared (bug-record-2.mp4). The old bounded ~700ms focus burst is
+     replaced by a **§SELF-HEAL loop** — a continuous rAF loop while an
+     editable element is focused that re-reads the visualViewport and
+     re-writes the mirror EVERY frame (+ a ~700ms grace after focusout
+     for the close animation): the values converge within one frame of
+     ANY settle timing, so no late re-pan or silent settle can leave
+     them stale. Zero offset + full height = the no-keyboard rendering
+     is byte-identical to the plain in-flow 100dvh.
    - The iOS pan suppression follows the accepted task-134 pattern
      (documentElement overflow lock + window scroll pin during the
      pan, fully restored on teardown — `JoinFlow.svelte:545–560`,

@@ -1,177 +1,185 @@
 /**
- * The shared `--app-height` driver (DESIGN §19.2, Concept §18.2 — hoisted
- * VERBATIM from JoinFlow.svelte's persona-step viewport machinery, which
- * was §44.4.2 / DESIGN §4.31.1 + the §4.31.2 iOS correction, 2026-11-23).
+ * The shared visualViewport driver (DESIGN §19.2, Concept §18.2 — hoisted
+ * from JoinFlow.svelte's persona-step viewport machinery, §44.4.2 /
+ * DESIGN §4.31.1 + the §4.31.2 iOS correction, 2026-11-23).
  *
- * ONE writer of the `--app-height` custom property app-wide: a
- * `window.visualViewport` RESIZE listener tracks the on-screen keyboard —
- * every visualViewport.height change (keyboard opens/closes) writes the
- * remaining visible px into `--app-height` on the document root, which
- * the viewport height gates consume as `height: var(--app-height, 100dvh)`
- * (the fallback-then-dvh pair stays; the later supported declaration
- * wins). Consumers today:
- *   - the join flow's persona/form-step gates (JoinFlow.svelte §24–§30),
- *   - the harness shell gate (`.app-shell:has(> .shell)`,
- *     routes/harness/+layout.svelte §19.2 — the shell is EXACTLY the
- *     currently visible viewport: when the composer keyboard opens the
- *     shell shrinks to the remaining height, the composer stays visible
- *     above the keyboard, and the document has no overflow to pan).
+ * §CHAT VIEW MIRROR (2026-12-09, owner directive "simplify the chat
+ * logic per the established patterns" — the pattern Telegram Web /
+ * ChatGPT mobile web and the production guides use): the app view is a
+ * `position: fixed` surface that MIRRORS the visual viewport directly —
+ *
+ *   height: var(--app-height)   ← visualViewport.height (the visible px)
+ *   top:    var(--app-top)      ← scrollY + offsetTop   (the visible top)
+ *
+ * so the shell ALWAYS covers exactly the visible area: the composer
+ * rides above the keyboard and the header pins to the visible top — the
+ * same outcomes the old §PAN-COMPENSATION body transform delivered, but
+ * as first-class CSS on the shell. The BODY TRANSFORM IS GONE for the
+ * chat: a stale `translateY` on the body was the "content jumps out of
+ * the screen" mechanism (bug-record-2.mp4 — Safari 26 settles its
+ * viewport without a final event, the transform never cleared).
+ * The self-heal loop (below) makes ANY staleness impossible: while an
+ * editable element is focused, a continuous rAF loop re-reads and
+ * re-writes the mirror every frame, converging after every settle timing
+ * (iOS ≤ 18's late re-pans AND iOS 26's silent settles) within one frame.
+ *
+ * TWO modes:
+ *   - `panCompensation: false` (the HARNESS chat — the fixed-shell
+ *     pattern): writes `--app-height` + `--app-top`, NEVER a body
+ *     transform.
+ *   - default (the legacy bleak JoinFlow, byte-identical to its
+ *     verified §PAN-COMPENSATION contract): writes `--app-height` +
+ *     `--app-top` AND keeps the body `translateY` compensation.
+ *
+ * Consumers: the join flow's persona/form-step gates (JoinFlow.svelte
+ * §24–§30, --app-height), the harness shell gate
+ * (`.app-shell:has(> .shell)` — height + the fixed top, --app-height +
+ * --app-top) and the keyboard-state attribute (below).
+ *
+ * §KEYBOARD STATE (2026-12-09, bug-record-3.mov): expose the on-screen
+ * keyboard state as `html[data-keyboard-open]` — the chat empty-state
+ * backdrop hides while the keyboard is open (the shell shrink makes the
+ * transcript region shorter than the centered mascot + caption, which
+ * then overflows the composer). On iOS the keyboard shrinks
+ * visualViewport.height while the layout viewport (clientHeight) stays
+ * full — a 100px margin separates the two states; on Android both shrink
+ * together (no detection, unchanged behavior).
  *
  * The DOCUMENT scroll is locked (body AND documentElement overflow
- * hidden — the body-only lock does not stop iOS keyboard panning) while
- * the driver runs, and the window is pinned during the pan (every
- * visualViewport scroll event scrolls the window back to the top; iOS
- * pans the document up to reveal the focused input instead of resizing
- * the layout viewport). The lock is NOT the structural fix and never
- * does layout work — the structural fix is the consuming height gate
- * (no document overflow exists to pan); it only suppresses iOS's
- * transient pan jitter (the accepted task-134 pattern,
- * ios-keyboard-viewport-1.md fix items 2–3).
- *
- * §PAN-COMPENSATION (2026-12-08 round, owner device recording
- * bug-record.mov — the harness Sessions composer on iPhone/iPad Safari):
- * the focus-time pan CANNOT be pre-empted. iOS decides the pan at focus,
- * before the first visualViewport event (the keyboard is not open yet —
- * --app-height is still full), so the page visibly jumps up; then the
- * shell shrink + Safari's own settle read as a slow drift back down, and
- * the residual offset stays (the header remains panned off the top) —
- * the old window-pin is a no-op there, because with the shell shrunk to
- * --app-height the locked document has NO overflow: scrollTo(0,0)
- * cannot undo a pan that lives on the visualViewport offset (and iOS
- * re-pans after the last scroll event fires, losing the race). The
- * counter is two-fold, both in this driver:
- *   1. OFFSET COMPENSATION — every visualViewport scroll/resize applies
- *      `translateY(window.scrollY + viewport.offsetTop)` on the BODY
- *      (the pan shows the layout region starting at that offset; the
- *      translation pins the rendered page to the top of the visible
- *      area, so the header never flies off). Zero offset clears the
- *      transform — the no-keyboard rendering stays byte-identical
- *      (no transform → fixed descendants keep their viewport anchoring).
- *   2. FOCUS BURST — a document-level `focusin` on an editable target
- *      pins the window immediately and for ~700ms of rAF (the focus-time
- *      pan precedes every viewport event; the burst out-races iOS's
- *      repeated pans during the keyboard animation, which the plain
- *      scroll listener alone loses — the last pan lands after the last
- *      event).
+ * hidden) while the driver runs, and the window is pinned during the pan
+ * (every visualViewport scroll event scrolls the window back to the
+ * top). The lock is NOT the structural fix and never does layout work —
+ * the structural fix is the mirror (no document overflow exists to pan);
+ * it only suppresses iOS's transient pan jitter.
  *
  * SSR-safe: no window/document access at module init — everything is
  * wired inside startAppHeight(); the listeners, the locks and the
- * variable are fully restored by the returned stop function (no leaks).
+ * variables are fully restored by the returned stop function (no leaks).
  */
 
-/** Start the visualViewport → `--app-height` driver. Returns the stop
- * function (the full teardown — remove both listeners, restore the
- * previous `--app-height` value, restore both overflow locks). Idempotent
- * per call: every start pairs with exactly one stop. */
-export function startAppHeight(): () => void {
+export interface AppHeightOptions {
+  /**
+   * The legacy §PAN-COMPENSATION body `translateY` (the bleak JoinFlow's
+   * verified contract — default TRUE). The harness chat passes FALSE:
+   * the fixed shell mirrors the visual viewport via `--app-top` instead,
+   * and the body stays transform-free (the stale-transform jump).
+   */
+  panCompensation?: boolean;
+}
+
+/** Start the visualViewport mirror driver. Returns the stop function
+ * (the full teardown — remove the listeners, restore the previous
+ * variable values, restore the overflow locks). Idempotent per call:
+ * every start pairs with exactly one stop. */
+export function startAppHeight(options: AppHeightOptions = {}): () => void {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return () => {};
   }
+  const panCompensation = options.panCompensation !== false;
   const viewport = window.visualViewport;
   const root = document.documentElement;
   const body = document.body;
   const prevOverflow = body.style.overflow;
   const prevRootOverflow = root.style.overflow;
   const prevAppHeight = root.style.getPropertyValue('--app-height');
+  const prevAppTop = root.style.getPropertyValue('--app-top');
   const prevBodyTransform = body.style.transform;
-  /**
-   * §KEYBOARD STATE (2026-12-09, bug-record-3.mov): expose the on-screen
-   * keyboard state as `html[data-keyboard-open]` — the chat empty-state
-   * backdrop hides while the keyboard is open (the §19.2 shell shrink
-   * makes the transcript region shorter than the centered mascot +
-   * caption, which then overflows the composer; a full-screen fixed
-   * backdrop is NOT an option — it flips Safari 26 into its solid-chrome
-   * mode and breaks the pan, see the reverted 6e90a6e/84a8e85). On iOS
-   * the keyboard shrinks visualViewport.height while the layout viewport
-   * (clientHeight) stays full — a 100px margin separates the two states;
-   * on Android both shrink together (no detection, unchanged behavior).
-   */
+
+  /** One write per property per flush, SKIPPED when the value is
+   * unchanged (the self-heal loop runs every frame — the guard keeps a
+   * no-change frame write-free). */
+  const setRootVar = (name: string, value: string): void => {
+    if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value);
+  };
+
   const KEYBOARD_THRESHOLD_PX = 100;
-  const applyKeyboardState = (): void => {
+  /** The visible-area mirror — --app-height + --app-top + the keyboard
+   * state, all from ONE read of the visualViewport. `offset` is the
+   * visible area's top edge in layout coordinates (scrollY + offsetTop):
+   * 0px whenever there is no pan, so the no-keyboard rendering is
+   * byte-identical to the plain (unmirrored) page. */
+  const applyViewport = (): void => {
     if (!viewport) return;
+    setRootVar('--app-height', `${viewport.height}px`);
+    const offset = (window.scrollY || 0) + (Number(viewport.offsetTop) || 0);
+    setRootVar('--app-top', `${offset}px`);
     if (viewport.height < root.clientHeight - KEYBOARD_THRESHOLD_PX) {
       root.dataset.keyboardOpen = 'true';
     } else {
       delete root.dataset.keyboardOpen;
     }
-  };
-  const applyAppHeight = (): void => {
-    if (viewport) root.style.setProperty('--app-height', `${viewport.height}px`);
-    applyKeyboardState();
-  };
-  applyAppHeight();
-  /**
-   * §PAN-COMPENSATION (2026-12-08): the visualViewport pan shows the
-   * layout region starting at `scrollY + offsetTop` — the rendered page
-   * appears shifted UP by that amount. Translating the BODY down by the
-   * same offset pins the visible page to the top of the visible area
-   * (the header never flies off); `position: fixed` descendants of body
-   * follow the translated box (the transform makes body their containing
-   * block) — the whole app render, in-flow and fixed, stays
-   * screen-stable. Zero offset clears the transform: the no-keyboard
-   * rendering is byte-identical to the plain (untransformed) page.
-   */
-  const applyPan = (): void => {
-    if (!viewport) return;
-    const offset = (window.scrollY || 0) + (Number(viewport.offsetTop) || 0);
-    body.style.transform = offset !== 0 ? `translateY(${offset}px)` : '';
+    // the legacy body compensation — JoinFlow only (see AppHeightOptions)
+    if (panCompensation) {
+      const transform = offset !== 0 ? `translateY(${offset}px)` : '';
+      if (body.style.transform !== transform) body.style.transform = transform;
+    }
   };
   const pinWindow = (): void => {
     window.scrollTo(0, 0);
-    applyPan();
+    applyViewport();
   };
-  /** The resize handler pins too: iOS pans repeatedly while the keyboard
-   * animates, and a pan can land between two scroll events. */
-  const onViewportResize = (): void => {
-    applyAppHeight();
-    pinWindow();
-  };
-  applyPan();
-  viewport?.addEventListener('resize', onViewportResize);
+
+  applyViewport();
+  viewport?.addEventListener('resize', pinWindow);
   body.style.overflow = 'hidden';
   // §44.4.2 iOS correction (2026-11-23 bug round): the BODY lock alone
   // does not stop iOS keyboard panning — the documentElement is locked
   // too, and the window is pinned during the pan (every visualViewport
-  // scroll event scrolls the window back to the top; iOS pans the
-  // document up to reveal the focused input instead of resizing the
-  // layout viewport). Both restored on teardown, same no-leaks contract.
+  // scroll event scrolls the window back to the top). Both restored on
+  // teardown, same no-leaks contract.
   root.style.overflow = 'hidden';
   viewport?.addEventListener('scroll', pinWindow);
+
   /**
-   * §PAN-COMPENSATION focus burst (2026-12-08): iOS decides the pan at
-   * FOCUS — before any visualViewport event fires — and re-pans during
-   * the whole keyboard animation, possibly after the last scroll event.
-   * A document-level focusin on an editable target pins the window
-   * immediately and for ~700ms of rAF (the keyboard animation is
-   * ~300ms; the window pin is idempotent and never touches the inner
-   * scrollers — the transcript/pane scroll containers are unaffected).
+   * §SELF-HEAL (2026-12-09, bug-record-2.mp4): the old bounded ~700ms
+   * focus burst could lose the race against Safari 26's settle — the last
+   * pan lands after the burst ends and no further event ever fires, so a
+   * stale value survives (the reported jump). The replacement is a
+   * CONTINUOUS rAF loop while an editable element is focused: every frame
+   * re-reads the visualViewport and re-writes the mirror — the values
+   * converge to the truth within one frame of ANY settle, no matter when
+   * it lands. On focusout the loop runs a ~700ms grace (the keyboard
+   * close animation pans too), then stops.
    */
-  let panRaf = 0;
   const isEditable = (target: HTMLElement | null): boolean =>
     target !== null &&
     (target.matches(
       'textarea, input, select, [contenteditable], [contenteditable="true"], [contenteditable=""]'
     ) ||
       target.isContentEditable);
+  let panRaf = 0;
+  let loopUntil = 0; // +Infinity while an editable is focused
+  const panStep = (now: number): void => {
+    pinWindow();
+    const el = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (el !== null && isEditable(el)) loopUntil = Number.POSITIVE_INFINITY;
+    if (now < loopUntil) panRaf = requestAnimationFrame(panStep);
+    else panRaf = 0;
+  };
   const onFocusIn = (event: FocusEvent): void => {
     if (!isEditable(event.target instanceof HTMLElement ? event.target : null)) return;
-    pinWindow();
-    cancelAnimationFrame(panRaf);
-    const startedAt = performance.now();
-    const burst = (now: number): void => {
-      pinWindow();
-      if (now - startedAt < 700) panRaf = requestAnimationFrame(burst);
-    };
-    panRaf = requestAnimationFrame(burst);
+    pinWindow(); // the sync pin (the focus-time pan precedes every event)
+    loopUntil = Number.POSITIVE_INFINITY;
+    if (panRaf === 0) panRaf = requestAnimationFrame(panStep);
+  };
+  const onFocusOut = (event: FocusEvent): void => {
+    if (!isEditable(event.target instanceof HTMLElement ? event.target : null)) return;
+    loopUntil = performance.now() + 700; // the close-animation grace
+    if (panRaf === 0) panRaf = requestAnimationFrame(panStep);
   };
   document.addEventListener('focusin', onFocusIn);
+  document.addEventListener('focusout', onFocusOut);
+
   return () => {
-    viewport?.removeEventListener('resize', onViewportResize);
+    viewport?.removeEventListener('resize', pinWindow);
     viewport?.removeEventListener('scroll', pinWindow);
     document.removeEventListener('focusin', onFocusIn);
+    document.removeEventListener('focusout', onFocusOut);
     cancelAnimationFrame(panRaf);
     if (prevAppHeight === '') root.style.removeProperty('--app-height');
     else root.style.setProperty('--app-height', prevAppHeight);
+    if (prevAppTop === '') root.style.removeProperty('--app-top');
+    else root.style.setProperty('--app-top', prevAppTop);
     delete root.dataset.keyboardOpen; // §KEYBOARD STATE teardown
     body.style.overflow = prevOverflow;
     root.style.overflow = prevRootOverflow;
