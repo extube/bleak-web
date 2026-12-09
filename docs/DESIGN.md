@@ -7956,6 +7956,11 @@ copy feedback is the IconCopyButton/CopyButton green-check + one
 > ≥768px/mobile scoping below stand; the per-page pixel caps were
 > replaced by the ONE shared token `--nt-page-content-max: 760px`
 > (§24.2 — same width on agents/settings/record, §26.5).
+> **FURTHER SUPERSEDED (2026-12-09, owner directive):** the inner block
+> caps (SettingsView 640px, .register 560px) are RETIRED — the blocks
+> fill the shared 760px column, so the three pages render the SAME
+> block width on the computer; the phone keeps the full-width
+> adaptable block (≤767px unchanged).
 
 **Current state (§23.0d):** the three pages pad their `.page` (16px
 mobile / 64px L/R + 32px TB desktop, §14.2.1) and cap their inner
@@ -8347,6 +8352,11 @@ process + concept, not worker tasks.
    flush-left per §23.4). The §23.4 centering mechanism, mobile
    unscoping, pass-2/5 margins and no-page-scroll rules are unchanged;
    §23.4's per-page pixel values are superseded by the token.
+   *(Amended 2026-12-09, owner directive: the inner caps are RETIRED —
+   the blocks fill the shared column, so agents/settings/record render
+   the SAME block width on the computer; the phone keeps the
+   full-width adaptable block. The "inner columns stay untouched"
+   consequence above is superseded.)*
 
 ### 24.3 Execution record (§27)
 

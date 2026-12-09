@@ -43,6 +43,7 @@ function source(relativePath: string): string {
 
 const AGENTS_PAGE = 'src/routes/harness/agents/+page.svelte';
 const SETTINGS_PAGE = 'src/routes/harness/settings/+page.svelte';
+const SETTINGS_VIEW = 'src/lib/components/notext/settings/SettingsView.svelte';
 const RECORD_PAGE = 'src/routes/record/+page.svelte';
 const AGENT_HEADER = 'src/lib/components/notext/sessions/AgentHeader.svelte';
 const MESSAGE_TURN = 'src/lib/components/notext/sessions/MessageTurn.svelte';
@@ -67,6 +68,13 @@ function desktopBlock(src: string, file: string): string {
 function pageRule(fragment: string): string {
   const match = /\.page\s*\{([^}]*)\}/.exec(fragment);
   expect(match, 'no .page rule in the fragment').not.toBeNull();
+  return match![1] ?? '';
+}
+
+/** The FIRST `.selector {…}` rule of the whole source (declaration body). */
+function firstBlock(src: string, selector: string): string {
+  const match = new RegExp(`${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(src);
+  expect(match, `no ${selector} rule`).not.toBeNull();
   return match![1] ?? '';
 }
 
@@ -123,8 +131,22 @@ describe('§23.4 + §26.5 — the three pages center their whole column through 
     expect(base, `${file} no base cap`).not.toMatch(/max-width/);
   });
 
-  it('centering exists on EXACTLY the three pages — no other .page rule anywhere in src carries margin-inline (the §23.4 sweep pin)', () => {
-    const walk = (dir: string): string[] => {
+  // --- §26.5 completion (owner directive 2026-12-09): the SAME BLOCK
+  // --- width on the computer — the inner caps are retired ---------------
+
+  it('the inner block caps are RETIRED: SettingsView .settings and record .register carry NO max-width (the blocks fill the shared 760px column — same width as the agents blocks)', () => {
+    const settings = source(SETTINGS_VIEW);
+    const settingsRule = firstBlock(settings, '.settings');
+    expect(settingsRule, 'settings: no inner cap').not.toMatch(/max-width/);
+    expect(settingsRule, 'settings: fills the column').toMatch(/width:\s*100%/);
+
+    const record = source(RECORD_PAGE);
+    const registerRule = firstBlock(record, '.register');
+    expect(registerRule, 'record: no inner cap').not.toMatch(/max-width/);
+    expect(registerRule, 'record: fills the column').toMatch(/width:\s*100%/);
+  });
+
+  it('centering exists on EXACTLY the three pages — no other .page rule anywhere in src carries margin-inline (the §23.4 sweep pin)', () => {    const walk = (dir: string): string[] => {
       const out: string[] = [];
       for (const entry of readdirSync(dir)) {
         const full = join(dir, entry);

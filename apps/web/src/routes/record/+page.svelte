@@ -584,7 +584,11 @@
     padding: var(--nt-space-4);
   }
   .register {
-    max-width: 560px;
+    /* §26.5 completion (owner directive 2026-12-09): the form column
+     * fills the shared page column — the old 560px inner cap is retired
+     * so the record blocks render the SAME width as the
+     * agents/settings blocks on the computer; the phone keeps the
+     * full-width adaptable block (the reveal rides the same column). */
     width: 100%;
     display: grid;
     gap: var(--nt-space-4);

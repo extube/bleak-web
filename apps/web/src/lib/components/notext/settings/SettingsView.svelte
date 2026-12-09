@@ -358,7 +358,10 @@
 
 <style>
   .settings {
-    max-width: 640px;
+    /* §26.5 completion (owner directive 2026-12-09): the block fills the
+     * shared page column — the old 640px inner cap is retired so the
+     * settings blocks render the SAME width as the agents/record blocks
+     * on the computer; the phone keeps the full-width adaptable block. */
     width: 100%;
     display: grid;
     gap: 16px;
