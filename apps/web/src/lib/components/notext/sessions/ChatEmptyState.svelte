@@ -438,16 +438,34 @@
 </div>
 
 <style>
-  /* §21.1: the centered backdrop — absolutely positioned inside the
-   * transcript's relative wrapper, pointer-events none, z-index 2 (ABOVE
+  /* §21.1: the centered backdrop — pointer-events none, z-index 2 (ABOVE
    * the transcript's relative z-index 1); the overlay mounts ONLY while
    * the thread is known-empty, has no background and is
    * pointer-events-none everywhere but the buttons; the page's
    * .transcript-area carries `isolation: isolate` so the raised z-index
-   * can never escape the transcript region. */
+   * can never escape the transcript region.
+   *
+   * §FULL-SCREEN BACKDROP (owner directive 2026-12-09): the overlay is
+   * FIXED to the whole screen, NOT the transcript region — position:
+   * fixed; inset: 0 with an EXPLICIT full-screen height (100dvh — the
+   * layout viewport, which the iOS keyboard never shrinks). When the
+   * composer keyboard opens, the §19.2 shell shrink + the
+   * §PAN-COMPENSATION body translate used to re-center the mascot +
+   * caption inside the shrunken transcript area, overflowing the
+   * composer's input block; now the icon + intro text stay pinned at
+   * the center of the WHOLE screen (keyboard-agnostic — the keyboard
+   * covers part of the backdrop's lower half; that is accepted). The
+   * body's pan transform makes body the containing block for fixed
+   * descendants — its top is pinned to the visible top, so the 100dvh
+   * box still spans the full screen. With no transform (desktop, no
+   * keyboard) the fixed box IS the viewport — the same centering. The
+   * container stays pointer-events: none (the whole screen overlay
+   * never blocks the header/composer — only the question button
+   * re-enables pointer events). */
   .empty-overlay {
-    position: absolute;
+    position: fixed;
     inset: 0;
+    height: 100dvh;
     z-index: 2;
     display: grid;
     place-items: center;
@@ -591,6 +609,10 @@
     position: static;
     inset: auto;
     z-index: auto;
+    /* the full-screen height is the FIXED overlay's — the in-flow
+     * display-only block must size to its content (§FULL-SCREEN
+     * BACKDROP companion). */
+    height: auto;
   }
   /* Q3 (display-only): the question affordance is INERT — no send, no
    * accent-click, no focus steal: the faces render disabled (a disabled

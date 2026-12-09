@@ -111,6 +111,13 @@ describe('notext tokens: wired into the app (TZ §I1)', () => {
     const layout = readFileSync(join(WEB_ROOT, 'src/routes/+layout.svelte'), 'utf8');
     expect(layout).toContain("import '#lib/components/notext/tokens-notext.css'");
   });
+
+  it('§SITE BACKGROUND (owner directive 2026-12-09): the body background is the CHAT canvas — var(--bg-canvas), not the old --color-bg', () => {
+    const base = readFileSync(join(WEB_ROOT, 'src/lib/styles/base.css'), 'utf8');
+    const bodyRule = base.match(/\n\nbody\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(bodyRule).toMatch(/background:\s*var\(--bg-canvas/);
+    expect(bodyRule).not.toMatch(/background:\s*var\(--color-bg\)/);
+  });
 });
 
 /* ---------------------------------------------------------------------- */

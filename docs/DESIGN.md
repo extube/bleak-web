@@ -132,7 +132,7 @@ components).
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--bg-canvas` | `#0d1117` | page background (harness) |
+| `--bg-canvas` | `#0d1117` | page background (harness); **(2026-12-09, owner directive) the WHOLE SITE's body background** — base.css `body` paints `var(--bg-canvas)` so every non-page-painted surface (login, gated routes, navigation flashes) is the chat canvas color. The landing keeps its scoped hero-matched page background (§4.22.F). |
 | `--bg-surface` | `#161b22` | cards, sidebar, panels |
 | `--bg-overlay` | `#1c2128` | popovers, modals, composer, user bubbles |
 | `--border-default` | `#30363d` | 1px hairlines on surface edges |
@@ -5901,6 +5901,23 @@ report: "the text is not clickable at all" while the caption is visible.
   real hit-test resolve to the button** (§21.1, §21.4).
 
 ### 21.1 BUG 1 fix spec — the question becomes REALLY clickable (owner §20.1)
+
+> **Amended (2026-12-09, owner directive — §FULL-SCREEN BACKDROP):** the
+> overlay's positioning is re-specified — `position: absolute` →
+> **`position: fixed; inset: 0; height: 100dvh`**. The icon + intro text
+> now stay pinned at the center of the WHOLE screen, keyboard-agnostic:
+> when the iOS keyboard opens, the §19.2 shell shrink + the
+> §PAN-COMPENSATION body translate used to re-center the backdrop inside
+> the shrunken transcript area, overflowing the composer's input block.
+> 100dvh is the layout viewport — which the iOS keyboard never shrinks —
+> and the body's pan transform makes body the containing block for the
+> fixed descendant with its top pinned to the visible top, so the box
+> still spans the full screen. No keyboard (desktop) → the fixed box IS
+> the viewport. The container stays `pointer-events: none` (only the
+> question button re-enables events — the header/composer are never
+> blocked), `z-index: 2` and the isolation/z-order pins below stand; the
+> display-only /record variant resets `height: auto` with its
+> `position: static`.
 
 **The structural fix (pinned):**
 

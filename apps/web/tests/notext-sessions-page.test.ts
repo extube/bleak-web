@@ -859,7 +859,12 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
       join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
       'utf8'
     );
-    expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*position:\s*absolute/);
+    expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*position:\s*fixed/);
+    // §FULL-SCREEN BACKDROP (owner directive 2026-12-09): the fixed box
+    // carries the EXPLICIT full-screen height — the layout viewport,
+    // which the iOS keyboard never shrinks — so the mascot + caption
+    // stay centered on the WHOLE screen while the keyboard is open
+    expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*height:\s*100dvh/);
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*inset:\s*0/);
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*pointer-events:\s*none/);
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*z-index:\s*2/);

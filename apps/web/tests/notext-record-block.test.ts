@@ -422,6 +422,10 @@ describe('§27.2 — the agents-variant faces are REAL agent addresses (supersed
     );
     expect(css).toMatch(/\.empty-overlay\.display-only\s*\{[^}]*inset:\s*auto/);
     expect(css).toMatch(/\.empty-overlay\.display-only\s*\{[^}]*z-index:\s*auto/);
+    // the full-screen height belongs to the FIXED overlay only — the
+    // in-flow display-only block sizes to its content (§FULL-SCREEN
+    // BACKDROP companion, owner directive 2026-12-09)
+    expect(css).toMatch(/\.empty-overlay\.display-only\s*\{[^}]*height:\s*auto/);
     // the questions path keeps its Q3 mechanics (disabled + guarded
     // onclick) — untouched, the /harness default variant is unaffected
     expect((src.match(/disabled=\{displayOnly\}/g) ?? [])).toHaveLength(2);
