@@ -840,6 +840,16 @@ describe('sweep: the favicon assets (DESIGN §22.3)', () => {
     const manifest = readFileSync(join(WEB_ROOT, 'static/manifest.webmanifest'), 'utf8');
     expect(manifest).toMatch(/"src":\s*"\/icons\/icon\.svg"/);
   });
+
+  it('§SITE BACKGROUND (owner directive 2026-12-09): theme-color + the manifest colors = the CHAT canvas #0D1117 — the iPhone browser chrome matches the page, the old #1A1C20 is gone', () => {
+    const appHtml = readFileSync(join(WEB_ROOT, 'src/app.html'), 'utf8');
+    expect(appHtml).toMatch(/name="theme-color"\s+content="#0D1117"/);
+    expect(appHtml).not.toMatch(/#1A1C20/i);
+    const manifest = readFileSync(join(WEB_ROOT, 'static/manifest.webmanifest'), 'utf8');
+    expect(manifest).toMatch(/"theme_color":\s*"#0D1117"/);
+    expect(manifest).toMatch(/"background_color":\s*"#0D1117"/);
+    expect(manifest).not.toMatch(/1A1C20/i);
+  });
 });
 
 /**
