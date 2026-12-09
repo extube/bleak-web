@@ -24,6 +24,7 @@
   import { evaluateToastEvents } from '#lib/stores/toastPrefs';
   import { api } from '#lib/api/client';
   import TabBar from '#lib/components/TabBar.svelte';
+  import BrowserChromeTint from '#lib/components/notext/BrowserChromeTint.svelte';
   import ToastStack from '#lib/components/toast/ToastStack.svelte';
   // notext pivot (Concept §3/§7): legacy routes are gated behind the
   // PUBLIC_PRODUCT flag; in notext mode they render a short "this product
@@ -96,6 +97,11 @@
     <TabBar />
   {/if}
 </div>
+
+<!-- §SAFARI-26 CHROME TINT (owner directive 2026-12-09): the invisible
+     edge strips that give iOS 26 Safari's chrome sampler the site's
+     canvas color — see the component's header comment. -->
+<BrowserChromeTint />
 
 <!-- §4.40.H (TZ16-05): the root toast overlay — ONE fixed container at the
      top of the viewport (below the safe-area, full-width, content padding),
