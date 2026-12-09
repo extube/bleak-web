@@ -5912,6 +5912,22 @@ report: "the text is not clickable at all" while the caption is visible.
 > the fixed variant used to mask is accepted until a keyboard-safe fix.
 > The body-background half of that commit (site background = the chat
 > canvas) was NOT a layout change and STANDS.
+>
+> **§KEYBOARD BACKDROP — the keyboard-safe fix (2026-12-09,
+> bug-record-3.mov):** the overflow is resolved by HIDING the
+> interactive chat backdrop while the on-screen keyboard is open —
+> `html[data-keyboard-open]` (written by the §19.2 appHeight driver's
+> §KEYBOARD STATE: visualViewport.height > 100px below clientHeight —
+> the iOS keyboard signature; Android resizes both together → no
+> detection, unchanged behavior). The decorative mascot + caption hide
+> while typing and return on keyboard close; the /record display-only
+> instance is excluded (in-flow furniture, never overlaps). NO
+> viewport-fixed elements near the screen edges — the sampler strips
+> (f275f6e) were reverted for the same reason: any such element flips
+> Safari 26 into its solid-chrome mode with different keyboard/pan
+> semantics. The chrome color falls back to Safari's transparent-bars
+> sampling over the uniformly dark page (matches by itself) plus the
+> theme-color meta for Safari ≤ 18 / Chrome / installed apps.
 
 **The structural fix (pinned):**
 

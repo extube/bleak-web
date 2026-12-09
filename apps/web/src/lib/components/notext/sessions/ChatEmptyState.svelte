@@ -610,6 +610,20 @@
     pointer-events: none;
     cursor: default;
   }
+  /* §KEYBOARD BACKDROP (2026-12-09, bug-record-3.mov): while the
+   * on-screen keyboard is open (html[data-keyboard-open] — the §19.2
+   * appHeight driver's §KEYBOARD STATE attribute) the transcript region
+   * shrinks below the backdrop's height and the centered mascot +
+   * caption overflow the composer. The decorative backdrop HIDES while
+   * typing and returns on keyboard close — the standard mobile chat
+   * pattern, with NO viewport-fixed elements near the screen edges (a
+   * full-screen fixed backdrop flips Safari 26 into its solid-chrome
+   * mode and breaks the pan flow — the reverted 6e90a6e/84a8e85 round).
+   * The /record display-only instance (in-flow page furniture, no
+   * composer focus below it) is EXCLUDED — its layout never overflows. */
+  :global(html[data-keyboard-open]) .empty-overlay:not(.display-only) {
+    display: none;
+  }
   /* §22.4.1: prefers-reduced-motion (standing rule) — the 600ms
    * transition collapses to an instant swap (the swap mechanics run
    * unchanged; the visual is a hard cut). base.css's catch-all covers

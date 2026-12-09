@@ -863,6 +863,15 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*inset:\s*0/);
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*pointer-events:\s*none/);
     expect(emptyStateSrc).toMatch(/\.empty-overlay\s*\{[^}]*z-index:\s*2/);
+    // §KEYBOARD BACKDROP (2026-12-09, bug-record-3.mov): while the
+    // keyboard is open (html[data-keyboard-open] — the §19.2 driver's
+    // §KEYBOARD STATE attribute) the interactive chat backdrop HIDES
+    // (the shrunken transcript region cannot fit the centered mascot +
+    // caption — they overflowed the composer); the /record display-only
+    // instance is excluded
+    expect(emptyStateSrc).toMatch(
+      /:global\(html\[data-keyboard-open\]\)\s+\.empty-overlay:not\(\.display-only\)\s*\{[^}]*display:\s*none/
+    );
     const transcriptSrc = readFileSync(
       join(WEB_ROOT, 'src/lib/components/notext/sessions/Transcript.svelte'),
       'utf8'

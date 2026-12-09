@@ -74,8 +74,30 @@ export function startAppHeight(): () => void {
   const prevRootOverflow = root.style.overflow;
   const prevAppHeight = root.style.getPropertyValue('--app-height');
   const prevBodyTransform = body.style.transform;
+  /**
+   * §KEYBOARD STATE (2026-12-09, bug-record-3.mov): expose the on-screen
+   * keyboard state as `html[data-keyboard-open]` — the chat empty-state
+   * backdrop hides while the keyboard is open (the §19.2 shell shrink
+   * makes the transcript region shorter than the centered mascot +
+   * caption, which then overflows the composer; a full-screen fixed
+   * backdrop is NOT an option — it flips Safari 26 into its solid-chrome
+   * mode and breaks the pan, see the reverted 6e90a6e/84a8e85). On iOS
+   * the keyboard shrinks visualViewport.height while the layout viewport
+   * (clientHeight) stays full — a 100px margin separates the two states;
+   * on Android both shrink together (no detection, unchanged behavior).
+   */
+  const KEYBOARD_THRESHOLD_PX = 100;
+  const applyKeyboardState = (): void => {
+    if (!viewport) return;
+    if (viewport.height < root.clientHeight - KEYBOARD_THRESHOLD_PX) {
+      root.dataset.keyboardOpen = 'true';
+    } else {
+      delete root.dataset.keyboardOpen;
+    }
+  };
   const applyAppHeight = (): void => {
     if (viewport) root.style.setProperty('--app-height', `${viewport.height}px`);
+    applyKeyboardState();
   };
   applyAppHeight();
   /**
@@ -150,6 +172,7 @@ export function startAppHeight(): () => void {
     cancelAnimationFrame(panRaf);
     if (prevAppHeight === '') root.style.removeProperty('--app-height');
     else root.style.setProperty('--app-height', prevAppHeight);
+    delete root.dataset.keyboardOpen; // §KEYBOARD STATE teardown
     body.style.overflow = prevOverflow;
     root.style.overflow = prevRootOverflow;
     body.style.transform = prevBodyTransform;

@@ -255,6 +255,28 @@ describe('appHeight driver — behavior (the hoisted JoinFlow machinery, verbati
     stop();
   });
 
+  it('§KEYBOARD STATE (2026-12-09, bug-record-3.mov): every resize writes html[data-keyboard-open] when visualViewport.height shrinks >100px below clientHeight (the iOS keyboard signature) and clears it on close; stop deletes the attribute', () => {
+    const mock = installViewport(document.documentElement.clientHeight);
+    const stop = startAppHeight();
+    const root = document.documentElement;
+    // no keyboard: the attribute is absent
+    expect(root.hasAttribute('data-keyboard-open')).toBe(false);
+    // keyboard open: vv.height drops >100px below the layout viewport
+    mock.setHeight(root.clientHeight - 300);
+    for (const cb of [...mock.resizeListeners]) cb();
+    expect(root.getAttribute('data-keyboard-open')).toBe('true');
+    // keyboard close: the attribute clears
+    mock.setHeight(root.clientHeight);
+    for (const cb of [...mock.resizeListeners]) cb();
+    expect(root.hasAttribute('data-keyboard-open')).toBe(false);
+    // teardown: no residue
+    mock.setHeight(root.clientHeight - 300);
+    for (const cb of [...mock.resizeListeners]) cb();
+    expect(root.hasAttribute('data-keyboard-open')).toBe(true);
+    stop();
+    expect(root.hasAttribute('data-keyboard-open')).toBe(false);
+  });
+
   it('the locks apply on start — BOTH the body and the documentElement overflow hidden — and the window is pinned during the pan (the scroll listener calls window.scrollTo(0, 0))', () => {
     const mock = installViewport(800);
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
