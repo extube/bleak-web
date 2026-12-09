@@ -61,7 +61,7 @@ ARCHITECTURE §2).
 | --- | --- | --- | --- |
 | `/` | Landing (design unchanged, re-contented) | public | anchors `#how-it-works`, `#agents`, `#subdomain`, `#network`, `#privacy`, `#use-cases`, `#join` |
 | `/login` | GitHub sign-in | public | `?next=<path>` — return path after login, whitelist-validated (must match `^/harness(/|$)`, else defaults `/harness`) |
-| `/harness` | **Sessions** — dialog with your agent | session required | `?chat=<chat_id>` selects the session (optional; omitted = newest). Unauthenticated → `/login?next=%2Fharness` |
+| `/harness` | **Sessions** — dialog with your agent | session required | `?chat=<chat_id>` selects the session (optional; **omitted = the NEW-CHAT dialog view — owner directive 2026-12-09**, the auto-select-newest resume is retired). Unauthenticated → `/login?next=%2Fharness` |
 | `/harness/register` | Agent registration + token reveal | session required | — |
 | `/harness/agents` | **Agents** — management + network | session required | `?agent=<agent_id>` selects the agent (v1 always one; param is future-proofing for N) |
 | `/harness/settings` | **Settings** — token, connection, subdomain | session required | in-page anchors `#token`, `#connection`, `#subdomain` |
@@ -577,8 +577,17 @@ vertically in the pane.
     agent turn, and the onboarding flag is retired.)*
 - **Session switching**: via the sidebar list (§3.1) and the mobile chip
   row; `?chat=` syncs (selecting a session replaces the param with
-  `replaceState`). Deleting the active session → next newest becomes
-  active, or state B if none remain.
+  `replaceState`). Deleting the active session → the NEW-CHAT dialog
+  view. *(2026-12-09, owner directive — the logged-in `/harness` entry
+  opens a NEW chat by default: no `?chat=` param renders the fresh
+  new-chat view (empty-thread backdrop + composer), NEVER the newest
+  session; old sessions open from the sidebar/chip list, the `?chat=`
+  deep link still opens directly, and a send creates the session in
+  place (the create-first flow). The sidebar «Sessions» item therefore
+  doubles as the new-chat action: it navigates to `/harness` (no param)
+  and lands on the fresh view. Supersedes the pass-2 "next newest
+  becomes active" auto-select and the route-table "omitted = newest"
+  note.)*
 - **Day/date grouping**: none in v1 (sessions are short-lived working
   notes; timestamps are omitted entirely in v1 — see the amended
   Timestamps bullet). Deferred if the owner asks.

@@ -44,7 +44,7 @@
    * absent). No Poller in this file (TZ §I7).
    */
   import { page } from '$app/state';
-  import { goto, replaceState } from '$app/navigation';
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { SvelteSet } from 'svelte/reactivity';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
@@ -60,8 +60,7 @@
     chatsStatus,
     refreshChats,
     createChatSession,
-    deleteChatSession,
-    newestFirst
+    deleteChatSession
   } from '#lib/notext/chatState';
   import { buildTranscript, type TranscriptTurn } from '#lib/notext/toolcalls';
   import { emptyStateCaptionParts } from '#lib/notext/emptyStateCopy';
@@ -107,19 +106,10 @@
     return 'C';
   });
 
-  // no ?chat= param + sessions exist → select the newest (replaceState keeps
-  // the deep link shareable); none remain → the empty dialog view
-  $effect(() => {
-    if (stage === 'A' || stage === 'boot' || stage === 'boot-error' || stage === 'list-error') {
-      return;
-    }
-    if (routeChat !== null) return;
-    const newest = newestFirst($chats)[0];
-    if (newest !== undefined) {
-      // eslint-disable-next-line svelte/no-navigation-without-resolve
-      void replaceState(`${resolve('/harness')}?chat=${encodeURIComponent(newest.id)}`, {});
-    }
-  });
+  // no ?chat= param → the NEW-CHAT dialog view by default (owner directive
+  // 2026-12-09: the logged-in entry lands on a fresh chat, never a resume);
+  // sessions open from the drawer list, the ?chat= deep link still opens
+  // directly, and a send creates the session (createFirst) in place
 
   // --- transcript -----------------------------------------------------------------
 

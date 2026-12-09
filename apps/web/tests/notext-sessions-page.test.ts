@@ -3,7 +3,8 @@
  * (A no-agent / C the normal dialog view — the pass-1 state-B welcome
  * screen is dissolved, §14.4.1), the pinned create-first flow,
  * transcript rendering (bubbles / agent blocks / collapsible tool-call
- * rows), the `?chat=` sync (auto-select + deep link), chip-row switch +
+ * rows), the `?chat=` sync (deep link + the new-chat-by-default entry, owner
+ * directive 2026-12-09), chip-row switch +
  * delete-active fallback, the connection chip mapping (200/401/403/
  * no-token), the pinned header link, the 502 retry bubble with preserved
  * text, and the agent-401 banner. DESIGN §14.4 (owner revision pass 2,
@@ -498,12 +499,18 @@ describe('state C — sessions exist', () => {
     chatsStatus.set('ready');
   }
 
-  it('no ?chat= param auto-selects the newest session (replaceState ?chat= sync)', async () => {
+  it('no ?chat= param opens the NEW-CHAT dialog view by default (owner directive 2026-12-09): no auto-select replaceState, the empty backdrop + composer render', async () => {
     seedChats();
     render(Page);
-    await waitFor(() => {
-      expect(replaceStateMock).toHaveBeenCalledWith('/harness?chat=c1', {});
-    });
+    await tick();
+    // the logged-in entry NEVER force-resumes the newest session — the
+    // fresh-chat view is the default; old sessions open from the list
+    expect(replaceStateMock).not.toHaveBeenCalled();
+    // the new-chat empty state is visible (backdrop + composer), no
+    // transcript content
+    expect(document.querySelector('.empty-overlay')).toBeTruthy();
+    expect(screen.getByLabelText(/Message Ada/)).toBeTruthy();
+    expect(screen.queryByText('It is 21°C in Prague.')).toBeNull();
   });
 
   it('the deep link ?chat=c1 loads the transcript: bubbles, agent block, grouped tool rows', async () => {
@@ -762,7 +769,8 @@ describe('session switching + delete-active fallback (mobile chip row)', () => {
     });
   });
 
-  it('deleting the ACTIVE session asks for confirmation, DELETEs, and falls back to /harness (next-newest auto-select or the empty dialog view)', async () => {
+  it('deleting the ACTIVE session asks for confirmation, DELETEs, and falls back to /harness (the new-chat view — the auto-select is retired, owner directive 2026-12-09)', async () => {
+    pageMock.url = new URL('http://localhost/harness?chat=c1'); // c1 is ACTIVE via the deep link
     render(Page);
     const deleteChip = screen.getByRole('button', {
       name: en['nt.shell.sessions.delete'].replace('{title}', 'First')
