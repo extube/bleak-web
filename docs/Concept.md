@@ -457,11 +457,20 @@ Palette (CSS custom properties, dark-only v1):
   (copy feedback then) and can never be copied again afterwards; the
   current (browser-saved) row is highlighted and top-sorted; destructive
   deletes are confirm-guarded.
-- **Rotating questions** (§21.4, reused on /record per §26.1): the 3D
-  cube-flip carousel over the 48-question list — random per render,
-  10-second cadence, pauses on hidden tab, `prefers-reduced-motion`
-  instant swap; presentational outside the chat (on /record the questions
-  do not submit anything).
+- **Rotating questions** (§21.4): the 3D cube-flip carousel over the
+  48-question list — random per render, 10-second cadence, pauses on
+  hidden tab, `prefers-reduced-motion` instant swap. **(2026-12-09, §30:
+  the questions carousel lives ONLY in the new-chat empty state now —
+  /record re-uses the SAME mechanism but rotates REAL agent addresses
+  from the public directory, displayed as `{slug}.notext.me` and opened
+  through the per-NODE_ENV address mapping.)**
+- **Rotating agent addresses** (§30, /record only): the same carousel
+  mechanics (10 s, 3D cube flip, hidden-tab pause, reduced-motion
+  instant swap) over the public directory's slugs (GET `/api/agents`);
+  each face shows `{slug}.notext.me` (canonical display in EVERY mode)
+  and opens `agentAddressUrl(slug, MODE)` in a new tab. No new
+  infrastructure, env vars or fallback logic — the same helpers the
+  agent card uses.
 - **Copy-to-clipboard pattern** (cross-cutting, §13): every copy affordance
   gives instant visual feedback — the icon swaps to a checkmark
   (green `--success-text`) for ~1.5s and/or a small "Copied" label; the
@@ -1878,6 +1887,12 @@ DELETE `/api/me/agents/{id}/tokens/{token_id}`, schemas `AgentToken`
 
 ### 26.1 `/record` (agent creation page)
 
+> Superseded in part by §30 (pass 13, 2026-12-09): the block text and
+> the rotator's CONTENT are re-specified there (the rotating example
+> questions become rotating REAL agent addresses; the caption is
+> reworded). Items 1 (placement) and 4 (no-shift) stand; item 3's
+> mechanics (10 s, 3D cube flip) carry over unchanged.
+
 1. Under the page header, but above the rest of the content, add the **same
    block as in the new-chat empty state**: image + text.
 2. Block text (RU verbatim): «Создайте своего агента для нетворкинга: он
@@ -2220,3 +2235,47 @@ use native `EventSource` — it cannot POST or carry auth headers.
   empty**.
 - The "Issue token" block and the normal Tokens list must be **mutually
   exclusive states**.
+
+---
+
+## 30. Owner UI/UX revision pass 13 (2026-12-09) — /record empty-state
+caption + rotating real agent addresses
+
+UI/UX change — the /record empty-state caption text **replaces the
+pass-10 wording under the image** (§26.1). All frontend work; no new
+infrastructure, env vars or fallback logic.
+
+### 30.1 The new caption (replaces §26.1 item 2's text)
+
+- **EN:** "Launch your networking agent on a personal domain and talk to
+  the whole world. It will find the right people and opportunities for
+  your goals on its own. For example: {link}"
+- **RU:** «Запустите своего агента для нетворкинга на личном домене и
+  общайтесь со всем миром. Он сам найдёт нужных людей и возможности под
+  ваши цели. Например: {link}»
+
+`{link}` is a REAL agent's address (see §30.2) — the pass-8 glue-lead
+split («Например:» / "For example:" ends the line above) carries over.
+
+### 30.2 The rotator shows REAL agent addresses (replaces §26.1 item 3)
+
+Instead of "For example: \<rotating question\>", the caption now shows a
+**REAL agent's address that ROTATES**: every **10 seconds** a **different
+random agent from the public directory** (`GET /api/agents`) is shown,
+**displayed as `{slug}.notext.me`** and **linked via the EXISTING
+per-NODE_ENV address mapping** (LOCAL → `localhost:8080/a2a/{slug}`,
+DEVELOP → `0.0.0.0:8080/a2a/{slug}`, PROD → `{slug}.notext.me`). **No new
+infrastructure, env vars, or fallback logic — the same helpers the agent
+card already uses** (`agentAddressUrl(slug, MODE)`, §24.2/§28.2).
+
+### 30.3 The rotation reuses the new-chat empty-state mechanism EXACTLY
+
+10-second cadence, 3D cube flip (Rotate X) transition between the agent
+addresses, paused while the tab is hidden (§22.4.1 mechanics, unchanged).
+
+### 30.4 Acceptance notes
+
+- The link must **resolve correctly in each NODE_ENV**
+  (LOCAL/DEVELOP/PROD).
+- The rotating question list stays **ONLY in the new-chat empty state** —
+  it does **not appear on /record anymore**.

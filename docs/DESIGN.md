@@ -8308,6 +8308,12 @@ process + concept, not worker tasks.
 
 ### 24.2 /record block + shared centered width (Concept §26.1, §26.5)
 
+> **Superseded in part by §27 (pass 13, 2026-12-09):** item 1's caption
+> text and the rotator's content (display-only inert questions) are
+> re-specified there — the /record rotator now carries rotating REAL
+> agent addresses (linked, opened via `agentAddressUrl`). Item 2 (the
+> shared `--nt-page-content-max` token) stands.
+
 1. **/record block:** under the page header, above the form content,
    the same block as the new-chat empty state — pixel-agent image +
    text + the rotating example questions, reusing
@@ -8900,3 +8906,152 @@ verification note + docs landing are process docs-only work.
 - §17.3 file rules — reused by the Tokens Export download (§26.3).
 - §24.1 Tokens block — amended by §26.3 (Export in the header, the
   Issue-token state, the TokenReveal caption).
+
+---
+
+## 27. UI/UX amendment pass 13 (owner §30, 2026-12-09)
+
+> Source: Concept §30 (/record empty-state caption + rotating REAL agent
+> addresses). **One batched worker task** (§27 conservation rules); no
+> design instance (the §26.1/§24.2 block exists — this pass re-contents
+> it; the visual language is unchanged). Verification record at dev tip
+> (the worker re-verifies): `src/routes/record/+page.svelte` (the
+> `displayOnly` ChatEmptyState instance + `recordBlockCaptionParts`
+> wiring), `src/lib/components/notext/sessions/ChatEmptyState.svelte`
+> (the §22.4.1 rotation, the disabled faces, the pointer-events
+> override), `src/lib/notext/recordBlockCopy.ts` (the glue-lead split),
+> `src/lib/config.ts` (`agentAddressUrl`, the three-mode matrix),
+> `src/lib/i18n/{en,ru}.ts` (`nt.record.block.text`),
+> `tests/notext-record-block.test.ts` (the §26.1/Q3 pins).
+
+### 27.1 The caption — new verbatim text (i18n delta)
+
+`nt.record.block.text` is REWORDED (the key name, the glue-lead split
+and the module seam are unchanged):
+
+- **EN:** `Launch your networking agent on a personal domain and talk to
+  the whole world. It will find the right people and opportunities for
+  your goals on its own. For example: {link}`
+- **RU:** `Запустите своего агента для нетворкинга на личном домене и
+  общайтесь со всем миром. Он сам найдёт нужных людей и возможности под
+  ваши цели. Например: {link}`
+
+RU is the owner text (do not polish; EN reference). `recordBlockCaptionParts`
+splits at the lead exactly as today: `head` = everything before
+"Например:"/"For example:" (both templates end with the lead — the head
+is two sentences in both locales), `lead` = the colon-bearing glue text,
+`outro` = empty. The rendered caption stays exactly `head + lead +
+face-content`, with the `{link}` position occupied by the rotator
+(§27.2). No new keys; the en.ts/ru.ts block-comment pointers to §26.1
+re-point to §30.
+
+### 27.2 The rotator's content — real agent addresses (the /record variant)
+
+**ChatEmptyState gains a content-source variant** — the §22.4.1
+mechanics (10 s Poller, the two-face grid, the 3D cube flip, the
+hidden-tab skip, reduced-motion instant swap, the max-of-two-heights
+cell) are reused UNCHANGED; only what the faces carry changes:
+
+1. **New optional prop `variant?: 'questions' | 'agents'`** (default
+   `'questions'` — the /harness new-chat instance is untouched
+   behaviorally and stays the ONLY consumer of the 48-question list;
+   `randomQuestion`/`questions` override keep working there).
+2. **New optional prop `agents?: readonly string[]`** — the SLUG list
+   the faces rotate over. On /record the PAGE fetches the public
+   directory ONCE on mount (`notext.listAgents()` — already public,
+   auth-free) and passes `agents` = the slugs (TZ §I3: the component
+   never fetches; the page-wired transport, the same seam as
+   `checkAvailability`). The `agents` prop doubles as the TEST seeding
+   override (the `questions` prop's analog).
+3. **The agents-variant faces are real anchors**, NOT disabled buttons:
+   `<a>` with `href={agentAddressUrl(slug, MODE)}` (the existing
+   `#lib/config` helper — LOCAL/DEV → `http://localhost:8080/a2a/<slug>`,
+   STAGE/DEVELOP → `http://0.0.0.0:8080/a2a/<slug>`, PROD →
+   `https://<slug>.notext.me/`), `target="_blank"` +
+   `rel="noopener noreferrer external"`, and the display text
+   **`{slug}.notext.me` in EVERY mode** (the IdentityCard §23.2/§28.2
+   convention: canonical display, mode-composed href; no scheme, no
+   trailing slash in the DISPLAY text). The §20.3 accent styling carries
+   (accent-blue, never underlined, cursor pointer); the class is
+   separate (e.g. `.empty-address`) so the display-only pointer-events
+   override keeps scoping ONLY the questions.
+4. **displayOnly keeps ONLY its layout semantics in this variant** (the
+   in-flow static root, the constant surrounding spacing — both pinned
+   by tests) — it does NOT disable the faces and does NOT strip their
+   pointer events: the faces are navigation links now (Q3's inertness
+   was about the SEND affordance; /record still sends nothing — `onask`
+   stays a no-op the page passes).
+5. **The pick:** each tick picks a random slug from `agents`
+   (a DIFFERENT one from the currently displayed face when the list
+   has >1 entry; a single-entry list keeps showing it). First pick on
+   mount: random from the list. Empty list / failed fetch → the rotator
+   renders NO faces (the caption ends after the lead) — **no fallback
+   logic, no retry** (owner directive); this is ONE disclosed settle
+   when the directory resolves (the no-shift pin governs the ROTATION,
+   not the initial data arrival).
+6. The flip direction, `--face-d` measurement, `no-anim` reset frame and
+   the visibility-skip tick are the §22.4.1 code paths — reused, not
+   copied; NO second rotator implementation.
+
+### 27.3 The /record page wiring
+
+`+page.svelte`: fetch the directory on mount alongside `refreshSession()`
+(`void notext.listAgents().then(...)` into a `$state` slug array;
+failure → the array stays empty, §27.2.5); pass `variant="agents"` +
+`{agents}` + `displayOnly` + the no-op `onask` to the existing
+ChatEmptyState instance. The block placement, the `.record-block`
+constant margin and the §26.5 shared width are untouched.
+
+### 27.4 i18n delta
+
+Only the two `nt.record.block.text` values (§27.1). No additions, no
+removals; parity tests green (RU verbatim owner text).
+
+### 27.5 Acceptance criteria (tester-verifiable)
+
+- The /record caption renders the §30.1 verbatim text in BOTH locales;
+  the new-chat empty state still renders the §21.3 questions (the
+  question list does NOT appear on /record anymore).
+- The /record faces display `{slug}.notext.me` and carry the
+  mode-correct href (pin all three MODE rows at unit level via
+  `agentAddressUrl`; the rendered href equals the helper's output for
+  the built-in `MODE`).
+- Clicking a face opens the address in a new tab (target/rel pinned;
+  no send, `onask` never fires).
+- The rotation over addresses keeps the §22.4.1 pins: 10 s cadence,
+  hidden-tab skip (no queue), the faces share ONE grid cell
+  (max-of-two-heights — the block geometry is CONSTANT across ticks),
+  reduced-motion instant swap.
+- The /harness instance is untouched: the questions-variant tests
+  (notext-empty-state-copy.test.ts, the sessions-page pins) stay green
+  unchanged.
+
+### 27.6 Execution/slicing + supersession pointers
+
+**One worker task:** the variant + the /record wiring + the i18n
+rewording + the test amendments (tests/notext-record-block.test.ts: the
+copy pins re-verify §30.1, the Q3-inert describe is superseded by the
+link-face pins, the no-shift test re-runs over `agents` seeding). One
+feat branch, ONE pre-merge CI round; no sweep worker; the verification
+note + docs landing are process docs-only work. Superseded: §26.1 item 3
+(Concept §30.2), §24.2 item 1's display-only question faces (§27.2.4).
+The questions carousel's home is now EXCLUSIVELY the new-chat empty
+state (Concept §6).
+
+### 27.7 Execution record (process, 2026-12-09)
+
+One batched worker task — **task 232, worker hash `c404b451`**, branch
+hierarchy `feat/sub c404b451-record-agent-rotator` (sub commits `bcb1489`,
+`17ce4b5`; feat squash `143b281`). ONE pre-merge CI round green on the
+feat branch: `make lint` clean, `make test` **2435 passed** (102
+api-client + 2333 web, 109 files), `make build` green (pre-existing
+JoinFlow `state_referenced_locally` warnings, unrelated). Squash-landed
+into `dev` as **`ea06fd9`**; task 232 `merged → done` (MR #234, ci
+green). Implementation note (disclosed): the §27.1 verbatim values keep
+the `{link}` slot in both dictionaries and `recordBlockCopy.ts`
+collapses it via `translate(…, { link: '' })` so the rendered caption is
+exactly `head + lead + face-content` — the glue-lead split and module
+seam are byte-unchanged; tests/i18n.test.ts joins the amended suites.
+Environment note: the session began with the wiped `safe.directory` git
+exception (the §25.5 recurrence); it was re-applied as the AGENTS.md
+per-machine clone step before any task opened.
