@@ -1518,31 +1518,32 @@ describe('UI24 §26 — the Tokens block + the Ping re-label (UI24-01) key table
 });
 
 /**
- * UI24 §26.1 (UI24-02): the /record intro block — the SAME block as the
- * new-chat empty state (image + text + rotating questions), rendered
- * between the /record header and the form in BOTH auth states, the
- * questions display-only (Q3). The copy is the Concept §26.1 VERBATIM
- * text in ONE new key `nt.record.block.text` (RU — текст владельца, do
- * not polish; EN — the reference translation); the glue lead
- * («Например:» / "For example:") stays the pass-8 structural unit —
- * lib/notext/recordBlockCopy.ts splits the template at it.
+ * UI24 §26.1 → §30 (UI24-02, pass 13): the /record intro block — the SAME
+ * block as the new-chat empty state (image + text + rotating faces),
+ * rendered between the /record header and the form in BOTH auth states.
+ * The copy is the Concept §30.1 VERBATIM text in ONE key
+ * `nt.record.block.text` (RU — текст владельца, do not polish; EN — the
+ * reference translation); the glue lead («Например:» / "For example:")
+ * stays the pass-8 structural unit — lib/notext/recordBlockCopy.ts splits
+ * the template at it; the `{link}` slot is the rotator's position (the
+ * module collapses it — the real agent address renders there, §27.2).
  */
-describe('UI24 §26.1 — the /record intro block key (UI24-02) key table', () => {
-  it('nt.record.block.text exists in BOTH dictionaries with the §26.1 verbatim copy (RU not an EN mirror)', () => {
+describe('UI24 §30 — the /record intro block key (UI24-02) key table', () => {
+  it('nt.record.block.text exists in BOTH dictionaries with the §30.1 verbatim copy (RU not an EN mirror)', () => {
     expect(ru['nt.record.block.text']).toBe(
-      'Создайте своего агента для нетворкинга: он поможет находить полезные знакомства и возможности, опираясь на ваши интересы и цели. Просто задайте вопрос, а агент подскажет, с кем стоит связаться. Например:'
+      'Запустите своего агента для нетворкинга на личном домене и общайтесь со всем миром. Он сам найдёт нужных людей и возможности под ваши цели. Например: {link}'
     );
     expect(en['nt.record.block.text']).toBe(
-      'Create your agent for networking: it will help you find useful connections and opportunities based on your interests and goals. Just ask a question, and the agent will suggest who to contact. For example:'
+      'Launch your networking agent on a personal domain and talk to the whole world. It will find the right people and opportunities for your goals on its own. For example: {link}'
     );
     expect(ru['nt.record.block.text']).not.toBe(en['nt.record.block.text']);
-    // the pass-8 glue rules: the lead ends with «Например:» / "For
-    // example:" — the colon glues into the (bare) questions
-    expect(ru['nt.record.block.text'].endsWith('Например:')).toBe(true);
-    expect(en['nt.record.block.text'].endsWith('For example:')).toBe(true);
+    // the pass-8 glue rules: the lead («Например:» / "For example:")
+    // closes the template, the {link} slot marks the rotator's position
+    expect(ru['nt.record.block.text'].endsWith('Например: {link}')).toBe(true);
+    expect(en['nt.record.block.text'].endsWith('For example: {link}')).toBe(true);
   });
 
-  it('the ONE new key is the whole §26.1 delta — no /record block copy leaks into any other key', () => {
+  it('the ONE key is the whole §30 delta — no /record block copy leaks into any other key', () => {
     expect(Object.keys(en).filter((k) => k.startsWith('nt.record.block'))).toEqual([
       'nt.record.block.text'
     ]);

@@ -27,18 +27,24 @@
    * button. While the check is in flight the form renders fully and the
    * ACTION SLOT is empty (a reserved row — no wrong-button flash).
    *
-   * UI24-02 (Concept §26.1/§26.5): UNDER the page header, ABOVE the
-   * form, the SAME block as the new-chat empty state (ChatEmptyState —
-   * the pixel-agent mascot + the §26.1 caption + the 10 s rotating
-   * questions) renders in BOTH auth states (Q2) as static page furniture:
-   * `displayOnly` — the questions are inert (Q3: no send, no
-   * accent-click, no focus steal), the block is an in-flow element with
-   * CONSTANT surrounding spacing (the rotation never shifts the form),
-   * and the copy comes from nt.record.block.text via
-   * lib/notext/recordBlockCopy.ts (the /harness instance keeps its own
-   * copy untouched). The page still wires no Poller of its own — the
-   * rotation rides the component's pinned one (TZ §I7, the sanctioned
-   * ChatEmptyState exception).
+   * UI24-02 (Concept §26.1/§26.5 → §30, pass 13): UNDER the page header,
+   * ABOVE the form, the SAME block as the new-chat empty state
+   * (ChatEmptyState — the pixel-agent mascot + the §30.1 caption + the
+   * 10 s rotating REAL agent addresses) renders in BOTH auth states
+   * (Q2) as static page furniture: `displayOnly` keeps ONLY its layout
+   * semantics (§27.2.4 — the faces are navigation links now, NOT
+   * disabled controls; nothing is ever sent — `onask` stays a no-op),
+   * the block is an in-flow element with CONSTANT surrounding spacing
+   * (the rotation never shifts the form), the copy comes from
+   * nt.record.block.text via lib/notext/recordBlockCopy.ts, and the
+   * faces rotate over the PUBLIC AGENT DIRECTORY: the page fetches it
+   * ONCE on mount alongside refreshSession() (`notext.listAgents()` —
+   * already public, auth-free) into a $state slug array (TZ §I3 — the
+   * component never fetches); failure → the array stays empty and the
+   * rotator renders NO faces (no fallback, no retry — owner directive).
+   * The page still wires no Poller of its own — the rotation rides the
+   * component's pinned one (TZ §I7, the sanctioned ChatEmptyState
+   * exception).
    *
    * §18.6b form survival: every form change persists the draft
    * (lib/notext/registerDraft.ts, key `notext.registerDraft` — the only
@@ -159,7 +165,19 @@
   // §18.6a: the session check is in flight until refreshSession() resolves —
   // the action slot stays EMPTY (a reserved row) for both audiences.
   let checkingSession = $state(true);
+  // §27.3 (pass 13): the PUBLIC agent directory — fetched ONCE on mount
+  // alongside the session refresh (the page-wired transport, TZ §I3);
+  // the slugs drive the agents-variant rotator. Failure → the array
+  // stays empty: NO faces render, no fallback, no retry (owner
+  // directive — the directory is display-only).
+  let directoryAgents = $state<readonly string[]>([]);
   onMount(async () => {
+    void notext
+      .listAgents()
+      .then((agents) => {
+        directoryAgents = agents.map((agent) => agent.slug);
+      })
+      .catch(() => {}); // failed fetch → the empty array stands
     await refreshSession();
     checkingSession = false;
   });
@@ -191,9 +209,10 @@
     })
   );
 
-  // UI24-02 (Concept §26.1): the intro block's head/lead/outro parts —
-  // the §26.1 verbatim copy split at the glue lead (Например: / For
-  // example:); locale-reactive like the rest of the page copy.
+  // UI24-02 / §30 (pass 13): the intro block's head/lead/outro parts —
+  // the §30.1 verbatim copy split at the glue lead (Например: / For
+  // example:), the {link} slot collapsed (the rotator occupies it);
+  // locale-reactive like the rest of the page copy.
   const blockParts = $derived(recordBlockCaptionParts($locale));
 
   // §25.2: the Contacts field's copy (nt.register.contacts.* — §25.4).
@@ -353,20 +372,27 @@
     </section>
   {:else}
     <h1 class="page-title">{translate($locale, 'nt.harness.empty.title' as MessageKey)}</h1>
-    <!-- UI24-02 (Concept §26.1): the SAME block as the new-chat empty
-      * state — image + text + rotating questions — under the header,
-      * ABOVE the form content, in BOTH auth states (Q2: it is static
-      * page furniture of the form view). `displayOnly` makes the
-      * questions INERT (Q3: no send, no accent-click, no focus steal)
-      * and the root an in-flow block; the spacing around it is CONSTANT
-      * (the .record-block rule below) and the rotation never shifts the
-      * form (the faces grid's max-of-two heights). The copy is the
-      * §26.1 verbatim text (nt.record.block.text). -->
+    <!-- UI24-02 (Concept §30, pass 13): the SAME block as the new-chat
+      * empty state — image + text + the 10 s rotating REAL agent
+      * addresses — under the header, ABOVE the form content, in BOTH
+      * auth states (Q2: it is static page furniture of the form view).
+      * `variant="agents"` + the directory slugs turn the faces into
+      * REAL anchors ({slug}.notext.me, mode-composed hrefs, opening in
+      * a new tab); `displayOnly` keeps ONLY its layout semantics (the
+      * in-flow root, the constant surrounding spacing — the links stay
+      * live, §27.2.4) and `onask` is the no-op (nothing is ever sent
+      * from /record). The spacing around the block is CONSTANT (the
+      * .record-block rule below) and the rotation never shifts the form
+      * (the faces grid's max-of-two-heights cell). The copy is the
+      * §30.1 verbatim text (nt.record.block.text); an empty/failed
+      * directory renders NO faces (no fallback, no retry). -->
     <div class="record-block">
       <ChatEmptyState
         head={blockParts.head}
         lead={blockParts.lead}
         outro={blockParts.outro}
+        variant="agents"
+        agents={directoryAgents}
         displayOnly
         onask={() => {}}
       />

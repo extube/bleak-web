@@ -78,11 +78,39 @@
    * questions still wrap at ~320px; the head stays OUTSIDE the span
    * (free wrapping). NO U+2060 anywhere. The question renders BARE — no
    * quotes in either locale (owner directive 2026-12-07).
+   *
+   * §27.2 THE CONTENT VARIANTS (pass 13, 2026-12-09): `variant`
+   * (default 'questions') selects what the faces carry —
+   * - 'questions': the §22.4.1 shape above (the /harness new-chat
+   *   instance — the ONLY consumer of the 48-question list).
+   * - 'agents' (/record): the faces are REAL agent addresses — `<a>`
+   *   anchors with `href={agentAddressUrl(slug, MODE)}` (the §23.2
+   *   three-mode matrix; the §18.5a external-link pattern), `target=
+   *   "_blank"` + `rel="noopener noreferrer external"`, and the
+   *   canonical DISPLAY text `{slug}.notext.me` in EVERY mode (the
+   *   IdentityCard §23.2/§28.2 convention — only the href is
+   *   mode-resolved, the one-literal rule §18.5a). The slugs come from
+   *   the `agents` prop (the page fetches the public directory ONCE —
+   *   TZ §I3, the component never fetches); the pick is a random slug
+   *   per tick, DIFFERENT from the displayed one when the list has >1
+   *   entry, a single-entry list keeps showing it; empty list / failed
+   *   fetch → NO faces (no fallback, no retry — owner directive). The
+   *   mechanics (10 s Poller, two-face grid, 3D cube flip, hidden-tab
+   *   skip, reduced-motion instant swap, max-of-two-heights cell) are
+   *   REUSED UNCHANGED — NO second rotator implementation. In this
+   *   variant `displayOnly` keeps ONLY its layout semantics: the faces
+   *   are navigation links, NOT disabled controls (Q3's inertness was
+   *   about the SEND affordance — /record still sends nothing; `onask`
+   *   stays a no-op the page passes). The anchor class (`.empty-address`)
+   *   is SEPARATE from `.empty-question` so the display-only
+   *   pointer-events override keeps scoping ONLY the questions.
    */
   import BleakMascot from '#lib/components/BleakMascot.svelte';
   import { randomQuestion } from '#lib/notext/questions';
   import { locale } from '#lib/i18n/locale';
   import { Poller } from '#lib/polling/poller';
+  import { A2A_BASE_DOMAIN, agentAddressUrl } from '#lib/config';
+  import { MODE } from '#lib/notext/flags';
   import { tick } from 'svelte';
 
   interface Props {
@@ -99,24 +127,43 @@
      * (§21.3), no `?` belongs to any part. */
     outro: string;
     /** Clicking the question (and ONLY it) sends it as the first
-     * message through the page's normal send flow (§20.3). */
+     * message through the page's normal send flow (§20.3). In the
+     * agents variant it stays a NO-OP the page passes — the faces are
+     * navigation links, nothing is ever sent from /record (§27.2.4). */
     onask: (question: string) => void;
     /**
      * UI24-02 (Concept §26.1/§26.5): the /record DISPLAY-ONLY instance —
-     * the same block (image + caption + rotating questions) rendered as
+     * the same block (image + caption + rotating faces) rendered as
      * static page furniture between the /record header and the form, in
      * BOTH auth states (Q2). Two consequences, both pinned by
      * tests/notext-record-block.test.ts:
-     * - the questions are INERT (Q3): the faces render as DISABLED
-     *   controls — no click reaches `onask`, nothing is submitted, the
-     *   accent-click send affordance is gone and the controls cannot
-     *   take focus (no focus steal);
+     * - the questions variant's faces are INERT (Q3): the faces render
+     *   as DISABLED controls — no click reaches `onask`, nothing is
+     *   submitted, the accent-click send affordance is gone and the
+     *   controls cannot take focus (no focus steal);
      * - the root is NOT the §21.1 absolute overlay: it is an in-flow
      *   block (position static) whose surrounding spacing is CONSTANT
      *   and owned by the page — the rotation itself never shifts layout
      *   (the faces grid keeps the max-of-two-heights shared cell).
+     * §27.2.4 (pass 13): in the AGENTS variant `displayOnly` keeps ONLY
+     * these layout semantics — it does NOT disable the faces and does
+     * NOT strip their pointer events (the faces are navigation links;
+     * the override rule targets `.empty-question` ONLY, §27.2.3).
      * Default false — the /harness backdrop is untouched behaviorally. */
     displayOnly?: boolean;
+    /** §27.2.1 (pass 13): the face CONTENT source — 'questions' (the
+     * default: the /harness new-chat instance, the ONLY consumer of the
+     * 48-question list) or 'agents' (/record: real agent addresses
+     * rotating, the §23.2 mode-composed hrefs). */
+    variant?: 'questions' | 'agents';
+    /** §27.2.2: the AGENTS-variant slug list the faces rotate over —
+     * the PAGE fetches the public directory ONCE on mount and passes
+     * the slugs (TZ §I3: the component never fetches; the page-wired
+     * transport, the same seam as checkAvailability). Doubles as the
+     * TEST seeding override (the `questions` prop's analog). Empty list
+     * / failed fetch → NO faces (no fallback, no retry — owner
+     * directive). */
+    agents?: readonly string[];
     /** TEST override of the FIRST random pick; production callers omit it. */
     question?: string;
     /** TEST sequence seeding both faces + the rotation; production
@@ -131,6 +178,8 @@
     outro,
     onask,
     displayOnly = false,
+    variant = 'questions',
+    agents,
     question: questionOverride,
     questions: questionsOverride
   }: Props = $props();
@@ -140,10 +189,46 @@
   /** The pinned rotation interval (§22.4.1: every 10 seconds). */
   const ROTATE_MS = 10_000;
 
+  /** §27.2.1: the agents variant renders the real-address faces. */
+  const isAgents = $derived(variant === 'agents');
+
+  /** §27.2.5: the agents-variant pick — a random slug from `agents`; a
+   * DIFFERENT one from `exclude` (the currently displayed face) when the
+   * list has >1 entry; a single-entry list keeps showing it; an empty
+   * list yields '' (NO faces render — no fallback, no retry, the owner
+   * directive). */
+  function pickAgent(exclude?: string): string {
+    const list = agents ?? [];
+    const n = list.length;
+    if (n === 0) return '';
+    if (n === 1) return list[0] ?? '';
+    const i = Math.floor(Math.random() * n);
+    if (exclude === undefined || exclude === '') return list[i] ?? '';
+    // a DIFFERENT VALUE from `exclude` (the directory slugs are unique;
+    // the bounded shift guarantees progress even on a degenerate list)
+    let j = i;
+    let guard = n;
+    while (list[j] === exclude && guard > 0) {
+      j = (j + 1) % n;
+      guard -= 1;
+    }
+    return list[j] ?? '';
+  }
+
+  /** §27.2.3: the canonical DISPLAY text — `{slug}.notext.me` in EVERY
+   * mode (no scheme, no trailing slash — only the href is
+   * mode-resolved; the IdentityCard §23.2/§28.2 convention, the
+   * one-literal rule §18.5a). */
+  function addressDisplay(slug: string): string {
+    return `${slug}.${A2A_BASE_DOMAIN}`;
+  }
+
   // ONE random pick per MOUNT (the §20.3 pinned mechanism; §22.4.1 keeps
-  // the shape — the rotation advances through FRESH picks).
+  // the shape — the rotation advances through FRESH picks). The agents
+  // variant picks slugs from the `agents` list instead (§27.2).
   let overrideIndex = 0;
-  function pick(): string {
+  function pick(exclude?: string): string {
+    if (variant === 'agents') return pickAgent(exclude);
     if (questionsOverride !== undefined && questionsOverride.length > 0) {
       const picked =
         questionsOverride[overrideIndex % questionsOverride.length] ?? randomQuestion($locale);
@@ -157,7 +242,10 @@
   // (the §20.3/§22.4.1 pinned per-mount capture: the override is
   // deliberately read at INIT only)
   let faceA = $state(questionOverride ?? pick());
-  let faceB = $state(pick());
+  // svelte-ignore state_referenced_locally
+  // (the same per-mount capture: faceB picks DIFFERENT from faceA in the
+  // agents variant — read at INIT only, §27.2.5)
+  let faceB = $state(pick(faceA));
   /** The REST-role faces: the `.front` face carries rotateX(0deg), the
    * other sits pre-folded above the top edge (rotateX(90deg)). */
   let frontIsA = $state(true);
@@ -175,10 +263,12 @@
 
   // re-pick ONLY when the locale changes while mounted (never on
   // unrelated reactive updates; the overrides skip randomization — the
-  // test arrays are locale-specific data)
+  // test arrays are locale-specific data; the agents variant is
+  // locale-INDEPENDENT — slugs are slugs in every locale, §27.2)
   $effect(() => {
     const current = $locale;
     if (
+      variant === 'agents' ||
       questionOverride !== undefined ||
       questionsOverride !== undefined ||
       current === pickedLocale
@@ -188,6 +278,19 @@
     pickedLocale = current;
     faceA = pick();
     faceB = pick();
+  });
+
+  // §27.2.5: the ONE disclosed settle — when the directory resolves, the
+  // still-empty faces seed with the first random picks (the no-shift pin
+  // governs the ROTATION, not the initial data arrival). Empty list /
+  // failed fetch → the faces stay '' and nothing renders (no fallback,
+  // no retry — owner directive).
+  $effect(() => {
+    if (variant !== 'agents') return;
+    if ((agents?.length ?? 0) === 0) return;
+    if (faceA !== '' || faceB !== '') return; // seeded at init (or already)
+    faceA = pickAgent();
+    faceB = pickAgent(faceA);
   });
 
   // §22.4.1: --face-d = half the measured face height (plain DOM, no
@@ -210,10 +313,15 @@
   });
 
   /** One rotation step (§22.4.1): write the FRESH pick into the folded
-   * face, then flip the solid downward. */
+   * face, then flip the solid downward. In the agents variant the pick
+   * is a slug DIFFERENT from the currently displayed address when the
+   * list has >1 entry (§27.2.5) — a single-entry list keeps showing it
+   * (no flip), and an empty directory rotates nothing (no fallback). */
   function change(): void {
     if (rotating) return; // 10 s ≫ 600 ms; belt and braces
-    const next = pick();
+    const front = frontIsA ? faceA : faceB;
+    const next = variant === 'agents' ? pickAgent(front) : pick();
+    if (variant === 'agents' && (next === '' || next === front)) return;
     if (frontIsA) faceB = next;
     else faceA = next;
     rotating = true;
@@ -279,10 +387,15 @@
      * the head stays outside (free wrapping). The click sends the
      * face's question VERBATIM — it already ends with ? (§21.3: the
      * questions carry their own trailing ?; the template must NOT
-     * double it, §21.2a). UI24-02: in the display-only /record instance
-     * the faces render DISABLED — a disabled control neither clicks nor
-     * takes focus (the Q3 inertness: no send, no accent-click, no focus
-     * steal) — and the guarded onclick never reaches `onask`. -->
+     * double it, §21.2a). UI24-02: in the display-only questions
+     * instance the faces render DISABLED — a disabled control neither
+     * clicks nor takes focus (the Q3 inertness: no send, no
+     * accent-click, no focus steal) — and the guarded onclick never
+     * reaches `onask`. §27.2 (pass 13): in the AGENTS variant the faces
+     * are REAL anchors — the mode-composed href, the canonical
+     * {slug}.notext.me display in EVERY mode, the §18.5a external-link
+     * pattern; NOT disabled by displayOnly (§27.2.4 — navigation
+     * links, not the send affordance) and `onask` is never called. -->
     <p class="empty-caption">{head}<span class="glue">{lead}<span
           class="rotator"
           bind:this={rotatorEl}
@@ -291,7 +404,20 @@
           class:flipping={flipping}
           class:no-anim={noAnim}
           bind:this={facesEl}
-        ><button
+        >{#if isAgents}
+          {#if faceA !== ''}<a
+              class="empty-address face"
+              class:front={frontIsA}
+              href={agentAddressUrl(faceA, MODE)}
+              target="_blank"
+              rel="noopener noreferrer external">{addressDisplay(faceA)}</a>{/if}{#if faceB !== ''}<a
+              class="empty-address face"
+              class:front={!frontIsA}
+              href={agentAddressUrl(faceB, MODE)}
+              target="_blank"
+              rel="noopener noreferrer external">{addressDisplay(faceB)}</a>{/if}
+        {:else}
+          <button
             type="button"
             class="empty-question face"
             class:front={frontIsA}
@@ -306,6 +432,7 @@
             onclick={() => {
               if (!displayOnly) onask(faceB);
             }}>{faceB}</button>
+        {/if}
         </span></span></span>{outro}</p>
   </div>
 </div>
@@ -431,6 +558,25 @@
     cursor: pointer;
   }
   .empty-question:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    box-shadow: var(--nt-focus-ring);
+  }
+  /* §27.2.3 (pass 13): the agents-variant face — a REAL anchor, the
+   * navigation link (NOT a disabled control): the §20.3 accent styling
+   * (accent token, NEVER underlined in any state, cursor pointer) + the
+   * §7 focus ring; font inherited from the caption. The class is
+   * SEPARATE from .empty-question so the display-only pointer-events
+   * override keeps scoping ONLY the questions (§27.2.4 — the links stay
+   * live on /record; they are navigation, not the send affordance). */
+  .empty-address {
+    pointer-events: auto;
+    display: inline;
+    font: inherit;
+    color: var(--accent-blue);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .empty-address:focus-visible {
     outline: 2px solid var(--accent-blue);
     box-shadow: var(--nt-focus-ring);
   }
