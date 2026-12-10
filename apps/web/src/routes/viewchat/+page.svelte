@@ -841,33 +841,35 @@
   </section>
 {:else if stage === 'C'}
   <div class="red" bind:this={redEl}>
+    <!-- the open control — absolute at the surface's top-left, rendered
+         ONLY while the panel is closed (§14.2.2 pattern); the header row
+         stays FULL WIDTH — its bottom line runs edge to edge, and the
+         header CONTENT shifts right of the toggle while closed. -->
+    {#if !sidebarOpen}
+      <button
+        type="button"
+        class="pane-toggle"
+        aria-controls="vc-sidebar"
+        aria-expanded="false"
+        aria-label={translate($locale, 'nt.shell.drawer.open')}
+        title={translate($locale, 'nt.shell.drawer.open')}
+        bind:this={openToggle}
+        onclick={openDrawer}
+      >
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <path
+            d="M2.5 3.5h11v9h-11zM6.5 3.5v9"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+    {/if}
     <!-- the FULL-WIDTH header row: the bottom line (AgentHeader's border +
          the quota bar) spans the whole surface, over the panel too. -->
-    <div class="chat-head">
-      {#if !sidebarOpen}
-        <!-- the open control — the header row's left, rendered ONLY
-             while the panel is closed (§14.2.2 pattern). -->
-        <button
-          type="button"
-          class="pane-toggle"
-          aria-controls="vc-sidebar"
-          aria-expanded="false"
-          aria-label={translate($locale, 'nt.shell.drawer.open')}
-          title={translate($locale, 'nt.shell.drawer.open')}
-          bind:this={openToggle}
-          onclick={openDrawer}
-        >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path
-              d="M2.5 3.5h11v9h-11zM6.5 3.5v9"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.3"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </button>
-      {/if}
+    <div class="chat-head" class:closed={!sidebarOpen}>
       <AgentHeader
         name={agentName}
         url={headerUrl}
@@ -1036,6 +1038,12 @@
     flex: 1;
     min-width: 0;
   }
+  /* the closed clearance (the harness shell's pattern): while the panel
+   * is closed the header CONTENT shifts right of the absolute toggle —
+   * the header row itself (and its bottom line) stays FULL WIDTH. */
+  .chat-head.closed :global(.header) {
+    padding-left: calc(var(--nt-space-4) + 40px);
+  }
   .cols {
     flex: 1;
     min-height: 0;
@@ -1048,13 +1056,15 @@
     flex-direction: column;
   }
   .pane-toggle {
-    flex: none;
+    position: absolute;
+    top: var(--nt-space-3);
+    left: var(--nt-space-3);
+    z-index: 20;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
-    margin-left: var(--nt-space-2);
+    width: 28px;
+    height: 28px;
     padding: 0;
     background: transparent;
     border: none;
