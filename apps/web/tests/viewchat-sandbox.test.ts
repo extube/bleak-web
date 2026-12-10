@@ -33,9 +33,19 @@ describe('/viewchat sandbox — the keyboard probe (step 1)', () => {
     expect(rule).toMatch(/top:\s*var\(--app-top,\s*0px\)/);
     expect(rule).toMatch(/bottom:\s*var\(--app-kb,\s*0px\)/);
     expect(rule).toMatch(/background:\s*red/);
+    // the user's swipe must not chain into a page pan/rubber-band
+    expect(rule).toMatch(/touch-action:\s*none/);
     // the block must not consume the pan terms anywhere else (the
     // --app-top top-mirror IS the pan handling; no other terms)
     expect(rule).not.toMatch(/--app-height/);
+  });
+
+  it('the §OVERSCROLL LOCK: the driver sets overscroll-behavior none on BOTH the body and the documentElement (the rubber-band chaining stop) and restores both on stop', () => {
+    const src = source('src/lib/notext/appHeight.ts');
+    expect(src).toMatch(/body\.style\.overscrollBehavior = 'none'/);
+    expect(src).toMatch(/root\.style\.overscrollBehavior = 'none'/);
+    expect(src).toMatch(/body\.style\.overscrollBehavior = prevBodyOverscroll/);
+    expect(src).toMatch(/root\.style\.overscrollBehavior = prevRootOverscroll/);
   });
 
   it('step 2: the probe input sits INSIDE the red block at its bottom (the block is the keyboard anchor)', () => {

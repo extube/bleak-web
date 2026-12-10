@@ -39,6 +39,10 @@
        top, so the focus pan cannot slide it up and expose the page. */
     top: var(--app-top, 0px);
     bottom: var(--app-kb, 0px);
+    /* the user's swipe must not chain into a page pan/rubber-band —
+     * gestures ON the block are not scroll gestures (the input's taps
+     * and typing are unaffected). */
+    touch-action: none;
     background: red;
   }
   .probe {

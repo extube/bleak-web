@@ -81,6 +81,8 @@ export function startAppHeight(options: AppHeightOptions = {}): () => void {
   const body = document.body;
   const prevOverflow = body.style.overflow;
   const prevRootOverflow = root.style.overflow;
+  const prevBodyOverscroll = body.style.overscrollBehavior;
+  const prevRootOverscroll = root.style.overscrollBehavior;
   const prevAppHeight = root.style.getPropertyValue('--app-height');
   const prevAppTop = root.style.getPropertyValue('--app-top');
   const prevAppKb = root.style.getPropertyValue('--app-kb');
@@ -142,6 +144,13 @@ export function startAppHeight(options: AppHeightOptions = {}): () => void {
   // scroll event scrolls the window back to the top). Both restored on
   // teardown, same no-leaks contract.
   root.style.overflow = 'hidden';
+  // §OVERSCROLL LOCK (2026-12-10, the /viewchat probe round): the user's
+  // swipe rubber-bands the page (overscroll chaining) even with no
+  // overflow — the pan moves the visual viewport and every layout-
+  // anchored fixed layer visibly slides. overscroll-behavior: none on
+  // BOTH the body and the documentElement stops the chaining (iOS 16+).
+  body.style.overscrollBehavior = 'none';
+  root.style.overscrollBehavior = 'none';
   viewport?.addEventListener('scroll', pinWindow);
 
   /**
@@ -199,6 +208,8 @@ export function startAppHeight(options: AppHeightOptions = {}): () => void {
     delete root.dataset.keyboardOpen; // §KEYBOARD STATE teardown
     body.style.overflow = prevOverflow;
     root.style.overflow = prevRootOverflow;
+    body.style.overscrollBehavior = prevBodyOverscroll;
+    root.style.overscrollBehavior = prevRootOverscroll;
     body.style.transform = prevBodyTransform;
   };
 }
