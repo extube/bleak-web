@@ -96,6 +96,7 @@ describe('Session screen — scroll chaining stops at the inner scrollers', () =
       [
         join(WEB_ROOT, 'src/lib/components/notext/sessions/Composer.svelte'),
         join(WEB_ROOT, 'src/lib/components/notext/sessions/Transcript.svelte'),
+        join(WEB_ROOT, 'src/routes/viewchat/+page.svelte'),
         join(WEB_ROOT, 'src/lib/components/SummarySheet.svelte'),
         join(WEB_ROOT, 'src/lib/components/join/CreationWizard.svelte')
       ].sort()

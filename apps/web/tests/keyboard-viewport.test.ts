@@ -198,7 +198,7 @@ describe('Keyboard viewport (Concept §44.4, DESIGN §4.31.1) — the dynamic vi
         join(WEB_ROOT, 'src/lib/notext/appHeight.ts'),
         join(WEB_ROOT, 'src/lib/components/join/JoinFlow.svelte'),
         join(WEB_ROOT, 'src/routes/harness/+layout.svelte'),
-        join(WEB_ROOT, 'src/routes/harness/+page.svelte')
+        join(WEB_ROOT, 'src/routes/viewchat/+page.svelte')
       ].sort()
     );
     // the WRITER: exactly one file app-wide carries setProperty('--app-height' — the driver.

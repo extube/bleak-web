@@ -18,9 +18,46 @@
   $effect(() => {
     return startAppHeight({ panCompensation: false });
   });
+
+  // §NO-SCROLL (2026-12-10): with the keyboard open the visual viewport
+  // (~keyboard-top) is SHORTER than the document (the root shell's
+  // min-height: 100dvh) — a scrollable range appears and a user swipe
+  // pans it (the overflow lock alone does not stop iOS's keyboard-time
+  // pans — the §44.4.2 quirk). Pin the document height to the visual
+  // viewport (--app-height): the range disappears, a swipe moves
+  // nothing. Restored on teardown.
+  $effect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const prev: [string, string, string] = [
+      html.style.height ?? '',
+      body.style.height ?? '',
+      body.style.minHeight ?? ''
+    ];
+    html.style.height = 'var(--app-height, 100dvh)';
+    body.style.height = 'var(--app-height, 100dvh)';
+    body.style.minHeight = '0';
+    return () => {
+      html.style.height = prev[0];
+      body.style.height = prev[1];
+      body.style.minHeight = prev[2];
+    };
+  });
 </script>
 
 <div class="red">
+  <!-- the template header — white, the SAME height as the input block
+       (56px) -->
+  <div class="header"></div>
+  <!-- the message block — transparent, vertically scrollable. Sample
+       rows are placeholder content so the scroll is testable; the
+       block's own overflow contains the chain (no page pan at the
+       ends). -->
+  <div class="messages">
+    {#each Array.from({ length: 14 }, (_, i) => i + 1) as n (n)}
+      <div class="msg">Message {n}</div>
+    {/each}
+  </div>
   <!-- the keyboard driver: an unstyled input at the bottom of the red
        block — focusing it opens the on-screen keyboard and the red
        block's bottom edge (var(--app-kb)) should rise to sit exactly on
@@ -39,22 +76,40 @@
        top, so the focus pan cannot slide it up and expose the page. */
     top: var(--app-top, 0px);
     bottom: var(--app-kb, 0px);
-    /* the user's swipe must not chain into a page pan/rubber-band —
-     * gestures ON the block are not scroll gestures (the input's taps
-     * and typing are unaffected). */
-    touch-action: none;
+    display: flex;
+    flex-direction: column;
+    /* vertical panning stays available (the messages scroll natively);
+     * the PAGE cannot pan — its scrollable range is 0 (the no-scroll
+     * pin: html/body height = --app-height). */
+    touch-action: pan-y;
     background: red;
   }
+  .header {
+    flex: none;
+    height: 56px; /* the same height as the input block */
+    background: white;
+  }
+  .messages {
+    flex: 1;
+    min-height: 0; /* the flex item may shrink — the overflow scrolls */
+    overflow-y: auto;
+    /* reaching either end must not chain into the page pan */
+    overscroll-behavior: contain;
+  }
+  .msg {
+    padding: 10px 16px;
+    color: white;
+    font-size: 16px;
+  }
   .probe {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    flex: none;
     height: 56px;
     border: none;
     padding: 0 16px;
     font-size: 16px; /* <16px would make iOS zoom on focus */
     background: white;
     color: black;
+    /* a swipe on the input must not pan the page either */
+    touch-action: none;
   }
 </style>

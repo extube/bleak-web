@@ -74,7 +74,8 @@ describe('appHeight driver — the single-writer sweep (DESIGN §19.4 item 4)', 
       [
         join(WEB_ROOT, 'src/lib/notext/appHeight.ts'),
         join(WEB_ROOT, 'src/lib/components/join/JoinFlow.svelte'),
-        join(WEB_ROOT, 'src/routes/harness/+layout.svelte')
+        join(WEB_ROOT, 'src/routes/harness/+layout.svelte'),
+        join(WEB_ROOT, 'src/routes/viewchat/+page.svelte')
       ].sort()
     );
     // the visualViewport machinery lives ONLY in the driver module

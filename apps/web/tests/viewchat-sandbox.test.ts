@@ -3,9 +3,10 @@
  * the owner builds a working chat template from zero here, without the
  * harness's heavy styles. Step 1: ONE red block filling the screen from
  * the top down to the keyboard (the --app-kb keyboard-overlap formula —
- * the direct device probe of the level 2 composer's pin). Source pins
- * only (happy-dom computes no layout); the owner's device is the
- * behavioral oracle.
+ * the direct device probe of the level 2 composer's pin). Step 3: the
+ * header + the scrollable message block inside it. Source pins only
+ * (happy-dom computes no layout); the owner's device is the behavioral
+ * oracle.
  */
 import { readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
@@ -20,7 +21,7 @@ const PAGE = 'src/routes/viewchat/+page.svelte';
 const source = (p: string): string => readFileSync(join(WEB_ROOT, p), 'utf8');
 const css = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, '');
 
-describe('/viewchat sandbox — the keyboard probe (step 1)', () => {
+describe('/viewchat sandbox — the keyboard probe', () => {
   it('the page mounts the §19.2 driver itself in the no-transform mode (the sandbox is outside the harness shell)', () => {
     const src = source(PAGE);
     expect(src).toMatch(/import \{ startAppHeight \} from '#lib\/notext\/appHeight';/);
@@ -33,8 +34,11 @@ describe('/viewchat sandbox — the keyboard probe (step 1)', () => {
     expect(rule).toMatch(/top:\s*var\(--app-top,\s*0px\)/);
     expect(rule).toMatch(/bottom:\s*var\(--app-kb,\s*0px\)/);
     expect(rule).toMatch(/background:\s*red/);
-    // the user's swipe must not chain into a page pan/rubber-band
-    expect(rule).toMatch(/touch-action:\s*none/);
+    // vertical panning stays available (the messages scroll natively);
+    // the PAGE's own range is 0 (the no-scroll pin) — no chaining
+    expect(rule).toMatch(/touch-action:\s*pan-y/);
+    expect(rule).toMatch(/display:\s*flex/);
+    expect(rule).toMatch(/flex-direction:\s*column/);
     // the block must not consume the pan terms anywhere else (the
     // --app-top top-mirror IS the pan handling; no other terms)
     expect(rule).not.toMatch(/--app-height/);
@@ -48,11 +52,35 @@ describe('/viewchat sandbox — the keyboard probe (step 1)', () => {
     expect(src).toMatch(/root\.style\.overscrollBehavior = prevRootOverscroll/);
   });
 
+  it('§NO-SCROLL: the page pins the document height to --app-height (the scrollable range disappears) and restores the previous values', () => {
+    const src = source(PAGE);
+    expect(src).toMatch(/html\.style\.height = 'var\(--app-height, 100dvh\)'/);
+    expect(src).toMatch(/body\.style\.height = 'var\(--app-height, 100dvh\)'/);
+    expect(src).toMatch(/body\.style\.minHeight = '0'/);
+    expect(src).toMatch(/html\.style\.height = prev\[0\]/);
+  });
+
   it('step 2: the probe input sits INSIDE the red block at its bottom (the block is the keyboard anchor)', () => {
     const src = source(PAGE);
     expect(src).toMatch(/<input class="probe" type="text"/);
     const rule = css(src).match(/\.probe\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(rule).toMatch(/position:\s*absolute/);
-    expect(rule).toMatch(/bottom:\s*0/);
+    expect(rule).toMatch(/flex:\s*none/);
+    expect(rule).toMatch(/height:\s*56px/);
+    // a swipe on the input must not pan the page either
+    expect(rule).toMatch(/touch-action:\s*none/);
+  });
+
+  it('step 3: the header (white, input-height) + the scrollable transparent message block between header and input', () => {
+    const src = source(PAGE);
+    expect(src).toMatch(/<div class="header"/);
+    expect(src).toMatch(/<div class="messages"/);
+    const header = css(src).match(/\.header\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(header).toMatch(/height:\s*56px/); // the same height as the input
+    expect(header).toMatch(/background:\s*white/);
+    const messages = css(src).match(/\.messages\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(messages).toMatch(/flex:\s*1/);
+    expect(messages).toMatch(/overflow-y:\s*auto/);
+    expect(messages).toMatch(/min-height:\s*0/);
+    expect(messages).toMatch(/overscroll-behavior:\s*contain/);
   });
 });
