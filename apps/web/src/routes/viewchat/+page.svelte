@@ -77,11 +77,34 @@
       <div class="msg">Message {n}</div>
     {/each}
   </div>
-  <!-- the keyboard driver: an unstyled input at the bottom of the red
-       block — focusing it opens the on-screen keyboard and the red
-       block's bottom edge (var(--app-kb)) should rise to sit exactly on
-       the keyboard's top edge. -->
-  <input class="probe" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+  <!-- the keyboard driver: the input block styled AS IN THE HARNESS —
+       the rounded bg-overlay field (border-default) + the rounded
+       accent-blue send button (the arrow glyph, DESIGN ONLY — the
+       button does nothing). Focusing the input still opens the
+       on-screen keyboard and the red block's bottom edge (var(--app-kb))
+       should rise to sit exactly on the keyboard's top edge. -->
+  <div class="input-row">
+    <input
+      class="probe"
+      type="text"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      placeholder="Message Local Name…"
+    />
+    <button type="button" class="send" aria-label="Send" onclick={(event) => event.preventDefault()}>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path
+          d="M2.5 8h10M9 4.5 12.5 8 9 11.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </button>
+  </div>
 </div>
 
 <style>
@@ -120,15 +143,50 @@
     color: white;
     font-size: 16px;
   }
-  .probe {
+  .input-row {
     flex: none;
-    height: 56px;
-    border: none;
-    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: var(--nt-space-2);
+  }
+  .probe {
+    flex: 1;
+    min-width: 0;
+    height: var(--nt-control-h);
+    /* the harness input colors: the overlay field on the default border,
+     * rounded */
+    background: var(--bg-overlay);
+    border: 1px solid var(--border-default);
+    border-radius: var(--nt-radius-input);
+    padding: 0 var(--nt-space-3);
+    color: var(--text-primary);
+    font-family: var(--nt-font-sans);
     font-size: 16px; /* <16px would make iOS zoom on focus */
-    background: white;
-    color: black;
     /* a swipe on the input must not pan the page either */
     touch-action: none;
+  }
+  .probe:focus-visible {
+    outline: none;
+    border-color: var(--accent-blue);
+    box-shadow: var(--nt-focus-ring);
+  }
+  /* the harness send button — the rounded accent-blue glyph (DESIGN
+   * ONLY: the button does nothing) */
+  .send {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-width: 36px;
+    min-height: var(--nt-control-h);
+    padding: 0 var(--nt-space-3);
+    background: var(--accent-blue);
+    border: 1px solid transparent;
+    border-radius: var(--nt-radius-input);
+    color: var(--nt-on-accent);
+    cursor: pointer;
+  }
+  .send:active {
+    background: color-mix(in srgb, var(--accent-blue) 88%, var(--nt-on-accent));
   }
 </style>

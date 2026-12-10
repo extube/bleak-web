@@ -60,14 +60,21 @@ describe('/viewchat sandbox — the keyboard probe', () => {
     expect(src).toMatch(/html\.style\.height = prev\[0\]/);
   });
 
-  it('step 2: the probe input sits INSIDE the red block at its bottom (the block is the keyboard anchor)', () => {
+  it('step 2: the input block styled AS IN THE HARNESS — the rounded bg-overlay field (border-default) + the rounded accent-blue send button (DESIGN ONLY: the button does nothing; the input still drives the keyboard)', () => {
     const src = source(PAGE);
-    expect(src).toMatch(/<input class="probe" type="text"/);
+    expect(src).toMatch(/class="probe"\n\s*type="text"/);
+    expect(src).toMatch(/<button type="button" class="send"/);
+    const row = css(src).match(/\.input-row\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(row).toMatch(/display:\s*flex/);
     const rule = css(src).match(/\.probe\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(rule).toMatch(/flex:\s*none/);
-    expect(rule).toMatch(/height:\s*56px/);
+    expect(rule).toMatch(/background:\s*var\(--bg-overlay\)/);
+    expect(rule).toMatch(/border:\s*1px solid var\(--border-default\)/);
+    expect(rule).toMatch(/border-radius:\s*var\(--nt-radius-input\)/);
     // a swipe on the input must not pan the page either
     expect(rule).toMatch(/touch-action:\s*none/);
+    const send = css(src).match(/\.send\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(send).toMatch(/background:\s*var\(--accent-blue\)/);
+    expect(send).toMatch(/border-radius:\s*var\(--nt-radius-input\)/);
   });
 
   it('§AUTOSCROLL (2026-12-10): a ResizeObserver on the red block scrolls the messages to the bottom on every resize (the keyboard open/close)', () => {
