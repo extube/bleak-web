@@ -611,111 +611,45 @@ describe('sweep: the A2A base domain constant (Concept §17.5, DESIGN §18.5a)',
 });
 
 /* ---------------------------------------------------------------------- */
-/* pass 8 §22.3 — the favicon becomes the splash pixel agent (static       */
-/* SVG copies of BleakMascot's BLEAK_FIGURE; asset + link-tag pins)        */
+/* 2026-12-10 — the favicon becomes agent.png (the mascot artwork retired; */
 /* ---------------------------------------------------------------------- */
-describe('sweep: the favicon assets (DESIGN §22.3)', () => {
-  const FAVICON = join(WEB_ROOT, 'static/favicon.svg');
-  const ICON = join(WEB_ROOT, 'static/icons/icon.svg');
+describe('sweep: the favicon assets (the 2026-12-10 agent.png swap)', () => {
+  const FAVICON = join(WEB_ROOT, 'static/favicon.png');
+  const ICON = join(WEB_ROOT, 'static/icons/icon.png');
 
-  /** The static copy's FIGURE rects: every `<rect` WITHOUT a fill attribute
-   * (the fills ride the var()-filled `<g>` groups; the plate carries its
-   * own literal fill). Must equal BLEAK_FIGURE's rect count. */
-  const figureRects = (src: string): string[] =>
-    src
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line.startsWith('<rect') && !line.includes('fill='));
-
-  it('favicon.svg + icons/icon.svg exist and render the BLEAK figure on the #1A1C20 plate — the caret placeholder is GONE', () => {
+  it('favicon.png + icons/icon.png exist (the agent.png artwork; the SVG pixel-agent favicon is RETIRED)', () => {
     for (const file of [FAVICON, ICON]) {
       expect(existsSync(file), rel(file)).toBe(true);
-      const src = readFileSync(file, 'utf8');
-      // the pixel-agent artwork (32-grid), not the placeholder caret mark
-      expect(src).toContain('viewBox="0 0 32 32"');
-      expect(src).toContain('shape-rendering="crispEdges"');
-      expect(src).toContain('fill="#1A1C20"');
-      // the caret glyph: the old yellow-bar placeholder is retired
-      expect(src, `${rel(file)} still carries the caret placeholder`).not.toMatch(
-        /#FEDC5C|viewBox="0 0 64 64"/
-      );
     }
-  });
-
-  it('the static copies mirror BLEAK_FIGURE — the same 7 var()-filled rect-groups, byte-equal rect count to the module', async () => {
-    const { BLEAK_FIGURE } = await import('../src/lib/components/personage/bleakFigure');
-    const moduleRects = BLEAK_FIGURE.parts.flatMap((part) => part.rects).length;
-    expect(BLEAK_FIGURE.parts.length).toBe(7);
-    for (const file of [FAVICON, ICON]) {
-      const src = readFileSync(file, 'utf8');
-      const rects = figureRects(src);
-      expect(rects.length, `figure rects in ${rel(file)}`).toBe(moduleRects);
-      // the var() fills ride the groups (unchanged component fills)
-      for (const token of [
-        'var(--color-surface)',
-        'var(--color-art-skin-1)',
-        'var(--color-surface-elevated)',
-        'var(--color-text)',
-        'var(--color-deepa-4)'
-      ]) {
-        expect(src, `${token} in ${rel(file)}`).toContain(`fill="${token}"`);
-      }
-    }
-  });
-
-  it('the internal <style> declares the token variables with LITERAL values — var() does not resolve in a standalone SVG image', () => {
-    // the art-skin literal re-derived from the live tokens at
-    // implementation time: color-mix(in srgb, #E8E000 25%, #f0f0f0)
-    const tokens = readFileSync(join(WEB_ROOT, 'src/lib/styles/tokens.css'), 'utf8');
-    const deepa2 = /--color-deepa-2:\s*#([0-9A-Fa-f]{6})/.exec(tokens)?.[1] ?? '';
-    const text = /--color-text:\s*#([0-9A-Fa-f]{6})/.exec(tokens)?.[1] ?? '';
-    expect(deepa2).not.toBe('');
-    expect(text).not.toBe('');
-    const [r, g, b] = [
-      Math.round(
-        parseInt(deepa2.toUpperCase().slice(0, 2), 16) * 0.25 +
-          parseInt(text.toUpperCase().slice(0, 2), 16) * 0.75
-      ),
-      Math.round(
-        parseInt(deepa2.toUpperCase().slice(2, 4), 16) * 0.25 +
-          parseInt(text.toUpperCase().slice(2, 4), 16) * 0.75
-      ),
-      Math.round(
-        parseInt(deepa2.toUpperCase().slice(4, 6), 16) * 0.25 +
-          parseInt(text.toUpperCase().slice(4, 6), 16) * 0.75
-      )
-    ];
-    const skinLiteral = `#${[r, g, b].map((v) => v.toString(16).toUpperCase().padStart(2, '0')).join('')}`;
-    expect(skinLiteral).toBe('#EEECB4');
-    for (const file of [FAVICON, ICON]) {
-      const src = readFileSync(file, 'utf8');
-      expect(src, `internal <style> in ${rel(file)}`).toMatch(/<style>[\s\S]*<\/style>/);
-      expect(src).toContain('--color-surface: #101213');
-      expect(src).toContain('--color-surface-elevated: #292c2d');
-      expect(src).toContain('--color-text: #f0f0f0');
-      expect(src).toContain('--color-deepa-4: #9B0CFF');
-      expect(src, `literal skin value in ${rel(file)}`).toContain(
-        `--color-art-skin-1: ${skinLiteral}`
-      );
-      // both files pin the mirror duty
-      expect(src).toMatch(/bleakFigure\.ts BLEAK_FIGURE/);
-    }
-  });
-
-  it('app.html link tags + the manifest keep their paths — only the artwork behind the paths changed (no PNG assets, no new deps)', () => {
-    const appHtml = readFileSync(join(WEB_ROOT, 'src/app.html'), 'utf8');
-    expect(appHtml).toContain('href="%sveltekit.assets%/favicon.svg"');
-    expect(appHtml).toContain('rel="manifest" href="%sveltekit.assets%/manifest.webmanifest"');
-    expect(appHtml).toContain('href="%sveltekit.assets%/icons/icon.svg"');
-    // no PNG icon assets shipped (§22.3.3 disclosed deviation)
+    // the retired SVG favicon must not come back
+    expect(existsSync(join(WEB_ROOT, 'static/favicon.svg')), 'favicon.svg retired').toBe(false);
+    expect(existsSync(join(WEB_ROOT, 'static/icons/icon.svg')), 'icon.svg retired').toBe(false);
+    // no SVG rasters in static/ at all
     for (const entry of readdirSync(join(WEB_ROOT, 'static'))) {
-      expect(entry, 'no raster icons in static/').not.toMatch(/\.png$/);
+      expect(entry, 'no svg icons in static/').not.toMatch(/\.svg$/);
     }
     for (const entry of readdirSync(join(WEB_ROOT, 'static/icons'))) {
-      expect(entry, 'no raster icons in static/icons/').not.toMatch(/\.png$/);
+      expect(entry, 'no svg icons in static/icons/').not.toMatch(/\.svg$/);
     }
+  });
+
+  it('the static copies mirror the imported agent.png asset byte-for-byte (ONE artwork everywhere)', () => {
+    const asset = readFileSync(join(WEB_ROOT, 'src/lib/assets/agent.png'));
+    for (const file of [FAVICON, ICON]) {
+      expect(readFileSync(file).equals(asset), `${rel(file)} === agent.png`).toBe(true);
+    }
+  });
+
+  it('app.html link tags + the manifest keep their paths — the PNG icon shapes (favicon.png, icons/icon.png)', () => {
+    const appHtml = readFileSync(join(WEB_ROOT, 'src/app.html'), 'utf8');
+    expect(appHtml).toContain('href="%sveltekit.assets%/favicon.png"');
+    expect(appHtml).toContain('type="image/png"');
+    expect(appHtml).toContain('rel="manifest" href="%sveltekit.assets%/manifest.webmanifest"');
+    expect(appHtml).toContain('href="%sveltekit.assets%/icons/icon.png"');
     const manifest = readFileSync(join(WEB_ROOT, 'static/manifest.webmanifest'), 'utf8');
-    expect(manifest).toMatch(/"src":\s*"\/icons\/icon\.svg"/);
+    expect(manifest).toMatch(/"src":\s*"\/icons\/icon\.png"/);
+    expect(manifest).toMatch(/"type":\s*"image\/png"/);
+    expect(manifest).not.toMatch(/icon\.svg/);
   });
 
   it('§SITE BACKGROUND (owner directive 2026-12-09): theme-color + the manifest colors = the CHAT canvas #0D1117 — the iPhone browser chrome matches the page, the old #1A1C20 is gone', () => {

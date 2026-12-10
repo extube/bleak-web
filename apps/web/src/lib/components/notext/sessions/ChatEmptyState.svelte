@@ -2,8 +2,8 @@
   /**
    * ChatEmptyState (DESIGN §21.1 z-order carried over; the caption is
    * reworked by §22.4, pass 8; Concept §21.4): the empty-state BACKDROP
-   * in the state-C transcript region — the BleakMascot pixel figure
-   * (96px, idle, aria-hidden decorative) + the caption whose QUESTION
+   * in the state-C transcript region — the figure (96px, decorative;
+   * the agent.png artwork since the 2026-12-10 mascot swap) + the caption whose QUESTION
    * ROTATES every 10 s with a hand-rolled CSS 3D cube flip.
    *
    * §22.4.1 THE ROTATION (owner §21.4.1):
@@ -105,7 +105,9 @@
    *   is SEPARATE from `.empty-question` so the display-only
    *   pointer-events override keeps scoping ONLY the questions.
    */
-  import BleakMascot from '#lib/components/BleakMascot.svelte';
+  // the DEFAULT figure (no image prop): the agent.png artwork — the
+  // pixel-agent mascot retired 2026-12-10 (owner: 'use agent.png')
+  import defaultAgent from '#lib/assets/agent.png';
   import { randomQuestion } from '#lib/notext/questions';
   import { locale } from '#lib/i18n/locale';
   import { Poller } from '#lib/polling/poller';
@@ -171,7 +173,7 @@
      * questions test array). */
     questions?: readonly string[];
     /** 2026-12-10 owner request (/record): an optional IMAGE replacing
-     * the 96px BleakMascot figure — the page passes the imported asset
+     * the 96px figure (the agent.png default) — the page passes the imported asset
      * URL; the img renders decorative (alt="") at the `imageSize` height
      * (aspect-correct, opacity 0.5). 2026-12-10 round 2: the /harness
      * new-chat intro uses it too (answer-agent.png). Unset ⇒ the mascot. */
@@ -403,7 +405,7 @@
         style:height="{imageSize}px"
       />
     {:else}
-      <BleakMascot size={96} idle />
+      <img class="empty-image" src={defaultAgent} alt="" style:height="96px" />
     {/if}
     <!-- §22.4.2: the glue span wraps the lead + the rotator (nowrap);
      * the head stays outside (free wrapping). The click sends the

@@ -909,12 +909,13 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
       'utf8'
     );
     expect(pageSrc).toMatch(/\.transcript-area\s*\{[^}]*isolation:\s*isolate/);
-    // content: the mascot figure at 96px (decorative; §17.4 — 56px → 96px)
-    // + the §17.4 caption; the §13.6c onboarding block is DISSOLVED
-    const mascot = overlay.querySelector('svg');
-    expect(mascot?.getAttribute('width')).toBe('96');
-    expect(mascot?.getAttribute('height')).toBe('96');
-    expect(mascot?.getAttribute('aria-hidden')).toBe('true');
+    // content: the agent.png figure at 96px (decorative; the 2026-12-10
+    // mascot swap) + the §17.4 caption; the §13.6c onboarding block is
+    // DISSOLVED
+    const mascot = overlay.querySelector('img.empty-image');
+    expect(mascot?.getAttribute('src')).toContain('agent');
+    expect(getComputedStyle(mascot as Element).height).toBe('96px');
+    expect(mascot?.getAttribute('alt')).toBe('');
     expect(overlay.querySelector('.onboard-greeting')).toBeNull();
     // §20.3: the overlay hosts EXACTLY ONE interactive element — the
     // §20.3/§22.4.1: the overlay hosts the question button ONLY (the
@@ -1313,7 +1314,7 @@ describe('§17.5 mobile pins (DESIGN §18.5b–d) — source pins', () => {
     expect(avatarRule).not.toMatch(/display:\s*none/);
     // §23.5: the avatar carries the favicon's pixel agent (static,
     // decorative) — the gradient disc is gone
-    expect(src).toMatch(/<BleakMascot size=\{20\} idle=\{false\} \/>/);
+    expect(src).toMatch(/<img src=\{agentIcon\} alt="" width="20" height="20" \/>/);
     expect(src).not.toMatch(/GradientLogo/);
     expect(src).not.toMatch(/--accent-purple/);
   });

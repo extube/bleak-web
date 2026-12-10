@@ -18,12 +18,12 @@
  *
  * (2) SESSIONS IN-APP ICON → the favicon's pixel agent — the three
  *     GradientLogo occurrences (AgentHeader's both branches,
- *     MessageTurn's agent-turn avatar) render
- *     `<BleakMascot size={20} idle={false} />` (static — no idle sway;
+ *     MessageTurn's agent-turn avatar) render the agent.png artwork
+ *     (`<img src={agentIcon} … />` — the 2026-12-10 mascot swap,
  *     decorative by construction; no plate); the avatar's gradient-disc
  *     styling (border-radius 50% + the purple box-shadow ring) is gone.
- *     NOT occurrences (stays): the empty-state's 96px BleakMascot,
- *     GradientLogo on /login, the GradientLogo component file itself.
+ *     NOT occurrences (stays): the empty-state's default agent.png
+ *     figure, GradientLogo on /login, the GradientLogo component file.
  *
  * Source-level assertions — happy-dom resolves no component CSS (the
  * mascot.test.ts / kit.test.ts pattern).
@@ -170,22 +170,22 @@ describe('§23.4 + §26.5 — the three pages center their whole column through 
 });
 
 describe('§23.5 — the Sessions in-app icon is the favicon\u2019s pixel agent (Concept §24.5)', () => {
-  it('AgentHeader: BOTH branches render <BleakMascot size={20} idle={false} /> and the GradientLogo import is gone', () => {
+  it('AgentHeader: BOTH branches render the agent.png avatar and the GradientLogo import is gone', () => {
     const src = source(AGENT_HEADER);
     // exactly two mounts — the link branch and the plain (url-less) branch
-    expect(src.match(/<BleakMascot size=\{20\} idle=\{false\} \/>/g)).toHaveLength(2);
+    expect(src.match(/<img src=\{agentIcon\} alt="" width="20" height="20" \/>/g)).toHaveLength(2);
     expect(src, 'GradientLogo left AgentHeader').not.toMatch(/GradientLogo/);
     // the 20px .icon span keeps its size/flex:none — only the component
     // inside changed (DESIGN §23.5)
     const iconRule = /(^|\n)\s*\.icon\s*\{([^}]*)\}/.exec(src)?.[2] ?? '';
     expect(iconRule).toMatch(/flex:\s*none/);
     // decorative by construction — no label prop on either mount
-    expect(src).not.toMatch(/BleakMascot[^>]*label/);
+    expect(src).not.toMatch(/agentIcon[^>]*label/);
   });
 
-  it('MessageTurn: the agent-turn avatar renders <BleakMascot size={20} idle={false} />; the gradient-disc styling is GONE', () => {
+  it('MessageTurn: the agent-turn avatar renders the agent.png avatar; the gradient-disc styling is GONE', () => {
     const src = source(MESSAGE_TURN);
-    expect(src).toMatch(/<BleakMascot size=\{20\} idle=\{false\} \/>/);
+    expect(src).toMatch(/<img src=\{agentIcon\} alt="" width="20" height="20" \/>/);
     expect(src, 'GradientLogo left MessageTurn').not.toMatch(/GradientLogo/);
     // the .agent .avatar rule keeps flex:none + margin-top:2px (the row
     // geometry is unchanged) and drops the disc-only radius + purple ring
@@ -222,14 +222,14 @@ describe('§23.5 — the Sessions in-app icon is the favicon\u2019s pixel agent 
     }
   });
 
-  it('NOT occurrences (stays): /login keeps its GradientLogo and the empty-state keeps its 96px idle mascot', () => {
+  it('NOT occurrences (stays): /login keeps its GradientLogo and the empty-state keeps its default agent.png figure', () => {
     // /login is outside the Sessions UI — the GradientLogo logo is untouched
     expect(source('src/routes/login/+page.svelte')).toMatch(/<GradientLogo size=\{32\} \/>/);
     // the GradientLogo component file itself stays (used by /login)
     expect(source('src/lib/components/notext/kit/GradientLogo.svelte')).toMatch(/GradientLogo/);
-    // the empty-state's 96px mascot is already the pixel figure — untouched
+    // the empty-state's default figure is agent.png (the 2026-12-10 swap)
     expect(source('src/lib/components/notext/sessions/ChatEmptyState.svelte')).toMatch(
-      /<BleakMascot size=\{96\} idle \/>/
+      /<img class="empty-image" src=\{defaultAgent\}/
     );
   });
 });

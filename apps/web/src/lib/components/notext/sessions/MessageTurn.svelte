@@ -3,14 +3,14 @@
    * MessageTurn (DESIGN §10, §4.3; §17.5–§17.6; §23.5): user turns render
    * as right-aligned bubbles (bg overlay, border, radius 12px, max-width
    * 70% — 85% on mobile); agent turns render as full-width left-anchored
-   * blocks with a 20px pixel-agent avatar (BleakMascot, static, no plate)
+   * blocks with a 20px agent.png avatar (static, no plate)
    * at the left of the first line. A `timestamp` (full date-time) rides
    * on the `title` attribute only.
    *
    * §23.5 (pass 10): the avatar's artwork changed — the 20px gradient
    * disc (the kit gradient logo + the 50% radius + the purple
    * box-shadow ring) became the favicon's pixel agent:
-   * `<BleakMascot size={20} idle={false} />` directly on the canvas;
+   * `<img src={agentIcon} … />` (the imported agent.png) directly on the canvas;
    * `.agent .avatar` keeps `flex: none; margin-top: 2px` and drops the
    * disc-only styling.
    *
@@ -44,7 +44,7 @@
    * same metrics) so the pending→final swap never shifts layout; the
    * streamed text keeps its own newlines via pre-wrap.
    */
-  import BleakMascot from '#lib/components/BleakMascot.svelte';
+  import agentIcon from '#lib/assets/agent.png';
   import IconCopyButton from '#lib/components/notext/kit/IconCopyButton.svelte';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import { renderMarkdown } from '#lib/notext/markdown';
@@ -72,7 +72,7 @@
 {:else}
   <div class="agent" title={timestamp || undefined}>
     <span class="avatar">
-      <BleakMascot size={20} idle={false} />
+      <img src={agentIcon} alt="" width="20" height="20" />
     </span>
     <div class="text-col">
       {#if streaming}

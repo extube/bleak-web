@@ -304,14 +304,14 @@ describe('page — identity card (§25.1 redesign)', () => {
     expect(address?.getAttribute('title')).toBe(agentAddressUrl('ada', 'DEV'));
     expect(address?.getAttribute('aria-label')).toBe(t('nt.agents.domain.open'));
     // source pins (happy-dom cannot compute scoped styles): the pixel
-    // avatar is BleakMascot (the §22.3/§23.5 artwork, 56px, display-only);
+    // avatar is the agent.png artwork (the 2026-12-10 mascot swap, 56px, display-only);
     // the @{slug} button is transparent/borderless with cursor:pointer,
     // 16px/600; ≤600px the head STAYS a row (the column-stack rule dropped)
     const src = readFileSync(
       join(WEB_ROOT, 'src/lib/components/notext/agents/IdentityCard.svelte'),
       'utf8'
     );
-    expect(src).toMatch(/<BleakMascot size=\{56\} idle=\{false\} \/>/);
+    expect(src).toMatch(/<img src=\{agentIcon\} alt="" width="56" height="56" \/>/);
     expect(src).not.toMatch(/linear-gradient/); // the gradient-initial circle is gone
     const slugRule = src.match(/\.slug-btn\s*\{[^}]*\}/)?.[0] ?? '';
     expect(slugRule).toContain('cursor: pointer');

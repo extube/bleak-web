@@ -10,10 +10,10 @@
    * /harness/settings#token in the two problem states.
    *
    * §23.5 (pass 10): the in-app icon is the favicon's pixel agent —
-   * BleakMascot at 20px, static (`idle={false}`), decorative, no plate —
+   * the agent.png artwork at 20px, decorative, no plate —
    * in BOTH branches; the old gradient-disc artwork left the header.
    */
-  import BleakMascot from '#lib/components/BleakMascot.svelte';
+  import agentIcon from '#lib/assets/agent.png';
   import StatusChip from '#lib/components/notext/kit/StatusChip.svelte';
   import { resolve } from '$app/paths';
   import { locale, translate } from '#lib/i18n/locale';
@@ -39,12 +39,12 @@
 <header class="header">
   {#if url !== null && url !== ''}
     <a class="agent" href={url} target="_blank" rel="external" title={url} aria-label={openLabel}>
-      <span class="icon"><BleakMascot size={20} idle={false} /></span>
+      <span class="icon"><img src={agentIcon} alt="" width="20" height="20" /></span>
       <span class="name">{name}</span>
     </a>
   {:else}
     <span class="agent plain">
-      <span class="icon"><BleakMascot size={20} idle={false} /></span>
+      <span class="icon"><img src={agentIcon} alt="" width="20" height="20" /></span>
       <span class="name">{name}</span>
     </span>
   {/if}

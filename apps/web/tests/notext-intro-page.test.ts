@@ -484,8 +484,8 @@ describe('§22.7 the finale + the exit paths', () => {
     }
     // bounded: no infinite celebration loop (~2.5 s max)
     expect(INTRO_SRC).not.toMatch(/animation[^;]*infinite/);
-    // the pixel-agent mark rides the shared BLEAK personage — no new dep
-    expect(INTRO_SRC).toContain('BleakMascot');
+    // the agent mark rides the shared agent.png asset — no new dep
+    expect(INTRO_SRC).toContain("from '#lib/assets/agent.png'");
   });
 
   it('"Start chatting" writes the flag and lands on /harness (the finale exit path)', async () => {

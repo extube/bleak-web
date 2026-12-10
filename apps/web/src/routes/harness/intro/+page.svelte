@@ -38,7 +38,7 @@
   import { session } from '#lib/notext/session';
   import { markIntroSeen } from '#lib/notext/introSeen';
   import { QUESTIONS_EN, QUESTIONS_RU } from '#lib/notext/questions';
-  import BleakMascot from '#lib/components/BleakMascot.svelte';
+  import agentIcon from '#lib/assets/agent.png';
 
   /** The three steps; `3` is the finale (the progress bar stays full). */
   const TOTAL_STEPS = 3;
@@ -255,7 +255,7 @@
           <p class="hint">{t('nt.intro.step2.hint')}</p>
           {#if matchIndex < CARD_COUNT}
             <div class="match-card">
-              <BleakMascot size={32} />
+              <img src={agentIcon} alt="" width="32" height="32" />
               <p class="match-name">{cardName(matchIndex)}</p>
               <p class="match-tag">{cardTag(matchIndex)}</p>
             </div>
@@ -274,7 +274,7 @@
               {#each Array.from({ length: CARD_COUNT }, (_, i) => i) as i (i)}
                 <li class:interesting={interesting[i]}>
                   <span class="stack-mark" aria-hidden="true">
-                    <BleakMascot size={20} />
+                    <img src={agentIcon} alt="" width="20" height="20" />
                   </span>
                   <span class="stack-copy">{cardCopy(i)}</span>
                 </li>

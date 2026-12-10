@@ -39,7 +39,7 @@
   import { A2A_BASE_DOMAIN, agentAddressUrl, agentCardUrl } from '#lib/config';
   import { MODE } from '#lib/notext/flags';
   import type { AgentCard, NotextAgent } from '@bleak/api-client/notext';
-  import BleakMascot from '#lib/components/BleakMascot.svelte';
+  import agentIcon from '#lib/assets/agent.png';
   import IconCopyButton from '#lib/components/notext/kit/IconCopyButton.svelte';
   import StatusChip from '#lib/components/notext/kit/StatusChip.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
@@ -136,9 +136,9 @@
   </div>
 
   <div class="head">
-    <!-- §25.1.3: the pixel-agent artwork (§22.3/§23.5), display-only —
-         no edit pencil, no photo change; decorative. -->
-    <span class="avatar" aria-hidden="true"><BleakMascot size={56} idle={false} /></span>
+    <!-- §25.1.3: the agent.png artwork (the 2026-12-10 mascot swap),
+         display-only — no edit pencil, no photo change; decorative. -->
+    <span class="avatar" aria-hidden="true"><img src={agentIcon} alt="" width="56" height="56" /></span>
     <div class="head-text">
       <h3 class="slug">
         <button
