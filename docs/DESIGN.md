@@ -4935,15 +4935,24 @@ stays (Agents/Settings keep scrolling it as before); **no
      **owner-accepted**); in the input's place it carries a **footer
      placeholder** with the SAME height as the input block (measured via
      a ResizeObserver — the textarea auto-grows to 6 rows). **LEVEL 2**
-     — the input block ALONE (`.composer-layer`), fixed, its bottom edge
-     pinned to the VISIBLE viewport's bottom edge:
-     `top: calc(var(--app-top, 0px) + var(--app-height, 100dvh))` +
-     `translateY(-100%)` — the keyboard changes nothing in the layout;
-     the composer rides the keyboard's top edge (z-index 10: above level
-     1, below the drawer/scrim 30 and the modals 40) and settles back
-     onto the placeholder when the keyboard closes. The harness runs the
+     **LEVEL 2**
+     — the input block ALONE (`.composer-layer`), fixed, its **BOTTOM
+     edge pinned to the KEYBOARD'S OVERLAP of the layout viewport**:
+     `bottom: var(--app-kb, 0px)` where the driver writes
+     `--app-kb = max(0, clientHeight - visualViewport.height)` (the
+     keyboard + the bottom safe-area) — **PAN- AND SCROLL-INDEPENDENT**:
+     a fixed element is screen-stable, so the composer stays glued to
+     the keyboard's top edge no matter how iOS pans or scrolls
+     underneath (z-index 10: above level 1, below the drawer/scrim 30
+     and the modals 40); it settles back onto the placeholder when the
+     keyboard closes, and the textarea auto-grow lifts the block
+     UPWARD from the pinned bottom. The former
+     `top = --app-top + --app-height` mirror JUMPED the composer up
+     (the owner's 2026-12-10 report): the focus-time offsetTop spike
+     landed in the sum and Safari 26 reports vv.height excluding the
+     bottom safe-area. The harness runs the
      driver in the **no-transform mode** (`panCompensation: false`): the
-     body `translateY` is RETIRED — the level 2 `top` IS the
+     body `translateY` is RETIRED — the level 2 `bottom` IS the
      compensation, rewritten every frame by the **§SELF-HEAL loop** (the
      continuous rAF loop while an editable is focused + the ~700ms
      focusout grace — the values converge within one frame of any settle
@@ -4951,6 +4960,9 @@ stays (Agents/Settings keep scrolling it as before); **no
      column, the placeholder hidden (no keyboard machinery needed). The
      backdrop-hide machinery (3877790/3404529) is RETIRED with the
      structure: level 1 never shrinks, so the centered backdrop can never
+     overflow the composer. Devops follow-up stands: align
+     vite-plugin-svelte with vite 8 (the raw-CSS dev pipeline drops
+     `:global()` rules — see the §21.1 note).
      overflow the composer. Devops follow-up stands: align
      vite-plugin-svelte with vite 8 (the raw-CSS dev pipeline drops
      `:global()` rules — see the §21.1 note).

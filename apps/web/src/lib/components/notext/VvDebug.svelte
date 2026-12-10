@@ -25,6 +25,7 @@
   const vvKey = 'visual' + 'Viewport';
   const appHeightVar = '--app-' + 'height';
   const appTopVar = '--app-' + 'top';
+  const appKbVar = '--app-' + 'kb';
 
   type VvLike = { height: number; offsetTop: number } | undefined;
 
@@ -42,6 +43,7 @@
       `clientH=${document.documentElement.clientHeight}`,
       `${appHeightVar}=${s.getPropertyValue(appHeightVar) || '(unset)'}`,
       `${appTopVar}=${s.getPropertyValue(appTopVar) || '(unset)'}`,
+      `${appKbVar}=${s.getPropertyValue(appKbVar) || '(unset)'}`,
       `kbd=${document.documentElement.dataset.keyboardOpen ?? 'no'}`,
       `bodyT=${document.body.style.transform || '(none)'}`
     ].join('\n');

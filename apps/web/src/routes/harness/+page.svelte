@@ -933,11 +933,13 @@
     <div class="composer-footer" aria-hidden="true" style:height="{composerBlockH}px"></div>
     </div>
     <!-- LEVEL 2 — the input block ALONE, a separate fixed layer whose
-     * bottom edge is pinned to the VISIBLE viewport's bottom edge
-     * (--app-top + --app-height from the §19.2 driver): the keyboard
-     * changes nothing in the layout — the composer just rides the
-     * keyboard's top edge, above level 1 (z-index 10), and settles back
-     * onto the footer placeholder when the keyboard closes. -->
+     * BOTTOM edge is pinned to the keyboard's overlap of the layout
+     * viewport (--app-kb, from the §19.2 driver): the keyboard changes
+     * nothing in the layout — the composer rides the keyboard's top
+     * edge, above level 1 (z-index 10), and settles back onto the
+     * footer placeholder when the keyboard closes. The bottom pin is
+     * PAN- AND SCROLL-INDEPENDENT (a fixed element is screen-stable) —
+     * no jump on the focus-time pan. -->
     <div class="composer-layer" bind:this={composerLayerEl}>
       <div class="composer-area">
         <Composer
@@ -1073,8 +1075,17 @@
     position: fixed;
     left: 0;
     right: 0;
-    top: calc(var(--app-top, 0px) + var(--app-height, 100dvh));
-    transform: translateY(-100%);
+    /* §APP-KB: the bottom edge = the KEYBOARD'S OVERLAP of the layout
+     * viewport (clientHeight - visualViewport.height, written by the
+     * §19.2 driver) — PAN- AND SCROLL-INDEPENDENT: a fixed element is
+     * screen-stable, so the composer stays glued to the keyboard's top
+     * edge no matter how iOS pans or scrolls underneath. The former
+     * `top = --app-top + --app-height` JUMPED the composer up: the
+     * focus-time offsetTop spike landed in the sum and Safari 26 reports
+     * vv.height excluding the bottom safe-area. Grows UPWARD from the
+     * pinned bottom (the textarea auto-grow lifts the block, never
+     * detaches it from the keyboard). */
+    bottom: var(--app-kb, 0px);
     z-index: 10;
     flex: none;
     background: var(--bg-canvas);

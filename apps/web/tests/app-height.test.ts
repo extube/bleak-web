@@ -74,8 +74,7 @@ describe('appHeight driver — the single-writer sweep (DESIGN §19.4 item 4)', 
       [
         join(WEB_ROOT, 'src/lib/notext/appHeight.ts'),
         join(WEB_ROOT, 'src/lib/components/join/JoinFlow.svelte'),
-        join(WEB_ROOT, 'src/routes/harness/+layout.svelte'),
-        join(WEB_ROOT, 'src/routes/harness/+page.svelte')
+        join(WEB_ROOT, 'src/routes/harness/+layout.svelte')
       ].sort()
     );
     // the visualViewport machinery lives ONLY in the driver module
@@ -258,6 +257,24 @@ describe('appHeight driver — behavior (the hoisted JoinFlow machinery, verbati
     for (const cb of [...mock.resizeListeners]) cb();
     expect(document.documentElement.style.getPropertyValue('--app-height')).toBe('800px');
     stop();
+  });
+
+  it('§APP-KB (2026-12-10, the two-level chat): the driver writes --app-kb = the keyboard overlap (clientHeight - vv.height, 0px when closed) and restores it on stop', () => {
+    const mock = installViewport(document.documentElement.clientHeight);
+    const stop = startAppHeight({ panCompensation: false });
+    const root = document.documentElement;
+    // no keyboard → 0px
+    expect(root.style.getPropertyValue('--app-kb')).toBe('0px');
+    // keyboard open: vv.height shrinks → the overlap = the delta
+    mock.setHeight(root.clientHeight - 360);
+    for (const cb of [...mock.resizeListeners]) cb();
+    expect(root.style.getPropertyValue('--app-kb')).toBe(`${root.clientHeight - (root.clientHeight - 360)}px`);
+    // never negative (a taller-than-layout vv — devtools quirks)
+    mock.setHeight(root.clientHeight + 50);
+    for (const cb of [...mock.resizeListeners]) cb();
+    expect(root.style.getPropertyValue('--app-kb')).toBe('0px');
+    stop();
+    expect(root.style.getPropertyValue('--app-kb')).toBe('');
   });
 
   it('§CHAT VIEW MIRROR (2026-12-09, the established fixed-shell pattern): the driver ALWAYS writes --app-top (the pan offset, 0px when none); the FIXED-SHELL mode (panCompensation: false) writes NO body transform; the legacy default keeps the body translateY (JoinFlow)', () => {

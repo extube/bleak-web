@@ -83,6 +83,7 @@ export function startAppHeight(options: AppHeightOptions = {}): () => void {
   const prevRootOverflow = root.style.overflow;
   const prevAppHeight = root.style.getPropertyValue('--app-height');
   const prevAppTop = root.style.getPropertyValue('--app-top');
+  const prevAppKb = root.style.getPropertyValue('--app-kb');
   const prevBodyTransform = body.style.transform;
 
   /** One write per property per flush, SKIPPED when the value is
@@ -93,16 +94,29 @@ export function startAppHeight(options: AppHeightOptions = {}): () => void {
   };
 
   const KEYBOARD_THRESHOLD_PX = 100;
-  /** The visible-area mirror — --app-height + --app-top + the keyboard
-   * state, all from ONE read of the visualViewport. `offset` is the
-   * visible area's top edge in layout coordinates (scrollY + offsetTop):
-   * 0px whenever there is no pan, so the no-keyboard rendering is
-   * byte-identical to the plain (unmirrored) page. */
+  /** The visible-area mirror — --app-height + --app-top + --app-kb + the
+   * keyboard state, all from ONE read of the visualViewport. `offset` is
+   * the visible area's top edge in layout coordinates (scrollY +
+   * offsetTop): 0px whenever there is no pan, so the no-keyboard
+   * rendering is byte-identical to the plain (unmirrored) page.
+   *
+   * §APP-KB (2026-12-10, the owner's two-level chat): the KEYBOARD'S
+   * OVERLAP of the layout viewport = clientHeight - visualViewport
+   * .height (≥ 0; covers the keyboard + the bottom safe-area). The level
+   * 2 composer pins its `bottom` to it — PAN- AND SCROLL-INDEPENDENT (a
+   * fixed element is screen-stable, so the composer stays glued to the
+   * keyboard's top edge no matter how iOS pans or scrolls underneath).
+   * The old `top = --app-top + --app-height` formula JUMPED the composer
+   * up: iOS transiently pans at focus (the offsetTop spike lands in the
+   * sum, then Safari settles it back) and Safari 26 reports vv.height
+   * excluding the bottom safe-area. */
   const applyViewport = (): void => {
     if (!viewport) return;
     setRootVar('--app-height', `${viewport.height}px`);
     const offset = (window.scrollY || 0) + (Number(viewport.offsetTop) || 0);
     setRootVar('--app-top', `${offset}px`);
+    const kb = Math.max(0, root.clientHeight - viewport.height);
+    setRootVar('--app-kb', `${kb}px`);
     if (viewport.height < root.clientHeight - KEYBOARD_THRESHOLD_PX) {
       root.dataset.keyboardOpen = 'true';
     } else {
@@ -180,6 +194,8 @@ export function startAppHeight(options: AppHeightOptions = {}): () => void {
     else root.style.setProperty('--app-height', prevAppHeight);
     if (prevAppTop === '') root.style.removeProperty('--app-top');
     else root.style.setProperty('--app-top', prevAppTop);
+    if (prevAppKb === '') root.style.removeProperty('--app-kb');
+    else root.style.setProperty('--app-kb', prevAppKb);
     delete root.dataset.keyboardOpen; // §KEYBOARD STATE teardown
     body.style.overflow = prevOverflow;
     root.style.overflow = prevRootOverflow;
