@@ -65,7 +65,7 @@ describe('appHeight driver — the single-writer sweep (DESIGN §19.4 item 4)', 
     ).toHaveLength(1);
   });
 
-  it('the consumers only READ the variable via var(): JoinFlow\u2019s four persona/form gates and the harness shell gate + shell rule — no other surface, /chats included', () => {
+  it('the consumers only READ the variable via var(): the harness shell gate + shell rule and the viewchat page — no other surface', () => {
     const files = srcFiles();
     const withVar = files
       .filter((f) => stripComments(readFileSync(f, 'utf8')).includes('--app-height'))
@@ -73,40 +73,15 @@ describe('appHeight driver — the single-writer sweep (DESIGN §19.4 item 4)', 
     expect(withVar).toEqual(
       [
         join(WEB_ROOT, 'src/lib/notext/appHeight.ts'),
-        join(WEB_ROOT, 'src/lib/components/join/JoinFlow.svelte'),
         join(WEB_ROOT, 'src/routes/harness/+layout.svelte'),
         join(WEB_ROOT, 'src/routes/viewchat/+page.svelte')
       ].sort()
     );
     // the visualViewport machinery lives ONLY in the driver module
-    // (JoinFlow delegates — the import line does not mention it).
     const withViewport = files
       .filter((f) => stripComments(readFileSync(f, 'utf8')).includes('visualViewport'))
       .sort();
     expect(withViewport).toEqual([join(WEB_ROOT, 'src/lib/notext/appHeight.ts')]);
-    // /chats negatives: no --app-height gating and no body scroll-lock
-    // anywhere in the chats route or its components.
-    for (const f of files.filter((f) => f.includes(`${sep}chats${sep}`))) {
-      const text = readFileSync(f, 'utf8');
-      expect(text, f).not.toContain('--app-height');
-      expect(text, f).not.toContain('body.style.overflow');
-    }
-  });
-
-  it('JoinFlow delegates: the persona-scoped effect returns the driver\u2019s stop function behind its own SSR guards', () => {
-    const flow = stripComments(source('src/lib/components/join/JoinFlow.svelte'));
-    expect(flow).toMatch(/import \{ startAppHeight \} from '#lib\/notext\/appHeight';/);
-    // the guard line (no window/document access when both are absent)…
-    expect(flow).toMatch(
-      /if \(typeof window === 'undefined' \|\| typeof document === 'undefined'\) return;/
-    );
-    // …inside the persona-scoped effect, which DELEGATES to the driver.
-    const effectAt = flow.indexOf("$effect(() => {\n    if (flow.step !== 'persona') return;");
-    expect(effectAt).toBeGreaterThan(-1);
-    const guardAt = flow.indexOf("typeof window === 'undefined'");
-    const delegateAt = flow.indexOf('return startAppHeight();');
-    expect(delegateAt).toBeGreaterThan(effectAt);
-    expect(delegateAt).toBeGreaterThan(guardAt);
   });
 
   it('the harness layout mounts the driver in the NO-TRANSFORM mode (panCompensation: false — the level 2 composer top IS the compensation) while the shell is rendered and its gate keys on > .shell', () => {

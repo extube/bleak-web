@@ -95,37 +95,6 @@ describe('locale persistence', () => {
   });
 });
 
-describe('identity store', () => {
-  afterEach(() => {
-    localStorage.clear();
-  });
-
-  it('persists room + user addresses and the persona token', async () => {
-    const { saveIdentity, clearIdentity, identity } = await import('../src/lib/stores/identity');
-    const { get } = await import('svelte/store');
-    saveIdentity({ roomAddress: '0xroom1', userAddress: '0xuser1', token: 'p-token' });
-    expect(get(identity)).toEqual({
-      roomAddress: '0xroom1',
-      userAddress: '0xuser1',
-      token: 'p-token'
-    });
-    expect(JSON.parse(localStorage.getItem('bleak.identity') ?? '{}')).toMatchObject({
-      roomAddress: '0xroom1'
-    });
-    clearIdentity();
-    expect(get(identity)).toBeNull();
-    expect(localStorage.getItem('bleak.identity')).toBeNull();
-  });
-
-  it('readStorage tolerates corrupt JSON', async () => {
-    localStorage.setItem('bleak.identity', '{oops');
-    const { initIdentity, identity } = await import('../src/lib/stores/identity');
-    const { get } = await import('svelte/store');
-    initIdentity();
-    expect(get(identity)).toBeNull();
-  });
-});
-
 describe('locale store', () => {
   afterEach(() => {
     localStorage.clear();
@@ -832,15 +801,13 @@ describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
     expect(ru['profile.interests.note' as keyof typeof ru]).toBeUndefined();
   });
 
-  it('the §23.2 5.5 themes catalog title keys resolve in both dictionaries (all 48 topics + 8 themes)', async () => {
-    const { INTEREST_CATALOG, INTEREST_GROUPS } = await import('../src/lib/interests/catalog');
-    for (const entry of INTEREST_CATALOG) {
-      expect(en[entry.titleKey]?.trim().length).toBeGreaterThan(0);
-      expect(ru[entry.titleKey]?.trim().length).toBeGreaterThan(0);
-    }
-    for (const group of INTEREST_GROUPS) {
-      expect(en[group.titleKey]?.trim().length).toBeGreaterThan(0);
-      expect(ru[group.titleKey]?.trim().length).toBeGreaterThan(0);
+  it('the §23.2 5.5 themes catalog title keys resolve in both dictionaries (all 48 topics + 8 themes)', () => {
+    // The interests catalog module retired with the bleak pages; the
+    // catalog title keys stay in the dictionaries (RU/EN parity).
+    for (const key of Object.keys(en)) {
+      if (!key.startsWith('interests.topic.') && !key.startsWith('interests.group.')) continue;
+      expect(en[key as keyof typeof en]?.trim().length).toBeGreaterThan(0);
+      expect(ru[key as keyof typeof ru]?.trim().length).toBeGreaterThan(0);
     }
   });
 

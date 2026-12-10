@@ -39,15 +39,13 @@
    *   hidden — the Poller lives HERE (route file only, TZ §I7);
    *   degradation is silent (no error chrome on a marketing page).
    * - The entry CTAs navigate to `/login` (no auth check on `/`; the
-   *   violet hero CTA stays — DESIGN §11.1 stands). Deep-link forwarding
-   *   to /invite is kept (the recognized join params ride along).
+   *   violet hero CTA stays — DESIGN §11.1 stands).
    * - RU/EN parity: the §6.1 landing table re-mapped in place (61 keys
    *   + the §4.1-derived sim.note + graph.empty/graph.illustrative);
    *   the header switch re-renders the page without a reload.
    */
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { page } from '$app/state';
   import { locale, translate } from '#lib/i18n/locale';
   import LocaleControl from '#lib/components/join/LocaleControl.svelte';
   import PixelIcon from '#lib/components/icons/PixelIcon.svelte';
@@ -73,16 +71,6 @@
   import { notext } from '#lib/notext/api';
   import { Poller } from '#lib/polling/poller';
   import type { StatsInteractions } from '@bleak/api-client/notext';
-
-  // Deep-link forwarding: any recognized join query param rides along to
-  // the entry page (the landing itself never consumes join state).
-  $effect(() => {
-    const params = page.url.searchParams;
-    if (params.get('code') !== null || params.get('u') !== null) {
-      // eslint-disable-next-line svelte/no-navigation-without-resolve
-      void goto(`${resolve('/invite')}${page.url.search}`, { replaceState: true });
-    }
-  });
 
   /** The §18.6c entry split: the hero GET STARTED opens /record (the
    * register page — accessible without a session); the mascot card's
