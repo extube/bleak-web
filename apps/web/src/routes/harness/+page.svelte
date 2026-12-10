@@ -95,10 +95,10 @@
   } from '#lib/notext/stream';
   import AgentHeader from '#lib/components/notext/sessions/AgentHeader.svelte';
   import ChatEmptyState from '#lib/components/notext/sessions/ChatEmptyState.svelte';
-  // 2026-12-10 owner request (round 2): the New-chat intro's image is the
-  // answer-agent artwork (replacing the pixel-agent mascot) — imported
-  // for the hashed asset URL (the asset is trimmed to its content)
-  import answerAgent from '#lib/assets/answer-agent.png';
+  // 2026-12-10 owner request (round 3): the New-chat intro's image is the
+  // searching agent artwork (replacing the answer-agent) — imported for
+  // the hashed asset URL (the asset is cropped to a square, 1:1 kept)
+  import searchAgent from '#lib/assets/search-agent.png';
   import { emptyStateCaptionParts } from '#lib/notext/emptyStateCopy';
   import MessageTurn from '#lib/components/notext/sessions/MessageTurn.svelte';
   import ToolCallRow from '#lib/components/notext/sessions/ToolCallRow.svelte';
@@ -920,7 +920,8 @@
             head={emptyParts.head}
             lead={emptyParts.lead}
             outro={emptyParts.outro}
-            image={answerAgent}
+            image={searchAgent}
+            imageSize={160}
             onask={(q) => void send(q)}
           />
         {/if}
