@@ -176,9 +176,10 @@
      * (aspect-correct, opacity 0.5). 2026-12-10 round 2: the /harness
      * new-chat intro uses it too (answer-agent.png). Unset ⇒ the mascot. */
     image?: string;
-    /** The image's render HEIGHT in px (width auto — the intrinsic aspect
-     * ratio holds; the assets are trimmed to their content). Default 192
-     * (the 2× mascot slot); /record passes 384 (the owner's 2× of 2×). */
+    /** The image's render HEIGHT in px (width auto — the aspect ratio
+     * holds; the assets are cropped to a SQUARE centered on the content —
+     * the original 1:1 proportion). Default 96 (the mascot slot); the
+     * /record instance passes 192 (the owner's "smaller" round). */
     imageSize?: number;
   }
 
@@ -193,7 +194,7 @@
     question: questionOverride,
     questions: questionsOverride,
     image,
-    imageSize = 192
+    imageSize = 96
   }: Props = $props();
 
   /** The pinned flip duration (§22.4.1: `transition: transform 600ms`). */

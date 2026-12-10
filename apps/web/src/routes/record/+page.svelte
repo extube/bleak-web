@@ -399,7 +399,7 @@
         agents={directoryAgents}
         displayOnly
         image={surfAgent}
-        imageSize={384}
+        imageSize={192}
         onask={() => {}}
       />
     </div>
