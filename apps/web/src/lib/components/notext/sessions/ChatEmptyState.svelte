@@ -390,7 +390,7 @@
 <div class="empty-overlay" class:display-only={displayOnly}>
   <div class="empty-inner">
     {#if image}
-      <img class="empty-image" src={image} alt="" width="96" height="96" />
+      <img class="empty-image" src={image} alt="" width="192" height="192" />
     {:else}
       <BleakMascot size={96} idle />
     {/if}
@@ -484,9 +484,11 @@
   }
   /* the /record image variant (2026-12-10 owner request): the same 96px
    * figure slot as the mascot, at opacity 0.8 */
+  /* the /record image variant (2026-12-10 owner request): the same
+   * figure slot as the mascot — 2026-12-10 follow-up: 2× (192px) */
   .empty-image {
-    width: 96px;
-    height: 96px;
+    width: 192px;
+    height: 192px;
     object-fit: contain;
     opacity: 0.8;
   }
