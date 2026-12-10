@@ -133,7 +133,11 @@
   });
   $effect(() => {
     // the tracked reads: the resize tick + the content (the turns list,
-    // the streaming text/phase) — any change scrolls to the bottom
+    // the streaming text/phase) — any change scrolls to the bottom. The
+    // scroll lands TWO FRAMES LATE on resize ticks: iOS's scroll
+    // anchoring + the focus adjustments run right after the layout
+    // change and would override a same-tick assignment (the owner's
+    // report: with the keyboard open the list didn't reach the bottom).
     void resizeTick;
     const turnList = visibleTurns;
     const pending = pendingAgent;
@@ -142,7 +146,12 @@
     void pending?.label;
     const msg = messagesEl;
     if (msg === null) return;
-    msg.scrollTop = msg.scrollHeight;
+    msg.scrollTop = msg.scrollHeight; // the content path: immediate
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        msg.scrollTop = msg.scrollHeight; // the resize path: post-settle
+      });
+    });
   });
 
   // --- the boot (the harness layout's boot, page-local) -----------------
@@ -799,6 +808,9 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    /* the browser's scroll anchoring adjusts the position when the
+     * container resizes (the keyboard) — it would fight the autoscroll */
+    overflow-anchor: none;
     overscroll-behavior: contain;
     /* the harness transcript's paddings (the §19.2 .scroller values) */
     display: flex;

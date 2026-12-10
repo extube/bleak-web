@@ -26,6 +26,10 @@ describe('/viewchat — the template with the real API interactions', () => {
     expect(src).toMatch(/startAppHeight\(\{ panCompensation: false \}\)/);
     expect(src).toMatch(/html\.style\.height = 'var\(--app-height, 100dvh\)'/);
     expect(src).toMatch(/msg\.scrollTop = msg\.scrollHeight/);
+    // the resize path lands two frames late (iOS's anchoring + the focus
+    // adjustments settle after the layout change)
+    expect(src).toMatch(/requestAnimationFrame\(\(\) => \{/);
+    expect(src).toMatch(/overflow-anchor:\s*none/);
     const rule = css(src).match(/\.red\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/position:\s*fixed/);
     expect(rule).toMatch(/top:\s*var\(--app-top,\s*0px\)/);
