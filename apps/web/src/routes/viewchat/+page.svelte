@@ -19,6 +19,25 @@
     return startAppHeight({ panCompensation: false });
   });
 
+  // §AUTOSCROLL (owner directive 2026-12-10): when the screen resizes
+  // (the keyboard opens/closes — the red block's height changes), the
+  // message block scrolls to the BOTTOM so the last message stays
+  // visible above the keyboard.
+  let redEl: HTMLDivElement | null = null;
+  let messagesEl: HTMLDivElement | null = null;
+  $effect(() => {
+    const red = redEl;
+    const msg = messagesEl;
+    if (red === null || msg === null) return;
+    const sync = (): void => {
+      msg.scrollTop = msg.scrollHeight;
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(red);
+    return () => observer.disconnect();
+  });
+
   // §NO-SCROLL (2026-12-10): with the keyboard open the visual viewport
   // (~keyboard-top) is SHORTER than the document (the root shell's
   // min-height: 100dvh) — a scrollable range appears and a user swipe
@@ -45,7 +64,7 @@
   });
 </script>
 
-<div class="red">
+<div class="red" bind:this={redEl}>
   <!-- the template header — white, the SAME height as the input block
        (56px) -->
   <div class="header"></div>
@@ -53,7 +72,7 @@
        rows are placeholder content so the scroll is testable; the
        block's own overflow contains the chain (no page pan at the
        ends). -->
-  <div class="messages">
+  <div class="messages" bind:this={messagesEl}>
     {#each Array.from({ length: 14 }, (_, i) => i + 1) as n (n)}
       <div class="msg">Message {n}</div>
     {/each}

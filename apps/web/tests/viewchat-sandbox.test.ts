@@ -70,6 +70,15 @@ describe('/viewchat sandbox — the keyboard probe', () => {
     expect(rule).toMatch(/touch-action:\s*none/);
   });
 
+  it('§AUTOSCROLL (2026-12-10): a ResizeObserver on the red block scrolls the messages to the bottom on every resize (the keyboard open/close)', () => {
+    const src = source(PAGE);
+    expect(src).toMatch(/<div class="red" bind:this=\{redEl\}>/);
+    expect(src).toMatch(/<div class="messages" bind:this=\{messagesEl\}>/);
+    expect(src).toMatch(/new ResizeObserver\(sync\)/);
+    expect(src).toMatch(/observer\.observe\(red\)/);
+    expect(src).toMatch(/msg\.scrollTop = msg\.scrollHeight/);
+  });
+
   it('step 3: the header (white, input-height) + the scrollable transparent message block between header and input', () => {
     const src = source(PAGE);
     expect(src).toMatch(/<div class="header"/);
