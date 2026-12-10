@@ -28,7 +28,7 @@ const POLL_TIMEOUT_MS = 180_000;
  * no open redirect) — query strings on the return path are dropped
  * (`/harness?chat=x` falls back to `/harness`), anything else defaults to
  * `/harness`. */
-const HARNESS_NEXT_RE = /^\/harness(\/|$)/;
+const HARNESS_NEXT_RE = /^\/(harness|viewchat)(\/|$)/;
 const RECORD_NEXT = '/record';
 
 /** The harness route ids (no dynamic segments — v1 route tree). safeNext's
@@ -45,6 +45,7 @@ export type HarnessRoute =
   | '/harness/agents'
   | '/harness/settings'
   | '/harness/token'
+  | '/viewchat'
   | '/record';
 
 export function safeNext(value: string | null): string {

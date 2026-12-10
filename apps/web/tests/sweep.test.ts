@@ -82,7 +82,11 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       // listContactsSharedWith read lives on in the /chats poller and the
       // layout's mount read (§4.41.A-3).
       'src/routes/profile/+page.svelte',
-      'src/routes/room/+page.svelte'
+      'src/routes/room/+page.svelte',
+      // the /viewchat template (2026-12-10): the 15s chats-list poll
+      // (the harness layout's poll, page-local — the template has no
+      // layout of its own).
+      'src/routes/viewchat/+page.svelte'
       // rev. 4 (TZ13-02): `/host` is the ENTRY route — no poller. The 5 s
       // host panel poller moved to `src/routes/host/[room_address]/…`
       // (TZ13-03, §3.7.2); TZ13-05 re-verifies the §2.2 table.
@@ -119,6 +123,9 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       // rev. 4 §3.7.3 row (TZ13-04): the invite route polls the room-token
       // listInvites at 15 s (each tick re-merges the rule-C ledger).
       'src/routes/host/[room_address]/invite/+page.svelte': '15000',
+      // the /viewchat template: the 15s chats-list poll (the harness
+      // layout's poll, page-local).
+      'src/routes/viewchat/+page.svelte': '15000',
       // rev. 3 §2.2 row: /profile polls the token-gated getRoomUser at 4 s
       // for the badge live-QR liveness flag (TZ2-07 Part A).
       'src/routes/profile/+page.svelte': '4000'

@@ -1,86 +1,103 @@
 <script lang="ts">
   /**
-   * /viewchat — the chat-template sandbox (owner directive 2026-12-10).
-   * Step 1 (owner directive 2026-12-10): ONE red block that fills the
-   * screen from the top DOWN TO THE KEYBOARD (when the keyboard is
-   * open) and the full screen when it is not.
+   * /viewchat — the chat template WITH THE REAL API INTERACTIONS (owner
+   * directive 2026-12-10): the same interactions as /harness, in the
+   * template design (no left panel). The machinery is PORTED from the
+   * harness Sessions page (routes/harness/+page.svelte — the reference):
    *
-   * The block pins its bottom edge to `--app-kb` — the keyboard's
-   * overlap of the layout viewport (clientHeight - visualViewport
-   * .height), written by the shared §19.2 driver, which this page mounts
-   * ITSELF (the driver lives only in the harness layout otherwise). The
-   * no-transform mode (panCompensation: false): a fixed element is
-   * screen-stable, so the block stays glued to the keyboard's top edge
-   * regardless of any iOS focus pan or document scroll.
+   * - the boot: initSession (+ the health probe) → the agent resolution
+   *   (activeAgent) → loadChats + the 15s chats Poller (visibility-aware);
+   * - the states: boot / sign-in (no session — a card linking to
+   *   /login?next=%2Fviewchat; the login's safeNext whitelist carries
+   *   /viewchat) / A (no agent → the register card) / C (the dialog) /
+   *   list-error;
+   * - the send: STREAM-FIRST (§26.1) with the ONE sync fallback —
+   *   postChatStream (the a2u_ session surface) → phase/delta feed the
+   *   pending bubble → done swaps via the reload machinery; an error
+   *   frame inline + the reload; a START failure → ONE postChatMessage
+   *   fallback. The state rides the MODULE-SCOPED stream store
+   *   (lib/notext/stream.ts — the switch-away survival).
+   * - createFirst: POST chats {title ~48} → the stream send → refetch →
+   *   the session is active (lands on ?chat= only when still here).
+   * - the chats: the ?chat= deep link; NO ?chat= → the NEW-CHAT view
+   *   (owner directive 2026-12-09); the chip row switches + deletes
+   *   (confirm-guarded).
+   * - the quota: GET /api/me's usage block → the AgentHeader's burned-
+   *   limit bar + the attention line (the live countdown) on quota
+   *   errors; refreshed after every send completion.
+   * - the token: getAgentToken per agent — a 401 flips the header chip
+   *   invalid + the Settings deep-link banner (/harness/settings#token —
+   *   the tokens live in the old harness).
+   *
+   * DESIGN (the template, keyboard-proven): ONE fixed surface spanning
+   * visible-top → keyboard-top (top = --app-top, bottom = --app-kb, the
+   * §19.2 driver in the no-transform mode + the self-heal loop), the
+   * harness components (AgentHeader / MessageTurn / ToolCallRow /
+   * ThinkingIndicator / Composer / SessionChipRow), the transparent
+   * background on the harness canvas, the scroller paddings, the
+   * no-scroll document pin, the overscroll lock, the resize autoscroll.
    */
+  import { page } from '$app/state';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { onMount } from 'svelte';
+  import { get } from 'svelte/store';
+    import { Poller } from '#lib/polling/poller';
+  import { locale, translate, type MessageKey } from '#lib/i18n/locale';
+  import {
+    session,
+    initSession,
+    refreshQuotaUsage,
+    quotaUsage
+  } from '#lib/notext/session';
+  import { activeAgent, initActiveAgent, setActiveAgent } from '#lib/notext/activeAgent';
+  import { notext } from '#lib/notext/api';
+  import { NotextApiError, NotextNetworkError } from '@bleak/api-client/notext';
+  import { getAgentToken, readStoredSessionToken } from '#lib/notext/agentTokens';
+  import { agentAddressUrl } from '#lib/config';
+  import { MODE } from '#lib/notext/flags';
   import { startAppHeight } from '#lib/notext/appHeight';
+  import {
+    chats,
+    chatsStatus,
+    refreshChats,
+    loadChats,
+    createChatSession,
+    deleteChatSession
+  } from '#lib/notext/chatState';
+  import { buildTranscript, type TranscriptTurn } from '#lib/notext/toolcalls';
+  import {
+    streamState,
+    streamFinished,
+    streamBegin,
+    streamStart,
+    streamPhase,
+    streamDelta,
+    streamEnd,
+    type StreamFinished
+  } from '#lib/notext/stream';
   import AgentHeader from '#lib/components/notext/sessions/AgentHeader.svelte';
   import MessageTurn from '#lib/components/notext/sessions/MessageTurn.svelte';
+  import ToolCallRow from '#lib/components/notext/sessions/ToolCallRow.svelte';
+  import ThinkingIndicator from '#lib/components/notext/sessions/ThinkingIndicator.svelte';
   import Composer from '#lib/components/notext/sessions/Composer.svelte';
+  import SessionChipRow from '#lib/components/notext/sessions/SessionChipRow.svelte';
+  import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
+  import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
+  import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
 
-  // the sample display turns (DESIGN ONLY — no send/messaging logic is
-  // wired; they render through the harness MessageTurn components)
-  const SAMPLE_TURNS: Array<{ kind: 'user' | 'agent'; content: string }> = [
-    { kind: 'user', content: 'Who is ready for a joint event?' },
-    {
-      kind: 'agent',
-      content:
-        'Hi! I am your networking agent. Ask me to find useful contacts, new acquaintances or suitable business partners!'
-    },
-    { kind: 'user', content: 'Find game designers interested in blockchain' },
-    {
-      kind: 'agent',
-      content:
-        'I found three agents matching your interests — a game-design studio owner, an indie developer and an NFT-art collector. Shall I reach out to any of them?'
-    },
-    { kind: 'user', content: 'Reach out to the indie developer' },
-    {
-      kind: 'agent',
-      content:
-        'Done — the message was sent on your behalf, and the reply will appear here as soon as they respond.'
-    },
-    { kind: 'user', content: 'Who advises on venture investments?' },
-    {
-      kind: 'agent',
-      content:
-        'Two agents in the network cover venture advisory — one focuses on early-stage rounds, the other on token economics. Want the shortlist?'
-    }
-  ];
+  const registerRoute = resolve('/record');
+  const settingsAnchor = resolve('/harness/settings') + '#token';
+  const loginHref = `${resolve('/login')}?next=${encodeURIComponent('/viewchat')}`;
 
-  // the Composer's value — DESIGN ONLY: typed text goes nowhere (the
-  // onsend is a no-op; no messaging logic on the sandbox)
-  let composerValue = $state('');
+  // --- the template machinery (the keyboard-proof surface) --------------
 
   $effect(() => {
     return startAppHeight({ panCompensation: false });
   });
 
-  // §AUTOSCROLL (owner directive 2026-12-10): when the screen resizes
-  // (the keyboard opens/closes — the red block's height changes), the
-  // message block scrolls to the BOTTOM so the last message stays
-  // visible above the keyboard.
-  let redEl: HTMLDivElement | null = null;
-  let messagesEl: HTMLDivElement | null = null;
-  $effect(() => {
-    const red = redEl;
-    const msg = messagesEl;
-    if (red === null || msg === null) return;
-    const sync = (): void => {
-      msg.scrollTop = msg.scrollHeight;
-    };
-    sync();
-    const observer = new ResizeObserver(sync);
-    observer.observe(red);
-    return () => observer.disconnect();
-  });
-
-  // §NO-SCROLL (2026-12-10): with the keyboard open the visual viewport
-  // (~keyboard-top) is SHORTER than the document (the root shell's
-  // min-height: 100dvh) — a scrollable range appears and a user swipe
-  // pans it (the overflow lock alone does not stop iOS's keyboard-time
-  // pans — the §44.4.2 quirk). Pin the document height to the visual
-  // viewport (--app-height): the range disappears, a swipe moves
-  // nothing. Restored on teardown.
+  // §NO-SCROLL: the document height = the visual viewport (the scrollable
+  // range disappears — a swipe moves nothing).
   $effect(() => {
     const html = document.documentElement;
     const body = document.body;
@@ -98,89 +115,884 @@
       body.style.minHeight = prev[2];
     };
   });
+
+  // §AUTOSCROLL: the surface resizes with the keyboard — the messages
+  // scroll to the bottom on every resize.
+  let redEl: HTMLDivElement | null = null;
+  let messagesEl: HTMLDivElement | null = null;
+  $effect(() => {
+    const red = redEl;
+    const msg = messagesEl;
+    if (red === null || msg === null) return;
+    const sync = (): void => {
+      msg.scrollTop = msg.scrollHeight;
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(red);
+    return () => observer.disconnect();
+  });
+
+  // --- the boot (the harness layout's boot, page-local) -----------------
+
+  let ready = $state(false);
+  let bootFailed = $state(false);
+  let poller: Poller | null = null;
+  let loadedAgentId: string | null = null;
+
+  async function refreshChatsIfVisible(): Promise<void> {
+    if (document.visibilityState !== 'visible') return;
+    await refreshChats();
+  }
+
+  function onVisibility(): void {
+    if (document.visibilityState === 'visible') void poller?.refresh();
+  }
+
+  onMount(async () => {
+    await initSession();
+    if (get(session) === null) {
+      // the session is unusable — the health probe splits "unauthenticated"
+      // (the sign-in card) from "the hub is unreachable" (the error card).
+      try {
+        await notext.health();
+      } catch (error) {
+        if (error instanceof NotextNetworkError) bootFailed = true;
+      }
+      ready = true;
+      return;
+    }
+    initActiveAgent();
+    ready = true;
+    // the 15s session-list poll while the tab is visible
+    if (poller === null) {
+      poller = new Poller({ intervalMs: 15000, tick: refreshChatsIfVisible });
+      poller.start();
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+  });
+
+  // --- the agent + the three states -------------------------------------
+
+  const agent = $derived(
+    ($session?.agents ?? []).find((owned) => owned.id === $activeAgent) ??
+      $session?.agents[0] ??
+      null
+  );
+  const agentName = $derived(
+    agent?.name && agent.name !== '' ? agent.name : (agent?.slug ?? '')
+  );
+
+  const routeChat = $derived(page.url.searchParams.get('chat'));
+  const activeChatId = $derived(
+    routeChat !== null && $chats.some((chat) => chat.id === routeChat) ? routeChat : null
+  );
+
+  const stage = $derived.by<
+    'A' | 'C' | 'boot' | 'boot-error' | 'sign-in' | 'list-error'
+  >(() => {
+    if (!ready) return 'boot';
+    if (bootFailed) return 'boot-error';
+    if ($session === null) return 'sign-in';
+    if (agent === null) return 'A';
+    if ($chatsStatus === 'loading') return 'boot';
+    if ($chatsStatus === 'error' && $chats.length === 0 && routeChat === null) {
+      return 'list-error';
+    }
+    return 'C';
+  });
+
+  // active agent → the chats load (re-runs after register / switch)
+  $effect(() => {
+    const id = agent?.id ?? null;
+    if (!ready || id === null || id === loadedAgentId) return;
+    loadedAgentId = id;
+    setActiveAgent(id);
+    void loadChats(id);
+  });
+
+  // --- the transcript ----------------------------------------------------
+
+  let turns = $state<TranscriptTurn[]>([]);
+  let transcriptError = $state(false);
+  let loadedChatId = $state<string | null>(null);
+
+  async function loadTranscript(chatId: string): Promise<void> {
+    if (agent === null) return;
+    const token = getAgentToken(agent.id);
+    if (token === null) {
+      turns = [];
+      transcriptError = true;
+      return;
+    }
+    transcriptError = false;
+    try {
+      const detail = await notext.getChat(agent.id, chatId, token);
+      if (loadedChatId !== chatId) return; // switched away mid-flight
+      turns = buildTranscript(detail.messages);
+      if (
+        pendingUser !== null &&
+        pendingChatId === chatId &&
+        turns.some((turn) => turn.kind === 'user' && turn.content === pendingUser)
+      ) {
+        pendingUser = null;
+        pendingChatId = null;
+      }
+    } catch {
+      if (loadedChatId !== chatId) return;
+      turns = [];
+      transcriptError = true;
+    }
+  }
+
+  $effect(() => {
+    const chatId = activeChatId;
+    if (chatId === null) {
+      if (loadedChatId !== null) {
+        loadedChatId = null;
+        turns = [];
+        transcriptError = false;
+      }
+      return;
+    }
+    if (chatId === loadedChatId) return;
+    loadedChatId = chatId;
+    void loadTranscript(chatId);
+  });
+
+  // --- the optimistic pendingUser driver ---------------------------------
+
+  let pendingUser = $state<string | null>(null);
+  let pendingChatId = $state<string | null>(null);
+
+  // --- the §26.1 streaming pending-agent bubble --------------------------
+
+  /** `phase` tool → the i18n key; an unknown tool value → null (the
+   * generic "thinking…"). */
+  const PHASE_KEYS: Record<string, MessageKey> = {
+    search_contacts: 'nt.chat.phase.search_contacts',
+    networking: 'nt.chat.phase.networking',
+    contact_agent: 'nt.chat.phase.contact_agent'
+  };
+
+  const pendingAgent = $derived.by<{ text: string | null; label: string | null } | null>(() => {
+    const stream = $streamState;
+    if (!stream.sending) return null;
+    if (stream.chatId !== null && activeChatId !== null && stream.chatId !== activeChatId) {
+      return null; // switched away mid-stream
+    }
+    const key = stream.phase !== null ? PHASE_KEYS[stream.phase] : undefined;
+    return {
+      text: stream.text !== '' ? stream.text : null,
+      label: key !== undefined ? translate($locale, key) : null
+    };
+  });
+
+  const busy = $derived($streamState.sending);
+
+  // --- §QUOTA ------------------------------------------------------------
+
+  const quotaPercent = $derived.by<number | null>(() => {
+    const q = $quotaUsage;
+    if (q === null || q.limitNano <= 0) return null;
+    return Math.min(100, Math.round((q.costNano / q.limitNano) * 100));
+  });
+
+  const visibleTurns = $derived.by<TranscriptTurn[]>(() => {
+    if (pendingUser === null) return [...turns];
+    if (pendingChatId !== null && activeChatId !== null && pendingChatId !== activeChatId) {
+      return [...turns];
+    }
+    if (turns.some((turn) => turn.kind === 'user' && turn.content === pendingUser)) {
+      return [...turns];
+    }
+    return [...turns, { kind: 'user', id: 'pending-user', content: pendingUser }];
+  });
+
+  // --- connection + the header link --------------------------------------
+
+  type Connection = 'connected' | 'invalid' | 'suspended' | 'none';
+  let connection = $state<Connection>('none');
+  let headerUrl = $state<string | null>(null);
+
+  async function checkConnection(): Promise<void> {
+    if (agent === null) {
+      connection = 'none';
+      return;
+    }
+    const token = getAgentToken(agent.id);
+    if (token === null) {
+      connection = 'none';
+      return;
+    }
+    try {
+      await notext.getAgent(agent.id, token);
+      connection = 'connected';
+    } catch (error) {
+      if (error instanceof NotextApiError && error.status === 401) connection = 'invalid';
+      else if (error instanceof NotextApiError && error.status === 403) connection = 'suspended';
+    }
+  }
+
+  $effect(() => {
+    const currentAgent = agent;
+    if (currentAgent === null) {
+      headerUrl = null;
+      connection = 'none';
+      return;
+    }
+    headerUrl = agentAddressUrl(currentAgent.slug, MODE);
+    connection = 'none';
+    void checkConnection();
+  });
+
+  // --- the errors ---------------------------------------------------------
+
+  let sendError = $state<'llm' | 'token' | 'quota' | 'generic' | null>(null);
+  let errorDetail = $state('');
+  let lastSent: string | null = null;
+  let composerValue = $state('');
+
+  const sendErrorText = $derived.by(() => {
+    if (sendError === 'llm') return translate($locale, 'nt.chat.error.llm');
+    if (sendError === 'token') return translate($locale, 'nt.chat.error.token');
+    if (sendError === 'generic') {
+      return errorDetail !== ''
+        ? translate($locale, 'nt.common.error.unexpected', { message: errorDetail })
+        : translate($locale, 'nt.common.error.generic');
+    }
+    return '';
+  });
+
+  // §QUOTA attention line (the live countdown to the midnight-UTC renewal)
+  let quotaClock = $state(Date.now());
+  $effect(() => {
+    if (sendError !== 'quota') return;
+    const timer = setInterval(() => (quotaClock = Date.now()), 1000);
+    return () => clearInterval(timer);
+  });
+  const quotaMsLeft = $derived.by(() => {
+    const now = new Date(quotaClock);
+    const next = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
+    );
+    return Math.max(0, next.getTime() - now.getTime());
+  });
+  const quotaCountdown = $derived.by(() => {
+    const total = Math.floor(quotaMsLeft / 1000);
+    const hh = String(Math.floor(total / 3600)).padStart(2, '0');
+    const mm = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
+    const ss = String(total % 60).padStart(2, '0');
+    return `${hh}:${mm}:${ss}`;
+  });
+  const quotaHead = $derived(
+    quotaMsLeft > 0
+      ? translate($locale, 'nt.chat.error.quota.head')
+      : translate($locale, 'nt.chat.error.quota.day')
+  );
+  const quotaLine = $derived(
+    quotaMsLeft > 0
+      ? translate($locale, 'nt.chat.error.quota.line', { time: quotaCountdown })
+      : ''
+  );
+
+  function mapSendError(error: unknown): 'llm' | 'token' | 'quota' | 'generic' {
+    if (error instanceof NotextApiError) {
+      if (error.code === 'quota_exceeded') return 'quota';
+      if (error.status === 502) return 'llm';
+      if (error.status === 401) {
+        connection = 'invalid';
+        return 'token';
+      }
+      errorDetail = error.message;
+      return 'generic';
+    }
+    errorDetail = '';
+    return 'generic';
+  }
+
+  type DeliverOutcome =
+    | { kind: 'done' }
+    | { kind: 'error-frame'; code: string; message: string }
+    | { kind: 'fallback-ok' }
+    | { kind: 'failed'; error: unknown };
+
+  async function deliver(
+    agentId: string,
+    chatId: string,
+    message: string,
+    agentToken: string
+  ): Promise<DeliverOutcome> {
+    let finished = false;
+    let appErrorCode: string | null = null;
+    let appErrorMessage = '';
+    let failedKind: 'llm' | 'token' | 'quota' | 'generic' = 'generic';
+    try {
+      await notext.postChatStream(agentId, chatId, message, readStoredSessionToken() ?? undefined, {
+        onPhase: (tool) => {
+          streamPhase(tool);
+        },
+        onDelta: (text) => {
+          streamDelta(text);
+        },
+        onDone: () => {
+          finished = true;
+        },
+        onError: (code, message) => {
+          appErrorCode = code;
+          appErrorMessage = message;
+        }
+      });
+    } catch {
+      // START failure or a drop before done — the ONE sync fallback below
+    }
+    let outcome: DeliverOutcome;
+    if (finished) {
+      outcome = { kind: 'done' };
+    } else if (appErrorCode !== null) {
+      outcome = { kind: 'error-frame', code: appErrorCode, message: appErrorMessage };
+    } else {
+      try {
+        await notext.postChatMessage(agentId, chatId, message, agentToken);
+        outcome = { kind: 'fallback-ok' };
+      } catch (error) {
+        outcome = { kind: 'failed', error };
+        failedKind = mapSendError(error);
+      }
+    }
+    streamFinished.set({
+      chatId,
+      outcome: outcome.kind,
+      ...(outcome.kind === 'error-frame' ? { code: outcome.code, message: outcome.message } : {}),
+      ...(outcome.kind === 'failed' ? { kind: failedKind } : {})
+    });
+    return outcome;
+  }
+
+  $effect(() => {
+    const fin: StreamFinished | null = $streamFinished;
+    if (fin === null || fin.chatId !== activeChatId) return;
+    streamFinished.set(null);
+    void refreshQuotaUsage();
+    if (fin.outcome === 'error-frame') {
+      sendError =
+        fin.code === 'quota_exceeded'
+          ? 'quota'
+          : fin.code === 'llm_unavailable' || fin.code === 'llm_error'
+            ? 'llm'
+            : 'generic';
+      errorDetail = fin.message ?? '';
+      pendingUser = null;
+      pendingChatId = null;
+      void loadTranscript(fin.chatId).catch(() => {});
+      void refreshChats().catch(() => {});
+      return;
+    }
+    if (fin.outcome === 'failed') {
+      sendError = fin.kind ?? 'generic';
+      pendingUser = null;
+      pendingChatId = null;
+      void loadTranscript(fin.chatId).catch(() => {});
+      return;
+    }
+    void loadTranscript(fin.chatId);
+    void refreshChats();
+  });
+
+  async function send(message: string): Promise<void> {
+    if (agent === null || busy) return;
+    if (activeChatId === null) {
+      await createFirst(message);
+      return;
+    }
+    const chatId = activeChatId;
+    const token = getAgentToken(agent.id);
+    if (token === null) {
+      connection = 'none';
+      sendError = 'token';
+      return;
+    }
+    sendError = null;
+    errorDetail = '';
+    lastSent = message;
+    pendingUser = message;
+    pendingChatId = chatId;
+    streamBegin();
+    streamStart(chatId);
+    const outcome = await deliver(agent.id, chatId, message, token);
+    if (outcome.kind === 'done') {
+      await loadTranscript(chatId);
+      await refreshChats();
+      composerValue = '';
+      lastSent = null;
+      pendingUser = null;
+      pendingChatId = null;
+    } else if (outcome.kind === 'error-frame') {
+      sendError =
+        outcome.code === 'quota_exceeded'
+          ? 'quota'
+          : outcome.code === 'llm_unavailable' || outcome.code === 'llm_error'
+            ? 'llm'
+            : 'generic';
+      errorDetail = outcome.message;
+      pendingUser = null;
+      pendingChatId = null;
+      await loadTranscript(chatId).catch(() => {});
+      await refreshChats().catch(() => {});
+    } else if (outcome.kind === 'fallback-ok') {
+      await loadTranscript(chatId);
+      await refreshChats();
+      composerValue = '';
+      lastSent = null;
+      pendingUser = null;
+      pendingChatId = null;
+    } else {
+      sendError = mapSendError(outcome.error);
+      pendingUser = null;
+      pendingChatId = null;
+      await loadTranscript(chatId).catch(() => {});
+    }
+    streamEnd();
+  }
+
+  function retry(): void {
+    if (lastSent === null || busy) return;
+    void send(lastSent);
+  }
+
+  async function createFirst(message: string): Promise<void> {
+    if (agent === null || busy) return;
+    const token = getAgentToken(agent.id);
+    if (token === null) {
+      connection = 'none';
+      sendError = 'token';
+      return;
+    }
+    const currentAgent = agent;
+    sendError = null;
+    errorDetail = '';
+    lastSent = message;
+    pendingUser = message;
+    pendingChatId = null;
+    streamBegin();
+    const title = message.trim().slice(0, 48);
+    try {
+      const created = await createChatSession(currentAgent.id, title);
+      pendingChatId = created.chat_id;
+      streamStart(created.chat_id);
+      const outcome = await deliver(currentAgent.id, created.chat_id, message, token);
+      let posted = outcome.kind === 'done' || outcome.kind === 'fallback-ok';
+      if (outcome.kind === 'error-frame') {
+        sendError =
+          outcome.code === 'quota_exceeded'
+            ? 'quota'
+            : outcome.code === 'llm_unavailable' || outcome.code === 'llm_error'
+              ? 'llm'
+              : 'generic';
+        errorDetail = outcome.message;
+      } else if (outcome.kind === 'failed') {
+        sendError = mapSendError(outcome.error);
+      }
+      if (!posted) {
+        pendingUser = null;
+        pendingChatId = null;
+      }
+      await refreshChats();
+      if (posted) {
+        composerValue = '';
+        lastSent = null;
+      }
+      if (page.url.pathname === '/viewchat' && page.url.searchParams.get('chat') === null) {
+        // eslint-disable-next-line svelte/no-navigation-without-resolve
+        await goto(`${resolve('/viewchat')}?chat=${encodeURIComponent(created.chat_id)}`, {
+          replaceState: true
+        });
+      }
+    } catch (error) {
+      sendError = mapSendError(error);
+      pendingUser = null;
+      pendingChatId = null;
+    } finally {
+      streamEnd();
+    }
+  }
+
+  // --- the chip row -------------------------------------------------------
+
+  const retryLabel = $derived(translate($locale, 'nt.chat.error.retry'));
+  const transcriptErrorText = $derived(translate($locale, 'nt.chat.transcript.error'));
+  const listErrorText = $derived(translate($locale, 'nt.harness.sessions.error'));
+  const settingsLink = $derived(translate($locale, 'nt.shell.nav.settings'));
+
+  function selectFromChip(id: string): void {
+    // eslint-disable-next-line svelte/no-navigation-without-resolve
+    void goto(`${resolve('/viewchat')}?chat=${encodeURIComponent(id)}`, { replaceState: true });
+  }
+
+  let pendingChipDelete = $state<{ id: string; title: string } | null>(null);
+
+  function requestChipDelete(id: string): void {
+    const chat = $chats.find((entry) => entry.id === id);
+    const title = chat?.title && chat.title !== '' ? chat.title : id;
+    pendingChipDelete = { id, title };
+  }
+
+  async function confirmChipDelete(): Promise<void> {
+    const pending = pendingChipDelete;
+    const currentAgent = agent;
+    pendingChipDelete = null;
+    if (pending === null || currentAgent === null) return;
+    const wasActive = activeChatId === pending.id;
+    try {
+      await deleteChatSession(currentAgent.id, pending.id);
+    } catch {
+      return; // honest failure
+    }
+    if (wasActive) {
+      void goto(resolve('/viewchat'), { replaceState: true });
+    }
+  }
 </script>
 
-<div class="red" bind:this={redEl}>
-  <!-- the harness AgentHeader — the DESIGN ONLY template header (the
-       pixel-agent mascot + the name as a PLAIN block (url null = no
-       link) + the connected status chip; no quota bar). Non-interactive
-       display content — the focus/keyboard behavior is untouched. -->
-  <AgentHeader name="Local Name" url={null} status="connected" />
-  <!-- the message block — transparent, vertically scrollable. Sample
-       rows are placeholder content so the scroll is testable; the
-       block's own overflow contains the chain (no page pan at the
-       ends). -->
-  <div class="messages" bind:this={messagesEl}>
-    <!-- the harness MessageTurn components carry the harness message
-         design (the user/agent bubbles + the markdown); the copy
-         affordance is part of that design. DESIGN ONLY: static sample
-         turns, no messaging logic. -->
-    {#each SAMPLE_TURNS as turn (turn.content)}
-      <MessageTurn kind={turn.kind} content={turn.content} />
-    {/each}
+{#if stage === 'A'}
+  <section class="stateA">
+    <div class="card">
+      <h1>{translate($locale, 'nt.harness.empty.title')}</h1>
+      <p class="desc">{translate($locale, 'nt.harness.empty.desc')}</p>
+      <a class="register" href={registerRoute}>{translate($locale, 'nt.harness.empty.button')}</a>
+    </div>
+  </section>
+{:else if stage === 'boot'}
+  <section class="center" role="status" aria-live="polite">
+    <span class="spinner" aria-hidden="true"></span>
+  </section>
+{:else if stage === 'boot-error'}
+  <section class="center">
+    <ErrorCard
+      message={translate($locale, 'nt.common.error.generic')}
+      retryLabel={translate($locale, 'nt.common.retry')}
+      onretry={() => window.location.reload()}
+    />
+  </section>
+{:else if stage === 'sign-in'}
+  <section class="center">
+    <div class="card">
+      <h1>{translate($locale, 'nt.login.title')}</h1>
+      <div class="sign-in">
+        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+        <a class="sign-in-link" href={loginHref}>
+          <GithubSignInButton />
+        </a>
+      </div>
+    </div>
+  </section>
+{:else if stage === 'list-error'}
+  <section class="center">
+    <ErrorCard
+      message={listErrorText}
+      retryLabel={translate($locale, 'nt.common.retry')}
+      onretry={() => {
+        if (agent !== null) void loadChats(agent.id);
+      }}
+    />
+  </section>
+{:else if stage === 'C'}
+  <div class="red" bind:this={redEl}>
+    <AgentHeader
+      name={agentName}
+      url={headerUrl}
+      status={connection}
+      {quotaPercent}
+    />
+    {#if $chats.length > 0}
+      <SessionChipRow
+        chats={$chats}
+        {activeChatId}
+        onselect={selectFromChip}
+        ondelete={requestChipDelete}
+      />
+    {/if}
+    <div class="messages" bind:this={messagesEl} role="log" aria-live="polite">
+      {#if transcriptError}
+        <div class="transcript-error">
+          <ErrorCard
+            message={transcriptErrorText}
+            retryLabel={translate($locale, 'nt.common.retry')}
+            onretry={() => {
+              if (activeChatId !== null) void loadTranscript(activeChatId);
+            }}
+          />
+        </div>
+      {:else}
+        {#each visibleTurns as turn (turn.id)}
+          {#if turn.kind === 'user'}
+            <div class="turn"><MessageTurn kind="user" content={turn.content} /></div>
+          {:else if turn.kind === 'agent'}
+            <div class="turn"><MessageTurn kind="agent" content={turn.content} /></div>
+          {:else if turn.kind === 'tool'}
+            <div class="turn rows">
+              {#each turn.calls as call (call.id)}
+                <ToolCallRow
+                  summary={call.summary}
+                  args={call.arguments}
+                  results={call.results}
+                />
+              {/each}
+            </div>
+          {:else}
+            <div class="turn rows"><ToolCallRow summary="" fallbackRaw={turn.raw} /></div>
+          {/if}
+        {/each}
+        {#if pendingAgent !== null}
+          <div class="turn pending-turn">
+            {#if pendingAgent.text !== null}
+              <MessageTurn kind="agent" content={pendingAgent.text} streaming />
+            {/if}
+            {#if pendingAgent.text === null || pendingAgent.label !== null}
+              <div class="pending-indicator">
+                <ThinkingIndicator label={pendingAgent.label ?? ''} />
+              </div>
+            {/if}
+          </div>
+        {/if}
+      {/if}
+    </div>
+    {#if sendError === 'token'}
+      <div class="banner" role="alert">
+        <p>{sendErrorText}</p>
+        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+        <a href={settingsAnchor}>{settingsLink}</a>
+      </div>
+    {/if}
+    {#if sendError === 'quota'}
+      <div class="quota-note">
+        <svg class="quota-glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.3" />
+          <path
+            d="M8 4.5V8l2.5 1.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linecap="round"
+          />
+        </svg>
+        <div class="quota-text">
+          <p class="quota-head" role="status">{quotaHead}</p>
+          {#if quotaMsLeft > 0}
+            <p class="quota-line">{quotaLine}</p>
+          {/if}
+        </div>
+      </div>
+    {:else if sendError !== null && sendError !== 'token'}
+      <div class="bubble-error">
+        <p class="bubble-text">{sendErrorText}</p>
+        {#if sendError === 'llm'}
+          <button type="button" class="bubble-retry" onclick={retry}>{retryLabel}</button>
+        {/if}
+      </div>
+    {/if}
+    <div class="composer-area">
+      <Composer
+        agentName={agentName}
+        {busy}
+        bind:value={composerValue}
+        onsend={(message) => void send(message)}
+      />
+    </div>
   </div>
-  <!-- the input block — the REAL harness Composer component (the exact
-       harness design: the rounded bg-overlay panel with the textarea on
-       top and the attach/send row below — the attach bottom-left, the
-       send bottom-right, the panel dimensions copied verbatim). DESIGN
-       ONLY: the onsend is a NO-OP (no messaging logic). Focusing the
-       textarea still opens the on-screen keyboard and the block's
-       bottom edge (var(--app-kb)) should rise to sit exactly on the
-       keyboard's top edge — NO ZOOM: the composer's textarea is the
-       16px zoom-guard font (the jump's root cause, fixed 148e903). -->
-  <div class="composer-area">
-    <Composer agentName="Local Name" busy={false} bind:value={composerValue} onsend={() => {}} />
-  </div>
-</div>
+  <ConfirmDialog
+    open={pendingChipDelete !== null}
+    title={translate($locale, 'nt.chat.delete.confirm.title')}
+    body={translate($locale, 'nt.chat.delete.confirm.body')}
+    confirmLabel={translate($locale, 'nt.chat.delete.confirm.confirm')}
+    cancelLabel={translate($locale, 'nt.common.cancel')}
+    danger
+    onconfirm={() => void confirmChipDelete()}
+    oncancel={() => (pendingChipDelete = null)}
+  />
+{/if}
 
 <style>
+  /* §TWO-LEVEL-STYLE SURFACE (the template, keyboard-proven): ONE fixed
+   * layer spanning visible-top (--app-top) → keyboard-top (--app-kb), on
+   * the harness canvas, flex column. */
   .red {
     position: fixed;
     left: 0;
     right: 0;
-    /* the TOP mirrors the visible top (--app-top = scrollY + offsetTop —
-       the iOS focus pan) and the BOTTOM stays pinned to the keyboard
-       (--app-kb): the block always spans exactly visible-top → keyboard-
-       top, so the focus pan cannot slide it up and expose the page. */
     top: var(--app-top, 0px);
     bottom: var(--app-kb, 0px);
     display: flex;
     flex-direction: column;
-    /* vertical panning stays available (the messages scroll natively);
-     * the PAGE cannot pan — its scrollable range is 0 (the no-scroll
-     * pin: html/body height = --app-height). */
     touch-action: pan-y;
-    /* TRANSPARENT — the page's own --bg-canvas shows through (the same
-     * surface color as /harness; the red probe retired with the design
-     * round) */
-    background: transparent;
+    background: var(--bg-canvas);
     color: var(--text-primary);
     font-family: var(--nt-font-sans);
   }
-  .header {
-    flex: none;
-    height: 56px; /* the same height as the input block */
-    background: white;
-  }
   .messages {
     flex: 1;
-    min-height: 0; /* the flex item may shrink — the overflow scrolls */
+    min-height: 0;
     overflow-y: auto;
-    /* reaching either end must not chain into the page pan */
     overscroll-behavior: contain;
-    /* the harness transcript's paddings: the turns' spacing + the 16px
-     * side margins (the §19.2 .scroller values, verbatim) */
+    /* the harness transcript's paddings (the §19.2 .scroller values) */
     display: flex;
     flex-direction: column;
     gap: var(--nt-space-3);
     padding: var(--nt-space-4);
   }
-  /* the harness send button — the rounded accent-blue glyph (DESIGN
-   * ONLY: the button does nothing) */
-  /* the harness composer-area wrapper — the same padding the Sessions
-   * page wraps the Composer in */
+  .turn {
+    min-width: 0;
+  }
+  .turn.rows {
+    display: grid;
+    gap: var(--nt-space-1);
+  }
+  .pending-indicator {
+    padding: var(--nt-space-2) 0;
+  }
   .composer-area {
     flex: none;
     padding: var(--nt-space-3) var(--nt-space-4) var(--nt-space-4);
+  }
+  .banner {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--nt-space-3);
+    margin: 0 var(--nt-space-4) var(--nt-space-2);
+    padding: var(--nt-space-2) var(--nt-space-3);
+    background: var(--bg-overlay);
+    border: 1px solid var(--border-default);
+    border-left: 3px solid var(--danger);
+    border-radius: var(--nt-radius-card);
+  }
+  .banner p {
+    margin: 0;
+    font-size: 14px;
+  }
+  .banner a {
+    color: var(--accent-blue);
+    font-size: 14px;
+  }
+  .quota-note {
+    flex: none;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--nt-space-3);
+    margin: 0 var(--nt-space-4) var(--nt-space-2);
+    padding: var(--nt-space-3);
+    background: color-mix(in srgb, var(--warning) 12%, var(--bg-canvas));
+    border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+    border-radius: var(--nt-radius-card);
+  }
+  .quota-glyph {
+    flex: none;
+    margin-top: 2px;
+    color: var(--warning);
+  }
+  .quota-head {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .quota-line {
+    margin: var(--nt-space-1) 0 0;
+    font-family: var(--nt-font-mono);
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .bubble-error {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--nt-space-3);
+    margin: 0 var(--nt-space-4) var(--nt-space-2);
+    padding: var(--nt-space-2) var(--nt-space-3);
+    background: var(--bg-overlay);
+    border: 1px solid var(--border-default);
+    border-left: 3px solid var(--danger);
+    border-radius: var(--nt-radius-card);
+  }
+  .bubble-text {
+    margin: 0;
+    font-size: 14px;
+  }
+  .bubble-retry {
+    background: none;
+    border: none;
+    color: var(--accent-blue);
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .transcript-error {
+    padding: var(--nt-space-4);
+  }
+  /* the non-C states — centered cards on the canvas */
+  .stateA,
+  .center {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: var(--nt-space-6);
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--nt-font-sans);
+  }
+  .card {
+    max-width: 420px;
+    width: 100%;
+    display: grid;
+    gap: var(--nt-space-4);
+    padding: var(--nt-space-5);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--nt-radius-card);
+    text-align: center;
+  }
+  .card h1 {
+    margin: 0;
+    font-size: 20px;
+  }
+  .card .desc {
+    margin: 0;
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+  }
+  .register,
+  .sign-in-link {
+    justify-self: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--nt-control-h);
+    padding: 0 var(--nt-space-5);
+    background: var(--accent-green);
+    color: var(--nt-on-accent);
+    border: none;
+    border-radius: var(--nt-radius-input);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .sign-in-link {
+    background: var(--accent-blue);
+  }
+  .sign-in {
+    display: grid;
+  }
+  .spinner {
+    width: 24px;
+    height: 24px;
+    border: 2px solid color-mix(in srgb, var(--text-primary) 30%, transparent);
+    border-top-color: var(--text-primary);
+    border-radius: 50%;
+    animation: vc-spin 0.8s linear infinite;
+  }
+  @keyframes vc-spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 </style>

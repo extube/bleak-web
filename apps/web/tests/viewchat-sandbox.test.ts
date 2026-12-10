@@ -1,12 +1,11 @@
 /**
- * /viewchat — the chat-template sandbox (owner directive 2026-12-10):
- * the owner builds a working chat template from zero here, without the
- * harness's heavy styles. Step 1: ONE red block filling the screen from
- * the top down to the keyboard (the --app-kb keyboard-overlap formula —
- * the direct device probe of the level 2 composer's pin). Step 3: the
- * header + the scrollable message block inside it. Source pins only
- * (happy-dom computes no layout); the owner's device is the behavioral
- * oracle.
+ * /viewchat — the chat template WITH THE REAL API INTERACTIONS (owner
+ * directive 2026-12-10): the template design (the keyboard-proven fixed
+ * surface) + the harness Sessions page's machinery, ported. Source pins
+ * only (happy-dom computes no layout); the owner's device is the
+ * behavioral oracle. The behavioral coverage for the ported machinery
+ * lives in the harness suites (notext-sessions-page.test.ts — the same
+ * code paths).
  */
 import { readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
@@ -21,101 +20,94 @@ const PAGE = 'src/routes/viewchat/+page.svelte';
 const source = (p: string): string => readFileSync(join(WEB_ROOT, p), 'utf8');
 const css = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, '');
 
-describe('/viewchat sandbox — the keyboard probe', () => {
-  it('the page mounts the §19.2 driver itself in the no-transform mode (the sandbox is outside the harness shell)', () => {
+describe('/viewchat — the template with the real API interactions', () => {
+  it('the keyboard-proof surface: the driver in the no-transform mode, the document height pinned, the autoscroll on resize', () => {
     const src = source(PAGE);
-    expect(src).toMatch(/import \{ startAppHeight \} from '#lib\/notext\/appHeight';/);
     expect(src).toMatch(/startAppHeight\(\{ panCompensation: false \}\)/);
-  });
-
-  it('the red block is fixed with its TOP mirroring the visible top (--app-top) and its BOTTOM pinned to --app-kb (the keyboard overlap) — the focus pan cannot slide it', () => {
-    const rule = css(source(PAGE)).match(/\.red\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(src).toMatch(/html\.style\.height = 'var\(--app-height, 100dvh\)'/);
+    expect(src).toMatch(/new ResizeObserver\(sync\)/);
+    expect(src).toMatch(/msg\.scrollTop = msg\.scrollHeight/);
+    const rule = css(src).match(/\.red\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/position:\s*fixed/);
     expect(rule).toMatch(/top:\s*var\(--app-top,\s*0px\)/);
     expect(rule).toMatch(/bottom:\s*var\(--app-kb,\s*0px\)/);
-    // TRANSPARENT — the page's own --bg-canvas shows through
-    expect(rule).toMatch(/background:\s*transparent/);
-    // vertical panning stays available (the messages scroll natively);
-    // the PAGE's own range is 0 (the no-scroll pin) — no chaining
+    expect(rule).toMatch(/background:\s*var\(--bg-canvas\)/);
     expect(rule).toMatch(/touch-action:\s*pan-y/);
-    expect(rule).toMatch(/display:\s*flex/);
-    expect(rule).toMatch(/flex-direction:\s*column/);
-    // the block must not consume the pan terms anywhere else (the
-    // --app-top top-mirror IS the pan handling; no other terms)
-    expect(rule).not.toMatch(/--app-height/);
   });
 
-  it('the §OVERSCROLL LOCK: the driver sets overscroll-behavior none on BOTH the body and the documentElement (the rubber-band chaining stop) and restores both on stop', () => {
-    const src = source('src/lib/notext/appHeight.ts');
-    expect(src).toMatch(/body\.style\.overscrollBehavior = 'none'/);
-    expect(src).toMatch(/root\.style\.overscrollBehavior = 'none'/);
-    expect(src).toMatch(/body\.style\.overscrollBehavior = prevBodyOverscroll/);
-    expect(src).toMatch(/root\.style\.overscrollBehavior = prevRootOverscroll/);
-  });
-
-  it('§NO-SCROLL: the page pins the document height to --app-height (the scrollable range disappears) and restores the previous values', () => {
+  it('the boot: initSession + the health probe split + initActiveAgent + the 15s chats Poller + the agent → loadChats wiring', () => {
     const src = source(PAGE);
-    expect(src).toMatch(/html\.style\.height = 'var\(--app-height, 100dvh\)'/);
-    expect(src).toMatch(/body\.style\.height = 'var\(--app-height, 100dvh\)'/);
-    expect(src).toMatch(/body\.style\.minHeight = '0'/);
-    expect(src).toMatch(/html\.style\.height = prev\[0\]/);
+    expect(src).toMatch(/await initSession\(\)/);
+    expect(src).toMatch(/NotextNetworkError/);
+    expect(src).toMatch(/initActiveAgent\(\)/);
+    expect(src).toMatch(/new Poller\(\{ intervalMs: 15000, tick: refreshChatsIfVisible \}\)/);
+    expect(src).toMatch(/setActiveAgent\(id\)/);
+    expect(src).toMatch(/void loadChats\(id\)/);
   });
 
-  it('step 2: the input block is the REAL harness Composer component — the exact harness design (the attach bottom-left, the send bottom-right, the panel dimensions copied verbatim); the onsend a NO-OP; the textarea is the 16px zoom-guard font (no jump)', () => {
+  it('the states: boot / boot-error / sign-in (the /login?next=%2Fviewchat card) / A (the register card) / list-error / C', () => {
+    const src = source(PAGE);
+    expect(src).toMatch(/'boot-error'/);
+    expect(src).toMatch(/'sign-in'/);
+    expect(src).toMatch(/loginHref/);
+    expect(src).toMatch(/encodeURIComponent\('\/viewchat'\)/);
+    expect(src).toMatch(/registerRoute/);
+    expect(src).toMatch(/'list-error'/);
+  });
+
+  it('the send: STREAM-FIRST with the ONE sync fallback — postChatStream + postChatMessage, the module-scoped stream store, createFirst, retry', () => {
+    const src = source(PAGE);
+    expect(src).toMatch(/notext\.postChatStream\(agentId, chatId, message,/);
+    expect(src).toMatch(/notext\.postChatMessage\(agentId, chatId, message, agentToken\)/);
+    expect(src).toMatch(/streamBegin\(\)/);
+    expect(src).toMatch(/streamStart\(chatId\)/);
+    expect(src).toMatch(/streamFinished\.set\(/);
+    expect(src).toMatch(/await createChatSession\(currentAgent\.id, title\)/);
+    expect(src).toMatch(/message\.trim\(\)\.slice\(0, 48\)/);
+    expect(src).toMatch(/function retry\(\)/);
+    // the create flow lands on ?chat= only while still on /viewchat
+    expect(src).toMatch(/page\.url\.pathname === '\/viewchat'/);
+  });
+
+  it('the transcript: getChat → buildTranscript, the user/agent turns via MessageTurn, the tool rows via ToolCallRow, the pending streaming bubble', () => {
+    const src = source(PAGE);
+    expect(src).toMatch(/notext\.getChat\(agent\.id, chatId, token\)/);
+    expect(src).toMatch(/buildTranscript\(detail\.messages\)/);
+    expect(src).toMatch(/<MessageTurn kind="user" content=\{turn\.content\} \/>/);
+    expect(src).toMatch(/<MessageTurn kind="agent" content=\{turn\.content\} \/>/);
+    expect(src).toMatch(/<ToolCallRow\s+summary=\{call\.summary\}/);
+    expect(src).toMatch(/fallbackRaw=\{turn\.raw\}/);
+    expect(src).toMatch(/<MessageTurn kind="agent" content=\{pendingAgent\.text\} streaming \/>/);
+    expect(src).toMatch(/<ThinkingIndicator label=\{pendingAgent\.label \?\? ''\} \/>/);
+    expect(src).toMatch(/role="log"/);
+  });
+
+  it('the header is LIVE: the real agent name, the mode-composed link, the connection chip, the quota bar; the chip row switches + deletes (confirm-guarded)', () => {
+    const src = source(PAGE);
+    expect(src).toMatch(/<AgentHeader\s+name=\{agentName\}/);
+    expect(src).toMatch(/url=\{headerUrl\}/);
+    expect(src).toMatch(/status=\{connection\}/);
+    expect(src).toMatch(/\{quotaPercent\}/);
+    expect(src).toMatch(/agentAddressUrl\(currentAgent\.slug, MODE\)/);
+    expect(src).toMatch(/<SessionChipRow/);
+    expect(src).toMatch(/requestChipDelete/);
+    expect(src).toMatch(/await deleteChatSession\(currentAgent\.id, pending\.id\)/);
+  });
+
+  it('the quota + the error surfaces: the usage refresh after every completion, the attention line, the token banner (the Settings deep link into the old harness)', () => {
+    const src = source(PAGE);
+    expect(src).toMatch(/void refreshQuotaUsage\(\)/);
+    expect(src).toMatch(/nt\.chat\.error\.quota\.head/);
+    expect(src).toMatch(/quotaMsLeft/);
+    expect(src).toMatch(/settingsAnchor = resolve\('\/harness\/settings'\) \+ '#token'/);
+    expect(src).toMatch(/function retry\(\)/);
+  });
+
+  it('the composer is WIRED (no longer a no-op): onsend → send, busy from the stream store, the value bound', () => {
     const src = source(PAGE);
     expect(src).toMatch(
-      /import Composer from '#lib\/components\/notext\/sessions\/Composer\.svelte';/
+      /<Composer\s+agentName=\{agentName\}\s+\{busy\}\s+bind:value=\{composerValue\}\s+onsend=\{\(message\) => void send\(message\)\}\s*\/>/
     );
-    expect(src).toMatch(
-      /<Composer agentName="Local Name" busy=\{false\} bind:value=\{composerValue\} onsend=\{\(\) => \{\}\} \/>/
-    );
-    // the harness composer-area wrapper (the Sessions page's padding)
-    const area = css(src).match(/\.composer-area\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(area).toMatch(/padding:\s*var\(--nt-space-3\)\s+var\(--nt-space-4\)\s+var\(--nt-space-4\)/);
-    // no hand-rolled input remains
-    expect(src).not.toMatch(/class="probe"|class="input-row"|class="send"/);
-  });
-
-  it('§AUTOSCROLL (2026-12-10): a ResizeObserver on the red block scrolls the messages to the bottom on every resize (the keyboard open/close)', () => {
-    const src = source(PAGE);
-    expect(src).toMatch(/<div class="red" bind:this=\{redEl\}>/);
-    expect(src).toMatch(/<div class="messages" bind:this=\{messagesEl\}>/);
-    expect(src).toMatch(/new ResizeObserver\(sync\)/);
-    expect(src).toMatch(/observer\.observe\(red\)/);
-    expect(src).toMatch(/msg\.scrollTop = msg\.scrollHeight/);
-  });
-
-  it('step 3: the header is the REAL harness AgentHeader (the mascot + the plain name + the connected chip — non-interactive) + the scrollable transparent message block between header and input', () => {
-    const src = source(PAGE);
-    expect(src).toMatch(
-      /import AgentHeader from '#lib\/components\/notext\/sessions\/AgentHeader\.svelte';/
-    );
-    // url null → the name renders as a PLAIN block (no link, no
-    // navigation — design only); no quotaPercent → no bar
-    expect(src).toMatch(/<AgentHeader name="Local Name" url=\{null\} status="connected"\s*\/>/);
-    expect(src).toMatch(/<div class="messages"/);
-    const messages = css(src).match(/\.messages\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(messages).toMatch(/flex:\s*1/);
-    expect(messages).toMatch(/overflow-y:\s*auto/);
-    expect(messages).toMatch(/min-height:\s*0/);
-    expect(messages).toMatch(/overscroll-behavior:\s*contain/);
-    // the harness transcript's side margins + the turn spacing (the
-    // §19.2 .scroller values, verbatim)
-    expect(messages).toMatch(/padding:\s*var\(--nt-space-4\)/);
-    expect(messages).toMatch(/gap:\s*var\(--nt-space-3\)/);
-    expect(messages).toMatch(/flex-direction:\s*column/);
-    // the hand-rolled white header is gone
-    expect(src).not.toMatch(/<div class="header"/);
-  });
-
-  it('step 4: the messages are the REAL harness MessageTurn bubbles — the user/agent turns render through the harness design; static sample turns, no messaging logic', () => {
-    const src = source(PAGE);
-    expect(src).toMatch(
-      /import MessageTurn from '#lib\/components\/notext\/sessions\/MessageTurn\.svelte';/
-    );
-    expect(src).toMatch(/<MessageTurn kind=\{turn\.kind\} content=\{turn\.content\} \/>/);
-    expect(src).toMatch(/SAMPLE_TURNS/);
-    // the hand-rolled plain rows are gone
-    expect(src).not.toMatch(/class="msg"/);
+    expect(src).toMatch(/let composerValue = \$state\(''\)/);
   });
 });
