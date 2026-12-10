@@ -184,9 +184,11 @@ describe('§30 — the /record intro block (placement, copy, both auth states)',
     expect(ru['nt.record.block.text'].endsWith('Например: {link}')).toBe(true);
     expect(en['nt.record.block.text'].endsWith('For example: {link}')).toBe(true);
     // the /harness instance keeps its own copy untouched (a different
-    // surface, a different module — the §15.3 hardcode stays)
+    // surface, a different module — the §15.3 hardcode stays); the
+    // 2026-12-10 owner wording retires {name} and re-leads «Просто
+    // спроси:» — the record block's own copy is unaffected
     expect(source('src/lib/notext/emptyStateCopy.ts')).toContain(
-      'Ask me to find useful contacts, new acquaintances or suitable business partners! For example: {question}'
+      'Помогу найти полезные контакты, новые знакомства или подходящих партнеров! Просто спроси: {question}'
     );
   });
 

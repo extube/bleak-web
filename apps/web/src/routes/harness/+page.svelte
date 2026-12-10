@@ -94,6 +94,8 @@
     type StreamFinished
   } from '#lib/notext/stream';
   import AgentHeader from '#lib/components/notext/sessions/AgentHeader.svelte';
+  import ChatEmptyState from '#lib/components/notext/sessions/ChatEmptyState.svelte';
+  import { emptyStateCaptionParts } from '#lib/notext/emptyStateCopy';
   import MessageTurn from '#lib/components/notext/sessions/MessageTurn.svelte';
   import ToolCallRow from '#lib/components/notext/sessions/ToolCallRow.svelte';
   import ThinkingIndicator from '#lib/components/notext/sessions/ThinkingIndicator.svelte';
@@ -303,6 +305,17 @@
 
   let pendingUser = $state<string | null>(null);
   let pendingChatId = $state<string | null>(null);
+
+  // --- the new-chat intro backdrop (the harness-old empty state) ----------
+
+  // §20.3/§22.4.4: the caption's head/lead/outro parts (the {question}
+  // slot lives in the component — ONE random pick per mount, rotating
+  // every 10 s). The intro renders ONLY in the New chat view (no ?chat=)
+  // and hides the moment any turn (persisted or optimistic) exists.
+  const emptyParts = $derived(emptyStateCaptionParts($locale, agentName));
+  const introVisible = $derived(
+    stage === 'C' && agent !== null && !transcriptError && pendingUser === null && activeChatId === null
+  );
 
   // --- the §26.1 streaming pending-agent bubble --------------------------
 
@@ -894,6 +907,19 @@
       />
       <div class="chat">
         <div class="messages" bind:this={messagesEl} role="log" aria-live="polite">
+        <!-- the New-chat intro backdrop (the harness-old empty state):
+             mascot + caption with the rotating example questions; the
+             clicked question is sent verbatim (the createFirst flight).
+             The overlay is absolute z-2 INSIDE the isolated .messages —
+             the composer (z-3) always paints ABOVE it. -->
+        {#if introVisible}
+          <ChatEmptyState
+            head={emptyParts.head}
+            lead={emptyParts.lead}
+            outro={emptyParts.outro}
+            onask={(q) => void send(q)}
+          />
+        {/if}
           {#if transcriptError}
             <div class="transcript-error">
               <ErrorCard
@@ -1109,6 +1135,12 @@
     }
   }
   .messages {
+    /* the intro backdrop's positioning context + the z-order isolation:
+     * the overlay's z-2 can never escape .messages, and the composer
+     * (z-3 below) always paints ABOVE the intro (the owner's z-order
+     * requirement: the intro sits UNDER the input block). */
+    position: relative;
+    isolation: isolate;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -1133,6 +1165,10 @@
     padding: var(--nt-space-2) 0;
   }
   .composer-area {
+    /* ABOVE the intro backdrop (z-2 inside the isolated .messages) — the
+     * owner's z-order requirement for the New-chat intro */
+    position: relative;
+    z-index: 3;
     flex: none;
     padding: var(--nt-space-3) var(--nt-space-4) var(--nt-space-4);
   }

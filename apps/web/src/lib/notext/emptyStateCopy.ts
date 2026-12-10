@@ -2,13 +2,13 @@
  * The empty-state caption (DESIGN §22.4.4, pass 8; Concept §21.4.4): the
  * ONLY onboarding surface of the sessions dialog — the informational
  * copy under the 96px mascot in the empty-state backdrop. The wording is
- * the OWNER'S VERBATIM caption (RU below is the owner text — do not
- * polish; EN is the reference translation). ONE flowing paragraph, NO
+ * THE OWNER'S VERBATIM caption (RU below is the owner text — do not
+ * polish; EN is the reference translation). 2026-12-10 owner wording: the
+ * {name} slot is RETIRED (the caption no longer names the agent) and the
+ * lead is «Просто спроси:» / "Just ask:" — RU below is the owner text. ONE flowing paragraph, NO
  * `\n` in the constants, dash-free (no `-`, `–`, `—`, no mid-dot `·` —
- * the §17.4 no-dash rule carries over). The caption carries a
- * `{name}` slot (REINSTATED, pass 8 — the agent display name: name, else
- * the slug; the IdentityCard fallback rule — the caller passes the
- * already-resolved display name) and a `{question}` slot filled with ONE
+ * the §17.4 no-dash rule carries over). The caption's
+ * `{question}` slot is filled with ONE
  * random question from lib/notext/questions.ts; the questions carry
  * their OWN trailing `?` (§21.3) — the template supplies NO extra `?`
  * (it would double every question mark) and NO quotes around the
@@ -50,10 +50,10 @@
  */
 
 export const CAPTION_EN =
-  'Hi! I\'m {name}. Ask me to find useful contacts, new acquaintances or suitable business partners! For example: {question}';
+  'Hi! I can help you find useful contacts, new acquaintances or suitable business partners! Just ask: {question}';
 
 export const CAPTION_RU =
-  'Привет! Я {name}. Попроси меня найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: {question}';
+  'Привет! Помогу найти полезные контакты, новые знакомства или подходящих партнеров! Просто спроси: {question}';
 
 export type EmptyStateLocale = 'en' | 'ru';
 
@@ -66,8 +66,8 @@ const QUESTION_SLOT = '{question}';
  * never wrap alone onto the next line" and "the word must immediately
  * follow it" hold STRUCTURALLY (there IS no text-node↔inline-element
  * boundary outside the span). */
-const LEAD_EN = 'For example: ';
-const LEAD_RU = 'Например: ';
+const LEAD_EN = 'Just ask: ';
+const LEAD_RU = 'Просто спроси: ';
 
 /** The caption template split at the `{question}` slot into the THREE
  * parts the component renders (§22.4.4 — the pass-7 intro/outro

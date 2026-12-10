@@ -40,10 +40,10 @@ const WEB_ROOT = process.cwd().endsWith(`${join('apps', 'web')}`)
 /** The §22.4.4 re-worded templates VERBATIM (the three owner deltas
  * applied; RU keeps the owner's «партнеров» spelling — do not polish). */
 const EN_EXACT =
-  'Hi! I\'m {name}. Ask me to find useful contacts, new acquaintances or suitable business partners! For example: {question}';
+  'Hi! I can help you find useful contacts, new acquaintances or suitable business partners! Just ask: {question}';
 
 const RU_EXACT =
-  'Привет! Я {name}. Попроси меня найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: {question}';
+  'Привет! Помогу найти полезные контакты, новые знакомства или подходящих партнеров! Просто спроси: {question}';
 
 /** The §17.4 rule carried over (§21.2 keeps it for the CAPTION): NO
  * hyphen `-`, en/em dash, mid-dot `·` (or any other dash-family
@@ -59,30 +59,32 @@ describe('§22.4.4 — the caption module carries the re-worded owner wording VE
     expect(CAPTION_RU).toBe(RU_EXACT);
   });
 
-  it('the owner deltas are in effect ({name} reinstated; "Попроси меня найти…" / "Ask me to find…" — the 2026-12-07 owner wording; "For example:"/"Например:" — the digital-twin sentence and "To start, ask:" are gone)', () => {
-    // {name} REINSTATED in both templates
-    expect(CAPTION_EN).toContain("{name}");
-    expect(CAPTION_RU).toContain('{name}');
+  it('the owner deltas are in effect ({name} RETIRED — the 2026-12-10 owner wording; the lead is "Just ask:"/"Просто спроси:"; "For example:"/"Например:" and the 2026-12-07 "Ask me to find…" wording are gone)', () => {
+    // {name} RETIRED in both templates (the caption no longer names the agent)
+    expect(CAPTION_EN).not.toContain('{name}');
+    expect(CAPTION_RU).not.toContain('{name}');
     // the digital-twin sentence is gone
     expect(CAPTION_EN).not.toContain('digital twin');
     expect(CAPTION_RU).not.toContain('цифровой двойник');
-    // the owner's wording (2026-12-07)
-    expect(CAPTION_EN).toContain('Ask me to find useful contacts');
-    expect(CAPTION_RU).toContain('Попроси меня найти полезные контакты');
-    // the new lead, replacing "To start, ask:"/"А для начала спроси:"
-    expect(CAPTION_EN).toContain('For example: {question}');
-    expect(CAPTION_RU).toContain('Например: {question}');
-    expect(CAPTION_EN).not.toContain('To start, ask');
-    expect(CAPTION_RU).not.toContain('А для начала');
-    // the old "Помогу тебе быстрее" lead-in is gone
-    expect(CAPTION_RU).not.toContain('Помогу тебе');
-    // RU «партнеров» verbatim
-    expect(CAPTION_RU).toContain('партнеров по бизнесу');
+    // the 2026-12-10 owner wording verbatim
+    expect(CAPTION_EN).toContain('I can help you find useful contacts');
+    expect(CAPTION_RU).toContain('Помогу найти полезные контакты');
+    // the new lead
+    expect(CAPTION_EN).toContain('Just ask: {question}');
+    expect(CAPTION_RU).toContain('Просто спроси: {question}');
+    // the retired wordings stay gone
+    expect(CAPTION_EN).not.toContain('For example');
+    expect(CAPTION_RU).not.toContain('Например');
+    expect(CAPTION_EN).not.toContain("I'm {name}");
+    expect(CAPTION_RU).not.toContain('Я {name}');
+    expect(CAPTION_RU).not.toContain('Попроси меня');
+    // RU «партнеров» verbatim (no «по бизнесу» anymore)
+    expect(CAPTION_RU).toContain('партнеров! Просто спроси:');
   });
 
   it('NO quotes around the question in EITHER locale — the pass-6 single AND the pass-8 double quote shapes are both retired (owner directive 2026-12-07: the question renders bare)', () => {
-    expect(CAPTION_EN).toContain('For example: {question}');
-    expect(CAPTION_RU).toContain('Например: {question}');
+    expect(CAPTION_EN).toContain('Just ask: {question}');
+    expect(CAPTION_RU).toContain('Просто спроси: {question}');
     // no quote of any family touches the slot
     expect(CAPTION_EN).not.toContain('"{question}');
     expect(CAPTION_EN).not.toContain('{question}"');
@@ -109,7 +111,7 @@ describe('§22.4.4 — the caption module carries the re-worded owner wording VE
     const rendered = emptyStateCaption(ruQuestion, 'ru', 'ada');
     expect((rendered.match(/\?/g) ?? []).length).toBe(1);
     expect(rendered).toBe(
-      'Привет! Я ada. Попроси меня найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! Например: С кем обсудить мой стартап?'
+      'Привет! Помогу найти полезные контакты, новые знакомства или подходящих партнеров! Просто спроси: С кем обсудить мой стартап?'
     );
     // a ?-less question renders without one being added either
     const enRendered = emptyStateCaption('no mark here', 'en', 'ada');
@@ -121,8 +123,9 @@ describe('§22.4.4 — the caption module carries the re-worded owner wording VE
     expect(CAPTION_RU).not.toContain('\n');
     expect((CAPTION_EN.match(/\{question\}/g) ?? []).length).toBe(1);
     expect((CAPTION_RU.match(/\{question\}/g) ?? []).length).toBe(1);
-    expect((CAPTION_EN.match(/\{name\}/g) ?? []).length).toBe(1);
-    expect((CAPTION_RU.match(/\{name\}/g) ?? []).length).toBe(1);
+    // the {name} slot is RETIRED (2026-12-10 owner wording)
+    expect((CAPTION_EN.match(/\{name\}/g) ?? []).length).toBe(0);
+    expect((CAPTION_RU.match(/\{name\}/g) ?? []).length).toBe(0);
   });
 
   it('ZERO hyphens/dashes/mid-dots in BOTH locales (the §17.4 no-dash rule stays for the CAPTION templates — the questions are exempt per §21.3)', () => {
@@ -142,32 +145,34 @@ describe('§22.4.4 — the caption module carries the re-worded owner wording VE
     }
   });
 
-  it('emptyStateCaptionParts(locale, name) fills {name} BEFORE the split and splits at the {question} slot: head before the lead, lead = For example:  / Например:  (the glue span\'s text), outro EMPTY (the no-quotes owner directive) — the parts reassemble into the exact template', () => {
+  it('emptyStateCaptionParts(locale, name) splits at the {question} slot (the {name} slot is retired — the passed display name is inert): head before the lead, lead = Просто спроси: / Just ask: (the glue span\'s text), outro EMPTY (the no-quotes owner directive) — the parts reassemble into the exact template', () => {
     for (const locale of ['en', 'ru'] as const) {
       const parts = emptyStateCaptionParts(locale, 'ada');
-      const template = (locale === 'ru' ? RU_EXACT : EN_EXACT).replace('{name}', 'ada');
-      // the lead is the pinned glue text (§22.4.2) — colon, no quote
-      expect(parts.lead).toBe(locale === 'ru' ? 'Например: ' : 'For example: ');
+      const template = locale === 'ru' ? RU_EXACT : EN_EXACT;
+      // the lead is the pinned glue text (§22.4.2, the 2026-12-10 wording)
+      // — colon, no quote
+      expect(parts.lead).toBe(locale === 'ru' ? 'Просто спроси: ' : 'Just ask: ');
       // outro = empty since the 2026-12-07 no-quotes directive
       expect(parts.outro).toBe('');
       expect(parts.outro).not.toContain('?'); // no ? belongs to any part
       // the parts reassemble into the exact template
       expect(parts.head + parts.lead + '{question}' + parts.outro).toBe(template);
-      // the head ends at the lead (everything before "For example:")
+      // the head ends at the lead (everything before the lead)
       expect(parts.head).toBe(
         locale === 'ru'
-          ? 'Привет! Я ada. Попроси меня найти полезные контакты, новые знакомства или подходящих партнеров по бизнесу! '
-          : "Hi! I'm ada. Ask me to find useful contacts, new acquaintances or suitable business partners! "
+          ? 'Привет! Помогу найти полезные контакты, новые знакомства или подходящих партнеров! '
+          : 'Hi! I can help you find useful contacts, new acquaintances or suitable business partners! '
       );
     }
   });
 
-  it('the {name} fallback chain is the CALLER\'s (name else slug): the module fills the slot with the passed display name verbatim, with no extra fallback branch (the empty state renders only with an active agent)', () => {
-    // a non-empty name goes in verbatim (the page passes name-else-slug)
-    expect(emptyStateCaptionParts('en', 'Ada Lovelace').head).toContain("I'm Ada Lovelace.");
-    expect(emptyStateCaptionParts('ru', 'Ada Lovelace').head).toContain('Я Ada Lovelace.');
-    // a slug passed as the display name is filled the same way
-    expect(emptyStateCaptionParts('en', 'ada-2').head).toContain("I'm ada-2.");
+  it('the {name} slot is RETIRED (2026-12-10 owner wording): the display-name argument stays in the signature (the rendering path is unchanged) but the caption no longer carries the slot — the parts are name-invariant', () => {
+    expect(emptyStateCaptionParts('en', 'Ada Lovelace').head).toBe(
+      emptyStateCaptionParts('en', 'ada-2').head
+    );
+    expect(emptyStateCaptionParts('ru', 'Ada Lovelace').head).toBe(
+      emptyStateCaptionParts('ru', 'ada-2').head
+    );
   });
 
   it('the glue is STRUCTURAL — NO U+2060 word-joiner remains anywhere in src and the QUOTE_GLUE constant is gone (the pass-7 mechanism retired, §22.4.2)', () => {

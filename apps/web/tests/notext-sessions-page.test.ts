@@ -1615,10 +1615,10 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
       emptyStateCaptionParts('en', 'Ada').head
     ]);
     expect(emptyStateCaptionParts('en', 'Ada').outro).toBe('');
-    // §22.4.4: the reworded head renders VERBATIM with the agent display
-    // name ({name} reinstated — name else slug; the page passes 'Ada')
+    // §22.4.4: the head renders VERBATIM ({name} RETIRED — the
+    // 2026-12-10 owner wording no longer names the agent)
     expect(nodes[0]?.textContent).toBe(
-      "Hi! I'm Ada. Ask me to find useful contacts, new acquaintances or suitable business partners! "
+      'Hi! I can help you find useful contacts, new acquaintances or suitable business partners! '
     );
     // §22.4.2: the glue is a real DOM span — ONE .glue wrapping the lead
     // AND the rotator (both question face buttons); the lead carries the
@@ -1626,7 +1626,7 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
     // renders bare after it — no quotes, owner directive 2026-12-07)
     const glue = caption.querySelector('span.glue');
     expect(glue).not.toBeNull();
-    expect(glue?.textContent?.startsWith('For example: ')).toBe(true);
+    expect(glue?.textContent?.startsWith('Just ask: ')).toBe(true);
     expect(glue?.querySelector('.rotator')).not.toBeNull();
     expect(glue?.querySelectorAll('.empty-question')).toHaveLength(2);
     // §22.4.2(iii): the markup adjacency — {head}<span class="glue">{
@@ -1665,14 +1665,14 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
       expect(caption.textContent).toBe(
         parts.head + parts.lead + frontQuestion + foldedQuestion + parts.outro
       );
-      expect(caption.textContent?.startsWith('Привет! Я Ada.')).toBe(true);
-      expect(caption.textContent).toContain('Попроси меня найти полезные контакты');
-      // the glue lead in RU
+      expect(caption.textContent?.startsWith('Привет! Помогу найти')).toBe(true);
+      expect(caption.textContent).toContain('Помогу найти полезные контакты');
+      // the glue lead in RU (the 2026-12-10 owner wording)
       const glue = caption.querySelector('span.glue');
-      expect(glue?.textContent?.startsWith('Например: ')).toBe(true);
+      expect(glue?.textContent?.startsWith('Просто спроси: ')).toBe(true);
       // the front question follows the lead IMMEDIATELY inside the glue
       // span (the structural colon+first-word join, §22.4.2)
-      expect(caption.textContent).toContain('Например: ' + frontQuestion);
+      expect(caption.textContent).toContain('Просто спроси: ' + frontQuestion);
     } finally {
       setLocale('en');
       pickQueue.enabled = false;

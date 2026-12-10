@@ -144,6 +144,29 @@ describe('/harness — the template with the real API interactions', () => {
     expect(scrim).toMatch(/display:\s*none/);
   });
 
+  it('the NEW-CHAT INTRO (2026-12-10 owner request): the harness-old empty state — mascot + caption with the rotating example questions, UNDER the composer (z-order)', () => {
+    const src = source(PAGE);
+    // the shared component + the caption parts
+    expect(src).toMatch(
+      /import ChatEmptyState from '#lib\/components\/notext\/sessions\/ChatEmptyState\.svelte';/
+    );
+    expect(src).toMatch(/import \{ emptyStateCaptionParts \} from '#lib\/notext\/emptyStateCopy';/);
+    // the gate: ONLY the New chat view (no ?chat=), no turns pending
+    expect(src).toMatch(
+      /introVisible = \$derived\(\s*stage === 'C' && agent !== null && !transcriptError && pendingUser === null && activeChatId === null/
+    );
+    // the wiring: the clicked question is sent verbatim (the createFirst flight)
+    expect(src).toMatch(/<ChatEmptyState/);
+    expect(src).toMatch(/onask=\{\(q\) => void send\(q\)\}/);
+    // the z-order: the overlay lives inside the ISOLATED .messages (z-2),
+    // the composer paints ABOVE it (z-3)
+    const messagesRule = css(src).match(/\.messages\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(messagesRule).toMatch(/position:\s*relative/);
+    expect(messagesRule).toMatch(/isolation:\s*isolate/);
+    const composerRule = css(src).match(/\.composer-area\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(composerRule).toMatch(/z-index:\s*3/);
+  });
+
   it('the quota + the error surfaces: the usage refresh after every completion, the attention line, the token banner (the Settings deep link into the old harness)', () => {
     const src = source(PAGE);
     expect(src).toMatch(/void refreshQuotaUsage\(\)/);
