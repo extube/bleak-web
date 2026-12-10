@@ -112,13 +112,17 @@ describe('/harness — the template with the real API interactions', () => {
     expect(src).toMatch(/user=\{\$session\?\.user \?\? null\}/);
     expect(src).toMatch(/onlogout=\{logout\}/);
     expect(src).toMatch(/import ConfirmDialog from '#lib\/components\/notext\/kit\/ConfirmDialog\.svelte';/);
-    // the FULL-WIDTH header row (round 2): .chat-head is a direct child of
-    // .red (the header's bottom line spans the whole surface) and the
-    // panel lives in the .cols row BELOW it
+    // the agents/settings SHAPE (2026-12-10 round): .red is a flex ROW —
+    // the panel is FULL HEIGHT at the LEFT of the header; the header row
+    // (.chat-head) lives inside the chat column
     const redRule = css(src).match(/\.red\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(redRule).toMatch(/flex-direction:\s*column/);
-    const colsRule = css(src).match(/\.cols\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(colsRule).toMatch(/display:\s*flex/);
+    expect(redRule).toMatch(/display:\s*flex/);
+    expect(redRule).not.toMatch(/flex-direction:\s*column/);
+    // the header row + messages live inside .chat (the pane column)
+    expect(src).toMatch(/<HarnessSidebar[\s\S]*?class="chat">[\s\S]*?<div class="chat-head"/);
+    const chatRule = css(src).match(/\.chat\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(chatRule).toMatch(/flex:\s*1/);
+    expect(chatRule).toMatch(/flex-direction:\s*column/);
     // the scrim is INSIDE .red (round 2 fix): the drawer's z-index lives
     // in .red's stacking context — a sibling scrim would stack above the
     // drawer and swallow every tap

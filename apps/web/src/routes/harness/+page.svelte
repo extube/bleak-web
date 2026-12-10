@@ -881,18 +881,7 @@
         </svg>
       </button>
     {/if}
-    <!-- the FULL-WIDTH header row: the bottom line (AgentHeader's border +
-         the quota bar) spans the whole surface, over the panel too. -->
-    <div class="chat-head" class:closed={!sidebarOpen}>
-      <AgentHeader
-        name={agentName}
-        url={headerUrl}
-        status={connection}
-        {quotaPercent}
-      />
-    </div>
-    <div class="cols">
-      <HarnessSidebar
+    <HarnessSidebar
         open={sidebarOpen}
         user={$session?.user ?? null}
         hasAgent
@@ -906,6 +895,16 @@
         onnavigate={onPanelNavigate}
       />
       <div class="chat">
+        <!-- the header row of the chat column (the agents/settings
+             shape: the panel is at the LEFT of the header, full height) -->
+        <div class="chat-head" class:closed={!sidebarOpen}>
+          <AgentHeader
+            name={agentName}
+            url={headerUrl}
+            status={connection}
+            {quotaPercent}
+          />
+        </div>
         <div class="messages" bind:this={messagesEl} role="log" aria-live="polite">
         <!-- the New-chat intro backdrop (the harness-old empty state):
              mascot + caption with the rotating example questions; the
@@ -1007,7 +1006,6 @@
           />
         </div>
       </div>
-    </div>
     {#if sidebarOpen}
       <!-- the mobile scrim — INSIDE the fixed surface: the drawer's
            z-index lives inside .red's stacking context, so the scrim must
@@ -1038,10 +1036,10 @@
 <style>
   /* §TWO-LEVEL-STYLE SURFACE (the template, keyboard-proven): ONE layer
    * spanning visible-top (--app-top) → keyboard-top (--app-kb), on the
-   * harness canvas — flex COLUMN: the FULL-WIDTH header row (its
-   * bottom line spans the whole surface) + the .cols row (the left
-   * session panel — desktop in-flow, mobile off-canvas drawer — and the
-   * chat column). */
+   * harness canvas — a flex ROW like the agents/settings shell: the
+   * left session panel FULL HEIGHT at the left of the header (desktop
+   * in-flow; mobile off-canvas drawer) + the chat column (header row,
+   * messages, composer). */
   .red {
     /* §SAFARI CHROME TINT (2026-12-10, the /harness route swap): the
      * canvas must NOT be position:fixed. A FIXED full-bleed element at
@@ -1061,11 +1059,16 @@
     top: var(--app-top, 0px);
     bottom: var(--app-kb, 0px);
     display: flex;
-    flex-direction: column;
     touch-action: pan-y;
     background: var(--bg-canvas);
     color: var(--text-primary);
     font-family: var(--nt-font-sans);
+  }
+  .chat {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
   }
   .chat-head {
     flex: none;
@@ -1078,20 +1081,9 @@
   }
   /* the closed clearance (the harness shell's pattern): while the panel
    * is closed the header CONTENT shifts right of the absolute toggle —
-   * the header row itself (and its bottom line) stays FULL WIDTH. */
+   * the header row itself (and its bottom line) spans the chat column. */
   .chat-head.closed :global(.header) {
     padding-left: calc(var(--nt-space-4) + 40px);
-  }
-  .cols {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-  }
-  .chat {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
   }
   .pane-toggle {
     position: absolute;
