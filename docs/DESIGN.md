@@ -63,6 +63,7 @@ ARCHITECTURE §2).
 | `/login` | GitHub sign-in | public | `?next=<path>` — return path after login, whitelist-validated (must match `^/harness(/|$)`, else defaults `/harness`) |
 | `/harness` | **Sessions** — dialog with your agent | session required | `?chat=<chat_id>` selects the session (optional; **omitted = the NEW-CHAT dialog view — owner directive 2026-12-09**, the auto-select-newest resume is retired). Unauthenticated → `/login?next=%2Fharness` |
 | `/harness/register` | Agent registration + token reveal | session required | — |
+| `/viewchat` | **Chat-template sandbox** (owner directive 2026-12-10) — an EMPTY, unstyled page, unlinked from any nav; the working chat template gets built from zero here. Not part of the product IA. | public | — |
 | `/harness/agents` | **Agents** — management + network | session required | `?agent=<agent_id>` selects the agent (v1 always one; param is future-proofing for N) |
 | `/harness/settings` | **Settings** — token, connection, subdomain | session required | in-page anchors `#token`, `#connection`, `#subdomain` |
 | `/harness/token` | Deep-link — renders the **same Settings view** with the token section focused | session required | render, not redirect (decision, §4.6) |
