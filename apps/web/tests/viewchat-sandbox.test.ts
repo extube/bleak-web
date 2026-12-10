@@ -37,4 +37,12 @@ describe('/viewchat sandbox — the keyboard probe (step 1)', () => {
     // pan/scroll-independent — that independence is what's being probed)
     expect(rule).not.toMatch(/--app-top|--app-height/);
   });
+
+  it('step 2: the probe input sits INSIDE the red block at its bottom (the block is the keyboard anchor)', () => {
+    const src = source(PAGE);
+    expect(src).toMatch(/<input class="probe" type="text"/);
+    const rule = css(src).match(/\.probe\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/position:\s*absolute/);
+    expect(rule).toMatch(/bottom:\s*0/);
+  });
 });

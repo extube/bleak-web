@@ -20,7 +20,13 @@
   });
 </script>
 
-<div class="red"></div>
+<div class="red">
+  <!-- the keyboard driver: an unstyled input at the bottom of the red
+       block — focusing it opens the on-screen keyboard and the red
+       block's bottom edge (var(--app-kb)) should rise to sit exactly on
+       the keyboard's top edge. -->
+  <input class="probe" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+</div>
 
 <style>
   .red {
@@ -28,5 +34,17 @@
     inset: 0;
     bottom: var(--app-kb, 0px);
     background: red;
+  }
+  .probe {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 56px;
+    border: none;
+    padding: 0 16px;
+    font-size: 16px; /* <16px would make iOS zoom on focus */
+    background: white;
+    color: black;
   }
 </style>
