@@ -129,7 +129,12 @@
     background: transparent;
     color: var(--text-primary);
     font-family: var(--nt-font-sans);
-    font-size: 15px;
+    /* 16px — the iOS auto-zoom guard: Safari zooms the viewport on
+     * focus for any input/textarea smaller than 16px, and the zoom+pan
+     * moves every layout-anchored fixed layer (the level 2 composer
+     * block jumped out of the screen — the owner's 2026-12-10 report
+     * and the /viewchat probe round). 15px → 16px, near-identical. */
+    font-size: 16px;
     line-height: 1.5;
     min-height: 22px;
     max-height: 135px;

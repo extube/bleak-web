@@ -876,6 +876,17 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     );
     expect(transcriptSrc).toMatch(/\.transcript\s*\{[^}]*position:\s*relative/);
     expect(transcriptSrc).toMatch(/\.transcript\s*\{[^}]*z-index:\s*1/);
+    // §IOS ZOOM GUARD (2026-12-10): the composer textarea is 16px —
+    // Safari auto-zooms the viewport on focus for any input smaller
+    // than 16px, and the zoom+pan moved every layout-anchored fixed
+    // layer (the level 2 composer block jumped out of the screen).
+    const composerSrc = readFileSync(
+      join(WEB_ROOT, 'src/lib/components/notext/sessions/Composer.svelte'),
+      'utf8'
+    );
+    const textareaRule =
+      composerSrc.match(/textarea\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(textareaRule).toMatch(/font-size:\s*16px/);
     // §21.1: the NUMERIC comparison — both z-index values read from the
     // two style blocks and compared, so a future edit cannot silently
     // re-stack them (the overlay must stay STRICTLY above the transcript)
