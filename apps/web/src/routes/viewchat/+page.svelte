@@ -33,7 +33,7 @@
    * visible-top → keyboard-top (top = --app-top, bottom = --app-kb, the
    * §19.2 driver in the no-transform mode + the self-heal loop), the
    * harness components (AgentHeader / MessageTurn / ToolCallRow /
-   * ThinkingIndicator / Composer / SessionChipRow), the transparent
+   * ThinkingIndicator / Composer), the transparent
    * background on the harness canvas, the scroller paddings, the
    * no-scroll document pin, the overscroll lock, the resize autoscroll.
    */
@@ -62,8 +62,7 @@
     chatsStatus,
     refreshChats,
     loadChats,
-    createChatSession,
-    deleteChatSession
+    createChatSession
   } from '#lib/notext/chatState';
   import { buildTranscript, type TranscriptTurn } from '#lib/notext/toolcalls';
   import {
@@ -81,9 +80,7 @@
   import ToolCallRow from '#lib/components/notext/sessions/ToolCallRow.svelte';
   import ThinkingIndicator from '#lib/components/notext/sessions/ThinkingIndicator.svelte';
   import Composer from '#lib/components/notext/sessions/Composer.svelte';
-  import SessionChipRow from '#lib/components/notext/sessions/SessionChipRow.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
-  import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
   import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
 
   const registerRoute = resolve('/record');
@@ -116,21 +113,36 @@
     };
   });
 
-  // §AUTOSCROLL: the surface resizes with the keyboard — the messages
-  // scroll to the bottom on every resize.
+  // §AUTOSCROLL (2026-12-10 rework): the messages scroll to the BOTTOM on
+  // BOTH triggers — the content growing (new turns, the streaming
+  // deltas) AND the surface resizing (the keyboard open/close). The
+  // ResizeObserver alone can't see content growth (the block's box
+  // doesn't change when the list overflows inside), so the observer only
+  // bumps a tick and the tracked effect below owns the scroll.
   let redEl: HTMLDivElement | null = null;
   let messagesEl: HTMLDivElement | null = null;
+  let resizeTick = $state(0);
   $effect(() => {
     const red = redEl;
-    const msg = messagesEl;
-    if (red === null || msg === null) return;
-    const sync = (): void => {
-      msg.scrollTop = msg.scrollHeight;
-    };
-    sync();
-    const observer = new ResizeObserver(sync);
+    if (red === null) return;
+    const observer = new ResizeObserver(() => {
+      resizeTick += 1;
+    });
     observer.observe(red);
     return () => observer.disconnect();
+  });
+  $effect(() => {
+    // the tracked reads: the resize tick + the content (the turns list,
+    // the streaming text/phase) — any change scrolls to the bottom
+    void resizeTick;
+    const turnList = visibleTurns;
+    const pending = pendingAgent;
+    void turnList.length;
+    void pending?.text;
+    void pending?.label;
+    const msg = messagesEl;
+    if (msg === null) return;
+    msg.scrollTop = msg.scrollHeight;
   });
 
   // --- the boot (the harness layout's boot, page-local) -----------------
@@ -624,34 +636,6 @@
   const listErrorText = $derived(translate($locale, 'nt.harness.sessions.error'));
   const settingsLink = $derived(translate($locale, 'nt.shell.nav.settings'));
 
-  function selectFromChip(id: string): void {
-    // eslint-disable-next-line svelte/no-navigation-without-resolve
-    void goto(`${resolve('/viewchat')}?chat=${encodeURIComponent(id)}`, { replaceState: true });
-  }
-
-  let pendingChipDelete = $state<{ id: string; title: string } | null>(null);
-
-  function requestChipDelete(id: string): void {
-    const chat = $chats.find((entry) => entry.id === id);
-    const title = chat?.title && chat.title !== '' ? chat.title : id;
-    pendingChipDelete = { id, title };
-  }
-
-  async function confirmChipDelete(): Promise<void> {
-    const pending = pendingChipDelete;
-    const currentAgent = agent;
-    pendingChipDelete = null;
-    if (pending === null || currentAgent === null) return;
-    const wasActive = activeChatId === pending.id;
-    try {
-      await deleteChatSession(currentAgent.id, pending.id);
-    } catch {
-      return; // honest failure
-    }
-    if (wasActive) {
-      void goto(resolve('/viewchat'), { replaceState: true });
-    }
-  }
 </script>
 
 {#if stage === 'A'}
@@ -704,14 +688,6 @@
       status={connection}
       {quotaPercent}
     />
-    {#if $chats.length > 0}
-      <SessionChipRow
-        chats={$chats}
-        {activeChatId}
-        onselect={selectFromChip}
-        ondelete={requestChipDelete}
-      />
-    {/if}
     <div class="messages" bind:this={messagesEl} role="log" aria-live="polite">
       {#if transcriptError}
         <div class="transcript-error">
@@ -800,16 +776,6 @@
       />
     </div>
   </div>
-  <ConfirmDialog
-    open={pendingChipDelete !== null}
-    title={translate($locale, 'nt.chat.delete.confirm.title')}
-    body={translate($locale, 'nt.chat.delete.confirm.body')}
-    confirmLabel={translate($locale, 'nt.chat.delete.confirm.confirm')}
-    cancelLabel={translate($locale, 'nt.common.cancel')}
-    danger
-    onconfirm={() => void confirmChipDelete()}
-    oncancel={() => (pendingChipDelete = null)}
-  />
 {/if}
 
 <style>

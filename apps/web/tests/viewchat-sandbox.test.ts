@@ -25,7 +25,6 @@ describe('/viewchat — the template with the real API interactions', () => {
     const src = source(PAGE);
     expect(src).toMatch(/startAppHeight\(\{ panCompensation: false \}\)/);
     expect(src).toMatch(/html\.style\.height = 'var\(--app-height, 100dvh\)'/);
-    expect(src).toMatch(/new ResizeObserver\(sync\)/);
     expect(src).toMatch(/msg\.scrollTop = msg\.scrollHeight/);
     const rule = css(src).match(/\.red\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/position:\s*fixed/);
@@ -82,16 +81,15 @@ describe('/viewchat — the template with the real API interactions', () => {
     expect(src).toMatch(/role="log"/);
   });
 
-  it('the header is LIVE: the real agent name, the mode-composed link, the connection chip, the quota bar; the chip row switches + deletes (confirm-guarded)', () => {
+  it('the header is LIVE: the real agent name, the mode-composed link, the connection chip, the quota bar — NO sessions-history chips (owner directive 2026-12-10)', () => {
     const src = source(PAGE);
     expect(src).toMatch(/<AgentHeader\s+name=\{agentName\}/);
     expect(src).toMatch(/url=\{headerUrl\}/);
     expect(src).toMatch(/status=\{connection\}/);
     expect(src).toMatch(/\{quotaPercent\}/);
     expect(src).toMatch(/agentAddressUrl\(currentAgent\.slug, MODE\)/);
-    expect(src).toMatch(/<SessionChipRow/);
-    expect(src).toMatch(/requestChipDelete/);
-    expect(src).toMatch(/await deleteChatSession\(currentAgent\.id, pending\.id\)/);
+    // the chip row + its delete machinery are REMOVED
+    expect(src).not.toMatch(/SessionChipRow|ConfirmDialog|requestChipDelete/);
   });
 
   it('the quota + the error surfaces: the usage refresh after every completion, the attention line, the token banner (the Settings deep link into the old harness)', () => {
