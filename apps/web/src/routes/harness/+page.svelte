@@ -1010,14 +1010,26 @@
 {/if}
 
 <style>
-  /* §TWO-LEVEL-STYLE SURFACE (the template, keyboard-proven): ONE fixed
-   * layer spanning visible-top (--app-top) → keyboard-top (--app-kb), on
-   * the harness canvas — flex COLUMN: the FULL-WIDTH header row (its
+  /* §TWO-LEVEL-STYLE SURFACE (the template, keyboard-proven): ONE layer
+   * spanning visible-top (--app-top) → keyboard-top (--app-kb), on the
+   * harness canvas — flex COLUMN: the FULL-WIDTH header row (its
    * bottom line spans the whole surface) + the .cols row (the left
    * session panel — desktop in-flow, mobile off-canvas drawer — and the
    * chat column). */
   .red {
-    position: fixed;
+    /* §SAFARI CHROME TINT (2026-12-10, the /harness route swap): the
+     * canvas must NOT be position:fixed. A FIXED full-bleed element at
+     * the viewport's top edge engages iOS 26 Safari's top-bar tint
+     * extension on SPA re-entry (first load paints the chrome straight
+     * from theme-color; after navigating Agents→back the extension
+     * repaints it from the fixed element UNDER the translucent black
+     * veil — the chrome turns DARKER than the chat). The shell pages
+     * (agents/settings/token) have no fixed edge element and never show
+     * it. Absolute positions identically (the page is unscrollable —
+     * the §NO-SCROLL pin below), but doesn't qualify as
+     * viewport-constrained, so the chrome stays on the theme-color path
+     * (= the chat canvas on every route). */
+    position: absolute;
     left: 0;
     right: 0;
     top: var(--app-top, 0px);
@@ -1197,10 +1209,12 @@
   .transcript-error {
     padding: var(--nt-space-4);
   }
-  /* the non-C states — centered cards on the canvas */
+  /* the non-C states — centered cards on the canvas (absolute, not
+   * fixed — the §SAFARI CHROME TINT rule above: no fixed element at the
+   * viewport's top edge) */
   .stateA,
   .center {
-    position: fixed;
+    position: absolute;
     inset: 0;
     display: grid;
     place-items: center;

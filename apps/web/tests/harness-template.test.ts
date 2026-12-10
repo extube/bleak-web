@@ -31,7 +31,13 @@ describe('/harness — the template with the real API interactions', () => {
     expect(src).toMatch(/requestAnimationFrame\(\(\) => \{/);
     expect(src).toMatch(/overflow-anchor:\s*none/);
     const rule = css(src).match(/\.red\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(rule).toMatch(/position:\s*fixed/);
+    // NOT position:fixed — a fixed full-bleed element at the viewport's
+    // top edge engages iOS 26 Safari's top-bar tint extension on SPA
+    // re-entry (the chrome turns darker than the chat); absolute paints
+    // identically (the page is unscrollable) without qualifying
+    // (§SAFARI CHROME TINT, 2026-12-10)
+    expect(rule).toMatch(/position:\s*absolute/);
+    expect(rule).not.toMatch(/position:\s*fixed/);
     expect(rule).toMatch(/top:\s*var\(--app-top,\s*0px\)/);
     expect(rule).toMatch(/bottom:\s*var\(--app-kb,\s*0px\)/);
     expect(rule).toMatch(/background:\s*var\(--bg-canvas\)/);
