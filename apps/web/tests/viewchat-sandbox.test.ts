@@ -92,8 +92,37 @@ describe('/viewchat — the template with the real API interactions', () => {
     expect(src).toMatch(/status=\{connection\}/);
     expect(src).toMatch(/\{quotaPercent\}/);
     expect(src).toMatch(/agentAddressUrl\(currentAgent\.slug, MODE\)/);
-    // the chip row + its delete machinery are REMOVED
-    expect(src).not.toMatch(/SessionChipRow|ConfirmDialog|requestChipDelete/);
+    // the chip row + its delete machinery are REMOVED (the delete
+    // confirmation lives on in the 2026-12-10 left panel — not the header)
+    expect(src).not.toMatch(/SessionChipRow|requestChipDelete/);
+  });
+
+  it('the LEFT PANEL (2026-12-10 owner request): the template-scoped harness session sidebar — desktop column, mobile drawer, the persisted pref, select/new-chat/delete wiring', () => {
+    const src = source(PAGE);
+    // the shared presentational rows + the kit confirm dialog
+    expect(src).toMatch(/import ViewchatSidebar from '#lib\/components\/notext\/shell\/ViewchatSidebar\.svelte';/);
+    expect(src).toMatch(/<ViewchatSidebar/);
+    expect(src).toMatch(/import ConfirmDialog from '#lib\/components\/notext\/kit\/ConfirmDialog\.svelte';/);
+    // the drawer state + the SAME persisted preference as the harness shell
+    expect(src).toMatch(/readSidebarPref\(\) !== 'closed'/);
+    expect(src).toMatch(/writeSidebarPref\('(open|closed)'\)/);
+    // desktop-only writes (mobile never writes the pref)
+    expect(src).toMatch(/if \(isDesktop\(\)\) writeSidebarPref/);
+    // the actions: select → ?chat=, new chat → the no-param view,
+    // delete → ConfirmDialog (the harness confirm copy)
+    expect(src).toMatch(/resolve\('\/viewchat'\)\}\??chat=/);
+    expect(src).toMatch(/function newChat\(\)/);
+    expect(src).toMatch(/function requestDelete\(id: string\)/);
+    expect(src).toMatch(/async function confirmDelete\(\)/);
+    expect(src).toMatch(/deleteChatSession\(currentAgent\.id, pending\.id\)/);
+    expect(src).toMatch(/nt\.chat\.delete\.confirm\.title/);
+    // the drawer a11y: Esc + the focus trap + the mobile scrim
+    expect(src).toMatch(/function onPageKeydown\(event: KeyboardEvent\)/);
+    expect(src).toMatch(/function trapTab\(event: KeyboardEvent\)/);
+    expect(src).toMatch(/<svelte:window onkeydown=\{onPageKeydown\} \/>/);
+    const scrim = css(src).match(/\.scrim\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(scrim).toMatch(/z-index:\s*30/);
+    expect(scrim).toMatch(/display:\s*none/);
   });
 
   it('the quota + the error surfaces: the usage refresh after every completion, the attention line, the token banner (the Settings deep link into the old harness)', () => {

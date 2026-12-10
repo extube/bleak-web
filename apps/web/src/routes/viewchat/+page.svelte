@@ -11,6 +11,16 @@
    *   /login?next=%2Fviewchat; the login's safeNext whitelist carries
    *   /viewchat) / A (no agent → the register card) / C (the dialog) /
    *   list-error;
+   * - the LEFT PANEL (2026-12-10 owner request): the harness shell's
+   *   session sidebar, template-scoped (ViewchatSidebar — the shared
+   *   SessionList rows): desktop ≥768px an in-flow 240px column with
+   *   the persisted open/closed preference (the SAME notext.sidebar
+   *   key as the harness shell, lib/notext/sidebar); below 768px the
+   *   off-canvas drawer + scrim (the §14.2.3 pattern, Esc + focus
+   *   trap). Select → ?chat=, "New chat" → the no-param view, delete →
+   *   the kit ConfirmDialog (the harness's nt.chat.delete.confirm.*
+   *   copy); the ?chat= deep link and the ?chat=-less new-chat view
+   *   stay.
    * - the send: STREAM-FIRST (§26.1) with the ONE sync fallback —
    *   postChatStream (the a2u_ session surface) → phase/delta feed the
    *   pending bubble → done swaps via the reload machinery; an error
@@ -31,7 +41,8 @@
    *
    * DESIGN (the template, keyboard-proven): ONE fixed surface spanning
    * visible-top → keyboard-top (top = --app-top, bottom = --app-kb, the
-   * §19.2 driver in the no-transform mode + the self-heal loop), the
+   * §19.2 driver in the no-transform mode + the self-heal loop), now a
+   * flex ROW: the left session panel + the chat column, the
    * harness components (AgentHeader / MessageTurn / ToolCallRow /
    * ThinkingIndicator / Composer), the transparent
    * background on the harness canvas, the scroller paddings, the
@@ -62,8 +73,13 @@
     chatsStatus,
     refreshChats,
     loadChats,
-    createChatSession
+    createChatSession,
+    deleteChatSession
   } from '#lib/notext/chatState';
+  import { readSidebarPref, writeSidebarPref } from '#lib/notext/sidebar';
+  import ViewchatSidebar from '#lib/components/notext/shell/ViewchatSidebar.svelte';
+  import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
+  import { tick } from 'svelte';
   import { buildTranscript, type TranscriptTurn } from '#lib/notext/toolcalls';
   import {
     streamState,
@@ -367,6 +383,137 @@
     void checkConnection();
   });
 
+  // --- the left panel (the harness shell's session sidebar, template-     ---
+  // --- scoped): desktop ≥768px an in-flow 240px column; below 768px the   ---
+  // --- same panel is an off-canvas drawer closed by default (§14.2.3).    ---
+
+  const DESKTOP_QUERY = '(min-width: 768px)';
+  function isDesktop(): boolean {
+    if (typeof window.matchMedia === 'function') {
+      return window.matchMedia(DESKTOP_QUERY).matches;
+    }
+    return window.innerWidth >= 768;
+  }
+
+  /** The persisted desktop preference (§14.2.2, the SAME notext.sidebar
+   * key as the harness shell): default OPEN; the stored "closed" wins.
+   * On mobile the value is IGNORED — the drawer always starts closed. */
+  let sidebarOpen = $state(isDesktop() && readSidebarPref() !== 'closed');
+
+  /** The open toggle lives at the chat header's left while the panel is
+   * closed; focus returns here on every close (§14.2.2). */
+  let openToggle: HTMLButtonElement | null = $state(null);
+
+  async function openDrawer(): Promise<void> {
+    sidebarOpen = true;
+    // written on every toggle — DESKTOP ONLY (mobile never writes)
+    if (isDesktop()) writeSidebarPref('open');
+    await tick();
+    document.getElementById('vc-sidebar-close')?.focus();
+  }
+
+  async function closeDrawer(): Promise<void> {
+    sidebarOpen = false;
+    if (isDesktop()) writeSidebarPref('closed');
+    await tick();
+    openToggle?.focus();
+  }
+
+  /** The mobile drawer overlays the content — selecting from inside it
+   * closes it so the dialog is visible. Desktop keeps the panel open. */
+  function onPanelNavigate(): void {
+    if (!isDesktop() && sidebarOpen) sidebarOpen = false;
+  }
+
+  /** Esc closes the panel while focus is inside it (desktop) — and from
+   * anywhere on mobile (the drawer overlays all). */
+  function onPageKeydown(event: KeyboardEvent): void {
+    if (!sidebarOpen) return;
+    if (event.key === 'Escape') {
+      const panel = document.getElementById('vc-sidebar');
+      const focusInPanel = panel !== null && panel.contains(document.activeElement);
+      if (focusInPanel || !isDesktop()) {
+        event.preventDefault();
+        void closeDrawer();
+      }
+      return;
+    }
+    if (event.key === 'Tab') trapTab(event);
+  }
+
+  /** The mobile drawer TRAPS focus — Tab cycles within the panel. */
+  function trapTab(event: KeyboardEvent): void {
+    if (isDesktop()) return;
+    const panel = document.getElementById('vc-sidebar');
+    if (panel === null) return;
+    const focusables = Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      )
+    );
+    if (focusables.length === 0) return;
+    const first = focusables[0]!;
+    const last = focusables[focusables.length - 1]!;
+    const active = document.activeElement;
+    if (active === null || !panel.contains(active)) {
+      event.preventDefault();
+      first.focus();
+      return;
+    }
+    if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  // --- the panel actions: select / new chat / confirm-guarded delete -----
+
+  function selectChat(id: string): void {
+    onPanelNavigate();
+    // eslint-disable-next-line svelte/no-navigation-without-resolve
+    void goto(`${resolve('/viewchat')}?chat=${encodeURIComponent(id)}`, { replaceState: true });
+  }
+
+  function newChat(): void {
+    onPanelNavigate();
+    if (routeChat === null) return; // already the new-chat view
+    // eslint-disable-next-line svelte/no-navigation-without-resolve
+    void goto(resolve('/viewchat'), { replaceState: true });
+  }
+
+  let pendingDelete: { id: string; title: string } | null = $state(null);
+  const deleteTitle = $derived(translate($locale, 'nt.chat.delete.confirm.title'));
+  const deleteBody = $derived(translate($locale, 'nt.chat.delete.confirm.body'));
+  const deleteConfirm = $derived(translate($locale, 'nt.chat.delete.confirm.confirm'));
+  const cancelLabel = $derived(translate($locale, 'nt.common.cancel'));
+
+  function requestDelete(id: string): void {
+    const chat = get(chats).find((entry) => entry.id === id);
+    const title = chat?.title && chat.title !== '' ? chat.title : id;
+    pendingDelete = { id, title };
+  }
+
+  async function confirmDelete(): Promise<void> {
+    const pending = pendingDelete;
+    const currentAgent = agent;
+    pendingDelete = null;
+    if (pending === null || currentAgent === null) return;
+    const wasActive = routeChat === pending.id;
+    try {
+      await deleteChatSession(currentAgent.id, pending.id);
+    } catch {
+      return; // the refetched list still shows the row — honest failure
+    }
+    if (wasActive) {
+      // next newest becomes active (no ?chat= → the new-chat view)
+      // eslint-disable-next-line svelte/no-navigation-without-resolve
+      void goto(resolve('/viewchat'), { replaceState: true });
+    }
+  }
+
   // --- the errors ---------------------------------------------------------
 
   let sendError = $state<'llm' | 'token' | 'quota' | 'generic' | null>(null);
@@ -647,6 +794,8 @@
 
 </script>
 
+<svelte:window onkeydown={onPageKeydown} />
+
 {#if stage === 'A'}
   <section class="stateA">
     <div class="card">
@@ -691,13 +840,51 @@
   </section>
 {:else if stage === 'C'}
   <div class="red" bind:this={redEl}>
-    <AgentHeader
-      name={agentName}
-      url={headerUrl}
-      status={connection}
-      {quotaPercent}
+    <ViewchatSidebar
+      open={sidebarOpen}
+      hasAgent
+      chats={$chats}
+      chatsStatus={$chatsStatus}
+      {activeChatId}
+      onselect={selectChat}
+      ondelete={requestDelete}
+      onnewchat={newChat}
+      onclose={closeDrawer}
     />
-    <div class="messages" bind:this={messagesEl} role="log" aria-live="polite">
+    <div class="chat">
+      <div class="chat-head">
+        {#if !sidebarOpen}
+          <!-- the open control — the header row's left, rendered ONLY
+               while the panel is closed (§14.2.2 pattern). -->
+          <button
+            type="button"
+            class="pane-toggle"
+            aria-controls="vc-sidebar"
+            aria-expanded="false"
+            aria-label={translate($locale, 'nt.shell.drawer.open')}
+            title={translate($locale, 'nt.shell.drawer.open')}
+            bind:this={openToggle}
+            onclick={openDrawer}
+          >
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path
+                d="M2.5 3.5h11v9h-11zM6.5 3.5v9"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        {/if}
+        <AgentHeader
+          name={agentName}
+          url={headerUrl}
+          status={connection}
+          {quotaPercent}
+        />
+      </div>
+      <div class="messages" bind:this={messagesEl} role="log" aria-live="polite">
       {#if transcriptError}
         <div class="transcript-error">
           <ErrorCard
@@ -776,21 +963,44 @@
         {/if}
       </div>
     {/if}
-    <div class="composer-area">
-      <Composer
-        agentName={agentName}
-        {busy}
-        bind:value={composerValue}
-        onsend={(message) => void send(message)}
-      />
+      <div class="composer-area">
+        <Composer
+          agentName={agentName}
+          {busy}
+          bind:value={composerValue}
+          onsend={(message) => void send(message)}
+        />
+      </div>
     </div>
   </div>
+  {#if sidebarOpen}
+    <!-- the mobile scrim (display:none ≥768px — the desktop panel is
+         in-flow and needs no scrim; §14.2.3 pattern). -->
+    <button
+      type="button"
+      class="scrim"
+      aria-label={translate($locale, 'nt.shell.drawer.close')}
+      onclick={closeDrawer}
+    >
+    </button>
+  {/if}
+  <ConfirmDialog
+    open={pendingDelete !== null}
+    title={deleteTitle}
+    body={deleteBody}
+    confirmLabel={deleteConfirm}
+    {cancelLabel}
+    danger
+    onconfirm={confirmDelete}
+    oncancel={() => (pendingDelete = null)}
+  />
 {/if}
 
 <style>
   /* §TWO-LEVEL-STYLE SURFACE (the template, keyboard-proven): ONE fixed
    * layer spanning visible-top (--app-top) → keyboard-top (--app-kb), on
-   * the harness canvas, flex column. */
+   * the harness canvas — a flex ROW: the left session panel (desktop
+   * in-flow; mobile off-canvas drawer) + the chat column. */
   .red {
     position: fixed;
     left: 0;
@@ -798,11 +1008,64 @@
     top: var(--app-top, 0px);
     bottom: var(--app-kb, 0px);
     display: flex;
-    flex-direction: column;
     touch-action: pan-y;
     background: var(--bg-canvas);
     color: var(--text-primary);
     font-family: var(--nt-font-sans);
+  }
+  .chat {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .chat-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+  }
+  .chat-head :global(.header) {
+    flex: 1;
+    min-width: 0;
+  }
+  .pane-toggle {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin-left: var(--nt-space-2);
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: var(--nt-radius-input);
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .pane-toggle:hover {
+    background: var(--bg-overlay);
+    color: var(--text-primary);
+  }
+  .pane-toggle:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
+  }
+  .scrim {
+    position: fixed;
+    inset: 0;
+    padding: 0;
+    background: rgba(0, 0, 0, 0.5);
+    border: none;
+    z-index: 30;
+    cursor: pointer;
+    display: none;
+  }
+  @media (max-width: 767px) {
+    .scrim {
+      display: block;
+    }
   }
   .messages {
     flex: 1;
