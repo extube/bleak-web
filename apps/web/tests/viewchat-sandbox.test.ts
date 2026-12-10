@@ -60,21 +60,19 @@ describe('/viewchat sandbox — the keyboard probe', () => {
     expect(src).toMatch(/html\.style\.height = prev\[0\]/);
   });
 
-  it('step 2: the input block styled AS IN THE HARNESS — the rounded bg-overlay field (border-default) + the rounded accent-blue send button (DESIGN ONLY: the button does nothing; the input still drives the keyboard)', () => {
+  it('step 2: the input block is the REAL harness Composer component — the exact harness design (the attach bottom-left, the send bottom-right, the panel dimensions copied verbatim); the onsend a NO-OP; the textarea is the 16px zoom-guard font (no jump)', () => {
     const src = source(PAGE);
-    expect(src).toMatch(/class="probe"\n\s*type="text"/);
-    expect(src).toMatch(/<button type="button" class="send"/);
-    const row = css(src).match(/\.input-row\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(row).toMatch(/display:\s*flex/);
-    const rule = css(src).match(/\.probe\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(rule).toMatch(/background:\s*var\(--bg-overlay\)/);
-    expect(rule).toMatch(/border:\s*1px solid var\(--border-default\)/);
-    expect(rule).toMatch(/border-radius:\s*var\(--nt-radius-input\)/);
-    // a swipe on the input must not pan the page either
-    expect(rule).toMatch(/touch-action:\s*none/);
-    const send = css(src).match(/\.send\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(send).toMatch(/background:\s*var\(--accent-blue\)/);
-    expect(send).toMatch(/border-radius:\s*var\(--nt-radius-input\)/);
+    expect(src).toMatch(
+      /import Composer from '#lib\/components\/notext\/sessions\/Composer\.svelte';/
+    );
+    expect(src).toMatch(
+      /<Composer agentName="Local Name" busy=\{false\} bind:value=\{composerValue\} onsend=\{\(\) => \{\}\} \/>/
+    );
+    // the harness composer-area wrapper (the Sessions page's padding)
+    const area = css(src).match(/\.composer-area\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(area).toMatch(/padding:\s*var\(--nt-space-3\)\s+var\(--nt-space-4\)\s+var\(--nt-space-4\)/);
+    // no hand-rolled input remains
+    expect(src).not.toMatch(/class="probe"|class="input-row"|class="send"/);
   });
 
   it('§AUTOSCROLL (2026-12-10): a ResizeObserver on the red block scrolls the messages to the bottom on every resize (the keyboard open/close)', () => {
