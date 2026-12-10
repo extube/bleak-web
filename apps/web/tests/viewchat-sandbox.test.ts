@@ -33,7 +33,8 @@ describe('/viewchat sandbox — the keyboard probe', () => {
     expect(rule).toMatch(/position:\s*fixed/);
     expect(rule).toMatch(/top:\s*var\(--app-top,\s*0px\)/);
     expect(rule).toMatch(/bottom:\s*var\(--app-kb,\s*0px\)/);
-    expect(rule).toMatch(/background:\s*red/);
+    // TRANSPARENT — the page's own --bg-canvas shows through
+    expect(rule).toMatch(/background:\s*transparent/);
     // vertical panning stays available (the messages scroll natively);
     // the PAGE's own range is 0 (the no-scroll pin) — no chaining
     expect(rule).toMatch(/touch-action:\s*pan-y/);
@@ -98,6 +99,11 @@ describe('/viewchat sandbox — the keyboard probe', () => {
     expect(messages).toMatch(/overflow-y:\s*auto/);
     expect(messages).toMatch(/min-height:\s*0/);
     expect(messages).toMatch(/overscroll-behavior:\s*contain/);
+    // the harness transcript's side margins + the turn spacing (the
+    // §19.2 .scroller values, verbatim)
+    expect(messages).toMatch(/padding:\s*var\(--nt-space-4\)/);
+    expect(messages).toMatch(/gap:\s*var\(--nt-space-3\)/);
+    expect(messages).toMatch(/flex-direction:\s*column/);
     // the hand-rolled white header is gone
     expect(src).not.toMatch(/<div class="header"/);
   });

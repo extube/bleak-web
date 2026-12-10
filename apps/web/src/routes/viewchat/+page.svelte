@@ -150,7 +150,12 @@
      * the PAGE cannot pan — its scrollable range is 0 (the no-scroll
      * pin: html/body height = --app-height). */
     touch-action: pan-y;
-    background: red;
+    /* TRANSPARENT — the page's own --bg-canvas shows through (the same
+     * surface color as /harness; the red probe retired with the design
+     * round) */
+    background: transparent;
+    color: var(--text-primary);
+    font-family: var(--nt-font-sans);
   }
   .header {
     flex: none;
@@ -163,6 +168,12 @@
     overflow-y: auto;
     /* reaching either end must not chain into the page pan */
     overscroll-behavior: contain;
+    /* the harness transcript's paddings: the turns' spacing + the 16px
+     * side margins (the §19.2 .scroller values, verbatim) */
+    display: flex;
+    flex-direction: column;
+    gap: var(--nt-space-3);
+    padding: var(--nt-space-4);
   }
   /* the harness send button — the rounded accent-blue glyph (DESIGN
    * ONLY: the button does nothing) */
