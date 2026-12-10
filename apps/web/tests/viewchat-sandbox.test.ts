@@ -101,4 +101,15 @@ describe('/viewchat sandbox — the keyboard probe', () => {
     // the hand-rolled white header is gone
     expect(src).not.toMatch(/<div class="header"/);
   });
+
+  it('step 4: the messages are the REAL harness MessageTurn bubbles — the user/agent turns render through the harness design; static sample turns, no messaging logic', () => {
+    const src = source(PAGE);
+    expect(src).toMatch(
+      /import MessageTurn from '#lib\/components\/notext\/sessions\/MessageTurn\.svelte';/
+    );
+    expect(src).toMatch(/<MessageTurn kind=\{turn\.kind\} content=\{turn\.content\} \/>/);
+    expect(src).toMatch(/SAMPLE_TURNS/);
+    // the hand-rolled plain rows are gone
+    expect(src).not.toMatch(/class="msg"/);
+  });
 });

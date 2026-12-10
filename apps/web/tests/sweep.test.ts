@@ -432,15 +432,25 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
   });
 
   it('transcript honesty (amended DESIGN §4.3, architect consult on task 173): no /harness turn renders a derived or fabricated per-turn timestamp', () => {
-    // MessageTurn is instantiated ONLY by the transcript renderer…
+    // MessageTurn is instantiated ONLY by the transcript renderer and the
+    // /viewchat sandbox template (the owner's design round — the same
+    // honesty invariant applies there: no timestamp props either)…
     const turnUsers = ALL_SOURCE.filter((f) => /<MessageTurn\b/.test(readFileSync(f, 'utf8'))).map(rel);
-    expect(turnUsers).toEqual(['src/lib/components/notext/sessions/Transcript.svelte']);
+    expect(turnUsers).toEqual([
+      'src/lib/components/notext/sessions/Transcript.svelte',
+      'src/routes/viewchat/+page.svelte'
+    ]);
     // …and never with a timestamp prop (title-only prop stays optional for
     // a future created_at in the chat-message schema — no code path maps
     // the chat-level timestamps onto turns)
-    const transcript = readFileSync(join(WEB_ROOT, 'src/lib/components/notext/sessions/Transcript.svelte'), 'utf8');
-    for (const line of transcript.split('\n').filter((l) => /<MessageTurn\b/.test(l))) {
-      expect(line, `timestamp prop on a MessageTurn: ${line}`).not.toMatch(/timestamp\s*=/);
+    for (const file of [
+      'src/lib/components/notext/sessions/Transcript.svelte',
+      'src/routes/viewchat/+page.svelte'
+    ]) {
+      const src = readFileSync(join(WEB_ROOT, file), 'utf8');
+      for (const line of src.split('\n').filter((l) => /<MessageTurn\b/.test(l))) {
+        expect(line, `timestamp prop on a MessageTurn: ${line}`).not.toMatch(/timestamp\s*=/);
+      }
     }
     // no /harness route and no sessions-pane component reads the chat-level
     // created_at/updated_at (chatState.ts sorts the session list by them —

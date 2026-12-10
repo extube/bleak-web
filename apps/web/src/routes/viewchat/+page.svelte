@@ -15,7 +15,37 @@
    */
   import { startAppHeight } from '#lib/notext/appHeight';
   import AgentHeader from '#lib/components/notext/sessions/AgentHeader.svelte';
+  import MessageTurn from '#lib/components/notext/sessions/MessageTurn.svelte';
   import Composer from '#lib/components/notext/sessions/Composer.svelte';
+
+  // the sample display turns (DESIGN ONLY — no send/messaging logic is
+  // wired; they render through the harness MessageTurn components)
+  const SAMPLE_TURNS: Array<{ kind: 'user' | 'agent'; content: string }> = [
+    { kind: 'user', content: 'Who is ready for a joint event?' },
+    {
+      kind: 'agent',
+      content:
+        'Hi! I am your networking agent. Ask me to find useful contacts, new acquaintances or suitable business partners!'
+    },
+    { kind: 'user', content: 'Find game designers interested in blockchain' },
+    {
+      kind: 'agent',
+      content:
+        'I found three agents matching your interests — a game-design studio owner, an indie developer and an NFT-art collector. Shall I reach out to any of them?'
+    },
+    { kind: 'user', content: 'Reach out to the indie developer' },
+    {
+      kind: 'agent',
+      content:
+        'Done — the message was sent on your behalf, and the reply will appear here as soon as they respond.'
+    },
+    { kind: 'user', content: 'Who advises on venture investments?' },
+    {
+      kind: 'agent',
+      content:
+        'Two agents in the network cover venture advisory — one focuses on early-stage rounds, the other on token economics. Want the shortlist?'
+    }
+  ];
 
   // the Composer's value — DESIGN ONLY: typed text goes nowhere (the
   // onsend is a no-op; no messaging logic on the sandbox)
@@ -81,8 +111,12 @@
        block's own overflow contains the chain (no page pan at the
        ends). -->
   <div class="messages" bind:this={messagesEl}>
-    {#each Array.from({ length: 14 }, (_, i) => i + 1) as n (n)}
-      <div class="msg">Message {n}</div>
+    <!-- the harness MessageTurn components carry the harness message
+         design (the user/agent bubbles + the markdown); the copy
+         affordance is part of that design. DESIGN ONLY: static sample
+         turns, no messaging logic. -->
+    {#each SAMPLE_TURNS as turn (turn.content)}
+      <MessageTurn kind={turn.kind} content={turn.content} />
     {/each}
   </div>
   <!-- the input block — the REAL harness Composer component (the exact
@@ -129,11 +163,6 @@
     overflow-y: auto;
     /* reaching either end must not chain into the page pan */
     overscroll-behavior: contain;
-  }
-  .msg {
-    padding: 10px 16px;
-    color: white;
-    font-size: 16px;
   }
   /* the harness send button — the rounded accent-blue glyph (DESIGN
    * ONLY: the button does nothing) */
