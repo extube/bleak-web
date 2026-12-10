@@ -170,6 +170,12 @@
      * callers omit it (§22.4.1: the component accepts an optional
      * questions test array). */
     questions?: readonly string[];
+    /** 2026-12-10 owner request (/record): an optional IMAGE replacing
+     * the 96px BleakMascot figure — the page passes the imported asset
+     * URL; the img renders at the mascot's 96px slot with opacity 0.8,
+     * decorative (alt=""). Unset ⇒ the mascot (the /harness intro and
+     * all other consumers are unaffected). */
+    image?: string;
   }
 
   let {
@@ -181,7 +187,8 @@
     variant = 'questions',
     agents,
     question: questionOverride,
-    questions: questionsOverride
+    questions: questionsOverride,
+    image
   }: Props = $props();
 
   /** The pinned flip duration (§22.4.1: `transition: transform 600ms`). */
@@ -382,7 +389,11 @@
 
 <div class="empty-overlay" class:display-only={displayOnly}>
   <div class="empty-inner">
-    <BleakMascot size={96} idle />
+    {#if image}
+      <img class="empty-image" src={image} alt="" width="96" height="96" />
+    {:else}
+      <BleakMascot size={96} idle />
+    {/if}
     <!-- §22.4.2: the glue span wraps the lead + the rotator (nowrap);
      * the head stays outside (free wrapping). The click sends the
      * face's question VERBATIM — it already ends with ? (§21.3: the
@@ -470,6 +481,14 @@
     gap: var(--nt-space-4);
     padding: var(--nt-space-6);
     max-width: 480px;
+  }
+  /* the /record image variant (2026-12-10 owner request): the same 96px
+   * figure slot as the mascot, at opacity 0.8 */
+  .empty-image {
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+    opacity: 0.8;
   }
   /* §17.4 typography (carried over): body-small 14px / weight 400 /
    * line-height 1.6 / --text-secondary, centered; pre-line kept but

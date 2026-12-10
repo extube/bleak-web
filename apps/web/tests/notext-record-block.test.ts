@@ -151,9 +151,12 @@ describe('§30 — the /record intro block (placement, copy, both auth states)',
     const kids = [...page.children];
     expect(kids.indexOf(title as HTMLElement)).toBeLessThan(kids.indexOf(block as HTMLElement));
     expect(kids.indexOf(block as HTMLElement)).toBeLessThan(kids.indexOf(register as HTMLElement));
-    // the SAME block as the new-chat empty state: the 96px mascot rides
-    // inside it, the caption carries the glue span + the rotator
-    expect(block?.querySelector('svg')).not.toBeNull();
+    // the SAME block as the new-chat empty state — but the 2026-12-10
+    // owner request swaps the 96px mascot for the bots artwork (the
+    // imported asset, opacity 0.8): the img rides the same figure slot
+    expect(block?.querySelector('img.empty-image')).not.toBeNull();
+    expect(block?.querySelector('svg')).toBeNull();
+    // the caption carries the glue span + the rotator
     expect(block?.querySelector('.empty-caption .glue .rotator')).not.toBeNull();
     // §30.2: the rotating QUESTION list does NOT appear on /record
     // anymore — its home is EXCLUSIVELY the new-chat empty state
@@ -326,7 +329,14 @@ describe('§27.2 — the agents-variant faces are REAL agent addresses (supersed
     // onask is structurally unreachable from the agent faces (the page
     // passes the no-op)
     const src = source(EMPTY_STATE);
-    const agentsBranch = src.slice(src.indexOf('{#if isAgents}'), src.indexOf('{:else}'));
+    const agentsBranch = src.slice(
+      src.indexOf('{#if isAgents}'),
+      // the SECOND {:else} — the first one belongs to the image/mascot
+      // branch ABOVE the caption (the 2026-12-10 /record image variant)
+      src.slice(src.indexOf('{#if isAgents}') + 1).indexOf('{:else}') +
+        src.indexOf('{#if isAgents}') +
+        1
+    );
     expect(agentsBranch).toContain('empty-address');
     expect(agentsBranch).not.toMatch(/onclick/);
   });
