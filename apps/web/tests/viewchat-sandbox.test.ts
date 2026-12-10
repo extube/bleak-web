@@ -27,15 +27,15 @@ describe('/viewchat sandbox — the keyboard probe (step 1)', () => {
     expect(src).toMatch(/startAppHeight\(\{ panCompensation: false \}\)/);
   });
 
-  it('the red block is fixed full-screen with its BOTTOM pinned to --app-kb (the keyboard overlap) — no fallback term beyond 0px', () => {
+  it('the red block is fixed with its TOP mirroring the visible top (--app-top) and its BOTTOM pinned to --app-kb (the keyboard overlap) — the focus pan cannot slide it', () => {
     const rule = css(source(PAGE)).match(/\.red\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/position:\s*fixed/);
-    expect(rule).toMatch(/inset:\s*0/);
+    expect(rule).toMatch(/top:\s*var\(--app-top,\s*0px\)/);
     expect(rule).toMatch(/bottom:\s*var\(--app-kb,\s*0px\)/);
     expect(rule).toMatch(/background:\s*red/);
-    // the block must not consume the pan terms (the --app-kb pin is
-    // pan/scroll-independent — that independence is what's being probed)
-    expect(rule).not.toMatch(/--app-top|--app-height/);
+    // the block must not consume the pan terms anywhere else (the
+    // --app-top top-mirror IS the pan handling; no other terms)
+    expect(rule).not.toMatch(/--app-height/);
   });
 
   it('step 2: the probe input sits INSIDE the red block at its bottom (the block is the keyboard anchor)', () => {

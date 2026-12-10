@@ -31,7 +31,13 @@
 <style>
   .red {
     position: fixed;
-    inset: 0;
+    left: 0;
+    right: 0;
+    /* the TOP mirrors the visible top (--app-top = scrollY + offsetTop —
+       the iOS focus pan) and the BOTTOM stays pinned to the keyboard
+       (--app-kb): the block always spans exactly visible-top → keyboard-
+       top, so the focus pan cannot slide it up and expose the page. */
+    top: var(--app-top, 0px);
     bottom: var(--app-kb, 0px);
     background: red;
   }
