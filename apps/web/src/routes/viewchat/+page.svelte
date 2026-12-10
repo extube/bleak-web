@@ -14,6 +14,7 @@
    * regardless of any iOS focus pan or document scroll.
    */
   import { startAppHeight } from '#lib/notext/appHeight';
+  import AgentHeader from '#lib/components/notext/sessions/AgentHeader.svelte';
   import Composer from '#lib/components/notext/sessions/Composer.svelte';
 
   // the Composer's value — DESIGN ONLY: typed text goes nowhere (the
@@ -70,9 +71,11 @@
 </script>
 
 <div class="red" bind:this={redEl}>
-  <!-- the template header — white, the SAME height as the input block
-       (56px) -->
-  <div class="header"></div>
+  <!-- the harness AgentHeader — the DESIGN ONLY template header (the
+       pixel-agent mascot + the name as a PLAIN block (url null = no
+       link) + the connected status chip; no quota bar). Non-interactive
+       display content — the focus/keyboard behavior is untouched. -->
+  <AgentHeader name="Local Name" url={null} status="connected" />
   <!-- the message block — transparent, vertically scrollable. Sample
        rows are placeholder content so the scroll is testable; the
        block's own overflow contains the chain (no page pan at the

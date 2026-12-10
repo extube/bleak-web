@@ -84,17 +84,21 @@ describe('/viewchat sandbox — the keyboard probe', () => {
     expect(src).toMatch(/msg\.scrollTop = msg\.scrollHeight/);
   });
 
-  it('step 3: the header (white, input-height) + the scrollable transparent message block between header and input', () => {
+  it('step 3: the header is the REAL harness AgentHeader (the mascot + the plain name + the connected chip — non-interactive) + the scrollable transparent message block between header and input', () => {
     const src = source(PAGE);
-    expect(src).toMatch(/<div class="header"/);
+    expect(src).toMatch(
+      /import AgentHeader from '#lib\/components\/notext\/sessions\/AgentHeader\.svelte';/
+    );
+    // url null → the name renders as a PLAIN block (no link, no
+    // navigation — design only); no quotaPercent → no bar
+    expect(src).toMatch(/<AgentHeader name="Local Name" url=\{null\} status="connected"\s*\/>/);
     expect(src).toMatch(/<div class="messages"/);
-    const header = css(src).match(/\.header\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(header).toMatch(/height:\s*56px/); // the same height as the input
-    expect(header).toMatch(/background:\s*white/);
     const messages = css(src).match(/\.messages\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(messages).toMatch(/flex:\s*1/);
     expect(messages).toMatch(/overflow-y:\s*auto/);
     expect(messages).toMatch(/min-height:\s*0/);
     expect(messages).toMatch(/overscroll-behavior:\s*contain/);
+    // the hand-rolled white header is gone
+    expect(src).not.toMatch(/<div class="header"/);
   });
 });
