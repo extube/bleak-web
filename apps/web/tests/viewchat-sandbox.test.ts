@@ -1,0 +1,40 @@
+/**
+ * /viewchat — the chat-template sandbox (owner directive 2026-12-10):
+ * the owner builds a working chat template from zero here, without the
+ * harness's heavy styles. Step 1: ONE red block filling the screen from
+ * the top down to the keyboard (the --app-kb keyboard-overlap formula —
+ * the direct device probe of the level 2 composer's pin). Source pins
+ * only (happy-dom computes no layout); the owner's device is the
+ * behavioral oracle.
+ */
+import { readFileSync } from 'node:fs';
+import { join, sep } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)
+  ? process.cwd()
+  : join(process.cwd(), 'apps/web');
+
+const PAGE = 'src/routes/viewchat/+page.svelte';
+
+const source = (p: string): string => readFileSync(join(WEB_ROOT, p), 'utf8');
+const css = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, '');
+
+describe('/viewchat sandbox — the keyboard probe (step 1)', () => {
+  it('the page mounts the §19.2 driver itself in the no-transform mode (the sandbox is outside the harness shell)', () => {
+    const src = source(PAGE);
+    expect(src).toMatch(/import \{ startAppHeight \} from '#lib\/notext\/appHeight';/);
+    expect(src).toMatch(/startAppHeight\(\{ panCompensation: false \}\)/);
+  });
+
+  it('the red block is fixed full-screen with its BOTTOM pinned to --app-kb (the keyboard overlap) — no fallback term beyond 0px', () => {
+    const rule = css(source(PAGE)).match(/\.red\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/position:\s*fixed/);
+    expect(rule).toMatch(/inset:\s*0/);
+    expect(rule).toMatch(/bottom:\s*var\(--app-kb,\s*0px\)/);
+    expect(rule).toMatch(/background:\s*red/);
+    // the block must not consume the pan terms (the --app-kb pin is
+    // pan/scroll-independent — that independence is what's being probed)
+    expect(rule).not.toMatch(/--app-top|--app-height/);
+  });
+});
