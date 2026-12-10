@@ -285,7 +285,7 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock, releaseHe
     }
     return respond(404, { error: { code: 'not_found', message: 'unmocked' } });
   };
-  const pageMock = { url: new URL('http://localhost/harness') };
+  const pageMock = { url: new URL('http://localhost/harness-old') };
   const gotoMock = vi.fn();
   const replaceStateMock = vi.fn();
   return { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock, releaseHeld, releaseStreamChunk };
@@ -319,7 +319,7 @@ vi.mock('#lib/notext/questions', async () => {
   };
 });
 
-import Page from '../src/routes/harness/+page.svelte';
+import Page from '../src/routes/harness-old/+page.svelte';
 import ChatEmptyState from '../src/lib/components/notext/sessions/ChatEmptyState.svelte';
 import MessageTurn from '../src/lib/components/notext/sessions/MessageTurn.svelte';
 import { session } from '../src/lib/notext/session';
@@ -390,7 +390,7 @@ beforeEach(() => {
   state.streamMode = 'fail-start';
   state.streamFrames = [];
   state.streamHold = false;
-  pageMock.url = new URL('http://localhost/harness');
+  pageMock.url = new URL('http://localhost/harness-old');
   pickQueue.enabled = false;
   pickQueue.queue = [];
 });
@@ -460,7 +460,7 @@ describe('the dissolved state-B view — agent, zero sessions (§14.4.1, §15)',
       expect((post?.body as { message?: string })?.message).toBe('Hello there, first message');
     });
     await waitFor(() => {
-      expect(gotoMock).toHaveBeenCalledWith('/harness?chat=c-new', { replaceState: true });
+      expect(gotoMock).toHaveBeenCalledWith('/harness-old?chat=c-new', { replaceState: true });
     });
     // success: the composer is cleared
     await waitFor(() => {
@@ -483,7 +483,7 @@ describe('the dissolved state-B view — agent, zero sessions (§14.4.1, §15)',
     // the text is preserved in the textarea (never lost), and the bubble
     // navigated into the created session (the normal dialog view)
     await waitFor(() => {
-      expect(gotoMock).toHaveBeenCalledWith('/harness?chat=c-new', { replaceState: true });
+      expect(gotoMock).toHaveBeenCalledWith('/harness-old?chat=c-new', { replaceState: true });
     });
     expect((screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement).value).toBe(
       'the failing first message'
@@ -515,7 +515,7 @@ describe('state C — sessions exist', () => {
 
   it('the deep link ?chat=c1 loads the transcript: bubbles, agent block, grouped tool rows', async () => {
     seedChats();
-    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c1');
     render(Page);
     await waitFor(() => {
       expect(screen.getByText('what is the weather?')).toBeTruthy();
@@ -539,7 +539,7 @@ describe('state C — sessions exist', () => {
 
   it('§17.5: agent turns render a copy icon (Copy message) BELOW their text; user turns render none; the icon copies the RAW source', async () => {
     seedChats();
-    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c1');
     render(Page);
     await waitFor(() => {
       expect(screen.getByText('It is 21°C in Prague.')).toBeTruthy();
@@ -566,7 +566,7 @@ describe('state C — sessions exist', () => {
   });
 
   it('the transcript scroll region exists and is pinned to the bottom', async () => {    seedChats();
-    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c1');
     render(Page);
     await waitFor(() => {
       expect(screen.getByText('It is 21°C in Prague.')).toBeTruthy();
@@ -581,7 +581,7 @@ describe('state C — sessions exist', () => {
 
   it('§22.5.2: the header link resolves through agentAddressUrl — the LOCAL localhost form in this DEV runtime (sanctioned §18.5a pin rewrite)', async () => {
     seedChats();
-    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c1');
     render(Page);
     const url = agentAddressUrl('ada', 'DEV');
     await waitFor(() => {
@@ -603,7 +603,7 @@ describe('state C — sessions exist', () => {
     // header must ignore it (the §18.5a owner override of the §9.5
     // never-recompose rule: the resolved address is the owner canonical)
     state.cardUrl = 'https://served.example.com/ada';
-    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c1');
     render(Page);
     await waitFor(() => {
       const link = document.querySelector('a.agent') as HTMLAnchorElement | null;
@@ -628,7 +628,7 @@ describe('connection chip mapping (200/401/403/no-token)', () => {
     it(`GET /api/agents/{id} → ${status} renders "${label}"`, async () => {
       chats.set([chat('c1', '2026-12-02T12:00:00Z')]);
       state.agentStatus = status;
-      pageMock.url = new URL('http://localhost/harness?chat=c1');
+      pageMock.url = new URL('http://localhost/harness-old?chat=c1');
       render(Page);
       await waitFor(() => {
         expect(screen.getByText(label)).toBeTruthy();
@@ -639,7 +639,7 @@ describe('connection chip mapping (200/401/403/no-token)', () => {
   it('no stored token → "No token"', async () => {
     chats.set([chat('c1', '2026-12-02T12:00:00Z')]);
     clearAgentToken('a1');
-    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c1');
     render(Page);
     await waitFor(() => {
       expect(screen.getByText(en['nt.chat.status.none'])).toBeTruthy();
@@ -651,7 +651,7 @@ describe('send flow in state C (502 retry + 401 banner)', () => {
   beforeEach(() => {
     chats.set([chat('c1', '2026-12-02T12:00:00Z')]);
     state.chats = [];
-    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c1');
   });
 
   async function renderAndSend(): Promise<void> {
@@ -754,7 +754,7 @@ describe('session switching + delete-active fallback (mobile chip row)', () => {
       chat('c2', '2026-12-01T09:00:00Z', 'Older'),
       chat('c1', '2026-12-02T12:00:00Z', 'First')
     ]);
-    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c1');
   });
 
   it('the chip row renders with the active highlight; clicking a chip navigates via ?chat=', async () => {
@@ -765,12 +765,12 @@ describe('session switching + delete-active fallback (mobile chip row)', () => {
     expect(active?.textContent).toContain('First');
     fireEvent.click(screen.getByRole('button', { name: 'Older' }));
     await waitFor(() => {
-      expect(gotoMock).toHaveBeenCalledWith('/harness?chat=c2', { replaceState: true });
+      expect(gotoMock).toHaveBeenCalledWith('/harness-old?chat=c2', { replaceState: true });
     });
   });
 
   it('deleting the ACTIVE session asks for confirmation, DELETEs, and falls back to /harness (the new-chat view — the auto-select is retired, owner directive 2026-12-09)', async () => {
-    pageMock.url = new URL('http://localhost/harness?chat=c1'); // c1 is ACTIVE via the deep link
+    pageMock.url = new URL('http://localhost/harness-old?chat=c1'); // c1 is ACTIVE via the deep link
     render(Page);
     const deleteChip = screen.getByRole('button', {
       name: en['nt.shell.sessions.delete'].replace('{title}', 'First')
@@ -786,7 +786,7 @@ describe('session switching + delete-active fallback (mobile chip row)', () => {
       );
     });
     await waitFor(() => {
-      expect(gotoMock).toHaveBeenCalledWith('/harness', { replaceState: true });
+      expect(gotoMock).toHaveBeenCalledWith('/harness-old', { replaceState: true });
     });
   });
 
@@ -829,7 +829,7 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
   it('renders the centered backdrop — mascot (96px decorative) + caption — BEFORE the transcript, purely presentational', async () => {
     chats.set([chat('c-empty', '2026-12-02T12:00:00Z', 'Empty')]);
     state.detailByChat['c-empty'] = [];
-    pageMock.url = new URL('http://localhost/harness?chat=c-empty');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c-empty');
     render(Page);
     await waitFor(() => {
       readQuestion();
@@ -905,7 +905,7 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     // stacking context (isolation: isolate), so the raised overlay
     // z-index can never escape the transcript region
     const pageSrc = readFileSync(
-      join(WEB_ROOT, 'src/routes/harness/+page.svelte'),
+      join(WEB_ROOT, 'src/routes/harness-old/+page.svelte'),
       'utf8'
     );
     expect(pageSrc).toMatch(/\.transcript-area\s*\{[^}]*isolation:\s*isolate/);
@@ -938,7 +938,7 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     chats.set([chat('c-empty', '2026-12-02T12:00:00Z', 'Empty')]);
     state.detailByChat['c-empty'] = [];
     state.hold = 'get';
-    pageMock.url = new URL('http://localhost/harness?chat=c-empty');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c-empty');
     render(Page);
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'GET' && c.path === '/api/agents/a1/chats/c-empty')).toBe(
@@ -962,7 +962,7 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
   it('the backdrop hides the moment any turn exists — persisted or optimistic', async () => {
     // persisted turns (the fixed transcript) → no backdrop
     chats.set([chat('c1', '2026-12-02T12:00:00Z')]);
-    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c1');
     render(Page);
     await waitFor(() => {
       expect(screen.getByText('what is the weather?')).toBeTruthy();
@@ -974,7 +974,7 @@ describe('§14.4.2 — the empty-state backdrop (mascot + caption under the tran
     chats.set([chat('c-empty', '2026-12-02T12:00:00Z')]);
     state.detailByChat['c-empty'] = [];
     state.hold = 'post';
-    pageMock.url = new URL('http://localhost/harness?chat=c-empty');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c-empty');
     render(Page);
     await waitFor(() => {
       readQuestion();
@@ -1008,7 +1008,7 @@ describe('§14.4.3 — the optimistic pendingUser driver (renders before any res
     chats.set([chat('c1', '2026-12-02T12:00:00Z')]);
     state.chats = [];
     state.hold = 'post';
-    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c1');
     render(Page);
     await waitFor(() => {
       expect(screen.getByText('what is the weather?')).toBeTruthy();
@@ -1060,9 +1060,9 @@ describe('§14.4.3 — the optimistic pendingUser driver (renders before any res
     await waitFor(() => {
       expect((screen.getByLabelText(/Message Ada/) as HTMLTextAreaElement).value).toBe('');
     });
-    expect(gotoMock).toHaveBeenCalledWith('/harness?chat=c-new', { replaceState: true });
+    expect(gotoMock).toHaveBeenCalledWith('/harness-old?chat=c-new', { replaceState: true });
     const pageSrc = readFileSync(
-      join(WEB_ROOT, 'src/routes/harness/+page.svelte'),
+      join(WEB_ROOT, 'src/routes/harness-old/+page.svelte'),
       'utf8'
     );
     expect(pageSrc).toMatch(/markKnownEmpty\(created\.chat_id\)/);
@@ -1105,7 +1105,7 @@ describe('§15 — the greeting is retired (empty thread, backdrop caption only)
   beforeEach(() => {
     chats.set([chat('c-empty', '2026-12-02T12:00:00Z', 'Empty')]);
     state.detailByChat['c-empty'] = [];
-    pageMock.url = new URL('http://localhost/harness?chat=c-empty');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c-empty');
   });
 
   it('a fresh empty session renders ZERO turns — no in-thread message of any kind; the backdrop (mascot + caption) is the ONLY onboarding content', async () => {
@@ -1129,7 +1129,7 @@ describe('§15 — the greeting is retired (empty thread, backdrop caption only)
 
   it('a session with EXISTING messages renders exactly as before — no greeting anywhere in a transcript with turns', async () => {
     chats.set([chat('c1', '2026-12-02T12:00:00Z')]);
-    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c1');
     render(Page);
     await waitFor(() => {
       expect(screen.getByText('what is the weather?')).toBeTruthy();
@@ -1177,7 +1177,7 @@ describe('§15 — the greeting is retired (empty thread, backdrop caption only)
     // (§22.4.4: {name} reinstated — the display name is filled by the
     // page, name else slug) and passes the parts
     const pageSrc = readFileSync(
-      join(WEB_ROOT, 'src/routes/harness/+page.svelte'),
+      join(WEB_ROOT, 'src/routes/harness-old/+page.svelte'),
       'utf8'
     );
     expect(pageSrc).toMatch(/emptyStateCaptionParts\(\$locale,\s*agentName\)/);
@@ -1242,7 +1242,7 @@ describe('§15 — the greeting is retired (empty thread, backdrop caption only)
       readFileSync(join(WEB_ROOT, 'src/lib/notext/onboarding.ts'), 'utf8')
     ).toThrow();
     const pageSrc = readFileSync(
-      join(WEB_ROOT, 'src/routes/harness/+page.svelte'),
+      join(WEB_ROOT, 'src/routes/harness-old/+page.svelte'),
       'utf8'
     );
     expect(pageSrc).not.toMatch(/onboard/i);
@@ -1391,8 +1391,8 @@ describe('§19 pass-5 pins (DESIGN §19.4) — overflow root causes + the bounde
   const MESSAGE_TURN_PATH = join(WEB_ROOT, 'src/lib/components/notext/sessions/MessageTurn.svelte');
   const TOOL_CALL_ROW_PATH = join(WEB_ROOT, 'src/lib/components/notext/sessions/ToolCallRow.svelte');
   const TRANSCRIPT_PATH = join(WEB_ROOT, 'src/lib/components/notext/sessions/Transcript.svelte');
-  const PAGE_PATH = join(WEB_ROOT, 'src/routes/harness/+page.svelte');
-  const LAYOUT_PATH = join(WEB_ROOT, 'src/routes/harness/+layout.svelte');
+  const PAGE_PATH = join(WEB_ROOT, 'src/routes/harness-old/+page.svelte');
+  const LAYOUT_PATH = join(WEB_ROOT, 'src/routes/harness-old/+layout.svelte');
 
   /** The FIRST `{rule} {…}` occurrence in the source. */
   function firstRule(src: string, selector: string): string {
@@ -1485,7 +1485,7 @@ describe('§19 pass-5 pins (DESIGN §19.4) — overflow root causes + the bounde
     state.chats = [chat('c1', '2026-12-02T10:00:00Z')];
     chats.set(state.chats);
     chatsStatus.set('ready');
-    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c1');
     render(Page);
     await waitFor(() => {
       expect(screen.getByText('what is the weather?')).toBeTruthy();
@@ -1559,7 +1559,7 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
   beforeEach(() => {
     chats.set([chat('c-empty', '2026-12-02T12:00:00Z', 'Empty')]);
     state.detailByChat['c-empty'] = [];
-    pageMock.url = new URL('http://localhost/harness?chat=c-empty');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c-empty');
   });
 
   it('§20.6 AC 13: each ChatEmptyState MOUNT picks FRESH (mocked rng) — two mounts with different picks render DIFFERENT questions, and the pick does NOT change while the backdrop stays mounted (not per user/session)', async () => {
@@ -1586,7 +1586,7 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
 
   it('§20.6 AC 13 (the #key pin): the page keys the backdrop instance on the active session ({#key activeChatId ?? \u0027none\u0027}) so every empty-state appearance remounts and re-rolls', async () => {
     const pageSrc = readFileSync(
-      join(WEB_ROOT, 'src/routes/harness/+page.svelte'),
+      join(WEB_ROOT, 'src/routes/harness-old/+page.svelte'),
       'utf8'
     );
     // the key wraps the emptyStateVisible if-block, keyed on the active
@@ -1717,7 +1717,7 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
     pickQueue.queue = ['Who can I discuss my startup with?'];
     chats.set([]);
     state.chats = [];
-    pageMock.url = new URL('http://localhost/harness');
+    pageMock.url = new URL('http://localhost/harness-old');
     render(Page);
     const question = await waitFor(() => readQuestion());
     (queryQuestionButton() as HTMLButtonElement).click();
@@ -1731,7 +1731,7 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
       expect((post?.body as { message?: string })?.message).toBe(question);
     });
     await waitFor(() => {
-      expect(gotoMock).toHaveBeenCalledWith('/harness?chat=c-new', { replaceState: true });
+      expect(gotoMock).toHaveBeenCalledWith('/harness-old?chat=c-new', { replaceState: true });
     });
   });
 
@@ -1817,7 +1817,7 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
       readQuestion();
     });
     const pageSrc = readFileSync(
-      join(WEB_ROOT, 'src/routes/harness/+page.svelte'),
+      join(WEB_ROOT, 'src/routes/harness-old/+page.svelte'),
       'utf8'
     );
     // the page does NOT import the questions module — the component's
@@ -2164,7 +2164,7 @@ describe('§26.1 — the streaming send (SSE + pending bubble + ONE fallback)', 
   async function seedChatC1(): Promise<void> {
     chats.set([chat('c1', '2026-12-02T12:00:00Z')]);
     state.chats = [];
-    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    pageMock.url = new URL('http://localhost/harness-old?chat=c1');
   }
 
   async function typeAndSend(text: string): Promise<HTMLTextAreaElement> {
@@ -2553,7 +2553,7 @@ describe('§26.1 — the streaming send (SSE + pending bubble + ONE fallback)', 
     // done → the send settles, the flow lands on the created session
     await releaseStreamChunk();
     await waitFor(() => {
-      expect(gotoMock).toHaveBeenCalledWith('/harness?chat=c-new', { replaceState: true });
+      expect(gotoMock).toHaveBeenCalledWith('/harness-old?chat=c-new', { replaceState: true });
     });
     await waitFor(() => {
       expect(textarea.value).toBe('');
@@ -2610,13 +2610,13 @@ describe('§26.1 — the streaming send (SSE + pending bubble + ONE fallback)', 
     expect(rule).not.toMatch(/overflow/);
     // the page's §26.1 state rides INSIDE the existing transcript — the
     // dialog block gains no scroll machinery of its own
-    const pageSrc = readFileSync(join(WEB_ROOT, 'src/routes/harness/+page.svelte'), 'utf8');
+    const pageSrc = readFileSync(join(WEB_ROOT, 'src/routes/harness-old/+page.svelte'), 'utf8');
     const pageCss = pageSrc.slice(pageSrc.indexOf('<style>'));
     expect(pageCss).not.toMatch(/pending/i);
   });
 
   it('log hygiene (§26.1): the stream send path carries no logging — the token/session material never reaches any debug path', () => {
-    const pageSrc = readFileSync(join(WEB_ROOT, 'src/routes/harness/+page.svelte'), 'utf8');
+    const pageSrc = readFileSync(join(WEB_ROOT, 'src/routes/harness-old/+page.svelte'), 'utf8');
     expect(pageSrc).not.toMatch(/console\.(log|debug|info|warn|error|trace|dir)\(/);
   });
 });

@@ -59,18 +59,20 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       // interactions every 60 s while the document is visible (paused
       // hidden) — the Poller lives in the route file, TZ §I7.
       'src/routes/+page.svelte',
+      // the OLD harness shell + page (2026-12-10 swap): the layout's 15 s
+      // session-list poll stays. (sorted: harness-old < harness/)
+      'src/routes/harness-old/+layout.svelte',
       // TZ §8.2 (harness shell + sessions): the layout polls the saved-
       // sessions list at 15 s while the document is visible (paused
       // hidden) — the Poller lives in the route file, TZ §I7.
       'src/routes/harness/+layout.svelte',
-      // the /viewchat template (2026-12-10): the 15s chats-list poll
-      // (the harness layout's poll, page-local — the template has no
-      // layout of its own).
-      'src/routes/viewchat/+page.svelte'
+      // the /harness template page (2026-12-10, the /viewchat sandbox
+      // promoted): the 15s chats-list poll, page-local.
+      'src/routes/harness/+page.svelte'
     ]);
   });
 
-  it('poll cadences match the §2.2 table (60s landing stats, 15s harness + viewchat)', () => {
+  it('poll cadences match the §2.2 table (60s landing stats, 15s harness shell + template)', () => {
     const expected: Record<string, string> = {
       // §4.1: the landing's stats/graph refresh — 60 s while visible,
       // matching the server's 60 s cache (paused when hidden).
@@ -78,9 +80,10 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       // TZ §8.2 (harness shell + sessions): the layout's session-list
       // refresh — 15 s while visible, matching the DESIGN §4.3 cadence.
       'src/routes/harness/+layout.svelte': '15000',
-      // the /viewchat template: the 15s chats-list poll (the harness
-      // layout's poll, page-local).
-      'src/routes/viewchat/+page.svelte': '15000'
+      // the /harness template page: the 15s chats-list poll, page-local.
+      'src/routes/harness/+page.svelte': '15000',
+      // the OLD harness shell: the 15 s session-list poll stays.
+      'src/routes/harness-old/+layout.svelte': '15000'
     };
     for (const [file, ms] of Object.entries(expected)) {
       const source = readFileSync(join(WEB_ROOT, file), 'utf8');
@@ -144,7 +147,8 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     (f) =>
       f.includes(`${sep}lib${sep}notext${sep}`) ||
       f.includes(`${sep}components${sep}notext${sep}`) ||
-      f.includes(`${sep}routes${sep}harness${sep}`)
+      f.includes(`${sep}routes${sep}harness${sep}`) ||
+      f.includes(`${sep}routes${sep}harness-old${sep}`)
   );
 
   /** Prose lines are allowed to name the rules — only call sites count. */
@@ -231,7 +235,9 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     const notextPollers = NOTEXT_WEB.filter((f) => /new\s+Poller\b/.test(readFileSync(f, 'utf8'))).map(rel);
     expect(notextPollers.sort()).toEqual([
       'src/lib/components/notext/sessions/ChatEmptyState.svelte',
-      'src/routes/harness/+layout.svelte'
+      'src/routes/harness-old/+layout.svelte',
+      'src/routes/harness/+layout.svelte',
+      'src/routes/harness/+page.svelte'
     ]);
   });
 
@@ -294,19 +300,19 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
 
   it('transcript honesty (amended DESIGN §4.3, architect consult on task 173): no /harness turn renders a derived or fabricated per-turn timestamp', () => {
     // MessageTurn is instantiated ONLY by the transcript renderer and the
-    // /viewchat sandbox template (the owner's design round — the same
+    // /harness template page (the owner's design round — the same
     // honesty invariant applies there: no timestamp props either)…
     const turnUsers = ALL_SOURCE.filter((f) => /<MessageTurn\b/.test(readFileSync(f, 'utf8'))).map(rel);
     expect(turnUsers).toEqual([
       'src/lib/components/notext/sessions/Transcript.svelte',
-      'src/routes/viewchat/+page.svelte'
+      'src/routes/harness/+page.svelte'
     ]);
     // …and never with a timestamp prop (title-only prop stays optional for
     // a future created_at in the chat-message schema — no code path maps
     // the chat-level timestamps onto turns)
     for (const file of [
       'src/lib/components/notext/sessions/Transcript.svelte',
-      'src/routes/viewchat/+page.svelte'
+      'src/routes/harness/+page.svelte'
     ]) {
       const src = readFileSync(join(WEB_ROOT, file), 'utf8');
       for (const line of src.split('\n').filter((l) => /<MessageTurn\b/.test(l))) {

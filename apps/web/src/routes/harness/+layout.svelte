@@ -54,7 +54,19 @@
 
   let { children } = $props();
 
+  // The 2026-12-10 route swap: /harness IS the template page now (the
+  // §22-era /viewchat sandbox, self-booting, fixed-surface — it renders
+  // its own HarnessSidebar). The shell (boot + guard + sidebar + pane)
+  // wraps ONLY the content pages (agents / settings / token); on the
+  // template route the layout renders children BARE — no boot, no poller,
+  // no driver (the page owns all three). The shell boots reactively when
+  // the user navigates onto a content page later in the session.
+  const TEMPLATE_ROUTE = resolve('/harness');
+  const isTemplateRoute = $derived(page.url.pathname === TEMPLATE_ROUTE);
+  const isShellRoute = $derived(!isTemplateRoute);
+
   let ready = $state(false);
+  let booted = $state(false);
   let bootFailed = $state(false);
   let loadedAgentId = $state<string | null>(null);
   let pendingDelete = $state<{ id: string; title: string } | null>(null);
@@ -142,7 +154,7 @@
   /** Esc closes the panel while focus is inside it (desktop, §14.2.2) —
    * and from anywhere on mobile (§14.2.3, the drawer overlays all). */
   function onShellKeydown(event: KeyboardEvent): void {
-    if (!sidebarOpen) return;
+    if (!isShellRoute || !sidebarOpen) return;
     if (event.key === 'Escape') {
       const panel = document.getElementById('nt-sidebar');
       const focusInPanel = panel !== null && panel.contains(document.activeElement);
@@ -185,6 +197,17 @@
 
 
   onMount(() => {
+    // the boot is REACTIVE (the $effect below): a session that lands on
+    // the template route first boots only when it navigates onto a
+    // content page later.
+    if (isShellRoute) void boot();
+  });
+
+  // reactive shell boot: entering a content page mid-session (template →
+  // agents/settings/token) boots the shell then.
+  $effect(() => {
+    if (!isShellRoute || booted || bootFailed) return;
+    booted = true;
     void boot();
   });
 
@@ -201,8 +224,7 @@
    * the guard handles) keeps the user here with an error card + Retry.
    */
   async function boot(): Promise<void> {
-    bootFailed = false;
-    await initSession();
+    bootFailed = false;    await initSession();
     const returnPath = page.url.pathname + page.url.search;
     if (get(session) === null) {
       // The session is unusable — distinguish "unauthenticated" (the
@@ -238,7 +260,8 @@
   }
 
   function refreshChatsIfVisible(): Promise<void> {
-    if (document.visibilityState !== 'visible') return Promise.resolve();
+    // the template route polls its own list (page-local) — no double poll
+    if (document.visibilityState !== 'visible' || isTemplateRoute) return Promise.resolve();
     return refreshChats();
   }
 
@@ -277,7 +300,7 @@
   // §SELF-HEAL loop. A body transform would double-count the offset (the
   // fixed layers would anchor to the transformed body box).
   $effect(() => {
-    if (bootFailed || !ready) return;
+    if (bootFailed || !ready || isTemplateRoute) return;
     return startAppHeight({ panCompensation: false });
   });
 
@@ -326,7 +349,11 @@
 
 <svelte:window onkeydown={onShellKeydown} />
 
-{#if bootFailed}
+{#if isTemplateRoute}
+  <!-- the template route: children BARE (the page is self-booting and
+       owns its own sidebar + driver + poller) -->
+  {@render children()}
+{:else if bootFailed}
   <div class="boot">
     <ErrorCard message={bootError} retryLabel={retryLabel} onretry={() => void boot()} />
   </div>

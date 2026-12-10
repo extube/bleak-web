@@ -79,7 +79,7 @@ describe('Session screen — scroll chaining stops at the inner scrollers', () =
     expect(rule).toMatch(/(?<![-\w])overscroll-behavior:\s*contain;/);
   });
 
-  it('the containment lives only where a scroll container needs it — the two Session-screen scrollers + the viewchat page (the contract sweep)', () => {
+  it('the containment lives only where a scroll container needs it — the two Session-screen scrollers + the harness template page (the contract sweep)', () => {
     const walk = (dir: string): string[] => {
       const out: string[] = [];
       for (const entry of readdirSync(dir)) {
@@ -96,7 +96,7 @@ describe('Session screen — scroll chaining stops at the inner scrollers', () =
       [
         join(WEB_ROOT, 'src/lib/components/notext/sessions/Composer.svelte'),
         join(WEB_ROOT, 'src/lib/components/notext/sessions/Transcript.svelte'),
-        join(WEB_ROOT, 'src/routes/viewchat/+page.svelte')
+        join(WEB_ROOT, 'src/routes/harness/+page.svelte')
       ].sort()
     );
   });

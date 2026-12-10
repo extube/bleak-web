@@ -1,5 +1,5 @@
 /**
- * /viewchat — the chat template WITH THE REAL API INTERACTIONS (owner
+ * /harness — the chat template WITH THE REAL API INTERACTIONS (owner
  * directive 2026-12-10): the template design (the keyboard-proven fixed
  * surface) + the harness Sessions page's machinery, ported. Source pins
  * only (happy-dom computes no layout); the owner's device is the
@@ -15,12 +15,12 @@ const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)
   ? process.cwd()
   : join(process.cwd(), 'apps/web');
 
-const PAGE = 'src/routes/viewchat/+page.svelte';
+const PAGE = 'src/routes/harness/+page.svelte';
 
 const source = (p: string): string => readFileSync(join(WEB_ROOT, p), 'utf8');
 const css = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, '');
 
-describe('/viewchat — the template with the real API interactions', () => {
+describe('/harness — the template with the real API interactions', () => {
   it('the keyboard-proof surface: the driver in the no-transform mode, the document height pinned, the autoscroll on resize', () => {
     const src = source(PAGE);
     expect(src).toMatch(/startAppHeight\(\{ panCompensation: false \}\)/);
@@ -48,12 +48,12 @@ describe('/viewchat — the template with the real API interactions', () => {
     expect(src).toMatch(/void loadChats\(id\)/);
   });
 
-  it('the states: boot / boot-error / sign-in (the /login?next=%2Fviewchat card) / A (the register card) / list-error / C', () => {
+  it('the states: boot / boot-error / sign-in (the /login?next=%2Fharness card) / A (the register card) / list-error / C', () => {
     const src = source(PAGE);
     expect(src).toMatch(/'boot-error'/);
     expect(src).toMatch(/'sign-in'/);
     expect(src).toMatch(/loginHref/);
-    expect(src).toMatch(/encodeURIComponent\('\/viewchat'\)/);
+    expect(src).toMatch(/encodeURIComponent\('\/harness'\)/);
     expect(src).toMatch(/registerRoute/);
     expect(src).toMatch(/'list-error'/);
   });
@@ -68,8 +68,8 @@ describe('/viewchat — the template with the real API interactions', () => {
     expect(src).toMatch(/await createChatSession\(currentAgent\.id, title\)/);
     expect(src).toMatch(/message\.trim\(\)\.slice\(0, 48\)/);
     expect(src).toMatch(/function retry\(\)/);
-    // the create flow lands on ?chat= only while still on /viewchat
-    expect(src).toMatch(/page\.url\.pathname === '\/viewchat'/);
+    // the create flow lands on ?chat= only while still on /harness
+    expect(src).toMatch(/page\.url\.pathname === '\/harness'/);
   });
 
   it('the transcript: getChat → buildTranscript, the user/agent turns via MessageTurn, the tool rows via ToolCallRow, the pending streaming bubble', () => {
@@ -97,15 +97,15 @@ describe('/viewchat — the template with the real API interactions', () => {
     expect(src).not.toMatch(/SessionChipRow|requestChipDelete/);
   });
 
-  it('the LEFT PANEL (2026-12-10 owner request): the template-scoped harness session sidebar — desktop column, mobile drawer, the persisted pref, select/new-chat/delete wiring', () => {
+  it('the LEFT PANEL (2026-12-10 owner request): the harness-shell-owned HarnessSidebar — desktop column, mobile drawer, the persisted pref, select/delete/logout wiring', () => {
     const src = source(PAGE);
-    // the shared presentational rows + the kit confirm dialog
-    expect(src).toMatch(/import ViewchatSidebar from '#lib\/components\/notext\/shell\/ViewchatSidebar\.svelte';/);
-    expect(src).toMatch(/<ViewchatSidebar/);
+    // the OLD harness panel: the page renders the shell's own
+    // HarnessSidebar (nav + user chip + the shared SessionList rows)
+    expect(src).toMatch(/import HarnessSidebar from '#lib\/components\/notext\/shell\/HarnessSidebar\.svelte';/);
+    expect(src).toMatch(/<HarnessSidebar/);
+    expect(src).toMatch(/user=\{\$session\?\.user \?\? null\}/);
+    expect(src).toMatch(/onlogout=\{logout\}/);
     expect(src).toMatch(/import ConfirmDialog from '#lib\/components\/notext\/kit\/ConfirmDialog\.svelte';/);
-    // the nav links (round 2): Agents + Settings live in the old harness
-    expect(src).toMatch(/const agentsHref = resolve\('\/harness\/agents'\)/);
-    expect(src).toMatch(/const settingsHref = resolve\('\/harness\/settings'\)/);
     // the FULL-WIDTH header row (round 2): .chat-head is a direct child of
     // .red (the header's bottom line spans the whole surface) and the
     // panel lives in the .cols row BELOW it
@@ -124,8 +124,7 @@ describe('/viewchat — the template with the real API interactions', () => {
     expect(src).toMatch(/if \(isDesktop\(\)\) writeSidebarPref/);
     // the actions: select → ?chat=, new chat → the no-param view,
     // delete → ConfirmDialog (the harness confirm copy)
-    expect(src).toMatch(/resolve\('\/viewchat'\)\}\??chat=/);
-    expect(src).toMatch(/function newChat\(\)/);
+    expect(src).toMatch(/resolve\('\/harness'\)\}\??chat=/);
     expect(src).toMatch(/function requestDelete\(id: string\)/);
     expect(src).toMatch(/async function confirmDelete\(\)/);
     expect(src).toMatch(/deleteChatSession\(currentAgent\.id, pending\.id\)/);

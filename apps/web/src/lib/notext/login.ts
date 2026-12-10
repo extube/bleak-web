@@ -23,12 +23,12 @@ const POLL_INTERVAL_MS = 1500;
 const POLL_TIMEOUT_MS = 180_000;
 
 /** The return-path rule (DESIGN §1.1/§3.4, TZ §I6 + §18.6d): `next` is
- * accepted iff its path part matches `^/harness(/|$)` OR is the exact
- * literal `/record` (the §18.6 widening — one more validated literal, still
- * no open redirect) — query strings on the return path are dropped
- * (`/harness?chat=x` falls back to `/harness`), anything else defaults to
- * `/harness`. */
-const HARNESS_NEXT_RE = /^\/(harness|viewchat)(\/|$)/;
+ * accepted iff its path part matches `^/harness(/|$)` OR `^/harness-old(/|$)`
+ * OR is the exact literal `/record` (the §18.6 widening — one more validated
+ * literal, still no open redirect) — query strings on the return path are
+ * dropped (`/harness?chat=x` falls back to `/harness`), anything else
+ * defaults to `/harness`. */
+const HARNESS_NEXT_RE = /^\/(harness|harness-old)(\/|$)/;
 const RECORD_NEXT = '/record';
 
 /** The harness route ids (no dynamic segments — v1 route tree). safeNext's
@@ -40,12 +40,12 @@ const RECORD_NEXT = '/record';
  * typing closed). */
 export type HarnessRoute =
   | '/harness'
+  | '/harness-old'
   | '/harness/intro'
   | '/harness/register'
   | '/harness/agents'
   | '/harness/settings'
   | '/harness/token'
-  | '/viewchat'
   | '/record';
 
 export function safeNext(value: string | null): string {

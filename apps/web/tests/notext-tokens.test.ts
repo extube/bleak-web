@@ -130,7 +130,8 @@ describe('notext tokens: wired into the app (TZ §I1)', () => {
 const NOTEXT_SOURCE_ROOTS = [
   'src/lib/components/notext',
   'src/routes/login',
-  'src/routes/harness'
+  'src/routes/harness',
+  'src/routes/harness-old'
 ];
 
 function collectFiles(root: string): string[] {

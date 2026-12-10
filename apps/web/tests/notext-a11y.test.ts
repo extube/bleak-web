@@ -108,7 +108,8 @@ describe('a11y §7: the contrast pairings hold (computed, not asserted)', () => 
 const NOTEXT_ROOTS = [
   'src/lib/components/notext',
   'src/routes/login',
-  'src/routes/harness'
+  'src/routes/harness',
+  'src/routes/harness-old'
 ];
 
 function collect(dir: string): string[] {

@@ -1,166 +1,88 @@
 <script lang="ts">
   /**
-   * /harness — Sessions (DESIGN §4.3): the dialog with your agent. Three
-   * states keyed off GET /api/me (the session store) + GET …/chats (the
-   * chatState store the layout's Poller feeds):
+   * /harness — the chat template WITH THE REAL API INTERACTIONS (owner
+   * directive 2026-12-10): the same interactions as /harness, in the
+   * template design (no left panel). The machinery is PORTED from the
+   * harness Sessions page (routes/harness/+page.svelte — the reference):
    *
-   * - A — no agent: ONLY the centered "Create your agent" block + a single
-   *   green Register button;
-   * - C — agent exists: the NORMAL dialog view (compact header + session
-   *   chip row + transcript + composer). §14.4.1 dissolved the pass-1
-   *   state-B welcome screen: with an agent and zero sessions the SAME
-   *   dialog layout renders. §15 (owner follow-up, 2026-12-05): new
-   *   sessions start with an EMPTY thread — NO synthetic agent greeting
-   *   turn is merged into `visibleTurns` (server/pending truth only);
-   *   the only in-dialog guidance is the empty-state backdrop's caption
-   *   with the random question (lib/notext/emptyStateCopy.ts +
-   *   lib/notext/questions.ts, passed to ChatEmptyState). Enter
-   *   in the composer runs the unchanged createFirst mechanics (POST
-   *   chats {title ~48 chars} → the §26.1 stream send → refetch → the
-   *   session is active).
+   * - the boot: initSession (+ the health probe) → the agent resolution
+   *   (activeAgent) → loadChats + the 15s chats Poller (visibility-aware);
+   * - the states: boot / sign-in (no session — a card linking to
+   *   /login?next=%2Fharness; the login's safeNext whitelist carries
+   *   /harness) / A (no agent → the register card) / C (the dialog) /
+   *   list-error;
+   * - the LEFT PANEL (2026-12-10 owner request): the harness shell's
+   *   session sidebar — the harness shell's own HarnessSidebar (the shared
+   *   SessionList rows): desktop ≥768px an in-flow 240px column with
+   *   the persisted open/closed preference (the SAME notext.sidebar
+   *   key as the harness shell, lib/notext/sidebar); below 768px the
+   *   off-canvas drawer + scrim (the §14.2.3 pattern, Esc + focus
+   *   trap). Select → ?chat=, "New chat" → the no-param view, delete →
+   *   the kit ConfirmDialog (the harness's nt.chat.delete.confirm.*
+   *   copy); the ?chat= deep link and the ?chat=-less new-chat view
+   *   stay.
+   * - the send: STREAM-FIRST (§26.1) with the ONE sync fallback —
+   *   postChatStream (the a2u_ session surface) → phase/delta feed the
+   *   pending bubble → done swaps via the reload machinery; an error
+   *   frame inline + the reload; a START failure → ONE postChatMessage
+   *   fallback. The state rides the MODULE-SCOPED stream store
+   *   (lib/notext/stream.ts — the switch-away survival).
+   * - createFirst: POST chats {title ~48} → the stream send → refetch →
+   *   the session is active (lands on ?chat= only when still here).
+   * - the chats: the ?chat= deep link; NO ?chat= → the NEW-CHAT view
+   *   (owner directive 2026-12-09); the chip row switches + deletes
+   *   (confirm-guarded).
+   * - the quota: GET /api/me's usage block → the AgentHeader's burned-
+   *   limit bar + the attention line (the live countdown) on quota
+   *   errors; refreshed after every send completion.
+   * - the token: getAgentToken per agent — a 401 flips the header chip
+   *   invalid + the Settings deep-link banner (/harness/settings#token —
+   *   the tokens live in the old harness).
    *
-   * §14.4 (owner revision pass 2, 2026-12-05) lives in the dialog's
-   * transcript region: the empty-state backdrop (ChatEmptyState —
-   * mascot + caption, rendered BEFORE/UNDER the transcript via the
-   * knownEmpty gate), and the optimistic pendingUser driver (the user's
-   * message renders immediately on send — the createFirst flight never
-   * swaps the bubble for the skeleton, §14.4.3).
-   *
-   * §26.1 (pass 12, 2026-12-08): the send STREAMS (DESIGN §26.1,
-   * Concept §29.1) — `notext.postChatStream` (the a2u_ session surface)
-   * replaces the sync-first send: `phase` names the running tool in the
-   * pending ThinkingIndicator, `delta` appends PLAIN text into the
-   * pending bubble (markdown on COMPLETED text only — MessageTurn
-   * streaming), `done` swaps the pending bubble for the REAL row via the
-   * normal reload machinery, an `error` frame shows inline + the normal
-   * chat reload. START failure (non-SSE content-type / 4xx / 5xx) or a
-   * connection drop before `done` runs ONE automatic fallback through
-   * the existing a2h_ sync sender (`postChatMessage`) — no retry loops.
-   * §10/§4.3's "honest no-streaming wait" is superseded (§26.6).
-   *
-   * The page owns the transcript + send state; the sidebar list is the
-   * layout's (chatState). Session switching happens via ?chat= (the
-   * layout navigates, this page auto-selects the newest when the param is
-   * absent). No Poller in this file (TZ §I7).
+   * DESIGN (the template, keyboard-proven): ONE fixed surface spanning
+   * visible-top → keyboard-top (top = --app-top, bottom = --app-kb, the
+   * §19.2 driver in the no-transform mode + the self-heal loop), now a
+   * flex ROW: the left session panel + the chat column, the
+   * harness components (AgentHeader / MessageTurn / ToolCallRow /
+   * ThinkingIndicator / Composer), the transparent
+   * background on the harness canvas, the scroller paddings, the
+   * no-scroll document pin, the overscroll lock, the resize autoscroll.
    */
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { SvelteSet } from 'svelte/reactivity';
+  import { onMount } from 'svelte';
+  import { get } from 'svelte/store';
+    import { Poller } from '#lib/polling/poller';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
-  import { session, quotaUsage, refreshQuotaUsage } from '#lib/notext/session';
-  import { activeAgent } from '#lib/notext/activeAgent';
+  import {
+    session,
+    initSession,
+    refreshQuotaUsage,
+    quotaUsage,
+    logoutSession
+  } from '#lib/notext/session';
+  import { activeAgent, initActiveAgent, setActiveAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
-  import { NotextApiError } from '@bleak/api-client/notext';
+  import { NotextApiError, NotextNetworkError } from '@bleak/api-client/notext';
   import { getAgentToken, readStoredSessionToken } from '#lib/notext/agentTokens';
   import { agentAddressUrl } from '#lib/config';
   import { MODE } from '#lib/notext/flags';
+  import { startAppHeight } from '#lib/notext/appHeight';
   import {
     chats,
     chatsStatus,
     refreshChats,
+    loadChats,
     createChatSession,
-    deleteChatSession
+    deleteChatSession,
+    clearChats
   } from '#lib/notext/chatState';
-  import { buildTranscript, type TranscriptTurn } from '#lib/notext/toolcalls';
-  import { emptyStateCaptionParts } from '#lib/notext/emptyStateCopy';
-  import AgentHeader from '#lib/components/notext/sessions/AgentHeader.svelte';
-  import Transcript from '#lib/components/notext/sessions/Transcript.svelte';
-  import Composer from '#lib/components/notext/sessions/Composer.svelte';
-  import ThinkingIndicator from '#lib/components/notext/sessions/ThinkingIndicator.svelte';
-  import SessionChipRow from '#lib/components/notext/sessions/SessionChipRow.svelte';
-  import ChatEmptyState from '#lib/components/notext/sessions/ChatEmptyState.svelte';
-  import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
+  import { readSidebarPref, writeSidebarPref } from '#lib/notext/sidebar';
+  import HarnessSidebar from '#lib/components/notext/shell/HarnessSidebar.svelte';
   import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
-
-  const registerRoute = resolve('/record');
-  const settingsAnchor = resolve('/harness/settings') + '#token';
-
-  const agent = $derived(
-    ($session?.agents ?? []).find((owned) => owned.id === $activeAgent) ??
-      $session?.agents[0] ??
-      null
-  );
-  const agentName = $derived(
-    agent?.name && agent.name !== '' ? agent.name : (agent?.slug ?? '')
-  );
-
-  // --- the three states ---------------------------------------------------------
-  // chatsStatus 'error' (e.g. the token was rejected) still lets the composer
-  // through: the create flow re-runs the agent-token calls.
-  const routeChat = $derived(page.url.searchParams.get('chat'));
-  const activeChatId = $derived(
-    routeChat !== null && $chats.some((chat) => chat.id === routeChat) ? routeChat : null
-  );
-
-  const stage = $derived.by<'A' | 'C' | 'boot' | 'boot-error' | 'list-error'>(() => {
-    if ($session === null) return 'boot-error';
-    if (agent === null) return 'A';
-    if ($chatsStatus === 'loading') return 'boot';
-    if ($chatsStatus === 'error' && $chats.length === 0 && routeChat === null) {
-      return 'list-error';
-    }
-    // §14.4.1: the pass-1 state-B welcome screen is dissolved — with an
-    // agent the NORMAL dialog view is the only conversation layout (zero
-    // sessions included; §15 — the empty thread shows the backdrop only)
-    return 'C';
-  });
-
-  // no ?chat= param → the NEW-CHAT dialog view by default (owner directive
-  // 2026-12-09: the logged-in entry lands on a fresh chat, never a resume);
-  // sessions open from the drawer list, the ?chat= deep link still opens
-  // directly, and a send creates the session (createFirst) in place
-
-  // --- transcript -----------------------------------------------------------------
-
-  let turns = $state<TranscriptTurn[]>([]);
-  let transcriptStatus = $state<'idle' | 'loading' | 'ready'>('idle');
-  let transcriptError = $state(false);
-  let loadedChatId = $state<string | null>(null);
-
-  // --- the §14.4.2 known-empty mechanism ---------------------------------
-  // Chat ids whose persisted history is KNOWN to be empty: createFirst
-  // adds the id it just created; loadTranscript adds an id when its fetch
-  // returns an empty message list and removes it when non-empty; cleared
-  // on agent switch. Drives BOTH the §14.4.2 backdrop gate (the backdrop
-  // renders through a just-created session's loading window too) and the
-  // §14.4.2/§14.4.3 skeleton gate (the skeleton is only for UNKNOWN
-  // emptiness — never over the empty thread or the pending first bubble).
-  const knownEmpty = new SvelteSet<string>();
-
-  function markKnownEmpty(chatId: string): void {
-    knownEmpty.add(chatId);
-  }
-
-  function markKnownFilled(chatId: string): void {
-    knownEmpty.delete(chatId);
-  }
-
-  // --- the optimistic pendingUser driver (DESIGN §14.4.3) ----------------
-  // ONE mechanism for both send flows: the user's message renders
-  // immediately on send, merged at render time as the transcript's last
-  // turn whenever the fetched truth does not yet contain it. It clears
-  // when the server truth includes the message (after the reply +
-  // refetch) or on failure (the existing error/retry path — the text
-  // stays in the textarea). `pendingChatId` pins the bubble to the
-  // session it was sent to (null = the createFirst flight before the
-  // session exists; the flow re-pins it to the created id so the bubble
-  // survives the goto() and is replaced by the refetch).
-  let pendingUser = $state<string | null>(null);
-  let pendingChatId = $state<string | null>(null);
-
-  // --- the §26.1 streaming pending-agent bubble ---------------------------
-  // The pending agent turn that rides the stream: `phase` names the
-  // running tool (the pending ThinkingIndicator's label; a later delta
-  // clears it), `delta` appends PLAIN text (monotonic — previous deltas
-  // are never re-rendered), `done` hands the swap to the normal reload.
-  // The state lives in the MODULE-SCOPED store (lib/notext/stream.ts,
-  // the 2026-12-08 switch-away fix): switching to Agents/Settings
-  // unmounts this page — a component-owned state died with it (the
-  // pending bubble vanished and nothing refetched the persisted reply);
-  // the store survives every unmount/remount, a remounted page
-  // reattaches the bubble from it, and the completion marker
-  // (streamFinished) makes the LIVE page refetch the transcript.
+  import { tick } from 'svelte';
+  import { buildTranscript, type TranscriptTurn } from '#lib/notext/toolcalls';
   import {
     streamState,
     streamFinished,
@@ -171,94 +93,182 @@
     streamEnd,
     type StreamFinished
   } from '#lib/notext/stream';
+  import AgentHeader from '#lib/components/notext/sessions/AgentHeader.svelte';
+  import MessageTurn from '#lib/components/notext/sessions/MessageTurn.svelte';
+  import ToolCallRow from '#lib/components/notext/sessions/ToolCallRow.svelte';
+  import ThinkingIndicator from '#lib/components/notext/sessions/ThinkingIndicator.svelte';
+  import Composer from '#lib/components/notext/sessions/Composer.svelte';
+  import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
+  import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
 
-  /** `phase` tool → the i18n key (§26.4); an unknown tool value → null
-   * (the ThinkingIndicator's generic "thinking…"). */
-  const PHASE_KEYS: Record<string, MessageKey> = {
-    search_contacts: 'nt.chat.phase.search_contacts',
-    networking: 'nt.chat.phase.networking',
-    contact_agent: 'nt.chat.phase.contact_agent'
-  };
+  const registerRoute = resolve('/record');
+  const settingsAnchor = resolve('/harness/settings') + '#token';
+  const loginHref = `${resolve('/login')}?next=${encodeURIComponent('/harness')}`;
 
-  /** The pending bubble's Transcript payload (null = not streaming here). */
-  const pendingAgent = $derived.by<{ text: string | null; label: string | null } | null>(() => {
-    const stream = $streamState;
-    if (!stream.sending) return null;
-    if (stream.chatId !== null && activeChatId !== null && stream.chatId !== activeChatId) {
-      return null; // switched away mid-stream (the bubble reattaches on return)
-    }
-    const key = stream.phase !== null ? PHASE_KEYS[stream.phase] : undefined;
-    return {
-      text: stream.text !== '' ? stream.text : null,
-      label: key !== undefined ? translate($locale, key) : null
+  // --- the template machinery (the keyboard-proof surface) --------------
+
+  $effect(() => {
+    return startAppHeight({ panCompensation: false });
+  });
+
+  // §NO-SCROLL: the document height = the visual viewport (the scrollable
+  // range disappears — a swipe moves nothing).
+  $effect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const prev: [string, string, string] = [
+      html.style.height ?? '',
+      body.style.height ?? '',
+      body.style.minHeight ?? ''
+    ];
+    html.style.height = 'var(--app-height, 100dvh)';
+    body.style.height = 'var(--app-height, 100dvh)';
+    body.style.minHeight = '0';
+    return () => {
+      html.style.height = prev[0];
+      body.style.height = prev[1];
+      body.style.minHeight = prev[2];
     };
   });
 
-  /** The module-scoped busy — a send in flight anywhere on this page
-   * instance AND across unmount/remount (no double-send after a tab
-   * switch; the old instance's stream keeps `sending` true). */
-  const busy = $derived($streamState.sending);
-
-  // --- §QUOTA burned-limit bar (owner request 2026-12-08) ----------------
-  // The AgentHeader's bottom-border line doubles as the progress strip:
-  // the width = the percent of TODAY's burned daily limit (the store
-  // rides GET /api/me; the header renders nothing when the quota is
-  // disabled). Refreshed after every send completion below.
-  const quotaPercent = $derived.by<number | null>(() => {
-    const q = $quotaUsage;
-    if (q === null || q.limitNano <= 0) return null;
-    return Math.min(100, Math.round((q.costNano / q.limitNano) * 100));
+  // §AUTOSCROLL (2026-12-10 rework): the messages scroll to the BOTTOM on
+  // BOTH triggers — the content growing (new turns, the streaming
+  // deltas) AND the surface resizing (the keyboard open/close). The
+  // ResizeObserver alone can't see content growth (the block's box
+  // doesn't change when the list overflows inside), so the observer only
+  // bumps a tick and the tracked effect below owns the scroll.
+  let redEl: HTMLDivElement | null = null;
+  let messagesEl: HTMLDivElement | null = null;
+  let resizeTick = $state(0);
+  $effect(() => {
+    const red = redEl;
+    if (red === null) return;
+    const observer = new ResizeObserver(() => {
+      resizeTick += 1;
+    });
+    observer.observe(red);
+    return () => observer.disconnect();
+  });
+  $effect(() => {
+    // the tracked reads: the resize tick + the content (the turns list,
+    // the streaming text/phase) — any change scrolls to the bottom. The
+    // scroll lands TWO FRAMES LATE on resize ticks: iOS's scroll
+    // anchoring + the focus adjustments run right after the layout
+    // change and would override a same-tick assignment (the owner's
+    // report: with the keyboard open the list didn't reach the bottom).
+    void resizeTick;
+    const turnList = visibleTurns;
+    const pending = pendingAgent;
+    void turnList.length;
+    void pending?.text;
+    void pending?.label;
+    const msg = messagesEl;
+    if (msg === null) return;
+    msg.scrollTop = msg.scrollHeight; // the content path: immediate
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        msg.scrollTop = msg.scrollHeight; // the resize path: post-settle
+      });
+    });
   });
 
-  // §15 (DESIGN §15.1): the §14.4.1 in-thread greeting is RETIRED — no
-  // synthetic agent turn of ANY kind is merged into the transcript.
-  // `visibleTurns` is exactly the server/pending truth (`turns` + the
-  // optimistic pending bubble, unchanged merge rules); an empty session
-  // renders ZERO turns, and the only in-dialog guidance is the
-  // empty-state backdrop's caption (emptyStateCopy → ChatEmptyState).
+  // --- the boot (the harness layout's boot, page-local) -----------------
 
-  // §20.3/§22.4.4: the caption's head/lead/outro parts (the {question}
-  // slot lives in the component — it picks the random question ONCE per
-  // mount and rotates it every 10 s; §22.4.4 reinstates {name} — the
-  // agent display name, name else slug, is filled BEFORE the split)
-  const emptyParts = $derived(emptyStateCaptionParts($locale, agentName));
+  let ready = $state(false);
+  let bootFailed = $state(false);
+  let poller: Poller | null = null;
+  let loadedAgentId: string | null = null;
 
-  const visibleTurns = $derived.by<TranscriptTurn[]>(() => {
-    if (pendingUser === null) return [...turns];
-    // a pending from another session never renders here (switched away);
-    // with no active session yet (the createFirst flight) it always renders
-    if (pendingChatId !== null && activeChatId !== null && pendingChatId !== activeChatId) {
-      return [...turns];
+  async function refreshChatsIfVisible(): Promise<void> {
+    if (document.visibilityState !== 'visible') return;
+    await refreshChats();
+  }
+
+  function onVisibility(): void {
+    if (document.visibilityState === 'visible') void poller?.refresh();
+  }
+
+  onMount(async () => {
+    await initSession();
+    if (get(session) === null) {
+      // the session is unusable — the health probe splits "unauthenticated"
+      // (the sign-in card) from "the hub is unreachable" (the error card).
+      try {
+        await notext.health();
+      } catch (error) {
+        if (error instanceof NotextNetworkError) bootFailed = true;
+      }
+      ready = true;
+      return;
     }
-    if (turns.some((turn) => turn.kind === 'user' && turn.content === pendingUser)) {
-      return [...turns]; // the server truth already includes it
+    initActiveAgent();
+    ready = true;
+    // the 15s session-list poll while the tab is visible
+    if (poller === null) {
+      poller = new Poller({ intervalMs: 15000, tick: refreshChatsIfVisible });
+      poller.start();
+      document.addEventListener('visibilitychange', onVisibility);
     }
-    return [...turns, { kind: 'user', id: 'pending-user', content: pendingUser }];
   });
+
+  // --- the agent + the three states -------------------------------------
+
+  const agent = $derived(
+    ($session?.agents ?? []).find((owned) => owned.id === $activeAgent) ??
+      $session?.agents[0] ??
+      null
+  );
+  const agentName = $derived(
+    agent?.name && agent.name !== '' ? agent.name : (agent?.slug ?? '')
+  );
+
+  const routeChat = $derived(page.url.searchParams.get('chat'));
+  const activeChatId = $derived(
+    routeChat !== null && $chats.some((chat) => chat.id === routeChat) ? routeChat : null
+  );
+
+  const stage = $derived.by<
+    'A' | 'C' | 'boot' | 'boot-error' | 'sign-in' | 'list-error'
+  >(() => {
+    if (!ready) return 'boot';
+    if (bootFailed) return 'boot-error';
+    if ($session === null) return 'sign-in';
+    if (agent === null) return 'A';
+    if ($chatsStatus === 'loading') return 'boot';
+    if ($chatsStatus === 'error' && $chats.length === 0 && routeChat === null) {
+      return 'list-error';
+    }
+    return 'C';
+  });
+
+  // active agent → the chats load (re-runs after register / switch)
+  $effect(() => {
+    const id = agent?.id ?? null;
+    if (!ready || id === null || id === loadedAgentId) return;
+    loadedAgentId = id;
+    setActiveAgent(id);
+    void loadChats(id);
+  });
+
+  // --- the transcript ----------------------------------------------------
+
+  let turns = $state<TranscriptTurn[]>([]);
+  let transcriptError = $state(false);
+  let loadedChatId = $state<string | null>(null);
 
   async function loadTranscript(chatId: string): Promise<void> {
     if (agent === null) return;
     const token = getAgentToken(agent.id);
     if (token === null) {
       turns = [];
-      transcriptStatus = 'ready';
       transcriptError = true;
       return;
     }
-    transcriptStatus = 'loading';
     transcriptError = false;
     try {
       const detail = await notext.getChat(agent.id, chatId, token);
-      if (loadedChatId !== chatId) return; // the user switched away mid-flight
+      if (loadedChatId !== chatId) return; // switched away mid-flight
       turns = buildTranscript(detail.messages);
-      transcriptStatus = 'ready';
-      // §14.4.2: the fetched emptiness is now known (drives the backdrop
-      // + skeleton gates)
-      if (turns.length === 0) markKnownEmpty(chatId);
-      else markKnownFilled(chatId);
-      // the refetched truth contains the pending message → the driver is
-      // done (this is how the createFirst bubble is replaced by the
-      // refetched history after the goto())
       if (
         pendingUser !== null &&
         pendingChatId === chatId &&
@@ -267,16 +277,9 @@
         pendingUser = null;
         pendingChatId = null;
       }
-      // §26.1 done-swap note: the pending agent bubble is replaced by the
-      // REAL row through the streamFinished consumer (the completion
-      // refetch) — a refetch while the stream still runs (a remount, a
-      // chat switch back) must NOT clear the module-scoped stream: the
-      // truth does not contain the reply yet and the bubble has to
-      // reattach/survive (the 2026-12-08 switch-away fix).
     } catch {
       if (loadedChatId !== chatId) return;
       turns = [];
-      transcriptStatus = 'ready';
       transcriptError = true;
     }
   }
@@ -287,7 +290,6 @@
       if (loadedChatId !== null) {
         loadedChatId = null;
         turns = [];
-        transcriptStatus = 'idle';
         transcriptError = false;
       }
       return;
@@ -297,29 +299,56 @@
     void loadTranscript(chatId);
   });
 
-  // --- the §14.4.2 empty-state backdrop -----------------------------------
-  // State C only, rendered BEFORE/UNDER the transcript (z-index 0 — the
-  // conversation paints above it). Visible iff the active session is
-  // known-empty: no persisted turns, no optimistic turn, and the
-  // emptiness known (loaded-ready, the knownEmpty mechanism, or no
-  // session active at all — the dissolved state-B view). It hides the
-  // moment any turn (persisted or optimistic) exists.
-  const emptyStateVisible = $derived(
-    stage === 'C' &&
-      agent !== null &&
-      !transcriptError &&
-      pendingUser === null &&
-      turns.length === 0 &&
-      (activeChatId === null ||
-        transcriptStatus === 'ready' ||
-        (activeChatId !== null && knownEmpty.has(activeChatId)))
-  );
-  // §14.4.2/§14.4.3: the skeleton is only for UNKNOWN emptiness
-  const transcriptKnownEmpty = $derived(
-    activeChatId === null || (activeChatId !== null && knownEmpty.has(activeChatId))
-  );
+  // --- the optimistic pendingUser driver ---------------------------------
 
-  // --- connection chip + the recomposed header link (§18.5a) --------
+  let pendingUser = $state<string | null>(null);
+  let pendingChatId = $state<string | null>(null);
+
+  // --- the §26.1 streaming pending-agent bubble --------------------------
+
+  /** `phase` tool → the i18n key; an unknown tool value → null (the
+   * generic "thinking…"). */
+  const PHASE_KEYS: Record<string, MessageKey> = {
+    search_contacts: 'nt.chat.phase.search_contacts',
+    networking: 'nt.chat.phase.networking',
+    contact_agent: 'nt.chat.phase.contact_agent'
+  };
+
+  const pendingAgent = $derived.by<{ text: string | null; label: string | null } | null>(() => {
+    const stream = $streamState;
+    if (!stream.sending) return null;
+    if (stream.chatId !== null && activeChatId !== null && stream.chatId !== activeChatId) {
+      return null; // switched away mid-stream
+    }
+    const key = stream.phase !== null ? PHASE_KEYS[stream.phase] : undefined;
+    return {
+      text: stream.text !== '' ? stream.text : null,
+      label: key !== undefined ? translate($locale, key) : null
+    };
+  });
+
+  const busy = $derived($streamState.sending);
+
+  // --- §QUOTA ------------------------------------------------------------
+
+  const quotaPercent = $derived.by<number | null>(() => {
+    const q = $quotaUsage;
+    if (q === null || q.limitNano <= 0) return null;
+    return Math.min(100, Math.round((q.costNano / q.limitNano) * 100));
+  });
+
+  const visibleTurns = $derived.by<TranscriptTurn[]>(() => {
+    if (pendingUser === null) return [...turns];
+    if (pendingChatId !== null && activeChatId !== null && pendingChatId !== activeChatId) {
+      return [...turns];
+    }
+    if (turns.some((turn) => turn.kind === 'user' && turn.content === pendingUser)) {
+      return [...turns];
+    }
+    return [...turns, { kind: 'user', id: 'pending-user', content: pendingUser }];
+  });
+
+  // --- connection + the header link --------------------------------------
 
   type Connection = 'connected' | 'invalid' | 'suspended' | 'none';
   let connection = $state<Connection>('none');
@@ -341,7 +370,6 @@
     } catch (error) {
       if (error instanceof NotextApiError && error.status === 401) connection = 'invalid';
       else if (error instanceof NotextApiError && error.status === 403) connection = 'suspended';
-      // other failures keep the last known state (the chip is not a probe)
     }
   }
 
@@ -352,28 +380,148 @@
       connection = 'none';
       return;
     }
-    // §14.4.2: the known-empty set belongs to the agent's sessions —
-    // cleared on agent switch
-    knownEmpty.clear();
-    // §17.5 (DESIGN §18.5a, owner override of the §9.5 never-recompose
-    // rule): the header link IS the agent's subdomain address — composed
-    // through `agentAddressUrl(slug, MODE)`. Pass 10 (DESIGN §23.2,
-    // owner §24.2): the resolver is re-pointed at the three-mode matrix
-    // (DEV/LOCAL → the hub directly on localhost:8080, STAGE/DEVELOP →
-    // 0.0.0.0:8080, PROD → the https root). The served public_url /
-    // Agent Card URL no longer drive the header (the card stays on the
-    // agents page, IdentityCard).
     headerUrl = agentAddressUrl(currentAgent.slug, MODE);
     connection = 'none';
     void checkConnection();
   });
 
-  // --- send + the create-first flow ----------------------------------------------
+  // --- the left panel (the harness shell's session sidebar, template-     ---
+  // --- scoped): desktop ≥768px an in-flow 240px column; below 768px the   ---
+  // --- same panel is an off-canvas drawer closed by default (§14.2.3).    ---
 
-  let composerValue = $state('');
+  const DESKTOP_QUERY = '(min-width: 768px)';
+  function isDesktop(): boolean {
+    if (typeof window.matchMedia === 'function') {
+      return window.matchMedia(DESKTOP_QUERY).matches;
+    }
+    return window.innerWidth >= 768;
+  }
+
+  /** The persisted desktop preference (§14.2.2, the SAME notext.sidebar
+   * key as the harness shell): default OPEN; the stored "closed" wins.
+   * On mobile the value is IGNORED — the drawer always starts closed. */
+  let sidebarOpen = $state(isDesktop() && readSidebarPref() !== 'closed');
+
+  /** The open toggle lives at the chat header's left while the panel is
+   * closed; focus returns here on every close (§14.2.2). */
+  let openToggle: HTMLButtonElement | null = $state(null);
+
+  async function openDrawer(): Promise<void> {
+    sidebarOpen = true;
+    // written on every toggle — DESKTOP ONLY (mobile never writes)
+    if (isDesktop()) writeSidebarPref('open');
+    await tick();
+    document.getElementById('nt-sidebar-close')?.focus();
+  }
+
+  async function closeDrawer(): Promise<void> {
+    sidebarOpen = false;
+    if (isDesktop()) writeSidebarPref('closed');
+    await tick();
+    openToggle?.focus();
+  }
+
+  /** The mobile drawer overlays the content — selecting from inside it
+   * closes it so the dialog is visible. Desktop keeps the panel open. */
+  function onPanelNavigate(): void {
+    if (!isDesktop() && sidebarOpen) sidebarOpen = false;
+  }
+
+  /** Esc closes the panel while focus is inside it (desktop) — and from
+   * anywhere on mobile (the drawer overlays all). */
+  function onPageKeydown(event: KeyboardEvent): void {
+    if (!sidebarOpen) return;
+    if (event.key === 'Escape') {
+      const panel = document.getElementById('nt-sidebar');
+      const focusInPanel = panel !== null && panel.contains(document.activeElement);
+      if (focusInPanel || !isDesktop()) {
+        event.preventDefault();
+        void closeDrawer();
+      }
+      return;
+    }
+    if (event.key === 'Tab') trapTab(event);
+  }
+
+  /** The mobile drawer TRAPS focus — Tab cycles within the panel. */
+  function trapTab(event: KeyboardEvent): void {
+    if (isDesktop()) return;
+    const panel = document.getElementById('nt-sidebar');
+    if (panel === null) return;
+    const focusables = Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      )
+    );
+    if (focusables.length === 0) return;
+    const first = focusables[0]!;
+    const last = focusables[focusables.length - 1]!;
+    const active = document.activeElement;
+    if (active === null || !panel.contains(active)) {
+      event.preventDefault();
+      first.focus();
+      return;
+    }
+    if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  // --- the panel actions: select / confirm-guarded delete / logout -------
+
+  function selectChat(id: string): void {
+    onPanelNavigate();
+    // eslint-disable-next-line svelte/no-navigation-without-resolve
+    void goto(`${resolve('/harness')}?chat=${encodeURIComponent(id)}`, { replaceState: true });
+  }
+
+  let pendingDelete: { id: string; title: string } | null = $state(null);
+  const deleteTitle = $derived(translate($locale, 'nt.chat.delete.confirm.title'));
+  const deleteBody = $derived(translate($locale, 'nt.chat.delete.confirm.body'));
+  const deleteConfirm = $derived(translate($locale, 'nt.chat.delete.confirm.confirm'));
+  const cancelLabel = $derived(translate($locale, 'nt.common.cancel'));
+
+  function requestDelete(id: string): void {
+    const chat = get(chats).find((entry) => entry.id === id);
+    const title = chat?.title && chat.title !== '' ? chat.title : id;
+    pendingDelete = { id, title };
+  }
+
+  async function confirmDelete(): Promise<void> {
+    const pending = pendingDelete;
+    const currentAgent = agent;
+    pendingDelete = null;
+    if (pending === null || currentAgent === null) return;
+    const wasActive = routeChat === pending.id;
+    try {
+      await deleteChatSession(currentAgent.id, pending.id);
+    } catch {
+      return; // the refetched list still shows the row — honest failure
+    }
+    if (wasActive) {
+      // next newest becomes active (no ?chat= → the new-chat view)
+      void goto(resolve('/harness'), { replaceState: true });
+    }
+  }
+
+  /** The panel's user chip logout (the harness shell's handler). */
+  async function logout(): Promise<void> {
+    await logoutSession();
+    clearChats();
+    loadedAgentId = null;
+    void goto(resolve('/login'));
+  }
+
+  // --- the errors ---------------------------------------------------------
+
   let sendError = $state<'llm' | 'token' | 'quota' | 'generic' | null>(null);
   let errorDetail = $state('');
-  let lastSent = $state<string | null>(null);
+  let lastSent: string | null = null;
+  let composerValue = $state('');
 
   const sendErrorText = $derived.by(() => {
     if (sendError === 'llm') return translate($locale, 'nt.chat.error.llm');
@@ -386,36 +534,13 @@
     return '';
   });
 
-  // §TWO-LEVEL CHAT (2026-12-09): the level 2 composer block's height is
-  // MEASURED (the textarea auto-grows to 6 rows) and fed to the level 1
-  // footer placeholder — the placeholder always matches the real input
-  // block exactly.
-  let composerLayerEl: HTMLDivElement | null = null;
-  let composerBlockH = $state(0);
-  $effect(() => {
-    const el = composerLayerEl;
-    if (el === null) return;
-    const sync = (): void => {
-      composerBlockH = el.offsetHeight;
-    };
-    sync();
-    const observer = new ResizeObserver(sync);
-    observer.observe(el);
-    return () => observer.disconnect();
-  });
-
-  // --- the §QUOTA attention line (owner request 2026-12-08): when the
-  // daily limit is reached the chat shows a warning-tinted line with a
-  // LIVE countdown to the midnight-UTC renewal; when the countdown hits
-  // zero the line flips to the "limit renewed — continue" message. The
-  // clock ticks once a second (cleared when the line is gone). ---
+  // §QUOTA attention line (the live countdown to the midnight-UTC renewal)
   let quotaClock = $state(Date.now());
   $effect(() => {
     if (sendError !== 'quota') return;
     const timer = setInterval(() => (quotaClock = Date.now()), 1000);
     return () => clearInterval(timer);
   });
-  /** The ms until the next midnight UTC (0 right after it passes). */
   const quotaMsLeft = $derived.by(() => {
     const now = new Date(quotaClock);
     const next = new Date(
@@ -423,7 +548,6 @@
     );
     return Math.max(0, next.getTime() - now.getTime());
   });
-  /** HH:MM:SS countdown format (05:23:41). */
   const quotaCountdown = $derived.by(() => {
     const total = Math.floor(quotaMsLeft / 1000);
     const hh = String(Math.floor(total / 3600)).padStart(2, '0');
@@ -457,24 +581,12 @@
     return 'generic';
   }
 
-  /** The outcome of one §26.1 delivery (stream-first, ONE fallback). */
   type DeliverOutcome =
     | { kind: 'done' }
     | { kind: 'error-frame'; code: string; message: string }
     | { kind: 'fallback-ok' }
     | { kind: 'failed'; error: unknown };
 
-  /**
-   * §26.1: stream-first delivery with the ONE sync fallback — shared by
-   * the send path and the create-first flow. The stream runs through
-   * `postChatStream` (a2u_ session surface: the stored a2u_ fallback token
-   * when present, the httpOnly cookie otherwise); the frames feed the
-   * pending bubble. A START failure (non-SSE content-type / 4xx / 5xx
-   * before the stream opens) or a connection drop before `done` runs
-   * exactly ONE automatic fallback attempt through the existing a2h_ sync
-   * sender (`postChatMessage`) — no retry loops. An `error` frame is NOT
-   * retried (the user turn is persisted; the reply generation failed).
-   */
   async function deliver(
     agentId: string,
     chatId: string,
@@ -488,10 +600,10 @@
     try {
       await notext.postChatStream(agentId, chatId, message, readStoredSessionToken() ?? undefined, {
         onPhase: (tool) => {
-          streamPhase(tool); // the indicator names the running tool
+          streamPhase(tool);
         },
         onDelta: (text) => {
-          streamDelta(text); // the phase ended — the text speaks for itself
+          streamDelta(text);
         },
         onDone: () => {
           finished = true;
@@ -502,8 +614,7 @@
         }
       });
     } catch {
-      // START failure or connection drop before done — fall through to
-      // the ONE sync fallback below
+      // START failure or a drop before done — the ONE sync fallback below
     }
     let outcome: DeliverOutcome;
     if (finished) {
@@ -519,11 +630,6 @@
         failedKind = mapSendError(error);
       }
     }
-    // The completion marker rides the MODULE scope (stream.ts): this page
-    // instance may be unmounted by the time the stream ends (the user
-    // switched to Agents/Settings mid-stream — the reported bug) — the
-    // marker is how the LIVE page learns the outcome and refetches the
-    // persisted reply.
     streamFinished.set({
       chatId,
       outcome: outcome.kind,
@@ -533,19 +639,10 @@
     return outcome;
   }
 
-  /**
-   * The completion consumer (the LIVE page): when the finished chat is
-   * the active one — or the user switches to it — the transcript is
-   * refetched (the persisted reply replaces the pending bubble) and an
-   * error-frame/failed outcome surfaces inline. Consumed → null.
-   */
   $effect(() => {
     const fin: StreamFinished | null = $streamFinished;
     if (fin === null || fin.chatId !== activeChatId) return;
     streamFinished.set(null);
-    // §QUOTA: the meter charged this run — the burned-limit bar refreshes
-    // from GET /api/me (best-effort; the bar is never load-bearing and
-    // the session store is never touched).
     void refreshQuotaUsage();
     if (fin.outcome === 'error-frame') {
       sendError =
@@ -562,24 +659,20 @@
       return;
     }
     if (fin.outcome === 'failed') {
-      // The fallback itself failed — the mapped inline error kind rides
-      // the marker (llm/token/quota/generic; the raw error object does
-      // not cross the module boundary).
       sendError = fin.kind ?? 'generic';
       pendingUser = null;
       pendingChatId = null;
       void loadTranscript(fin.chatId).catch(() => {});
       return;
     }
-    // done | fallback-ok: the persisted reply replaces the pending bubble.
     void loadTranscript(fin.chatId);
     void refreshChats();
   });
 
-    async function send(message: string): Promise<void> {
+  async function send(message: string): Promise<void> {
     if (agent === null || busy) return;
     if (activeChatId === null) {
-      await createFirst(message); // no session yet: Enter creates the first
+      await createFirst(message);
       return;
     }
     const chatId = activeChatId;
@@ -592,29 +685,19 @@
     sendError = null;
     errorDetail = '';
     lastSent = message;
-    // §13.6b: the pending user turn — merged into the transcript at
-    // render time (visible immediately, before any response); the
-    // refetch replaces it with server truth
     pendingUser = message;
     pendingChatId = chatId;
-    // §26.1: the pending agent bubble rides the stream from the start —
-    // the state is the MODULE-SCOPED store (survives unmount/remount)
     streamBegin();
     streamStart(chatId);
     const outcome = await deliver(agent.id, chatId, message, token);
     if (outcome.kind === 'done') {
-      // the reply is persisted EXACTLY ONCE — the normal reload machinery
-      // replaces the pending bubble with the REAL row (markdown, copy
-      // icon, identical to a sync-path reply)
-      await loadTranscript(chatId); // one refetch — tool-turn reconciliation
+      await loadTranscript(chatId);
       await refreshChats();
       composerValue = '';
       lastSent = null;
       pendingUser = null;
       pendingChatId = null;
     } else if (outcome.kind === 'error-frame') {
-      // mid-stream application error → INLINE + the normal chat reload
-      // (the same reload machinery the sync path uses); no retry
       sendError =
         outcome.code === 'quota_exceeded'
           ? 'quota'
@@ -627,7 +710,7 @@
       await loadTranscript(chatId).catch(() => {});
       await refreshChats().catch(() => {});
     } else if (outcome.kind === 'fallback-ok') {
-      await loadTranscript(chatId); // one refetch — tool-turn reconciliation
+      await loadTranscript(chatId);
       await refreshChats();
       composerValue = '';
       lastSent = null;
@@ -635,11 +718,8 @@
       pendingChatId = null;
     } else {
       sendError = mapSendError(outcome.error);
-      // failure → the driver clears (the error/retry path carries the
-      // text — the textarea is never cleared on failure)
       pendingUser = null;
       pendingChatId = null;
-      // reconcile with the server truth (the user turn may be persisted)
       await loadTranscript(chatId).catch(() => {});
     }
     streamEnd();
@@ -647,19 +727,9 @@
 
   function retry(): void {
     if (lastSent === null || busy) return;
-    void send(lastSent); // the exact message re-sent; the text stayed in the textarea
+    void send(lastSent);
   }
 
-  /** The create-first flow (pinned): create {title: first ~48 chars} → 201 →
-   * the §26.1 stream send → refetch → the session is active. §14.4.3: the
-   * pending bubble renders in the SAME dialog view from the very start
-   * (with the empty thread behind it), survives the goto() (re-pinned to
-   * the created chat) and is replaced by the refetched history — the
-   * skeleton gate keeps the turn list rendering through the whole flight.
-   * §26.1: the message rides the stream (the pending agent bubble), with
-   * the ONE fallback inside deliver(); on failure the session still
-   * exists (the user turn is persisted) — the dialog view + the preserved
-   * text carry the retry. */
   async function createFirst(message: string): Promise<void> {
     if (agent === null || busy) return;
     const token = getAgentToken(agent.id);
@@ -672,21 +742,17 @@
     sendError = null;
     errorDetail = '';
     lastSent = message;
-    pendingUser = message; // the bubble shows immediately (no chat id yet)
+    pendingUser = message;
     pendingChatId = null;
-    // the module-scoped busy + streaming state (survives unmount/remount)
     streamBegin();
     const title = message.trim().slice(0, 48);
     try {
       const created = await createChatSession(currentAgent.id, title);
-      pendingChatId = created.chat_id; // the bubble rides the goto()
-      markKnownEmpty(created.chat_id); // §14.4.2: the just-created session is known-empty
-      // §26.1: the SAME stream-first delivery (with its ONE fallback)
+      pendingChatId = created.chat_id;
       streamStart(created.chat_id);
       const outcome = await deliver(currentAgent.id, created.chat_id, message, token);
       let posted = outcome.kind === 'done' || outcome.kind === 'fallback-ok';
       if (outcome.kind === 'error-frame') {
-        // mid-stream application error → inline + the normal reload
         sendError =
           outcome.code === 'quota_exceeded'
             ? 'quota'
@@ -698,8 +764,6 @@
         sendError = mapSendError(outcome.error);
       }
       if (!posted) {
-        // the failed send clears the driver (the bubble + the preserved
-        // text carry the retry)
         pendingUser = null;
         pendingChatId = null;
       }
@@ -708,15 +772,6 @@
         composerValue = '';
         lastSent = null;
       }
-      // the create flow lands on the new session (dynamic ?chat= param);
-      // loadTranscript then clears the drivers once the truth includes
-      // them (the streamed reply included — the done swap).
-      // §14.4.3 with the 2026-12-08 switch-away correction: the goto
-      // lands on the created session ONLY while the user still sits on
-      // the no-session view — they may have switched to another chat or
-      // tab while the reply streamed (the module-scoped stream kept
-      // running): the goto must not hijack their navigation (the created
-      // session is in the list either way).
       if (page.url.pathname === '/harness' && page.url.searchParams.get('chat') === null) {
         // eslint-disable-next-line svelte/no-navigation-without-resolve
         await goto(`${resolve('/harness')}?chat=${encodeURIComponent(created.chat_id)}`, {
@@ -732,56 +787,23 @@
     }
   }
 
-  // --- copy -------------------------------------------------------------------------
+  // --- the chip row -------------------------------------------------------
 
-  const emptyTitle = $derived(translate($locale, 'nt.harness.empty.title'));
-  const emptyDesc = $derived(translate($locale, 'nt.harness.empty.desc'));
-  const emptyButton = $derived(translate($locale, 'nt.harness.empty.button'));
   const retryLabel = $derived(translate($locale, 'nt.chat.error.retry'));
   const transcriptErrorText = $derived(translate($locale, 'nt.chat.transcript.error'));
   const listErrorText = $derived(translate($locale, 'nt.harness.sessions.error'));
   const settingsLink = $derived(translate($locale, 'nt.shell.nav.settings'));
 
-  function selectFromChip(id: string): void {
-    // eslint-disable-next-line svelte/no-navigation-without-resolve
-    void goto(`${resolve('/harness')}?chat=${encodeURIComponent(id)}`, { replaceState: true });
-  }
-
-  // --- mobile chip-row delete (the layout owns the sidebar's delete) -----------
-
-  let pendingChipDelete = $state<{ id: string; title: string } | null>(null);
-
-  function requestChipDelete(id: string): void {
-    const chat = $chats.find((entry) => entry.id === id);
-    const title = chat?.title && chat.title !== '' ? chat.title : id;
-    pendingChipDelete = { id, title };
-  }
-
-  async function confirmChipDelete(): Promise<void> {
-    const pending = pendingChipDelete;
-    const currentAgent = agent;
-    pendingChipDelete = null;
-    if (pending === null || currentAgent === null) return;
-    const wasActive = activeChatId === pending.id;
-    try {
-      await deleteChatSession(currentAgent.id, pending.id);
-    } catch {
-      return; // the refetched list still shows the chip — honest failure
-    }
-    if (wasActive) {
-      // next newest becomes active (the auto-select), or the empty
-      // dialog view if none remain (§14.4.1 — no state B anymore)
-      void goto(resolve('/harness'), { replaceState: true });
-    }
-  }
 </script>
+
+<svelte:window onkeydown={onPageKeydown} />
 
 {#if stage === 'A'}
   <section class="stateA">
     <div class="card">
-      <h1>{emptyTitle}</h1>
-      <p class="desc">{emptyDesc}</p>
-      <a class="register" href={registerRoute}>{emptyButton}</a>
+      <h1>{translate($locale, 'nt.harness.empty.title')}</h1>
+      <p class="desc">{translate($locale, 'nt.harness.empty.desc')}</p>
+      <a class="register" href={registerRoute}>{translate($locale, 'nt.harness.empty.button')}</a>
     </div>
   </section>
 {:else if stage === 'boot'}
@@ -796,371 +818,314 @@
       onretry={() => window.location.reload()}
     />
   </section>
+{:else if stage === 'sign-in'}
+  <section class="center">
+    <div class="card">
+      <h1>{translate($locale, 'nt.login.title')}</h1>
+      <div class="sign-in">
+        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+        <a class="sign-in-link" href={loginHref}>
+          <GithubSignInButton />
+        </a>
+      </div>
+    </div>
+  </section>
 {:else if stage === 'list-error'}
   <section class="center">
     <ErrorCard
       message={listErrorText}
       retryLabel={translate($locale, 'nt.common.retry')}
-      onretry={() => void refreshChats()}
+      onretry={() => {
+        if (agent !== null) void loadChats(agent.id);
+      }}
     />
   </section>
-{:else}
-  <!-- §14.4.1: the pass-1 state-B welcome screen is dissolved — this
-   * normal dialog view is the ONLY conversation layout; with an agent
-   * and zero sessions it renders with an EMPTY thread (§15 — no in-thread
-   * message), the empty-state backdrop behind it, and Enter runs the
-   * unchanged create-first API sequence. -->
-  <section class="dialog">
-    <!-- §TWO-LEVEL CHAT (owner directive 2026-12-09, the simplification
-     * round): LEVEL 1 — the whole dialog except the input, ONE fixed
-     * full-screen layer. The keyboard NEVER changes its height or width
-     * (it simply overlays the bottom — the footer placeholder and the
-     * last message may sit behind the keyboard, owner-accepted); in the
-     * input's place this level carries a footer placeholder with the
-     * SAME height as the input block (measured, below). -->
-    <div class="chat-layer">
-    <AgentHeader name={agentName} url={headerUrl} status={connection} {quotaPercent} />
-    {#if sendError === 'token'}
-      <div class="banner" role="alert">
-        <p>{sendErrorText}</p>
-        <!-- the #token anchor rides on a resolved route (Settings deep link) -->
-        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-        <a href={settingsAnchor}>{settingsLink}</a>
-      </div>
-    {/if}
-    <!-- §14.4: the chip row is a session switcher — with zero sessions
-     * (the dissolved state-B view) there is nothing to switch. -->
-    {#if $chats.length > 0}
-      <SessionChipRow
-        chats={$chats}
-        {activeChatId}
-        onselect={selectFromChip}
-        ondelete={requestChipDelete}
-      />
-    {/if}
-    {#if transcriptError}
-      <div class="transcript-area">
-        <div class="transcript-error">
-          <ErrorCard
-            message={transcriptErrorText}
-            retryLabel={translate($locale, 'nt.common.retry')}
-            onretry={() => {
-              if (activeChatId !== null) void loadTranscript(activeChatId);
-            }}
-          />
-        </div>
-      </div>
-    {:else}
-      <!-- §21.1: the relative wrapper hosts the purely-presentational
-       * empty-state backdrop — rendered BEFORE the transcript in DOM
-       * order but stacked ABOVE it (z-index 2 over the transcript's
-       * relative z-index 1, §21.1) so the hit test resolves to the
-       * question button while the thread is known-empty; the overlay
-       * unmounts the moment any turn exists. -->
-      <div class="transcript-area">
-        <!-- §20.3: the backdrop instance is KEYED on the active session —
-         * every empty-state appearance (including a switch between two
-         * empty sessions, and the no-session 'none' view) remounts the
-         * component and re-rolls the random question. The onask wiring
-         * is the page's NORMAL send flow (createFirst when no session is
-         * active, the optimistic pendingUser path otherwise) — the
-         * clicked question VERBATIM (it carries its own trailing ?,
-         * §21.3) is what is sent; the composer is untouched. -->
-        {#key activeChatId ?? 'none'}
-          {#if emptyStateVisible}
-            <ChatEmptyState
-              head={emptyParts.head}
-              lead={emptyParts.lead}
-              outro={emptyParts.outro}
-              onask={(q) => void send(q)}
-            />
-          {/if}
-        {/key}
-        <Transcript
-          turns={visibleTurns}
-          loading={transcriptStatus === 'loading'}
-          knownEmpty={transcriptKnownEmpty}
-          pending={pendingAgent}
-        />
-      </div>
-    {/if}
-    {#if busy && pendingAgent === null}
-      <!-- §26.1: while the stream runs, the pending bubble INSIDE the
-        transcript carries the wait (the tool-naming indicator + the
-        streamed text) — this below-the-transcript indicator is only for
-        the non-streaming busy windows (the create-session flight). -->
-      <div class="thinking">
-        <ThinkingIndicator />
-      </div>
-    {/if}
-    {#if sendError === 'quota'}
-      <!-- §QUOTA attention line (owner request 2026-12-08): the daily
-        limit is reached — a warning-tinted line with a LIVE countdown to
-        the midnight-UTC renewal; after midnight it flips to the "limit
-        renewed" message. The HEAD is the live region (announces once +
-        once more when the day flips); the ticking countdown mutates
-        silently (no per-second announcements). -->
-      <div class="quota-note">
-        <svg class="quota-glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.3" />
+{:else if stage === 'C'}
+  <div class="red" bind:this={redEl}>
+    <!-- the open control — absolute at the surface's top-left, rendered
+         ONLY while the panel is closed (§14.2.2 pattern); the header row
+         stays FULL WIDTH — its bottom line runs edge to edge, and the
+         header CONTENT shifts right of the toggle while closed. -->
+    {#if !sidebarOpen}
+      <button
+        type="button"
+        class="pane-toggle"
+        aria-controls="nt-sidebar"
+        aria-expanded="false"
+        aria-label={translate($locale, 'nt.shell.drawer.open')}
+        title={translate($locale, 'nt.shell.drawer.open')}
+        bind:this={openToggle}
+        onclick={openDrawer}
+      >
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
           <path
-            d="M8 4.5V8l2.5 1.5"
+            d="M2.5 3.5h11v9h-11zM6.5 3.5v9"
             fill="none"
             stroke="currentColor"
             stroke-width="1.3"
-            stroke-linecap="round"
+            stroke-linejoin="round"
           />
         </svg>
-        <div class="quota-text">
-          <p class="quota-head" role="status">{quotaHead}</p>
-          {#if quotaMsLeft > 0}
-            <p class="quota-line">{quotaLine}</p>
+      </button>
+    {/if}
+    <!-- the FULL-WIDTH header row: the bottom line (AgentHeader's border +
+         the quota bar) spans the whole surface, over the panel too. -->
+    <div class="chat-head" class:closed={!sidebarOpen}>
+      <AgentHeader
+        name={agentName}
+        url={headerUrl}
+        status={connection}
+        {quotaPercent}
+      />
+    </div>
+    <div class="cols">
+      <HarnessSidebar
+        open={sidebarOpen}
+        user={$session?.user ?? null}
+        hasAgent
+        chats={$chats}
+        chatsStatus={$chatsStatus}
+        {activeChatId}
+        onselect={selectChat}
+        ondelete={requestDelete}
+        onlogout={logout}
+        onclose={closeDrawer}
+        onnavigate={onPanelNavigate}
+      />
+      <div class="chat">
+        <div class="messages" bind:this={messagesEl} role="log" aria-live="polite">
+          {#if transcriptError}
+            <div class="transcript-error">
+              <ErrorCard
+                message={transcriptErrorText}
+                retryLabel={translate($locale, 'nt.common.retry')}
+                onretry={() => {
+                  if (activeChatId !== null) void loadTranscript(activeChatId);
+                }}
+              />
+            </div>
+          {:else}
+            {#each visibleTurns as turn (turn.id)}
+              {#if turn.kind === 'user'}
+                <div class="turn"><MessageTurn kind="user" content={turn.content} /></div>
+              {:else if turn.kind === 'agent'}
+                <div class="turn"><MessageTurn kind="agent" content={turn.content} /></div>
+              {:else if turn.kind === 'tool'}
+                <div class="turn rows">
+                  {#each turn.calls as call (call.id)}
+                    <ToolCallRow
+                      summary={call.summary}
+                      args={call.arguments}
+                      results={call.results}
+                    />
+                  {/each}
+                </div>
+              {:else}
+                <div class="turn rows"><ToolCallRow summary="" fallbackRaw={turn.raw} /></div>
+              {/if}
+            {/each}
+            {#if pendingAgent !== null}
+              <div class="turn pending-turn">
+                {#if pendingAgent.text !== null}
+                  <MessageTurn kind="agent" content={pendingAgent.text} streaming />
+                {/if}
+                {#if pendingAgent.text === null || pendingAgent.label !== null}
+                  <div class="pending-indicator">
+                    <ThinkingIndicator label={pendingAgent.label ?? ''} />
+                  </div>
+                {/if}
+              </div>
+            {/if}
           {/if}
         </div>
-      </div>
-    {:else if sendError !== null && sendError !== 'token'}
-      <div class="bubble-error">
-        <p class="bubble-text">{sendErrorText}</p>
-        {#if sendError === 'llm'}
-          <button type="button" class="bubble-retry" onclick={retry}>{retryLabel}</button>
+        {#if sendError === 'token'}
+          <div class="banner" role="alert">
+            <p>{sendErrorText}</p>
+            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+            <a href={settingsAnchor}>{settingsLink}</a>
+          </div>
         {/if}
+        {#if sendError === 'quota'}
+          <div class="quota-note">
+            <svg class="quota-glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.3" />
+              <path
+                d="M8 4.5V8l2.5 1.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+                stroke-linecap="round"
+              />
+            </svg>
+            <div class="quota-text">
+              <p class="quota-head" role="status">{quotaHead}</p>
+              {#if quotaMsLeft > 0}
+                <p class="quota-line">{quotaLine}</p>
+              {/if}
+            </div>
+          </div>
+        {:else if sendError !== null && sendError !== 'token'}
+          <div class="bubble-error">
+            <p class="bubble-text">{sendErrorText}</p>
+            {#if sendError === 'llm'}
+              <button type="button" class="bubble-retry" onclick={retry}>{retryLabel}</button>
+            {/if}
+          </div>
+        {/if}
+        <div class="composer-area">
+          <Composer
+            agentName={agentName}
+            {busy}
+            bind:value={composerValue}
+            onsend={(message) => void send(message)}
+          />
+        </div>
       </div>
+    </div>
+    {#if sidebarOpen}
+      <!-- the mobile scrim — INSIDE the fixed surface: the drawer's
+           z-index lives inside .red's stacking context, so the scrim must
+           live there too (a sibling of .red would stack ABOVE the drawer
+           and swallow every tap). display:none ≥768px — the desktop
+           panel is in-flow and needs no scrim; §14.2.3 pattern. -->
+      <button
+        type="button"
+        class="scrim"
+        aria-label={translate($locale, 'nt.shell.drawer.close')}
+        onclick={closeDrawer}
+      >
+      </button>
     {/if}
-    <!-- the LEVEL 1 footer placeholder — the input block's spot: the
-     * SAME height as the level 2 composer block (measured live — the
-     * textarea auto-grows), so the layout is identical whether the
-     * composer rides the keyboard or rests in place. -->
-    <div class="composer-footer" aria-hidden="true" style:height="{composerBlockH}px"></div>
-    </div>
-    <!-- LEVEL 2 — the input block ALONE, a separate fixed layer whose
-     * BOTTOM edge is pinned to the keyboard's overlap of the layout
-     * viewport (--app-kb, from the §19.2 driver): the keyboard changes
-     * nothing in the layout — the composer rides the keyboard's top
-     * edge, above level 1 (z-index 10), and settles back onto the
-     * footer placeholder when the keyboard closes. The bottom pin is
-     * PAN- AND SCROLL-INDEPENDENT (a fixed element is screen-stable) —
-     * no jump on the focus-time pan. -->
-    <div class="composer-layer" bind:this={composerLayerEl}>
-      <div class="composer-area">
-        <Composer
-          agentName={agentName}
-          {busy}
-          bind:value={composerValue}
-          onsend={(message) => void send(message)}
-        />
-      </div>
-    </div>
-  </section>
+  </div>
+  <ConfirmDialog
+    open={pendingDelete !== null}
+    title={deleteTitle}
+    body={deleteBody}
+    confirmLabel={deleteConfirm}
+    {cancelLabel}
+    danger
+    onconfirm={confirmDelete}
+    oncancel={() => (pendingDelete = null)}
+  />
 {/if}
 
-<ConfirmDialog
-  open={pendingChipDelete !== null}
-  title={translate($locale, 'nt.chat.delete.confirm.title')}
-  body={translate($locale, 'nt.chat.delete.confirm.body')}
-  confirmLabel={translate($locale, 'nt.chat.delete.confirm.confirm')}
-  cancelLabel={translate($locale, 'nt.common.cancel')}
-  danger
-  onconfirm={() => void confirmChipDelete()}
-  oncancel={() => (pendingChipDelete = null)}
-/>
-
 <style>
-  .stateA {
-    flex: 1;
-    display: grid;
-    place-items: center;
-    padding: var(--nt-space-6);
-  }
-  .card {
-    max-width: 480px;
-    display: grid;
-    gap: var(--nt-space-4);
-    text-align: center;
-  }
-  .card h1 {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 28px;
-    color: var(--text-primary);
-  }
-  .desc {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 15px;
-    line-height: 1.6;
-    color: var(--text-secondary);
-  }
-  .register {
-    justify-self: center;
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--nt-control-h);
-    padding: 0 var(--nt-space-5);
-    background: var(--accent-green);
-    border: 1px solid transparent;
-    border-radius: var(--nt-radius-input);
-    color: var(--nt-on-accent);
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .register:hover {
-    background: var(--accent-green-hover);
-  }
-  .register:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: 2px;
-    box-shadow: var(--nt-focus-ring);
-  }
-  .center {
-    flex: 1;
-    display: grid;
-    place-items: center;
-    padding: var(--nt-space-6);
-  }
-  .spinner {
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    border: 2px solid var(--border-default);
-    border-top-color: var(--text-secondary);
-    animation: nt-page-spin 0.8s linear infinite;
-  }
-  @keyframes nt-page-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .spinner {
-      animation-duration: 1.6s;
-    }
-  }
-  .thinking {
-    padding: var(--nt-space-1) 0;
-  }
-  .dialog {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  /* §TWO-LEVEL CHAT (owner directive 2026-12-09) — MOBILE (<768px):
-   * LEVEL 1 (.chat-layer) — the whole dialog except the input, ONE fixed
-   * full-screen layer the keyboard can never resize (it just overlays
-   * the bottom: the footer placeholder and possibly the last message sit
-   * behind the keyboard — owner-accepted). LEVEL 2 (.composer-layer) —
-   * the input block ALONE, fixed, its bottom edge pinned to the VISIBLE
-   * viewport's bottom (--app-top + --app-height from the §19.2 driver):
-   * the keyboard changes nothing in the layout — the composer rides the
-   * keyboard's top edge (z-index 10, above level 1, below the
-   * drawer/scrim 30 and the modals 40) and settles back onto the footer
-   * placeholder when the keyboard closes. Both layers are opaque
-   * (--bg-canvas). No viewport-fixed element here touches anything the
-   * keyboard machinery needs, and NO body transform exists in this mode
-   * (panCompensation: false) — the composer's `top` IS the
-   * compensation. */
-  .chat-layer {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    background: var(--bg-canvas);
-  }
-  .composer-layer {
+  /* §TWO-LEVEL-STYLE SURFACE (the template, keyboard-proven): ONE fixed
+   * layer spanning visible-top (--app-top) → keyboard-top (--app-kb), on
+   * the harness canvas — flex COLUMN: the FULL-WIDTH header row (its
+   * bottom line spans the whole surface) + the .cols row (the left
+   * session panel — desktop in-flow, mobile off-canvas drawer — and the
+   * chat column). */
+  .red {
     position: fixed;
     left: 0;
     right: 0;
-    /* §APP-KB: the bottom edge = the KEYBOARD'S OVERLAP of the layout
-     * viewport (clientHeight - visualViewport.height, written by the
-     * §19.2 driver) — PAN- AND SCROLL-INDEPENDENT: a fixed element is
-     * screen-stable, so the composer stays glued to the keyboard's top
-     * edge no matter how iOS pans or scrolls underneath. The former
-     * `top = --app-top + --app-height` JUMPED the composer up: the
-     * focus-time offsetTop spike landed in the sum and Safari 26 reports
-     * vv.height excluding the bottom safe-area. Grows UPWARD from the
-     * pinned bottom (the textarea auto-grow lifts the block, never
-     * detaches it from the keyboard). */
+    top: var(--app-top, 0px);
     bottom: var(--app-kb, 0px);
-    z-index: 10;
-    flex: none;
+    display: flex;
+    flex-direction: column;
+    touch-action: pan-y;
     background: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--nt-font-sans);
   }
-  .composer-footer {
+  .chat-head {
     flex: none;
+    display: flex;
+    align-items: center;
   }
-  /* §TWO-LEVEL CHAT — DESKTOP (≥768px): no keyboard machinery needed —
-   * the plain in-flow column (the pre-two-level layout), the footer
-   * placeholder hidden. */
-  @media (min-width: 768px) {
-    .chat-layer,
-    .composer-layer {
-      position: static;
-      transform: none;
-    }
-    .composer-footer {
-      display: none;
-    }
+  .chat-head :global(.header) {
+    flex: 1;
+    min-width: 0;
   }
-  /* §21.1: the transcript region's relative wrapper — the host of the
-   * empty-state backdrop (absolute, z-index 2 above the transcript's
-   * relative z-index 1, never shifts anything; `isolation: isolate`
-   * makes this wrapper a real stacking context so the raised backdrop
-   * z-index can never escape the transcript region and paint above
-   * page-level chrome — header, composer, thinking indicator — under
-   * future edits). */
-  .transcript-area {
-    position: relative;
-    isolation: isolate;
+  /* the closed clearance (the harness shell's pattern): while the panel
+   * is closed the header CONTENT shifts right of the absolute toggle —
+   * the header row itself (and its bottom line) stays FULL WIDTH. */
+  .chat-head.closed :global(.header) {
+    padding-left: calc(var(--nt-space-4) + 40px);
+  }
+  .cols {
     flex: 1;
     min-height: 0;
+    display: flex;
+  }
+  .chat {
+    flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
   }
-  .banner {
-    display: flex;
+  .pane-toggle {
+    position: absolute;
+    top: var(--nt-space-3);
+    left: var(--nt-space-3);
+    z-index: 20;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: var(--nt-space-3);
-    padding: var(--nt-space-2) var(--nt-space-4);
-    background: color-mix(in srgb, var(--warning) 12%, var(--bg-canvas));
-    border-bottom: 1px solid var(--border-muted);
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: var(--nt-radius-input);
+    color: var(--text-secondary);
+    cursor: pointer;
   }
-  .banner p {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 13px;
+  .pane-toggle:hover {
+    background: var(--bg-overlay);
     color: var(--text-primary);
   }
-  .banner a {
-    font-family: var(--nt-font-sans);
-    font-size: 13px;
-    color: var(--accent-blue);
-    text-decoration: none;
-  }
-  .banner a:hover {
-    text-decoration: underline;
-  }
-  .banner a:focus-visible {
+  .pane-toggle:focus-visible {
     outline: 2px solid var(--accent-blue);
     outline-offset: 2px;
     box-shadow: var(--nt-focus-ring);
-    border-radius: var(--nt-radius-input);
   }
-  .transcript-error {
+  .scrim {
+    position: fixed;
+    inset: 0;
+    padding: 0;
+    background: rgba(0, 0, 0, 0.5);
+    border: none;
+    z-index: 30;
+    cursor: pointer;
+    display: none;
+  }
+  @media (max-width: 767px) {
+    .scrim {
+      display: block;
+    }
+  }
+  .messages {
     flex: 1;
-    display: grid;
-    place-items: center;
-    padding: var(--nt-space-6);
-  }  .dialog .thinking {
-    padding: var(--nt-space-1) var(--nt-space-4);
+    min-height: 0;
+    overflow-y: auto;
+    /* the browser's scroll anchoring adjusts the position when the
+     * container resizes (the keyboard) — it would fight the autoscroll */
+    overflow-anchor: none;
+    overscroll-behavior: contain;
+    /* the harness transcript's paddings (the §19.2 .scroller values) */
+    display: flex;
+    flex-direction: column;
+    gap: var(--nt-space-3);
+    padding: var(--nt-space-4);
   }
-  .bubble-error {
+  .turn {
+    min-width: 0;
+  }
+  .turn.rows {
+    display: grid;
+    gap: var(--nt-space-1);
+  }
+  .pending-indicator {
+    padding: var(--nt-space-2) 0;
+  }
+  .composer-area {
+    flex: none;
+    padding: var(--nt-space-3) var(--nt-space-4) var(--nt-space-4);
+  }
+  .banner {
+    flex: none;
     display: flex;
     align-items: center;
     gap: var(--nt-space-3);
@@ -1171,9 +1136,16 @@
     border-left: 3px solid var(--danger);
     border-radius: var(--nt-radius-card);
   }
-  /* §QUOTA attention line: the warning-tinted panel (the harness
-   * banner's treatment) — the head announces, the countdown ticks. */
+  .banner p {
+    margin: 0;
+    font-size: 14px;
+  }
+  .banner a {
+    color: var(--accent-blue);
+    font-size: 14px;
+  }
   .quota-note {
+    flex: none;
     display: flex;
     align-items: flex-start;
     gap: var(--nt-space-3);
@@ -1182,7 +1154,6 @@
     background: color-mix(in srgb, var(--warning) 12%, var(--bg-canvas));
     border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
     border-radius: var(--nt-radius-card);
-    color: var(--text-primary);
   }
   .quota-glyph {
     flex: none;
@@ -1191,7 +1162,6 @@
   }
   .quota-head {
     margin: 0;
-    font-family: var(--nt-font-sans);
     font-size: 14px;
     font-weight: 600;
   }
@@ -1201,36 +1171,104 @@
     font-size: 13px;
     color: var(--text-secondary);
   }
-  .bubble-text {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-    color: var(--text-primary);
-    flex: 1;
-  }
-  .bubble-retry {
+  .bubble-error {
     flex: none;
-    min-height: var(--nt-control-h);
-    padding: 0 var(--nt-space-4);
+    display: flex;
+    align-items: center;
+    gap: var(--nt-space-3);
+    margin: 0 var(--nt-space-4) var(--nt-space-2);
+    padding: var(--nt-space-2) var(--nt-space-3);
     background: var(--bg-overlay);
     border: 1px solid var(--border-default);
-    border-radius: var(--nt-radius-input);
-    color: var(--text-primary);
-    font-family: var(--nt-font-sans);
+    border-left: 3px solid var(--danger);
+    border-radius: var(--nt-radius-card);
+  }
+  .bubble-text {
+    margin: 0;
     font-size: 14px;
-    font-weight: 500;
+  }
+  .bubble-retry {
+    background: none;
+    border: none;
+    color: var(--accent-blue);
+    font-size: 14px;
     cursor: pointer;
   }
-  .bubble-retry:hover {
-    background: color-mix(in srgb, var(--text-primary) 6%, var(--bg-overlay));
+  .transcript-error {
+    padding: var(--nt-space-4);
   }
-  .bubble-retry:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: 2px;
-    box-shadow: var(--nt-focus-ring);
+  /* the non-C states — centered cards on the canvas */
+  .stateA,
+  .center {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: var(--nt-space-6);
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--nt-font-sans);
   }
-  .composer-area {
-    flex: none;
-    padding: var(--nt-space-3) var(--nt-space-4) var(--nt-space-4);
+  .card {
+    max-width: 420px;
+    width: 100%;
+    display: grid;
+    gap: var(--nt-space-4);
+    padding: var(--nt-space-5);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--nt-radius-card);
+    text-align: center;
+  }
+  .card h1 {
+    margin: 0;
+    font-size: 20px;
+  }
+  .card .desc {
+    margin: 0;
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+  }
+  .register,
+  .sign-in-link {
+    justify-self: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--nt-control-h);
+    padding: 0 var(--nt-space-5);
+    background: var(--accent-green);
+    color: var(--nt-on-accent);
+    border: none;
+    border-radius: var(--nt-radius-input);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .sign-in-link {
+    background: var(--accent-blue);
+  }
+  .sign-in {
+    display: grid;
+  }
+  .spinner {
+    width: 24px;
+    height: 24px;
+    border: 2px solid color-mix(in srgb, var(--text-primary) 30%, transparent);
+    border-top-color: var(--text-primary);
+    border-radius: 50%;
+    animation: nt-spin 0.8s linear infinite;
+  }
+  @keyframes nt-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  /* §7 a11y: the spinner is motion — reduced motion spins nothing */
+  @media (prefers-reduced-motion: reduce) {
+    .spinner {
+      animation: none;
+    }
   }
 </style>

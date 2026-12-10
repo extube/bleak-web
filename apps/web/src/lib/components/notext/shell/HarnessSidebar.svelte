@@ -224,7 +224,7 @@
     gap: var(--nt-space-3);
     width: 240px;
     flex: none;
-    height: 100dvh;
+    height: 100%;
     padding: var(--nt-space-3);
     background: var(--bg-surface);
     border-right: 1px solid var(--border-default);

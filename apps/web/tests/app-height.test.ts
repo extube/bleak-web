@@ -65,7 +65,7 @@ describe('appHeight driver — the single-writer sweep (DESIGN §19.4 item 4)', 
     ).toHaveLength(1);
   });
 
-  it('the consumers only READ the variable via var(): the harness shell gate + shell rule and the viewchat page — no other surface', () => {
+  it('the consumers only READ the variable via var(): the harness shell gate + shell rule, the harness-old shell and the template page — no other surface', () => {
     const files = srcFiles();
     const withVar = files
       .filter((f) => stripComments(readFileSync(f, 'utf8')).includes('--app-height'))
@@ -74,7 +74,8 @@ describe('appHeight driver — the single-writer sweep (DESIGN §19.4 item 4)', 
       [
         join(WEB_ROOT, 'src/lib/notext/appHeight.ts'),
         join(WEB_ROOT, 'src/routes/harness/+layout.svelte'),
-        join(WEB_ROOT, 'src/routes/viewchat/+page.svelte')
+        join(WEB_ROOT, 'src/routes/harness-old/+layout.svelte'),
+        join(WEB_ROOT, 'src/routes/harness/+page.svelte')
       ].sort()
     );
     // the visualViewport machinery lives ONLY in the driver module
@@ -84,11 +85,11 @@ describe('appHeight driver — the single-writer sweep (DESIGN §19.4 item 4)', 
     expect(withViewport).toEqual([join(WEB_ROOT, 'src/lib/notext/appHeight.ts')]);
   });
 
-  it('the harness layout mounts the driver in the NO-TRANSFORM mode (panCompensation: false — the level 2 composer top IS the compensation) while the shell is rendered and its gate keys on > .shell', () => {
+  it('the harness layout mounts the driver in the NO-TRANSFORM mode (panCompensation: false — the level 2 composer top IS the compensation) for the shell routes only, and its gate keys on > .shell', () => {
     const layout = stripComments(source('src/routes/harness/+layout.svelte'));
     expect(layout).toMatch(/import \{ startAppHeight \} from '#lib\/notext\/appHeight';/);
     expect(layout).toMatch(
-      /\$effect\(\(\) => \{\s*if \(bootFailed \|\| !ready\) return;\s*return startAppHeight\({ panCompensation: false }\);\s*\}\);/
+      /\$effect\(\(\) => \{\s*if \(bootFailed \|\| !ready \|\| isTemplateRoute\) return;\s*return startAppHeight\({ panCompensation: false }\);\s*\}\);/
     );
     expect(layout).toMatch(/:global\(\.app-shell:has\(> \.shell\)\)/);
     // the retired fixed-shell GATE must NOT come back (dead in dev — the

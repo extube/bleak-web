@@ -139,7 +139,7 @@ beforeEach(() => {
   state.me = { user: { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' }, agents: [AGENT] };
   state.chats = [];
   state.healthStatus = 200;
-  pageMock.url = new URL('http://localhost/harness');
+  pageMock.url = new URL('http://localhost/harness/agents');
   gotoMock.mockClear();
   // the desktop decision is deterministic in this environment (happy-dom
   // reports matches:true for min-width:768px at 1024px — pinned anyway)
@@ -161,7 +161,7 @@ describe('the guard (unauthenticated /harness/*)', () => {
     renderShell();
     await waitFor(() => {
       expect(gotoMock).toHaveBeenCalledWith(
-        `/login?next=${encodeURIComponent('/harness')}`
+        `/login?next=${encodeURIComponent('/harness/agents')}`
       );
     });
     // the shell never renders for an unauthenticated user
@@ -215,24 +215,19 @@ describe('the sidebar (desktop ≥768px)', () => {
     });
   });
 
-  it('active states: /harness highlights Sessions; /harness/agents highlights Agents', async () => {
-    renderShell();
-    await waitFor(() => {
-      const sessions = screen.getByRole('link', { name: en['nt.shell.nav.newchat'] });
-      expect(sessions.getAttribute('aria-current')).toBe('page');
-    });
-    cleanup();
-    chats.set([]);
-    pageMock.url = new URL('http://localhost/harness/agents');
+  it('active states: /harness/agents highlights Agents; /harness highlights nothing (the template route renders no shell)', async () => {
     renderShell();
     await waitFor(() => {
       expect(
         screen.getByRole('link', { name: en['nt.shell.nav.agents'] }).getAttribute('aria-current')
       ).toBe('page');
-      expect(
-        screen.getByRole('link', { name: en['nt.shell.nav.newchat'] }).getAttribute('aria-current')
-      ).toBeNull();
     });
+    // /harness IS the template now — the shell (and its nav) never render there
+    cleanup();
+    chats.set([]);
+    pageMock.url = new URL('http://localhost/harness');
+    renderShell();
+    expect(screen.queryByRole('navigation')).toBeNull();
   });
 
   it('/harness/token highlights Settings (the deep link)', async () => {
@@ -306,7 +301,7 @@ describe('the saved-sessions list (agent token, agent surface)', () => {
   });
 
   it('the active session is highlighted (aria-current) from the ?chat= param', async () => {
-    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    pageMock.url = new URL('http://localhost/harness/agents?chat=c1');
     renderShell();
     await waitFor(() => {
       expect(document.querySelector('.list .item.active')?.textContent).toContain('First');
@@ -316,7 +311,7 @@ describe('the saved-sessions list (agent token, agent surface)', () => {
   });
 
   it('hover delete → confirm dialog → DELETE → navigation (delete-active fallback)', async () => {
-    pageMock.url = new URL('http://localhost/harness?chat=c1');
+    pageMock.url = new URL('http://localhost/harness/agents?chat=c1');
     renderShell();
     await waitFor(() => {
       expect(document.querySelector('.list .item.active')).not.toBeNull();
@@ -661,7 +656,7 @@ describe('global layout (§13.3.1 pane scroll + §14.2.1 margins)', () => {
     expect(LAYOUT_SRC).toMatch(
       /\.pane\s*\{[^}]*overflow-y:\s*auto;[\s\S]*?\}/
     );
-    expect(SIDEBAR_SRC).toMatch(/width:\s*240px;\s*\n\s*flex:\s*none;\s*\n\s*height:\s*100dvh/);
+    expect(SIDEBAR_SRC).toMatch(/width:\s*240px;\s*\n\s*flex:\s*none;\s*\n\s*height:\s*100%/);
   });
 
   it.each([
