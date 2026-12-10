@@ -153,7 +153,7 @@ describe('§30 — the /record intro block (placement, copy, both auth states)',
     expect(kids.indexOf(block as HTMLElement)).toBeLessThan(kids.indexOf(register as HTMLElement));
     // the SAME block as the new-chat empty state — but the 2026-12-10
     // owner request swaps the 96px mascot for the bots artwork (the
-    // imported asset, opacity 0.8): the img rides the same figure slot
+    // imported asset, opacity 0.5): the img rides the same figure slot
     expect(block?.querySelector('img.empty-image')).not.toBeNull();
     expect(block?.querySelector('svg')).toBeNull();
     // the caption carries the glue span + the rotator

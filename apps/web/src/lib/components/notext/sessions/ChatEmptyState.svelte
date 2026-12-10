@@ -172,7 +172,7 @@
     questions?: readonly string[];
     /** 2026-12-10 owner request (/record): an optional IMAGE replacing
      * the 96px BleakMascot figure — the page passes the imported asset
-     * URL; the img renders at the mascot's 96px slot with opacity 0.8,
+     * URL; the img renders at the mascot's 96px slot with opacity 0.5,
      * decorative (alt=""). Unset ⇒ the mascot (the /harness intro and
      * all other consumers are unaffected). */
     image?: string;
@@ -390,7 +390,7 @@
 <div class="empty-overlay" class:display-only={displayOnly}>
   <div class="empty-inner">
     {#if image}
-      <img class="empty-image" src={image} alt="" width="192" height="192" />
+      <img class="empty-image" src={image} alt="" width="744" height="440" />
     {:else}
       <BleakMascot size={96} idle />
     {/if}
@@ -483,14 +483,15 @@
     max-width: 480px;
   }
   /* the /record image variant (2026-12-10 owner request): the same 96px
-   * figure slot as the mascot, at opacity 0.8 */
-  /* the /record image variant (2026-12-10 owner request): the same
-   * figure slot as the mascot — 2026-12-10 follow-up: 2× (192px) */
+   * figure slot, at opacity 0.5 (the owner's value) */
+  /* the /record image variant (2026-12-10 owner request): the figure
+   * slot replaces the mascot — the asset is TRIMMED to its content
+   * (744×440, transparency kept) and renders 2× the previous 192px slot
+   * (aspect-correct, height auto) */
   .empty-image {
-    width: 192px;
-    height: 192px;
-    object-fit: contain;
-    opacity: 0.8;
+    width: 384px;
+    height: auto;
+    opacity: 0.5;
   }
   /* §17.4 typography (carried over): body-small 14px / weight 400 /
    * line-height 1.6 / --text-secondary, centered; pre-line kept but
