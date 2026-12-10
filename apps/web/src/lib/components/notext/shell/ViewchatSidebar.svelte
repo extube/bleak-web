@@ -25,12 +25,18 @@
     chats: ChatSummary[];
     chatsStatus: 'idle' | 'loading' | 'ready' | 'error';
     activeChatId: string | null;
+    /** §2026-12-10 round 2: the nav links — Agents + Settings live in
+     * the old harness; the page resolves both routes. */
+    agentsHref: string;
+    settingsHref: string;
     onselect: (id: string) => void;
     ondelete: (id: string) => void;
     /** The "New chat" action — the page clears the ?chat= param. */
     onnewchat: () => void;
     /** The panel header row's close arrow. */
     onclose?: () => void;
+    /** Mobile drawer — a nav tap closes the overlay (§14.2.3). */
+    onnavigate?: () => void;
   }
 
   let {
@@ -39,11 +45,17 @@
     chats,
     chatsStatus,
     activeChatId,
+    agentsHref,
+    settingsHref,
     onselect,
     ondelete,
     onnewchat,
-    onclose = () => {}
+    onclose = () => {},
+    onnavigate = () => {}
   }: Props = $props();
+
+  const agentsLabel = $derived(translate($locale, 'nt.shell.nav.agents'));
+  const settingsLabel = $derived(translate($locale, 'nt.shell.nav.settings'));
 
   const ariaLabel = $derived(translate($locale, 'nt.shell.aria'));
   const newChatLabel = $derived(translate($locale, 'nt.shell.nav.newchat'));
@@ -95,6 +107,44 @@
     </span>
     <span class="label">{newChatLabel}</span>
   </button>
+
+  <!-- the harness nav: Agents + Settings live in the old harness shell;
+       the panel links there (the same items + icons as HarnessSidebar). -->
+  <nav aria-label={ariaLabel}>
+    <!-- item.href IS a resolve() result passed by the page; the rule
+         cannot trace through the prop — disabled here. -->
+    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+    <a class="nav-item" href={agentsHref} onclick={() => onnavigate()}>
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="16" height="16">
+          <circle cx="8" cy="5.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.3" />
+          <path
+            d="M2.5 13.5c0-2.5 2.5-4 5.5-4s5.5 1.5 5.5 4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linecap="round"
+          />
+        </svg>
+      </span>
+      <span class="label">{agentsLabel}</span>
+    </a>
+    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+    <a class="nav-item" href={settingsHref} onclick={() => onnavigate()}>
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="16" height="16">
+          <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3" />
+          <path
+            d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linecap="round"
+          />
+        </svg>
+      </span>
+      <span class="label">{settingsLabel}</span>
+    </a>
+  </nav>
 
   <div class="divider" role="presentation"></div>
 
@@ -205,6 +255,32 @@
   .icon {
     display: inline-flex;
     flex: none;
+  }
+  nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--nt-space-1);
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: var(--nt-space-2);
+    min-height: 36px;
+    padding: 0 var(--nt-space-2);
+    border-radius: var(--nt-radius-input);
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-family: var(--nt-font-sans);
+    font-size: 14px;
+  }
+  .nav-item:hover {
+    background: var(--bg-overlay);
+    color: var(--text-primary);
+  }
+  .nav-item:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
   }
   .divider {
     height: 1px;

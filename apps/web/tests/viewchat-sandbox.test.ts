@@ -103,6 +103,20 @@ describe('/viewchat — the template with the real API interactions', () => {
     expect(src).toMatch(/import ViewchatSidebar from '#lib\/components\/notext\/shell\/ViewchatSidebar\.svelte';/);
     expect(src).toMatch(/<ViewchatSidebar/);
     expect(src).toMatch(/import ConfirmDialog from '#lib\/components\/notext\/kit\/ConfirmDialog\.svelte';/);
+    // the nav links (round 2): Agents + Settings live in the old harness
+    expect(src).toMatch(/const agentsHref = resolve\('\/harness\/agents'\)/);
+    expect(src).toMatch(/const settingsHref = resolve\('\/harness\/settings'\)/);
+    // the FULL-WIDTH header row (round 2): .chat-head is a direct child of
+    // .red (the header's bottom line spans the whole surface) and the
+    // panel lives in the .cols row BELOW it
+    const redRule = css(src).match(/\.red\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(redRule).toMatch(/flex-direction:\s*column/);
+    const colsRule = css(src).match(/\.cols\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(colsRule).toMatch(/display:\s*flex/);
+    // the scrim is INSIDE .red (round 2 fix): the drawer's z-index lives
+    // in .red's stacking context — a sibling scrim would stack above the
+    // drawer and swallow every tap
+    expect(src).toMatch(/<div class="red" bind:this=\{redEl\}>[\s\S]*class="scrim"[\s\S]*<\/div>\s*<ConfirmDialog/);
     // the drawer state + the SAME persisted preference as the harness shell
     expect(src).toMatch(/readSidebarPref\(\) !== 'closed'/);
     expect(src).toMatch(/writeSidebarPref\('(open|closed)'\)/);

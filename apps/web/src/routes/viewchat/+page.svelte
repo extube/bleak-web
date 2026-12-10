@@ -425,6 +425,9 @@
     if (!isDesktop() && sidebarOpen) sidebarOpen = false;
   }
 
+  const agentsHref = resolve('/harness/agents');
+  const settingsHref = resolve('/harness/settings');
+
   /** Esc closes the panel while focus is inside it (desktop) — and from
    * anywhere on mobile (the drawer overlays all). */
   function onPageKeydown(event: KeyboardEvent): void {
@@ -480,7 +483,6 @@
   function newChat(): void {
     onPanelNavigate();
     if (routeChat === null) return; // already the new-chat view
-    // eslint-disable-next-line svelte/no-navigation-without-resolve
     void goto(resolve('/viewchat'), { replaceState: true });
   }
 
@@ -509,7 +511,6 @@
     }
     if (wasActive) {
       // next newest becomes active (no ?chat= → the new-chat view)
-      // eslint-disable-next-line svelte/no-navigation-without-resolve
       void goto(resolve('/viewchat'), { replaceState: true });
     }
   }
@@ -840,150 +841,160 @@
   </section>
 {:else if stage === 'C'}
   <div class="red" bind:this={redEl}>
-    <ViewchatSidebar
-      open={sidebarOpen}
-      hasAgent
-      chats={$chats}
-      chatsStatus={$chatsStatus}
-      {activeChatId}
-      onselect={selectChat}
-      ondelete={requestDelete}
-      onnewchat={newChat}
-      onclose={closeDrawer}
-    />
-    <div class="chat">
-      <div class="chat-head">
-        {#if !sidebarOpen}
-          <!-- the open control — the header row's left, rendered ONLY
-               while the panel is closed (§14.2.2 pattern). -->
-          <button
-            type="button"
-            class="pane-toggle"
-            aria-controls="vc-sidebar"
-            aria-expanded="false"
-            aria-label={translate($locale, 'nt.shell.drawer.open')}
-            title={translate($locale, 'nt.shell.drawer.open')}
-            bind:this={openToggle}
-            onclick={openDrawer}
-          >
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+    <!-- the FULL-WIDTH header row: the bottom line (AgentHeader's border +
+         the quota bar) spans the whole surface, over the panel too. -->
+    <div class="chat-head">
+      {#if !sidebarOpen}
+        <!-- the open control — the header row's left, rendered ONLY
+             while the panel is closed (§14.2.2 pattern). -->
+        <button
+          type="button"
+          class="pane-toggle"
+          aria-controls="vc-sidebar"
+          aria-expanded="false"
+          aria-label={translate($locale, 'nt.shell.drawer.open')}
+          title={translate($locale, 'nt.shell.drawer.open')}
+          bind:this={openToggle}
+          onclick={openDrawer}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path
+              d="M2.5 3.5h11v9h-11zM6.5 3.5v9"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      {/if}
+      <AgentHeader
+        name={agentName}
+        url={headerUrl}
+        status={connection}
+        {quotaPercent}
+      />
+    </div>
+    <div class="cols">
+      <ViewchatSidebar
+        open={sidebarOpen}
+        hasAgent
+        chats={$chats}
+        chatsStatus={$chatsStatus}
+        {activeChatId}
+        onselect={selectChat}
+        ondelete={requestDelete}
+        onnewchat={newChat}
+        onclose={closeDrawer}
+        onnavigate={onPanelNavigate}
+        {agentsHref}
+        {settingsHref}
+      />
+      <div class="chat">
+        <div class="messages" bind:this={messagesEl} role="log" aria-live="polite">
+          {#if transcriptError}
+            <div class="transcript-error">
+              <ErrorCard
+                message={transcriptErrorText}
+                retryLabel={translate($locale, 'nt.common.retry')}
+                onretry={() => {
+                  if (activeChatId !== null) void loadTranscript(activeChatId);
+                }}
+              />
+            </div>
+          {:else}
+            {#each visibleTurns as turn (turn.id)}
+              {#if turn.kind === 'user'}
+                <div class="turn"><MessageTurn kind="user" content={turn.content} /></div>
+              {:else if turn.kind === 'agent'}
+                <div class="turn"><MessageTurn kind="agent" content={turn.content} /></div>
+              {:else if turn.kind === 'tool'}
+                <div class="turn rows">
+                  {#each turn.calls as call (call.id)}
+                    <ToolCallRow
+                      summary={call.summary}
+                      args={call.arguments}
+                      results={call.results}
+                    />
+                  {/each}
+                </div>
+              {:else}
+                <div class="turn rows"><ToolCallRow summary="" fallbackRaw={turn.raw} /></div>
+              {/if}
+            {/each}
+            {#if pendingAgent !== null}
+              <div class="turn pending-turn">
+                {#if pendingAgent.text !== null}
+                  <MessageTurn kind="agent" content={pendingAgent.text} streaming />
+                {/if}
+                {#if pendingAgent.text === null || pendingAgent.label !== null}
+                  <div class="pending-indicator">
+                    <ThinkingIndicator label={pendingAgent.label ?? ''} />
+                  </div>
+                {/if}
+              </div>
+            {/if}
+          {/if}
+        </div>
+        {#if sendError === 'token'}
+          <div class="banner" role="alert">
+            <p>{sendErrorText}</p>
+            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+            <a href={settingsAnchor}>{settingsLink}</a>
+          </div>
+        {/if}
+        {#if sendError === 'quota'}
+          <div class="quota-note">
+            <svg class="quota-glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.3" />
               <path
-                d="M2.5 3.5h11v9h-11zM6.5 3.5v9"
+                d="M8 4.5V8l2.5 1.5"
                 fill="none"
                 stroke="currentColor"
                 stroke-width="1.3"
-                stroke-linejoin="round"
+                stroke-linecap="round"
               />
             </svg>
-          </button>
-        {/if}
-        <AgentHeader
-          name={agentName}
-          url={headerUrl}
-          status={connection}
-          {quotaPercent}
-        />
-      </div>
-      <div class="messages" bind:this={messagesEl} role="log" aria-live="polite">
-      {#if transcriptError}
-        <div class="transcript-error">
-          <ErrorCard
-            message={transcriptErrorText}
-            retryLabel={translate($locale, 'nt.common.retry')}
-            onretry={() => {
-              if (activeChatId !== null) void loadTranscript(activeChatId);
-            }}
-          />
-        </div>
-      {:else}
-        {#each visibleTurns as turn (turn.id)}
-          {#if turn.kind === 'user'}
-            <div class="turn"><MessageTurn kind="user" content={turn.content} /></div>
-          {:else if turn.kind === 'agent'}
-            <div class="turn"><MessageTurn kind="agent" content={turn.content} /></div>
-          {:else if turn.kind === 'tool'}
-            <div class="turn rows">
-              {#each turn.calls as call (call.id)}
-                <ToolCallRow
-                  summary={call.summary}
-                  args={call.arguments}
-                  results={call.results}
-                />
-              {/each}
+            <div class="quota-text">
+              <p class="quota-head" role="status">{quotaHead}</p>
+              {#if quotaMsLeft > 0}
+                <p class="quota-line">{quotaLine}</p>
+              {/if}
             </div>
-          {:else}
-            <div class="turn rows"><ToolCallRow summary="" fallbackRaw={turn.raw} /></div>
-          {/if}
-        {/each}
-        {#if pendingAgent !== null}
-          <div class="turn pending-turn">
-            {#if pendingAgent.text !== null}
-              <MessageTurn kind="agent" content={pendingAgent.text} streaming />
-            {/if}
-            {#if pendingAgent.text === null || pendingAgent.label !== null}
-              <div class="pending-indicator">
-                <ThinkingIndicator label={pendingAgent.label ?? ''} />
-              </div>
+          </div>
+        {:else if sendError !== null && sendError !== 'token'}
+          <div class="bubble-error">
+            <p class="bubble-text">{sendErrorText}</p>
+            {#if sendError === 'llm'}
+              <button type="button" class="bubble-retry" onclick={retry}>{retryLabel}</button>
             {/if}
           </div>
         {/if}
-      {/if}
-    </div>
-    {#if sendError === 'token'}
-      <div class="banner" role="alert">
-        <p>{sendErrorText}</p>
-        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-        <a href={settingsAnchor}>{settingsLink}</a>
-      </div>
-    {/if}
-    {#if sendError === 'quota'}
-      <div class="quota-note">
-        <svg class="quota-glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.3" />
-          <path
-            d="M8 4.5V8l2.5 1.5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.3"
-            stroke-linecap="round"
+        <div class="composer-area">
+          <Composer
+            agentName={agentName}
+            {busy}
+            bind:value={composerValue}
+            onsend={(message) => void send(message)}
           />
-        </svg>
-        <div class="quota-text">
-          <p class="quota-head" role="status">{quotaHead}</p>
-          {#if quotaMsLeft > 0}
-            <p class="quota-line">{quotaLine}</p>
-          {/if}
         </div>
       </div>
-    {:else if sendError !== null && sendError !== 'token'}
-      <div class="bubble-error">
-        <p class="bubble-text">{sendErrorText}</p>
-        {#if sendError === 'llm'}
-          <button type="button" class="bubble-retry" onclick={retry}>{retryLabel}</button>
-        {/if}
-      </div>
-    {/if}
-      <div class="composer-area">
-        <Composer
-          agentName={agentName}
-          {busy}
-          bind:value={composerValue}
-          onsend={(message) => void send(message)}
-        />
-      </div>
     </div>
+    {#if sidebarOpen}
+      <!-- the mobile scrim — INSIDE the fixed surface: the drawer's
+           z-index lives inside .red's stacking context, so the scrim must
+           live there too (a sibling of .red would stack ABOVE the drawer
+           and swallow every tap). display:none ≥768px — the desktop
+           panel is in-flow and needs no scrim; §14.2.3 pattern. -->
+      <button
+        type="button"
+        class="scrim"
+        aria-label={translate($locale, 'nt.shell.drawer.close')}
+        onclick={closeDrawer}
+      >
+      </button>
+    {/if}
   </div>
-  {#if sidebarOpen}
-    <!-- the mobile scrim (display:none ≥768px — the desktop panel is
-         in-flow and needs no scrim; §14.2.3 pattern). -->
-    <button
-      type="button"
-      class="scrim"
-      aria-label={translate($locale, 'nt.shell.drawer.close')}
-      onclick={closeDrawer}
-    >
-    </button>
-  {/if}
   <ConfirmDialog
     open={pendingDelete !== null}
     title={deleteTitle}
@@ -999,8 +1010,10 @@
 <style>
   /* §TWO-LEVEL-STYLE SURFACE (the template, keyboard-proven): ONE fixed
    * layer spanning visible-top (--app-top) → keyboard-top (--app-kb), on
-   * the harness canvas — a flex ROW: the left session panel (desktop
-   * in-flow; mobile off-canvas drawer) + the chat column. */
+   * the harness canvas — flex COLUMN: the FULL-WIDTH header row (its
+   * bottom line spans the whole surface) + the .cols row (the left
+   * session panel — desktop in-flow, mobile off-canvas drawer — and the
+   * chat column). */
   .red {
     position: fixed;
     left: 0;
@@ -1008,16 +1021,11 @@
     top: var(--app-top, 0px);
     bottom: var(--app-kb, 0px);
     display: flex;
+    flex-direction: column;
     touch-action: pan-y;
     background: var(--bg-canvas);
     color: var(--text-primary);
     font-family: var(--nt-font-sans);
-  }
-  .chat {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
   }
   .chat-head {
     flex: none;
@@ -1027,6 +1035,17 @@
   .chat-head :global(.header) {
     flex: 1;
     min-width: 0;
+  }
+  .cols {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+  .chat {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
   }
   .pane-toggle {
     flex: none;
