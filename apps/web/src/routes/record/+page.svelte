@@ -100,9 +100,10 @@
   import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
   import ChatEmptyState from '#lib/components/notext/sessions/ChatEmptyState.svelte';
-  // 2026-12-10 owner request: the intro block's image is the bots artwork
-  // (replacing the pixel-agent mascot) — imported for the hashed asset URL
-  import botsOnRecord from '#lib/assets/bots-on-record.png';
+  // 2026-12-10 owner request (round 2): the intro block's image is the
+  // surfing agent artwork — imported for the hashed asset URL (the asset
+  // is trimmed to its content); 384px = the owner's 2× scale
+  import surfAgent from '#lib/assets/surf-agent.png';
   import { recordBlockCaptionParts } from '#lib/notext/recordBlockCopy';
 
   /** The pinned 401 / sign-in return path (DESIGN §18.6a — /login?next=%2Frecord). */
@@ -397,7 +398,8 @@
         variant="agents"
         agents={directoryAgents}
         displayOnly
-        image={botsOnRecord}
+        image={surfAgent}
+        imageSize={384}
         onask={() => {}}
       />
     </div>

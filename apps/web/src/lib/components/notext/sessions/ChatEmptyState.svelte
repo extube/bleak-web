@@ -172,10 +172,14 @@
     questions?: readonly string[];
     /** 2026-12-10 owner request (/record): an optional IMAGE replacing
      * the 96px BleakMascot figure — the page passes the imported asset
-     * URL; the img renders at the mascot's 96px slot with opacity 0.5,
-     * decorative (alt=""). Unset ⇒ the mascot (the /harness intro and
-     * all other consumers are unaffected). */
+     * URL; the img renders decorative (alt="") at the `imageSize` height
+     * (aspect-correct, opacity 0.5). 2026-12-10 round 2: the /harness
+     * new-chat intro uses it too (answer-agent.png). Unset ⇒ the mascot. */
     image?: string;
+    /** The image's render HEIGHT in px (width auto — the intrinsic aspect
+     * ratio holds; the assets are trimmed to their content). Default 192
+     * (the 2× mascot slot); /record passes 384 (the owner's 2× of 2×). */
+    imageSize?: number;
   }
 
   let {
@@ -188,7 +192,8 @@
     agents,
     question: questionOverride,
     questions: questionsOverride,
-    image
+    image,
+    imageSize = 192
   }: Props = $props();
 
   /** The pinned flip duration (§22.4.1: `transition: transform 600ms`). */
@@ -390,7 +395,12 @@
 <div class="empty-overlay" class:display-only={displayOnly}>
   <div class="empty-inner">
     {#if image}
-      <img class="empty-image" src={image} alt="" width="744" height="440" />
+      <img
+        class="empty-image"
+        src={image}
+        alt=""
+        style:height="{imageSize}px"
+      />
     {:else}
       <BleakMascot size={96} idle />
     {/if}
@@ -484,13 +494,12 @@
   }
   /* the /record image variant (2026-12-10 owner request): the same 96px
    * figure slot, at opacity 0.5 (the owner's value) */
-  /* the /record image variant (2026-12-10 owner request): the figure
-   * slot replaces the mascot — the asset is TRIMMED to its content
-   * (744×440, transparency kept) and renders 2× the previous 192px slot
-   * (aspect-correct, height auto) */
+  /* the image variant (2026-12-10 owner request): the figure slot
+   * replaces the mascot — the assets are trimmed to their content
+   * (transparency kept); the height comes from the `imageSize` prop
+   * (aspect-correct, width auto), opacity 0.5 (the owner's value) */
   .empty-image {
-    width: 384px;
-    height: auto;
+    width: auto;
     opacity: 0.5;
   }
   /* §17.4 typography (carried over): body-small 14px / weight 400 /
