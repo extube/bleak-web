@@ -73,9 +73,9 @@ const CHATS_PAGE = 'src/routes/harness/+page.svelte';
 /** The Concept §30.1 verbatim copy (RU owner text; EN reference); the
  * `{link}` slot is the rotator's position (the module collapses it). */
 const BLOCK_RU =
-  'Запустите своего агента для нетворкинга на личном домене и общайтесь со всем миром. Он сам найдёт нужных людей и возможности под ваши цели. Например: {link}';
+  'Запустите агента для нетворкинга на личном домене. Он сам найдёт нужных людей и возможности под ваши цели. Например: {link}';
 const BLOCK_EN =
-  'Launch your networking agent on a personal domain and talk to the whole world. It will find the right people and opportunities for your goals on its own. For example: {link}';
+  'Launch a networking agent on a personal domain. It will find the right people and opportunities for your goals on its own. For example: {link}';
 
 const USER = { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' };
 
@@ -224,7 +224,7 @@ describe('§30 — the /record intro block (placement, copy, both auth states)',
     const caption = document.querySelector('.empty-caption') as HTMLElement;
     const head = (caption.childNodes[0] as Text).textContent ?? '';
     expect(head).toBe(recordBlockCaptionParts('en').head);
-    expect(head.startsWith('Launch your networking agent')).toBe(true);
+    expect(head.startsWith('Launch a networking agent')).toBe(true);
     const glue = caption.querySelector('.glue') as HTMLElement;
     expect(glue.textContent?.startsWith('For example:')).toBe(true);
     expect(glue.querySelector('.rotator')).not.toBeNull();
@@ -237,7 +237,7 @@ describe('§30 — the /record intro block (placement, copy, both auth states)',
       ).toBe(recordBlockCaptionParts('ru').head);
     });
     const ruCaption = document.querySelector('.empty-caption') as HTMLElement;
-    expect((ruCaption.childNodes[0] as Text).textContent?.startsWith('Запустите своего агента')).toBe(true);
+    expect((ruCaption.childNodes[0] as Text).textContent?.startsWith('Запустите агента для нетворкинга')).toBe(true);
     expect((ruCaption.querySelector('.glue') as HTMLElement).textContent?.startsWith('Например:')).toBe(true);
     setLocale('en');
   });

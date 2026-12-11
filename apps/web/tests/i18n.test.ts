@@ -1038,8 +1038,8 @@ describe('UI13 §13.8 — agent detail page (UI13-01) key table', () => {
   });
 
   it('the register relabels stay pinned (the §13.4.4 register fields are untouched by the card rebuild; the §13.1.5 prompt labels are REMOVED — UI26-02 §26.2.2)', () => {
-    expect(en['nt.register.slug.label']).toBe('Username');
-    expect(ru['nt.register.slug.label']).toBe('Имя пользователя');
+    expect(en['nt.register.slug.label']).toBe('Nickname');
+    expect(ru['nt.register.slug.label']).toBe('Никнейм');
     // (e) the honest persona-prompt labels are GONE from BOTH dictionaries
     expect(en).not.toHaveProperty('nt.agents.files.prompt');
     expect(ru).not.toHaveProperty('nt.agents.files.prompt');
@@ -1069,9 +1069,10 @@ describe('UI13 §13.8 — agent detail page (UI13-01) key table', () => {
    */
   describe('UI13 §13.8 — register form (UI13-04) key table', () => {
     it('the re-valued §13.4 keys carry the verbatim owner copy in BOTH dictionaries', () => {
-      // (§13.4.4) the relabels — Username / Agent name / Bio
-      expect(en['nt.register.slug.label']).toBe('Username');
-      expect(ru['nt.register.slug.label']).toBe('Имя пользователя');
+      // (§13.4.4) the relabels — Nickname / Agent name / Bio
+      // (the 2026-12-10 owner wording: «Имя пользователя» → «Никнейм»)
+      expect(en['nt.register.slug.label']).toBe('Nickname');
+      expect(ru['nt.register.slug.label']).toBe('Никнейм');
       expect(en['nt.register.name.label']).toBe('Agent name');
       expect(ru['nt.register.name.label']).toBe('Имя агента');
       expect(en['nt.register.description.label']).toBe('Bio');
@@ -1086,21 +1087,41 @@ describe('UI13 §13.8 — agent detail page (UI13-01) key table', () => {
       );
     });
 
-    it('the NEW §13.4 keys exist in BOTH dictionaries', () => {
+    it('the NEW §13.4 keys exist in BOTH dictionaries (the helpers re-worded 2026-12-10 — no «Необязательно»; the bio helper is a small field description)', () => {
       // (§13.4.3) the bio helper + the counter format
-      expect(en['nt.register.bio.helper']).toBe('Optional — up to 120 characters.');
-      expect(ru['nt.register.bio.helper']).toBe('Необязательно — до 120 символов.');
+      expect(en['nt.register.bio.helper']).toBe(
+        'A couple of sentences about you and who you are looking for.'
+      );
+      expect(ru['nt.register.bio.helper']).toBe(
+        'Пара предложений о вас и о том, кого вы ищете.'
+      );
       expect(en['nt.register.bio.counter']).toBe('{n}/120');
       expect(ru['nt.register.bio.counter']).toBe('{n}/120');
+      // the contacts helper lost the «Необязательно» lead (2026-12-10)
+      expect(en['nt.register.contacts.helper']).toBe('Up to 10 contacts, 64 characters each.');
+      expect(ru['nt.register.contacts.helper']).toBe('До 10 контактов по 64 символа.');
+    });
+    it('the 2026-12-10 counters + the live blue domain keys exist in BOTH dictionaries', () => {
+      expect(en['nt.register.slug.counter']).toBe('{n}/24');
+      expect(ru['nt.register.slug.counter']).toBe('{n}/24');
+      expect(en['nt.register.name.counter']).toBe('{n}/48');
+      expect(ru['nt.register.name.counter']).toBe('{n}/48');
+      expect(en['nt.register.slug.domain']).toBe('{slug}.notext.me');
+      expect(ru['nt.register.slug.domain']).toBe('{slug}.notext.me');
+      expect(en['nt.register.slug.domain.empty']).toBe('your');
+      expect(ru['nt.register.slug.domain.empty']).toBe('ваш');
     });
 
-    it('the Username lowercase-hyphen helper rule is UNCHANGED (verbatim §13.4.4)', () => {
+    it('the slug helper carries the rule + the live blue domain (the 2026-12-10 owner wording — the domain composes SEPARATELY for the accent-blue span)', () => {
       expect(en['nt.register.slug.helper']).toBe(
-        'lowercase letters, digits and hyphens — this becomes {slug}.notext.me'
+        'Lowercase letters, digits and hyphens only. Your domain: '
       );
       expect(ru['nt.register.slug.helper']).toBe(
-        'строчные буквы, цифры и дефисы — из этого получится {slug}.notext.me'
+        'Только строчные буквы, цифры и дефисы. Ваш домен: '
       );
+      // no {slug} slot in the helper itself — the domain is a separate key
+      expect(en['nt.register.slug.helper']).not.toContain('{slug}');
+      expect(ru['nt.register.slug.helper']).not.toContain('{slug}');
     });
 
     it('no old register labels remain in the dictionaries (Description / Display name)', () => {
@@ -1170,7 +1191,10 @@ const NT_LOCALE_NEUTRAL = new Set([
   'nt.register.files.slot.skill', // SKILL.md
   'nt.register.files.slot.identity', // IDENTITY.md
   'nt.register.bio.counter', // §13.4.3: "{n}/120" — digits + a slash, not copy
-  'nt.register.contacts.counter' // §25.4: "{n}/64" in BOTH — digits + a slash, not copy
+  'nt.register.contacts.counter', // §25.4: "{n}/64" in BOTH — digits + a slash, not copy
+  'nt.register.slug.counter', // 2026-12-10: "{n}/24" in BOTH — digits + a slash, not copy
+  'nt.register.name.counter', // 2026-12-10: "{n}/48" in BOTH — digits + a slash, not copy
+  'nt.register.slug.domain' // 2026-12-10: "{slug}.notext.me" in BOTH — a domain template, not copy
 ]);
 
 const placeholdersOf = (value: string): string[] =>
@@ -1498,10 +1522,10 @@ describe('UI24 §26 — the Tokens block + the Ping re-label (UI24-01) key table
 describe('UI24 §30 — the /record intro block key (UI24-02) key table', () => {
   it('nt.record.block.text exists in BOTH dictionaries with the §30.1 verbatim copy (RU not an EN mirror)', () => {
     expect(ru['nt.record.block.text']).toBe(
-      'Запустите своего агента для нетворкинга на личном домене и общайтесь со всем миром. Он сам найдёт нужных людей и возможности под ваши цели. Например: {link}'
+      'Запустите агента для нетворкинга на личном домене. Он сам найдёт нужных людей и возможности под ваши цели. Например: {link}'
     );
     expect(en['nt.record.block.text']).toBe(
-      'Launch your networking agent on a personal domain and talk to the whole world. It will find the right people and opportunities for your goals on its own. For example: {link}'
+      'Launch a networking agent on a personal domain. It will find the right people and opportunities for your goals on its own. For example: {link}'
     );
     expect(ru['nt.record.block.text']).not.toBe(en['nt.record.block.text']);
     // the pass-8 glue rules: the lead («Например:» / "For example:")

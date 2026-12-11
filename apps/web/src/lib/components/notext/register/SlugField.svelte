@@ -41,8 +41,27 @@
   $effect(() => () => machine.destroy());
 
   const labelText = $derived(translate($locale, 'nt.register.slug.label'));
-  const helperText = $derived(
-    translate($locale, 'nt.register.slug.helper', { slug: value === '' ? 'your' : value })
+  // the helper's static sentence; the DOMAIN is composed separately —
+  // it renders accent-blue and follows the input live (2026-12-10 owner
+  // request). An empty input shows the 'ваш'/'your' placeholder domain.
+  const helperText = $derived(translate($locale, 'nt.register.slug.helper'));
+  const domainText = $derived.by(() => {
+    const slug = value !== '' ? value : translate($locale, 'nt.register.slug.domain.empty');
+    return translate($locale, 'nt.register.slug.domain', { slug });
+  });
+  // the §13.4.3 bio-counter pattern at the field's bottom-right corner
+  const SLUG_MAX_CHARS = 24;
+  const counterText = $derived(
+    translate($locale, 'nt.register.slug.counter' as MessageKey, { n: String(value.length) })
+  );
+  const counterState = $derived(
+    value.length >= SLUG_MAX_CHARS
+      ? 'danger'
+      : SLUG_MAX_CHARS - value.length <= 4
+        ? 'warn'
+        : value === ''
+          ? 'empty'
+          : 'normal'
   );
   const shapeInvalid = $derived(value !== '' && !isSlugShapeValid(value));
   const shapeError = $derived(translate($locale, 'nt.errors.invalid_slug' as MessageKey));
@@ -59,19 +78,34 @@
 </script>
 
 <div class="field">
-  <label class="label" for="nt-register-slug">{labelText}</label>
+  <label class="label required" for="nt-register-slug">{labelText}</label>
   <input
     id="nt-register-slug"
     class="input"
     type="text"
     autocomplete="off"
     spellcheck="false"
+    maxlength={SLUG_MAX_CHARS}
     value={value}
     oninput={handleInput}
     {disabled}
     aria-describedby="nt-register-slug-helper nt-register-slug-check"
   />
-  <p class="helper" id="nt-register-slug-helper">{helperText}</p>
+  <!-- the counter rides the helper line's right edge (the §13.4.3 bio
+       pattern: helper bottom-left, {n}/24 bottom-right, aria-hidden) -->
+  <p class="helper" id="nt-register-slug-helper">
+    {helperText}<span class="domain">{domainText}</span>
+    <span
+      class="counter"
+      class:empty={counterState === 'empty'}
+      class:normal={counterState === 'normal'}
+      class:warn={counterState === 'warn'}
+      class:danger={counterState === 'danger'}
+      aria-hidden="true"
+    >
+      {counterText}
+    </span>
+  </p>
   {#if shapeInvalid}
     <p class="shape-error">{shapeError}</p>
   {/if}
@@ -89,8 +123,37 @@
 
 <style>
   .field {
+    position: relative; /* the bottom-right counter anchors here */
     display: grid;
     gap: var(--nt-space-2);
+  }
+  /* the required-field mark — CSS-generated so the label's accessible
+   * name stays the bare text (the 2026-12-10 owner request: no
+   * «Необязательно» wording; required fields carry the red asterisk) */
+  .label.required::after {
+    content: ' *';
+    color: var(--danger);
+  }
+  .domain {
+    color: var(--accent-blue); /* the live domain is highlighted blue */
+  }
+  .counter {
+    position: absolute;
+    right: 0;
+    top: 0; /* the helper line's right edge (the bio-counter pattern) */
+    font-family: var(--nt-font-sans);
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+  }
+  .counter.empty {
+    color: var(--text-tertiary);
+  }
+  .counter.warn {
+    color: var(--warning);
+  }
+  .counter.danger {
+    color: var(--danger);
   }
   .label {
     font-family: var(--nt-font-sans);
@@ -117,6 +180,7 @@
     opacity: 0.6;
   }
   .helper {
+    position: relative; /* the counter anchors to the helper line */
     margin: 0;
     font-family: var(--nt-font-sans);
     font-size: 13px;

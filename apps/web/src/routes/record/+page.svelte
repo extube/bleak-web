@@ -207,6 +207,23 @@
     })
   );
   const counterState = $derived(bioCounterState(description.length));
+  // the §13.4.3 bio-counter pattern, 2026-12-10 owner request: the Agent
+  // name field carries a live {n}/48 counter (48 = the hard client cap)
+  const NAME_MAX_CHARS = 48;
+  const nameCounterText = $derived(
+    translate($locale, 'nt.register.name.counter' as MessageKey, {
+      n: String(displayName.length)
+    })
+  );
+  const nameCounterState = $derived(
+    displayName.length >= NAME_MAX_CHARS
+      ? 'danger'
+      : NAME_MAX_CHARS - displayName.length <= 8
+        ? 'warn'
+        : displayName === ''
+          ? 'empty'
+          : 'normal'
+  );
   const partialNote = $derived(
     translate($locale, 'nt.register.upload_partial' as MessageKey, {
       n: String(partialFailures)
@@ -414,8 +431,8 @@
       <SlugField bind:value={slug} checkAvailability={checkAvailability} disabled={submitting} />
 
       <div class="meta">
-        <div class="field">
-          <label class="label" for="nt-register-name">
+        <div class="field name-field">
+          <label class="label required" for="nt-register-name">
             {translate($locale, 'nt.register.name.label' as MessageKey)}
           </label>
           <input
@@ -423,12 +440,25 @@
             class="input"
             type="text"
             autocomplete="off"
+            maxlength={NAME_MAX_CHARS}
             bind:value={displayName}
             disabled={submitting}
             aria-describedby="nt-register-name-helper"
           />
+          <!-- the counter rides the helper line's right edge (the
+               §13.4.3 bio pattern: helper bottom-left, {n}/48 right) -->
           <p class="helper" id="nt-register-name-helper">
             {translate($locale, 'nt.register.name.helper' as MessageKey)}
+            <span
+              class="counter"
+              class:empty={nameCounterState === 'empty'}
+              class:normal={nameCounterState === 'normal'}
+              class:warn={nameCounterState === 'warn'}
+              class:danger={nameCounterState === 'danger'}
+              aria-hidden="true"
+            >
+              {nameCounterText}
+            </span>
           </p>
         </div>
         <!-- §25.2 (owner §28.1): the Contacts field — OPTIONAL, NEVER gating
@@ -535,7 +565,7 @@
       </div>
 
       <div class="files">
-        <span class="label">{filesLabel}</span>
+        <span class="label required">{filesLabel}</span>
         <p class="helper">{filesNote}</p>
         <div class="slots">
           {#each FILE_SLOTS as slot (slot.path)}
@@ -667,6 +697,18 @@
   .field {
     display: grid;
     gap: var(--nt-space-2);
+  }
+  /* the required-field mark (2026-12-10 owner request: no «Необязательно»
+   * wording — required fields carry the red asterisk instead); CSS-
+   * generated so the label's accessible name stays the bare text */
+  .label.required::after,
+  .files .label.required::after {
+    content: ' *';
+    color: var(--danger);
+  }
+  /* the name field's helper anchors its {n}/48 counter (the bio pattern) */
+  .field.name-field .helper {
+    position: relative;
   }
   .label {
     font-family: var(--nt-font-sans);

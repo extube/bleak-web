@@ -603,8 +603,8 @@ describe('§25.4 — the nt.register.contacts.* key table (BOTH dictionaries, ve
     ['nt.register.contacts.label', 'Contacts', 'Контакты'],
     [
       'nt.register.contacts.helper',
-      'Optional — up to 10 contacts, 64 characters each.',
-      'Необязательно — не более 10 контактов по 64 символа.'
+      'Up to 10 contacts, 64 characters each.',
+      'До 10 контактов по 64 символа.'
     ],
     ['nt.register.contacts.placeholder', 'Email, phone or social link', 'Эл. почта, телефон или ссылка на соцсеть'],
     ['nt.register.contacts.add', 'Add another', 'Добавить ещё'],

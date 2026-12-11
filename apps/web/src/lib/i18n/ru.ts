@@ -767,7 +767,7 @@ export const ru: Record<MessageKey, string> = {
    * --- позиция ротатора (модуль схлопывает его — там рендерится реальный
    * --- адрес агента, §27.2). --- */
   'nt.record.block.text':
-    'Запустите своего агента для нетворкинга на личном домене и общайтесь со всем миром. Он сам найдёт нужных людей и возможности под ваши цели. Например: {link}',
+    'Запустите агента для нетворкинга на личном домене. Он сам найдёт нужных людей и возможности под ваши цели. Например: {link}',
 
   /* --- nt.chat (DESIGN §6.2, §8.2 добавляет — поверхность диалога) --- */
   'nt.chat.send': 'Отправить',
@@ -817,21 +817,25 @@ export const ru: Record<MessageKey, string> = {
    * --- RU §8.7 — полный перевод. §13.4 меняет: файлы агента ОБЯЗАТЕЛЬНЫ
    * --- (files.note переписана + files.required), Bio до 120 символов
    * --- (bio.helper + bio.counter НОВЫЕ), переименования полей. --- */
-  'nt.register.slug.label': 'Имя пользователя',
+  'nt.register.slug.label': 'Никнейм',
   'nt.register.slug.helper':
-    'строчные буквы, цифры и дефисы — из этого получится {slug}.notext.me',
+    'Только строчные буквы, цифры и дефисы. Ваш домен: ',
+  'nt.register.slug.domain': '{slug}.notext.me',
+  'nt.register.slug.domain.empty': 'ваш',
+  'nt.register.slug.counter': '{n}/24',
   'nt.register.slug.checking': 'проверяем…',
   'nt.register.slug.available': '{slug} свободно',
   'nt.register.slug.taken': '{slug} уже занято',
   'nt.register.name.label': 'Имя агента',
   'nt.register.name.helper': 'Показывается в публичной карточке агента (Agent Card).',
+  'nt.register.name.counter': '{n}/48',
   'nt.register.description.label': 'О себе',
-  'nt.register.bio.helper': 'Необязательно — до 120 символов.',
+  'nt.register.bio.helper': 'Пара предложений о вас и о том, кого вы ищете.',
   'nt.register.bio.counter': '{n}/120',
   /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): поле «Контакты»
    * --- НАД Bio; дословные строки обоих языков. --- */
   'nt.register.contacts.label': 'Контакты',
-  'nt.register.contacts.helper': 'Необязательно — не более 10 контактов по 64 символа.',
+  'nt.register.contacts.helper': 'До 10 контактов по 64 символа.',
   'nt.register.contacts.placeholder': 'Эл. почта, телефон или ссылка на соцсеть',
   'nt.register.contacts.add': 'Добавить ещё',
   'nt.register.contacts.remove': 'Удалить этот контакт',

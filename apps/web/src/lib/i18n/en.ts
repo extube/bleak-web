@@ -773,7 +773,7 @@ export const en = {
    * --- is the rotator's position (the module collapses it — the real
    * --- agent address renders there, §27.2). --- */
   'nt.record.block.text':
-    'Launch your networking agent on a personal domain and talk to the whole world. It will find the right people and opportunities for your goals on its own. For example: {link}',
+    'Launch a networking agent on a personal domain. It will find the right people and opportunities for your goals on its own. For example: {link}',
 
   /* --- nt.chat (DESIGN §6.2, §8.2 adds — the conversation surface) --- */
   'nt.chat.send': 'Send',
@@ -827,21 +827,25 @@ export const en = {
    * --- one very short persona line + files.required alert), Bio capped
    * --- at 120 (bio.helper + bio.counter NEW), the relabels land
    * --- (name.label → "Agent name", description.label → "Bio"). --- */
-  'nt.register.slug.label': 'Username',
+  'nt.register.slug.label': 'Nickname',
   'nt.register.slug.helper':
-    'lowercase letters, digits and hyphens — this becomes {slug}.notext.me',
+    'Lowercase letters, digits and hyphens only. Your domain: ',
+  'nt.register.slug.domain': '{slug}.notext.me',
+  'nt.register.slug.domain.empty': 'your',
+  'nt.register.slug.counter': '{n}/24',
   'nt.register.slug.checking': 'checking…',
   'nt.register.slug.available': '{slug} is available',
   'nt.register.slug.taken': '{slug} is already taken',
   'nt.register.name.label': 'Agent name',
   'nt.register.name.helper': "Shown on your agent's public Agent Card.",
+  'nt.register.name.counter': '{n}/48',
   'nt.register.description.label': 'Bio',
-  'nt.register.bio.helper': 'Optional — up to 120 characters.',
+  'nt.register.bio.helper': 'A couple of sentences about you and who you are looking for.',
   'nt.register.bio.counter': '{n}/120',
   /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): the optional
    * --- Contacts field ABOVE the Bio; verbatim strings, both languages. --- */
   'nt.register.contacts.label': 'Contacts',
-  'nt.register.contacts.helper': 'Optional — up to 10 contacts, 64 characters each.',
+  'nt.register.contacts.helper': 'Up to 10 contacts, 64 characters each.',
   'nt.register.contacts.placeholder': 'Email, phone or social link',
   'nt.register.contacts.add': 'Add another',
   'nt.register.contacts.remove': 'Remove this contact',

@@ -299,9 +299,14 @@ describe('live slug check — 400 ms debounce (TZ §8.3 a)', () => {
     fireEvent.input(input, { target: { value: 'ADA' } });
     await tick();
     expect(input.value).toBe('ada'); // lowercase-forced
-    expect(
-      screen.getByText(en['nt.register.slug.helper'].replace('{slug}', 'ada'))
-    ).toBeTruthy();
+    // the 2026-12-10 helper: the static sentence + the LIVE blue domain
+    // (the domain follows the input; the empty placeholder on empty value)
+    const helper = document.getElementById('nt-register-slug-helper') as HTMLElement;
+    expect(helper.textContent).toContain(en['nt.register.slug.helper']);
+    const domain = helper.querySelector('.domain') as HTMLElement;
+    expect(domain.textContent).toBe(
+      en['nt.register.slug.domain'].replace('{slug}', 'ada')
+    );
     expect(screen.getByText(en['nt.register.slug.checking'])).toBeTruthy();
     await vi.advanceTimersByTimeAsync(400);
     await tick();
@@ -827,7 +832,7 @@ describe('§13.4.3 — Bio: 120-char cap + live counter (UI13-04)', () => {
     expect(textarea.getAttribute('maxlength')).toBe(String(BIO_MAX_CHARS));
     expect(textarea.getAttribute('aria-describedby')).toBe('nt-register-bio-helper');
     // empty field → the decorative "0/120"
-    const counter = document.querySelector('.counter') as HTMLElement;
+    const counter = document.querySelector('.bio-field .counter') as HTMLElement;
     expect(counter.textContent?.trim()).toBe(en['nt.register.bio.counter'].replace('{n}', '0'));
     fireEvent.input(textarea, { target: { value: 'hello' } });
     await tick();
@@ -837,7 +842,7 @@ describe('§13.4.3 — Bio: 120-char cap + live counter (UI13-04)', () => {
   it('the counter color progression: empty → tertiary, normal → secondary, ≤20 remaining → warn, at 120 → danger', async () => {
     await renderPage();
     const textarea = screen.getByLabelText(en['nt.register.description.label']);
-    const counter = () => document.querySelector('.counter') as HTMLElement;
+    const counter = () => document.querySelector('.bio-field .counter') as HTMLElement;
     const classes = () => Array.from(counter().classList);
     // empty → muted (tertiary)
     expect(classes()).toContain('empty');
@@ -862,7 +867,7 @@ describe('§13.4.3 — Bio: 120-char cap + live counter (UI13-04)', () => {
 
   it('the counter is aria-hidden (decorative); the helper line carries the limit for AT', async () => {
     await renderPage();
-    const counter = document.querySelector('.counter') as HTMLElement;
+    const counter = document.querySelector('.bio-field .counter') as HTMLElement;
     expect(counter.getAttribute('aria-hidden')).toBe('true');
     expect(screen.getByText(en['nt.register.bio.helper'])).toBeTruthy();
     const helper = document.getElementById('nt-register-bio-helper');
@@ -884,10 +889,10 @@ describe('§13.4.3 — Bio: 120-char cap + live counter (UI13-04)', () => {
 /* (h) §13.4.4 — the relabels                                           */
 /* ------------------------------------------------------------------ */
 
-describe('§13.4.4 — the relabels: Username / Agent name / Bio (UI13-04)', () => {
-  it('the fields read Username / Agent name / Bio; no old labels remain', async () => {
+describe('§13.4.4 — the relabels: Nickname / Agent name / Bio (the 2026-12-10 owner wording)', () => {
+  it('the fields read Nickname / Agent name / Bio; no old labels remain', async () => {
     await renderPage();
-    expect(screen.getByLabelText('Username')).toBeTruthy();
+    expect(screen.getByLabelText('Nickname')).toBeTruthy();
     expect(screen.getByLabelText('Agent name')).toBeTruthy();
     expect(screen.getByLabelText('Bio')).toBeTruthy();
     expect(screen.queryByLabelText('Display name')).toBeNull();
@@ -897,11 +902,16 @@ describe('§13.4.4 — the relabels: Username / Agent name / Bio (UI13-04)', () 
 
   it('the Username helper keeps the lowercase-hyphen rule, interpolated with the current value', async () => {
     await renderPage();
-    const input = screen.getByLabelText('Username') as HTMLInputElement;
+    const input = screen.getByLabelText('Nickname') as HTMLInputElement;
     fireEvent.input(input, { target: { value: 'ada' } });
     await tick();
-    expect(
-      screen.getByText(en['nt.register.slug.helper'].replace('{slug}', 'ada'))
-    ).toBeTruthy();
+    // the 2026-12-10 helper: the static sentence + the LIVE blue domain
+    // (the domain follows the input; the empty placeholder on empty value)
+    const helper = document.getElementById('nt-register-slug-helper') as HTMLElement;
+    expect(helper.textContent).toContain(en['nt.register.slug.helper']);
+    const domain = helper.querySelector('.domain') as HTMLElement;
+    expect(domain.textContent).toBe(
+      en['nt.register.slug.domain'].replace('{slug}', 'ada')
+    );
   });
 });
