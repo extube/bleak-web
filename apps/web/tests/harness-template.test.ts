@@ -39,7 +39,14 @@ describe('/harness — the template with the real API interactions', () => {
     expect(rule).toMatch(/position:\s*absolute/);
     expect(rule).not.toMatch(/position:\s*fixed/);
     expect(rule).toMatch(/top:\s*var\(--app-top,\s*0px\)/);
-    expect(rule).toMatch(/bottom:\s*var\(--app-kb,\s*0px\)/);
+    // §ABSOLUTE BOX (bug-record-5.mp4, 2026-12-11): the box is the
+    // §CHAT VIEW MIRROR pair — top + height (--app-height, the exact
+    // visible px) — NOT top + bottom: the absolute containing block
+    // (the initial containing block) does NOT track the keyboard-shrunk
+    // visible viewport on iOS, so the old bottom: --app-kb left the
+    // surface short and collapsed .messages to a sliver
+    expect(rule).toMatch(/height:\s*var\(--app-height,\s*100dvh\)/);
+    expect(rule).not.toMatch(/bottom:/);
     expect(rule).toMatch(/background:\s*var\(--bg-canvas\)/);
     expect(rule).toMatch(/touch-action:\s*pan-y/);
   });

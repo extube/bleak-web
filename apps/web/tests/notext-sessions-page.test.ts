@@ -1741,7 +1741,19 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
   it('§21.1 (supplementary): the dispatch-level pin is RETAINED — fireEvent.click (a direct dispatch on the button, the pass-6 style) also sends the question VERBATIM (it pins the handler chain; the native click above pins the live wiring)', async () => {
     render(Page);
     const question = await waitFor(() => readQuestion());
-    fireEvent.click(queryQuestionButton() as HTMLButtonElement);
+    // the button is grabbed THROUGH a waitFor and the click is AWAITED:
+    // a straggler store write from the previous test's async tail can
+    // unmount the intro (stage → boot) right after the first waitFor —
+    // the unawaited click then rejected against a detached element as an
+    // UNHANDLED REJECTION (vitest exited 1 with every test green — the
+    // docs/bugs/ci-harness-kb-absolute-1.log red round); awaiting turns
+    // any remaining race into a real, attributable test failure
+    const questionButton = await waitFor(() => {
+      const el = queryQuestionButton();
+      expect(el, 'the front question face disappeared before the click').not.toBeNull();
+      return el;
+    });
+    await fireEvent.click(questionButton as HTMLButtonElement);
     await waitFor(() => {
       expect(
         calls.some((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c-empty')
@@ -1758,10 +1770,22 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
     await waitFor(() => {
       readQuestion();
     });
-    fireEvent.click(queryCaption() as HTMLElement); // the caption <p>
-    fireEvent.click(document.querySelector('.empty-inner') as HTMLElement);
-    fireEvent.click(document.querySelector('.empty-overlay') as HTMLElement);
-    fireEvent.click(document.querySelector('.empty-overlay svg') as SVGSVGElement);
+    // the mount's loadChats round trip transiently flips chatsStatus to
+    // 'loading' (stage → boot) and UNMOUNTS the intro right after it
+    // first renders; the clicks re-grab each target through a waitFor
+    // and are awaited — the unawaited variants rejected against the
+    // detached elements as UNHANDLED REJECTIONS (vitest exited 1 with
+    // every test green — docs/bugs/ci-harness-kb-absolute-1.log)
+    const clickWhenPresent = async (selector: string): Promise<void> => {
+      await waitFor(() => {
+        expect(document.querySelector(selector), selector).not.toBeNull();
+      });
+      await fireEvent.click(document.querySelector(selector) as HTMLElement);
+    };
+    await clickWhenPresent('.empty-caption'); // the caption <p>
+    await clickWhenPresent('.empty-inner');
+    await clickWhenPresent('.empty-overlay');
+    await clickWhenPresent('.empty-overlay img'); // the mascot (an <img> — the old inline svg is gone from ChatEmptyState)
     await tick();
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
     // source pins: the overlay is click-through, the button re-enabled

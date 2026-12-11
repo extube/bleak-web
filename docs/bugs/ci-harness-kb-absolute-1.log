@@ -1,0 +1,140 @@
+npm run test
+
+> bleak-web@0.1.0 test
+> npm run test -w @bleak/api-client && npm run test -w @bleak/web
+
+
+> @bleak/api-client@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.0 /workspace/packages/api-client
+
+
+ Test Files  3 passed (3)
+      Tests  102 passed (102)
+   Start at  14:23:48
+   Duration  260ms (tests 72%, import 18%, transform 6%, worker 4%)
+
+
+> @bleak/web@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.0 /workspace/apps/web
+
+AggregateError: 
+    at internalConnectMultiple (node:net:1492:18)
+    at afterConnectMultiple (node:net:2161:7) {
+  code: 'ECONNREFUSED',
+  [errors]: [
+    Error: connect ECONNREFUSED ::1:8080
+        at createConnectionError (node:net:2124:14)
+        at afterConnectMultiple (node:net:2154:16) {
+      errno: -111,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '::1',
+      port: 8080
+    },
+    Error: connect ECONNREFUSED 127.0.0.1:8080
+        at createConnectionError (node:net:2124:14)
+        at afterConnectMultiple (node:net:2154:16) {
+      errno: -111,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '127.0.0.1',
+      port: 8080
+    }
+  ]
+}
+DOMException [NetworkError]: Failed to execute "fetch()" on "Window" with URL "http://localhost:8080/a2a/ada": 
+    at Fetch.onError (file:///workspace/node_modules/happy-dom/lib/fetch/Fetch.js:540:21)
+    at ClientRequest.emit (node:events:514:28)
+    at emitErrorEvent (node:_http_client:114:11)
+    at Socket.socketErrorListener (node:_http_client:774:5)
+    at Socket.emit (node:events:514:28)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+AggregateError: 
+    at internalConnectMultiple (node:net:1492:18)
+    at afterConnectMultiple (node:net:2161:7) {
+  code: 'ECONNREFUSED',
+  [errors]: [
+    Error: connect ECONNREFUSED ::1:8080
+        at createConnectionError (node:net:2124:14)
+        at afterConnectMultiple (node:net:2154:16) {
+      errno: -111,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '::1',
+      port: 8080
+    },
+    Error: connect ECONNREFUSED 127.0.0.1:8080
+        at createConnectionError (node:net:2124:14)
+        at afterConnectMultiple (node:net:2154:16) {
+      errno: -111,
+      code: 'ECONNREFUSED',
+      syscall: 'connect',
+      address: '127.0.0.1',
+      port: 8080
+    }
+  ]
+}
+DOMException [NetworkError]: Failed to execute "fetch()" on "Window" with URL "http://localhost:8080/a2a/ada": 
+    at Fetch.onError (file:///workspace/node_modules/happy-dom/lib/fetch/Fetch.js:540:21)
+    at ClientRequest.emit (node:events:514:28)
+    at emitErrorEvent (node:_http_client:114:11)
+    at Socket.socketErrorListener (node:_http_client:774:5)
+    at Socket.emit (node:events:514:28)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯
+Error: Unable to fire a "click" event - please provide a DOM element.
+ ❯ createEvent ../../node_modules/@testing-library/dom/dist/events.js:27:11
+ ❯ createEvent.<computed> [as click] ../../node_modules/@testing-library/dom/dist/events.js:106:38
+ ❯ fireEvent.<computed> ../../node_modules/@testing-library/dom/dist/events.js:110:68
+ ❯ node_modules/@testing-library/svelte/src/pure.js:141:49
+    139|
+    140| for (const [key, baseEvent] of Object.entries(DomTestingLibrary.fireEv…
+    141|   fireEvent[key] = async (...args) => act(() => baseEvent(...args))
+       |                                                 ^
+    142| }
+    143|
+ ❯ act node_modules/@testing-library/svelte/src/pure.js:112:20
+ ❯ fireEvent.<computed> [as click] node_modules/@testing-library/svelte/src/pure.js:141:39
+ ❯ tests/notext-sessions-page.test.ts:1764:15
+ ❯ node_modules/vitest/dist/chunks/run.CjdgFZiW.js:2801:20
+
+This error originated in "tests/notext-sessions-page.test.ts" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The last test to run before this error was "the question changes every 10 s while the tab is visible — two intervals → two changes (fake-timer test); each change is a FRESH pick". This means either:
+- the error was thrown while Vitest was running this test, or
+- the error was thrown after the test completed, and this was the most recent test at that point.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  41 passed (41)
+      Tests  924 passed (924)
+     Errors  1 error
+   Start at  14:23:49
+   Duration  5.51s (environment 39%, tests 30%, setup 17%, transform 9%, import 3%, worker 2%)
+
+Environment  happy-dom was created 41 times · 21.55s total, 39% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path /workspace/apps/web
+npm error workspace @bleak/web@0.1.0
+npm error location /workspace/apps/web
+npm error command failed
+npm error command sh -c vitest run
+make: *** [Makefile:30: test] Error 1

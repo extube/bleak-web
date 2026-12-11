@@ -1058,12 +1058,29 @@
      * it. Absolute positions identically (the page is unscrollable —
      * the §NO-SCROLL pin below), but doesn't qualify as
      * viewport-constrained, so the chrome stays on the theme-color path
-     * (= the chat canvas on every route). */
+     * (= the chat canvas on every route).
+     *
+     * §ABSOLUTE BOX (2026-12-11, bug-record-5.mp4): absolute does NOT
+     * position "identically" when the keyboard opens — the containing
+     * block here is the INITIAL containing block, and on iOS that box
+     * does NOT track the keyboard-shrunk visible viewport the way the
+     * fixed-position layout viewport did (the §APP-KB comment in the
+     * driver: "a fixed element is screen-stable"). `bottom: --app-kb`
+     * resolved against that stale box left the surface ~150px too short
+     * — the composer floated mid-screen above a dead gap and .messages
+     * collapsed to a sliver. The fix is the §CHAT VIEW MIRROR contract
+     * itself (appHeight.ts header): `top: --app-top` (the visible top —
+     * scrollY is pinned to 0, so the layout offsetTop ≡ document
+     * coords) + `height: --app-height` (visualViewport.height — the
+     * EXACT visible px). The box no longer depends on ANY
+     * containing-block semantics: identical rendering absolute or
+     * fixed, keyboard or not; --app-kb stays for the harness-old
+     * level-2 composer. */
     position: absolute;
     left: 0;
     right: 0;
     top: var(--app-top, 0px);
-    bottom: var(--app-kb, 0px);
+    height: var(--app-height, 100dvh);
     display: flex;
     touch-action: pan-y;
     background: var(--bg-canvas);
@@ -1245,11 +1262,15 @@
   }
   /* the non-C states — centered cards on the canvas (absolute, not
    * fixed — the §SAFARI CHROME TINT rule above: no fixed element at the
-   * viewport's top edge) */
+   * viewport's top edge). The box is the §CHAT VIEW MIRROR pair (see
+   * .red's §ABSOLUTE BOX note): top + height, never the ICB's bottom. */
   .stateA,
   .center {
     position: absolute;
-    inset: 0;
+    left: 0;
+    right: 0;
+    top: var(--app-top, 0px);
+    height: var(--app-height, 100dvh);
     display: grid;
     place-items: center;
     padding: var(--nt-space-6);
