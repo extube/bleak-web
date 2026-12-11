@@ -539,7 +539,7 @@ describe('auto-save BEFORE any copy (register page flow, TZ §8.3)', () => {
         screen.getByRole('button', { name: en['nt.register.submit'] })
       ).toBeTruthy(); // §18.6a: the session check settled
     });
-    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
       target: { value: 'ada' }
     });
     await tick();

@@ -392,7 +392,7 @@
       <TokenReveal token={revealToken} {dialogHref} />
     </section>
   {:else}
-    <h1 class="page-title">{translate($locale, 'nt.harness.empty.title' as MessageKey)}</h1>
+    <h1 class="page-title">{translate($locale, 'nt.record.title' as MessageKey)}</h1>
     <!-- UI24-02 (Concept §30, pass 13): the SAME block as the new-chat
       * empty state — image + text + the 10 s rotating REAL agent
       * addresses — under the header, ABOVE the form content, in BOTH
@@ -432,8 +432,9 @@
 
       <div class="meta">
         <div class="field name-field">
-          <label class="label required" for="nt-register-name">
-            {translate($locale, 'nt.register.name.label' as MessageKey)}
+          <label class="label" for="nt-register-name">
+            {translate($locale, 'nt.register.name.label' as MessageKey)
+            }<span class="req" aria-hidden="true">*</span>
           </label>
           <input
             id="nt-register-name"
@@ -565,7 +566,9 @@
       </div>
 
       <div class="files">
-        <span class="label required">{filesLabel}</span>
+        <span class="label"
+          >{filesLabel}<span class="req" aria-hidden="true">*</span></span
+        >
         <p class="helper">{filesNote}</p>
         <div class="slots">
           {#each FILE_SLOTS as slot (slot.path)}
@@ -699,11 +702,9 @@
     gap: var(--nt-space-2);
   }
   /* the required-field mark (2026-12-10 owner request: no «Необязательно»
-   * wording — required fields carry the red asterisk instead); CSS-
-   * generated so the label's accessible name stays the bare text */
-  .label.required::after,
-  .files .label.required::after {
-    content: ' *';
+   * wording — required fields carry the red asterisk instead); a REAL
+   * span — deterministic in every browser, no ::after reliance */
+  .req {
     color: var(--danger);
   }
   /* the name field's helper anchors its {n}/48 counter (the bio pattern) */

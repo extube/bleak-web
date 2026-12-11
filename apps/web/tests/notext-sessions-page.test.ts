@@ -1636,7 +1636,9 @@ describe('§21 — the random question (per-mount pick, button wiring, click-out
       join(WEB_ROOT, 'src/lib/components/notext/sessions/ChatEmptyState.svelte'),
       'utf8'
     );
-    expect(emptyStateSrc).toMatch(/class="empty-caption">\{head\}<span class="glue">\{lead\}<span/);
+    expect(emptyStateSrc).toMatch(
+      /class="empty-caption"[\s\S]{0,120}>\{head\}<span class="glue">\{lead\}<span/
+    );
     // the owner's 2026-12-07 line-break directive: «Например:» /
     // "For example:" ends the intro line (the line ABOVE) — the
     // question starts its OWN line below (the rotator is a block

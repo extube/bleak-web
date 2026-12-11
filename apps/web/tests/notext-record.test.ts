@@ -114,8 +114,8 @@ describe('§18.6a — /record is accessible WITHOUT a session', () => {
     render(Page);
     await waitFor(() => expect(githubButton()).toBeTruthy());
     // the form is fully present
-    expect(screen.getByLabelText(en['nt.register.slug.label'])).toBeTruthy();
-    expect(screen.getByLabelText(en['nt.register.name.label'])).toBeTruthy();
+    expect(screen.getByLabelText(en['nt.register.slug.label'], { exact: false })).toBeTruthy();
+    expect(screen.getByLabelText(en['nt.register.name.label'], { exact: false })).toBeTruthy();
     expect(screen.getByLabelText(en['nt.register.description.label'])).toBeTruthy();
     expect(document.querySelectorAll('.slot input[type="file"]')).toHaveLength(3);
     // and the create-agent button is REPLACED in the same slot
@@ -148,7 +148,7 @@ describe('§18.6a — /record is accessible WITHOUT a session', () => {
   it('while the session check is in flight the ACTION SLOT is EMPTY — no wrong-button flash for either audience', async () => {
     render(Page);
     // the form renders fully immediately, but NEITHER action button exists
-    expect(screen.getByLabelText(en['nt.register.slug.label'])).toBeTruthy();
+    expect(screen.getByLabelText(en['nt.register.slug.label'], { exact: false })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Sign in with GitHub' })).toBeNull();
     expect(screen.queryByRole('button', { name: en['nt.register.submit'] })).toBeNull();
     // …and the unauthenticated view settles once refreshSession() resolves
@@ -191,14 +191,14 @@ describe('§18.6b — the form survives the sign-in round-trip (registerDraft)',
   it('saved on EVERY form change: typing a field writes localStorage["notext.registerDraft"]', async () => {
     render(Page);
     await waitFor(() => expect(githubButton()).toBeTruthy());
-    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
       target: { value: 'ada' }
     });
     await waitFor(() => {
       const draft = readRegisterDraft();
       expect(draft?.slug).toBe('ada');
     });
-    fireEvent.input(screen.getByLabelText(en['nt.register.name.label']), {
+    fireEvent.input(screen.getByLabelText(en['nt.register.name.label'], { exact: false }), {
       target: { value: 'Ada Lovelace' }
     });
     fireEvent.input(screen.getByLabelText(en['nt.register.description.label']), {
@@ -246,8 +246,8 @@ describe('§18.6b — the form survives the sign-in round-trip (registerDraft)',
     });
     render(Page);
     // fields are ALREADY filled at first paint (before any interaction)
-    expect((screen.getByLabelText(en['nt.register.slug.label']) as HTMLInputElement).value).toBe('ada');
-    expect((screen.getByLabelText(en['nt.register.name.label']) as HTMLInputElement).value).toBe(
+    expect((screen.getByLabelText(en['nt.register.slug.label'], { exact: false }) as HTMLInputElement).value).toBe('ada');
+    expect((screen.getByLabelText(en['nt.register.name.label'], { exact: false }) as HTMLInputElement).value).toBe(
       'Ada Lovelace'
     );
     expect(
@@ -271,7 +271,7 @@ describe('§18.6b — the form survives the sign-in round-trip (registerDraft)',
     await waitFor(() => {
       expect(screen.getByRole('button', { name: en['nt.register.submit'] })).toBeTruthy();
     });
-    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
       target: { value: 'ada' }
     });
     // fill all three slots (required)
@@ -304,7 +304,7 @@ describe('§18.6b — the form survives the sign-in round-trip (registerDraft)',
     await waitFor(() => {
       expect(screen.getByRole('button', { name: en['nt.register.submit'] })).toBeTruthy();
     });
-    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
       target: { value: 'ada' }
     });
     const inputs = Array.from(

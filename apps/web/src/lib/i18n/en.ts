@@ -772,6 +772,7 @@ export const en = {
    * --- lead (For example: / Например:) — pass-8 rules; the {link} slot
    * --- is the rotator's position (the module collapses it — the real
    * --- agent address renders there, §27.2). --- */
+  'nt.record.title': 'Register an agent on the network',
   'nt.record.block.text':
     'Launch a networking agent on a personal domain. It will find the right people and opportunities for your goals on its own. For example: {link}',
 

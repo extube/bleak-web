@@ -119,7 +119,7 @@ describe('§13.4.1 production-leak guard (MODE = PROD)', () => {
 
   it('always submits url_mode: "subdomain" (the bundle/DEV path can never leak)', async () => {
     await renderPage();
-    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
       target: { value: 'ada' }
     });
     await tick();

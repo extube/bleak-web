@@ -142,7 +142,7 @@ async function renderReadyToSubmit(): Promise<void> {
   await waitFor(() => {
     expect(screen.getByRole('button', { name: en['nt.register.submit'] })).toBeTruthy();
   });
-  fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+  fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
     target: { value: 'ada' }
   });
   const slotInputs = Array.from(
@@ -194,7 +194,7 @@ describe('§25.2 — default render (pinned structure)', () => {
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     // ...and AFTER the name field
-    const nameField = screen.getByLabelText(en['nt.register.name.label']);
+    const nameField = screen.getByLabelText(en['nt.register.name.label'], { exact: false });
     expect(
       nameField.compareDocumentPosition(contactsField!) &
         Node.DOCUMENT_POSITION_FOLLOWING

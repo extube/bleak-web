@@ -420,7 +420,13 @@
      * {slug}.notext.me display in EVERY mode, the §18.5a external-link
      * pattern; NOT disabled by displayOnly (§27.2.4 — navigation
      * links, not the send affordance) and `onask` is never called. -->
-    <p class="empty-caption">{head}<span class="glue">{lead}<span
+    <!-- 2026-12-10 owner request (/record): the intro TEXT is 1.5× the
+         agent image's width — the display-only block caps the caption at
+         imageSize × 1.5 (the /harness intro is unaffected) -->
+    <p
+      class="empty-caption"
+      style:max-width={displayOnly && image ? `${imageSize * 1.5}px` : undefined}
+    >{head}<span class="glue">{lead}<span
           class="rotator"
           bind:this={rotatorEl}
         ><span

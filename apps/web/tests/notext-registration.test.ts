@@ -293,7 +293,7 @@ describe('live slug check — 400 ms debounce (TZ §8.3 a)', () => {
   it('SlugField renders the polite check region + shape error, helper interpolates the slug', async () => {
     vi.useFakeTimers();
     render(SlugField, { props: { checkAvailability: vi.fn().mockResolvedValue(true) } });
-    const input = screen.getByLabelText(en['nt.register.slug.label']) as HTMLInputElement;
+    const input = screen.getByLabelText(en['nt.register.slug.label'], { exact: false }) as HTMLInputElement;
     const region = document.getElementById('nt-register-slug-check');
     expect(region?.getAttribute('aria-live')).toBe('polite');
     fireEvent.input(input, { target: { value: 'ADA' } });
@@ -316,7 +316,7 @@ describe('live slug check — 400 ms debounce (TZ §8.3 a)', () => {
 
   it('SlugField without an injected check renders no states', async () => {
     render(SlugField);
-    const input = screen.getByLabelText(en['nt.register.slug.label']);
+    const input = screen.getByLabelText(en['nt.register.slug.label'], { exact: false });
     fireEvent.input(input, { target: { value: 'ada' } });
     await tick();
     expect(document.getElementById('nt-register-slug-check')?.textContent).toBe('');
@@ -475,7 +475,7 @@ describe('409/400 map (TZ §8.3 c — DESIGN §4.4 table)', () => {
       state.registerStatus = status;
       state.registerCode = code;
       const { unmount } = await renderPage();
-      fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+      fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
         target: { value: 'ada' }
       });
       await tick();
@@ -498,7 +498,7 @@ describe('partial-upload accounting (TZ §8.3 d)', () => {
   it('a failed PUT after creation: warning + the reveal still shows; successes uploaded sequentially', async () => {
     state.uploadStatus = 500;
     await renderPage();
-    const slugInput = screen.getByLabelText(en['nt.register.slug.label']);
+    const slugInput = screen.getByLabelText(en['nt.register.slug.label'], { exact: false });
     fireEvent.input(slugInput, { target: { value: 'ada' } });
     await tick();
     // all three slots are REQUIRED (§13.4.2) — fill them all
@@ -518,7 +518,7 @@ describe('partial-upload accounting (TZ §8.3 d)', () => {
 
   it('the sequence is register → save → uploads, uploads carry the issued token as Bearer', async () => {
     await renderPage();
-    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
       target: { value: 'ada' }
     });
     await tick();
@@ -632,7 +632,7 @@ describe('component smoke (TZ §8.3 e)', () => {
     await renderPage();
     const submit = () => screen.getByRole('button', { name: en['nt.register.submit'] }) as HTMLButtonElement;
     expect(submit().disabled).toBe(true); // empty slug
-    const slugInput = screen.getByLabelText(en['nt.register.slug.label']) as HTMLInputElement;
+    const slugInput = screen.getByLabelText(en['nt.register.slug.label'], { exact: false }) as HTMLInputElement;
     fireEvent.input(slugInput, { target: { value: 'ada-' } }); // shape-invalid
     await tick();
     expect(submit().disabled).toBe(true);
@@ -645,7 +645,7 @@ describe('component smoke (TZ §8.3 e)', () => {
 
   it('the page: the submitted url_mode follows the MODE rule (no radio choice exists — §13.4.1)', async () => {
     await renderPage();
-    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
       target: { value: 'ada' }
     });
     await tick();
@@ -665,7 +665,7 @@ describe('component smoke (TZ §8.3 e)', () => {
     state.registerStatus = 401;
     state.registerCode = 'unauthorized';
     await renderPage();
-    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
       target: { value: 'ada' }
     });
     await tick();
@@ -679,7 +679,7 @@ describe('component smoke (TZ §8.3 e)', () => {
 
   it('the page: successful submit auto-saves the token (owning module) BEFORE any copy and shows the reveal', async () => {
     await renderPage();
-    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
       target: { value: 'ada' }
     });
     await tick();
@@ -721,7 +721,7 @@ describe('component smoke (TZ §8.3 e)', () => {
 describe('§13.4.2 — "Agent files" is required (UI13-04)', () => {
   it('submitting with no files shows the inline alert and performs NO API call', async () => {
     await renderPage();
-    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
       target: { value: 'ada' }
     });
     await tick();
@@ -740,7 +740,7 @@ describe('§13.4.2 — "Agent files" is required (UI13-04)', () => {
 
   it('submitting with only SOME of the three slots filled is blocked the same way', async () => {
     await renderPage();
-    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
       target: { value: 'ada' }
     });
     await tick();
@@ -763,7 +763,7 @@ describe('§13.4.2 — "Agent files" is required (UI13-04)', () => {
 
   it('the alert clears once all three slots are filled; submit then proceeds to the API', async () => {
     await renderPage();
-    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label']), {
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
       target: { value: 'ada' }
     });
     await tick();
@@ -892,8 +892,8 @@ describe('§13.4.3 — Bio: 120-char cap + live counter (UI13-04)', () => {
 describe('§13.4.4 — the relabels: Nickname / Agent name / Bio (the 2026-12-10 owner wording)', () => {
   it('the fields read Nickname / Agent name / Bio; no old labels remain', async () => {
     await renderPage();
-    expect(screen.getByLabelText('Nickname')).toBeTruthy();
-    expect(screen.getByLabelText('Agent name')).toBeTruthy();
+    expect(screen.getByLabelText('Nickname', { exact: false })).toBeTruthy();
+    expect(screen.getByLabelText('Agent name', { exact: false })).toBeTruthy();
     expect(screen.getByLabelText('Bio')).toBeTruthy();
     expect(screen.queryByLabelText('Display name')).toBeNull();
     expect(screen.queryByLabelText('Description')).toBeNull();
@@ -902,7 +902,7 @@ describe('§13.4.4 — the relabels: Nickname / Agent name / Bio (the 2026-12-10
 
   it('the Username helper keeps the lowercase-hyphen rule, interpolated with the current value', async () => {
     await renderPage();
-    const input = screen.getByLabelText('Nickname') as HTMLInputElement;
+    const input = screen.getByLabelText('Nickname', { exact: false }) as HTMLInputElement;
     fireEvent.input(input, { target: { value: 'ada' } });
     await tick();
     // the 2026-12-10 helper: the static sentence + the LIVE blue domain

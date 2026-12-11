@@ -78,7 +78,9 @@
 </script>
 
 <div class="field">
-  <label class="label required" for="nt-register-slug">{labelText}</label>
+  <label class="label" for="nt-register-slug"
+    >{labelText}<span class="req" aria-hidden="true">*</span></label
+  >
   <input
     id="nt-register-slug"
     class="input"
@@ -127,11 +129,10 @@
     display: grid;
     gap: var(--nt-space-2);
   }
-  /* the required-field mark — CSS-generated so the label's accessible
-   * name stays the bare text (the 2026-12-10 owner request: no
-   * «Необязательно» wording; required fields carry the red asterisk) */
-  .label.required::after {
-    content: ' *';
+  /* the required-field mark — a REAL span (the 2026-12-10 owner
+   * request: no «Необязательно» wording; required fields carry the red
+   * asterisk); deterministic in every browser — no ::after reliance */
+  .req {
     color: var(--danger);
   }
   .domain {
