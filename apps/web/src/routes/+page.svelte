@@ -6,11 +6,14 @@
    *
    * 1. a BLACK screen — a fixed, full-viewport PURE-BLACK layer
    *    (--color-black = #000000, §2 tokens), page-scoped;
-   * 2. dead-center — the looping background video
-   *    (background-video-loop.mp4), NOT scaled up — capped at 720px
-   *    max width, native proportions kept (the clip is 1344×768, 7:4 →
-   *    720px wide ≈ 412px tall); on phones the stack's inline gutter
-   *    (--space-4 each side) keeps the clip clear of the screen edges;
+   * 2. the looping background video (background-video-loop.mp4), NOT
+   *    scaled up — capped at 720px max width, native proportions kept
+   *    (the clip is 1344×768, 7:4 → 720px wide ≈ 412px tall); on phones
+   *    the stack's inline gutter (--space-4 each side) keeps the clip
+   *    clear of the screen edges;
+   *    2026-12-12 owner amendment: on PHONE the video sits at the TOP
+   *    of the screen (the stack top-anchored, no vertical centering)
+   *    with a margin above it (--space-5); desktop keeps it centered.
    * 3. the TITLE under the video — "Not for humans" in
    *    --color-landing-title (#FCE9FF, owner directive), pixel font;
    * 4. the TEXT below the title — the structure copied from the
@@ -141,6 +144,19 @@
     display: flex;
     align-items: safe center;
     justify-content: safe center;
+  }
+
+  /* PHONE (<720px — the repo's phone breakpoint): the video tops the
+   * screen — the stack is top-anchored (no vertical centering) with a
+   * --space-5 margin above the video (owner directive 2026-12-12);
+   * desktop keeps the centered composition. */
+  @media (max-width: 719.98px) {
+    .landing-video-page {
+      align-items: safe start;
+    }
+    .stack {
+      padding-top: var(--space-5);
+    }
   }
 
   /* the centered column: title → video → text (the template's reading
