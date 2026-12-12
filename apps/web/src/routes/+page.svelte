@@ -499,8 +499,12 @@
 
   /* the create CTA — the /record .submit construction (same fonts:
    * --nt-font-sans 14px/600, 36px control height, 6px radius, no
-   * uppercase); the colors stay the landing's (violet fill). */
+   * uppercase); the colors stay the landing's (violet fill). The
+   * margin-top (owner directive 2026-12-12): the button clears the
+   * domain rotator by an EXTRA --space-3 on top of the column's gap —
+   * ~24px total between the domains and the CTA. */
   .cta {
+    margin-top: var(--space-3);
     border: none;
     border-radius: var(--nt-radius-input);
     background: var(--color-deepa-4);
