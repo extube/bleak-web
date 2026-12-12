@@ -457,11 +457,13 @@
     line-height: 1.6;
     color: var(--color-text-muted);
   }
-  /* the create-question label reads the TITLE color (#FCE9FF) and sits
-   * a step away from the domain slides (owner directive: the extra
-   * --nt-space-6 top margin). */
+  /* the create-question label reads as COMMON TEXT (owner directive):
+   * the SAME styles as the lede — muted color, 14px/400/1.6, the sans
+   * stack — as a full-WIDTH block, so its column matches the lede's
+   * exactly; the extra step away from the domain slides stays. */
   .label.create-label {
-    color: var(--color-landing-title);
+    display: block;
+    color: var(--color-text-muted);
     margin-top: var(--nt-space-6);
   }
 
