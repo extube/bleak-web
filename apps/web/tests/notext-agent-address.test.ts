@@ -405,7 +405,10 @@ describe('§22.5.1 — the STAGE→DEVELOP standing mapping rule (recorded)', ()
 describe('Concept §22 — the backend root landing is ESCALATED, NOT implemented (pin)', () => {
   it('no subdomain-root landing template/route exists anywhere in src — the §22.5.3 record stands', () => {
     // the owner's verbatim centered text (Concept §21.5/§22) appears
-    // NOWHERE in the front-end source
+    // NOWHERE in the front-end source (2026-12-12: the hub root landing
+    // carries the tenant-template STRUCTURE with the JSON-map label
+    // replaced by the registered-agents counter — none of the pinned
+    // strings below)
     const offenders = ALL_SOURCE.filter((f) =>
       /intended for AI agents|Agent JSON map|create their own card here/.test(
         readFileSync(f, 'utf8')

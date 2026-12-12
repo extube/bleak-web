@@ -135,6 +135,9 @@
    * (the §4.22.F token above reads lighter — the violet cast is visible
    * against the clip's own black). */
   --color-black: #000000;
+  /* The 2026-12-12 black-screen landing: the title tint above the video —
+   * pale pink-violet (owner directive, raw value scoped to the token). */
+  --color-landing-title: #FCE9FF;
 
   /* --- typography --------------------------------------------------------- */
   /* Handjet (variable pixel font, Cyrillic-safe) — titles/logo ONLY. */
