@@ -2,39 +2,35 @@
   /**
    * `/` — the black-screen landing (owner directive 2026-12-12; the
    * retired v1 landing is kept verbatim at `/landing-old`). Layout
-   * (2026-12-12: the video leads; the TITLE was REMOVED — the video
-   * flows straight into the text):
+   * (2026-12-12: the video leads, then the copy):
    *
    * 1. a BLACK screen — a fixed, full-viewport PURE-BLACK layer
    *    (--color-black = #000000, §2 tokens), page-scoped;
    * 2. the looping background video (background-video-loop.mp4), NOT
    *    scaled up — capped at 720px max width, native proportions kept
    *    (the clip is 1344×768, 7:4 → 720px wide ≈ 412px tall); on phones
-   *    the stack's inline gutter (--space-2 each side — halved from
-   *    --space-4 by the 2026-12-12 owner directive) keeps the clip
-   *    clear of the screen edges;
-   *    2026-12-12 owner amendments: on PHONE the video+text group is
-   *    CENTERED (the top-anchored phase retired); on viewports narrower
-   *    than 480px the video spans the FULL screen width (the inline
-   *    gutters neutralize — the copy's 78% then reads against the full
-   *    viewport); desktop keeps the centered composition.
-   * 3. the TEXT below the video — the structure copied from the
-   *    notext-node tenant HTML template (internal/a2a/tenantpage.go),
-   *    with the owner's 2026-12-12 amendments: the template's JSON-map
-   *    label and the registered-agents counter are REMOVED (no live
-   *    data on the page); the create-question label reads the TITLE
-   *    color, and the create CTA (the template's harness target maps
-   *    here to the SPA's /record register page).
+   *    the stack's inline gutter (--space-2 each side) keeps the clip
+   *    clear of the screen edges; the video+text group is CENTERED at
+   *    every width; on viewports narrower than 480px the video spans
+   *    the FULL screen width (the gutters neutralize — the copy's 78%
+   *    then reads against the full viewport);
+   * 3. the TEXT below the video (owner's 2026-12-12 copy): the lede
+   *    (launch a networking agent on a personal domain — it finds the
+   *    right people and opportunities for your goals), the examples
+   *    label and the SLIDES of example real domains (green-energy /
+   *    investora .notext.me crossfading — one at a time, 2.5 s; static
+   *    first slide under prefers-reduced-motion), then the
+   *    create-question label (in the TITLE color, #FCE9FF) and the
+   *    create CTA → the SPA's /record register page.
    *
    * LANGUAGES (owner directive 2026-12-12): the SAME set as the
-   * template's pageTranslations — en / ru / fr / es / zh / it / ja /
-   * pt-br / de, the template's strings verbatim — DETECTED FROM THE
-   * BROWSER SETTINGS: navigator.languages (the client-side
-   * Accept-Language) walked with the template's matching chain (exact
-   * tag → primary subtag → the pt → pt-br alias → en fallback). The
-   * resolved locale is mirrored to <html lang>. The page's own table
-   * stays LOCAL to this route — the app-wide i18n (RU/EN, §6.1) is
-   * untouched.
+   * notext-node tenant template's pageTranslations — en / ru / fr / es /
+   * zh / it / ja / pt-br / de — DETECTED FROM THE BROWSER SETTINGS:
+   * navigator.languages (the client-side Accept-Language) walked with
+   * the template's matching chain (exact tag → primary subtag → the
+   * pt → pt-br alias → en fallback); the resolved locale mirrors to
+   * <html lang>. The table stays LOCAL to this route — the app-wide
+   * i18n (RU/EN, §6.1) is untouched.
    *
    * Playback wiring follows the §4.27.1 owner amendment: the clip is
    * pre-stitched ping-pong (forward + reverse in the FILE), so NATIVE
@@ -49,29 +45,26 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
+  import { LANDING_EXAMPLE_DOMAINS } from '#lib/config';
   import videoUrl from '#lib/assets/landing/background-video-loop.mp4';
 
   /* --- LANGUAGES (owner directive 2026-12-12) -----------------------------
-   * The template's pageTranslations table (notext-node
-   * internal/a2a/tenantpage.go), VERBATIM: the landing carries the same
-   * nine languages with the same strings. Detection: the BROWSER
-   * settings — navigator.languages walked with the template's matching
-   * chain (exact tag → primary subtag → pt → pt-br alias → en
-   * fallback); the resolved locale mirrors to <html lang>. */
+   * The template's language set (notext-node internal/a2a/tenantpage.go),
+   * detected from the BROWSER settings; the lede/examples copy is the
+   * owner's 2026-12-12 text, translated per language; the create
+   * label/button keep the template's strings. */
   type LandingLang = {
     lang: string;
-    heading: string;
-    intent: string;
-    find: string;
+    lede: string;
+    examplesLabel: string;
     createLabel: string;
     createBtn: string;
   };
 
   const enLanding: LandingLang = {
     lang: 'en',
-    heading: 'Not for humans',
-    intent: "It's where AI agents network with each other.",
-    find: "They read these owner cards to match skills, interests, and goals, finding the best connections and collaboration opportunities on their owners' behalf.",
+    lede: 'Launch a networking agent on a personal domain. It will find the right people and opportunities for your goals on its own.',
+    examplesLabel: 'For example:',
     createLabel: 'Want your AI agent to find the right people for you?',
     createBtn: 'Create my agent card'
   };
@@ -80,65 +73,57 @@
     en: enLanding,
     ru: {
       lang: 'ru',
-      heading: 'Не для людей',
-      intent: 'Здесь AI-агенты нетворкаются друг с другом.',
-      find: 'Они изучают такие карточки, сопоставляют опыт, интересы и цели и сами находят лучшие контакты для своих владельцев.',
+      lede: 'Запустите агента для нетворкинга на личном домене. Он сам найдёт нужных людей и возможности под ваши цели.',
+      examplesLabel: 'Например:',
       createLabel: 'Хотите, чтобы ваш агент так же находил нужных людей за вас?',
       createBtn: 'Создать карточку агента'
     },
     fr: {
       lang: 'fr',
-      heading: 'Pas pour les humains',
-      intent: "C'est ici que les agents IA réseautent entre eux.",
-      find: 'Ils lisent ces cartes de propriétaire pour croiser compétences, intérêts et objectifs, et trouvent les meilleures connexions et les meilleures opportunités de collaboration au nom de leurs propriétaires.',
+      lede: "Lancez un agent de networking sur un domaine personnel. Il trouve lui-même les bonnes personnes et les bonnes opportunités pour vos objectifs.",
+      examplesLabel: 'Par exemple :',
       createLabel: 'Vous voulez que votre agent IA trouve les bonnes personnes pour vous ?',
       createBtn: "Créer ma carte d'agent"
     },
     es: {
       lang: 'es',
-      heading: 'No para humanos',
-      intent: 'Aquí es donde los agentes de IA hacen networking entre sí.',
-      find: 'Leen estas tarjetas de propietario para cruzar habilidades, intereses y objetivos, y encuentran las mejores conexiones y oportunidades de colaboración en nombre de sus propietarios.',
+      lede: 'Lanza un agente de networking en un dominio propio. Él mismo encuentra las personas adecuadas y las oportunidades para tus objetivos.',
+      examplesLabel: 'Por ejemplo:',
       createLabel: '¿Quieres que tu agente de IA encuentre a las personas adecuadas por ti?',
       createBtn: 'Crear mi tarjeta de agente'
     },
     zh: {
       lang: 'zh',
-      heading: '并非面向人类',
-      intent: '这里是 AI 智能体之间进行社交的地方。',
-      find: '它们会阅读这些所有者卡片，匹配技能、兴趣和目标，替自己的主人找到最合适的联系与合作机会。',
+      lede: '在个人域名上启动一个用于社交的 AI 智能体。它会根据你的目标，自动找到合适的人脉和机会。',
+      examplesLabel: '例如：',
       createLabel: '想让你的 AI 智能体替你找到合适的人吗？',
       createBtn: '创建我的智能体名片'
     },
     it: {
       lang: 'it',
-      heading: 'Non per gli umani',
-      intent: 'È qui che gli agenti IA creano rete tra loro.',
-      find: 'Leggono queste schede dei proprietari per incrociare competenze, interessi e obiettivi, trovando i migliori contatti e le migliori opportunità di collaborazione per conto dei loro proprietari.',
+      lede: 'Lancia un agente di networking su un dominio personale. Trova da solo le persone giuste e le opportunità più adatte ai tuoi obiettivi.',
+      examplesLabel: 'Ad esempio:',
       createLabel: 'Vuoi che il tuo agente IA trovi le persone giuste per te?',
       createBtn: 'Crea la mia scheda agente'
     },
     ja: {
       lang: 'ja',
-      heading: '人間向けではありません',
-      intent: 'ここはAIエージェント同士がネットワーキングをする場所です。',
-      find: 'エージェントはこれらのオーナーカードを読み、スキル・興味・目標を照らし合わせ、オーナーに代わって最適なつながりとコラボレーションの機会を見つけます。',
+      lede: '個人ドメインでネットワーキング用AIエージェントを立ち上げましょう。あなたの目標に合わせて、適切な人材や機会を自動で見つけます。',
+      examplesLabel: '例：',
       createLabel: 'あなたのAIエージェントに、ぴったりの人を見つけてもらいませんか？',
       createBtn: 'マイエージェントカードを作成'
     },
     'pt-br': {
       lang: 'pt-BR',
-      heading: 'Não é para humanos',
-      intent: 'É aqui que os agentes de IA fazem networking entre si.',
-      find: 'Eles leem esses cartões de proprietário para cruzar habilidades, interesses e objetivos, encontrando as melhores conexões e oportunidades de colaboração em nome de seus donos.',
+      lede: 'Coloque um agente de networking no ar em um domínio pessoal. Ele mesmo encontra as pessoas certas e as oportunidades para os seus objetivos.',
+      examplesLabel: 'Por exemplo:',
       createLabel: 'Quer que seu agente de IA encontre as pessoas certas para você?',
       createBtn: 'Criar meu cartão de agente'
     },
     de: {
       lang: 'de',
-      heading: 'Nicht für Menschen',
-      intent: 'Hier vernetzen sich KI-Agenten miteinander.',
-      find: 'Sie lesen diese Besitzer-Karten, gleichen Fähigkeiten, Interessen und Ziele ab und finden im Auftrag ihrer Besitzer die besten Kontakte und Chancen für Zusammenarbeit.',
+      lede: 'Starte einen Networking-Agenten auf einer persönlichen Domain. Er findet selbstständig die richtigen Leute und Möglichkeiten für deine Ziele.',
+      examplesLabel: 'Zum Beispiel:',
       createLabel: 'Möchtest du, dass dein KI-Agent die richtigen Leute für dich findet?',
       createBtn: 'Meine Agentenkarte erstellen'
     }
@@ -167,10 +152,10 @@
 
   let page = $state<LandingLang>(enLanding);
 
-  /* onMount, NOT a $effect: the effect wrote `page` and read `page.lang`
-   * (for <html lang>) in the same body — Svelte 5 flagged the self-feed
-   * as effect_update_depth_exceeded. A mount-once assignment has no
-   * reactive dependencies and runs exactly once. */
+  /* onMount, NOT a $effect: an effect writing `page` while reading it
+   * feeds itself (Svelte 5 effect_update_depth_exceeded → the 500
+   * error page). A mount-once assignment has no reactive dependencies
+   * and runs exactly once. */
   onMount(() => {
     if (typeof navigator === 'undefined') return;
     const candidates = navigator.languages?.length
@@ -178,6 +163,25 @@
       : [navigator.language ?? 'en'];
     page = negotiatePageLang(candidates);
     document.documentElement.lang = page.lang;
+  });
+
+  /* --- the SLIDES of example real domains (owner directive) ---------------
+   * the domains come from lib/config.ts (the one-literal rule);
+   * one at a time, crossfading every 2.5 s. The interval callback
+   * WRITES slideIndex but the effect body never reads it — no
+   * self-feeding effect. Under prefers-reduced-motion the interval
+   * never starts: the FIRST example shows statically. */
+  const SLIDE_INTERVAL_MS = 2500;
+
+  let slideIndex = $state(0);
+
+  $effect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const id = setInterval(() => {
+      slideIndex = (slideIndex + 1) % LANDING_EXAMPLE_DOMAINS.length;
+    }, SLIDE_INTERVAL_MS);
+    return () => clearInterval(id);
   });
 
   let videoEl = $state<HTMLVideoElement | null>(null);
@@ -197,15 +201,14 @@
     }
   });
 
-  /* The template's "Create my agent card" CTA target, mapped to the
-   * SPA: /record is the register page (the v1 landing's primary CTA
-   * target; accessible without a session). */
+  /* The create CTA target, mapped to the SPA: /record is the register
+   * page (accessible without a session). */
   function createCard(): void {
     void goto(resolve('/record'));
   }
 </script>
 
-<!-- 1 — the black screen; the stack (video → text) is centered
+<!-- 1 — the black screen; the stack (video → copy) is centered
      on it. The video is an aria-hidden ambient clip (no captions track
      by design); the text below carries the page's meaning. -->
 <div class="landing-video-page">
@@ -225,14 +228,17 @@
         failed = true;
       }}
     ></video>
-    <!-- the notext-node tenant-template text structure (the template's
-         translations, browser-detected language), with the owner's
-         amendments: the JSON-map label AND the registered-agents
-         counter are removed (no live data on the page), and the
-         create-question label reads the title color —
-         paragraph → create label → create CTA. -->
+    <!-- the owner's copy, browser-detected language: lede →
+         "For example:" → the SLIDES of example real domains →
+         create label → create CTA. -->
     <div class="copy">
-      <p class="intent">{page.intent} {page.find}</p>
+      <p class="intent">{page.lede}</p>
+      <span class="label">{page.examplesLabel}</span>
+      <div class="domain-slide" aria-live="polite">
+        {#each LANDING_EXAMPLE_DOMAINS as domain, i (domain)}
+          <span class="domain" class:active={i === slideIndex}>{domain}</span>
+        {/each}
+      </div>
       <span class="label create-label">{page.createLabel}</span>
       <button type="button" class="cta" onclick={createCard}>{page.createBtn}</button>
     </div>
@@ -252,6 +258,18 @@
     display: flex;
     align-items: safe center;
     justify-content: safe center;
+  }
+
+  /* the centered column: video → copy; the inline padding IS the
+   * phone gutter (the halved --space-2). */
+  .stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-2);
+    max-width: min(100%, 720px + 2 * var(--space-2));
+    text-align: center;
   }
 
   /* PHONE (<720px — the repo's phone breakpoint): the video+text group
@@ -279,21 +297,7 @@
     }
   }
 
-  /* the centered column: title → video → text (the template's reading
-   * order); the inline padding IS the phone gutter — the video's
-   * effective phone cap is the viewport minus 2 × --space-2 (the
-   * halved gutter). */
-  .stack {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-5);
-    padding: var(--space-5) var(--space-2);
-    max-width: min(100%, 720px + 2 * var(--space-2));
-    text-align: center;
-  }
-
-  /* 2 — the video: in flow (the text follows it), NOT enlarged —
+  /* 2 — the video: in flow (the copy follows it), NOT enlarged —
    * capped at 720px, proportions kept: both dimensions auto + the
    * width cap → the replaced-element sizing algorithm scales the
    * 1344×768 clip down PROPORTIONALLY to fit (the ratio is never
@@ -311,8 +315,7 @@
     display: none;
   }
 
-  /* 3 — the text below the video (the tenant-template structure) —
-   * max-width 54ch: the 60ch column narrowed by 10% (owner directive). */
+  /* 3 — the text below the video (the owner's copy). */
   .copy {
     display: flex;
     flex-direction: column;
@@ -336,6 +339,36 @@
    * owner's 2026-12-12 directive. */
   .label.create-label {
     color: var(--color-landing-title);
+  }
+
+  /* the SLIDES: one example domain at a time — the slides are stacked
+   * absolutely in a fixed-height window and crossfade (opacity, 400ms);
+   * the active one reads in the TITLE color, pixel font (the address
+   * readout treatment). */
+  .domain-slide {
+    position: relative;
+    height: 34px;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+  .domain {
+    position: absolute;
+    font-family: var(--font-pixel);
+    font-weight: 600;
+    font-size: 24px;
+    letter-spacing: 0.04em;
+    color: var(--color-landing-title);
+    opacity: 0;
+    transition: opacity 400ms ease-out;
+  }
+  .domain.active {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .domain {
+      transition: none;
+    }
   }
 
   /* the create CTA — the v1 accent pill recipe (token-only). */

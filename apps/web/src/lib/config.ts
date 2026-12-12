@@ -77,3 +77,14 @@ export function agentCardUrl(slug: string, mode: 'DEV' | 'STAGE' | 'PROD'): stri
   }
   return `https://${slug}.${A2A_BASE_DOMAIN}/.well-known/agent-card.json`;
 }
+
+/**
+ * The 2026-12-12 black-screen landing's SLIDES of example real domains
+ * (owner directive): two real addresses read as slides under the lede.
+ * The domain literals live HERE — the one-literal rule (Concept §17.5)
+ * keeps every `notext.me` occurrence in exactly one source file.
+ */
+export const LANDING_EXAMPLE_DOMAINS = [
+  'green-energy.notext.me',
+  'investora.notext.me'
+] as const;
