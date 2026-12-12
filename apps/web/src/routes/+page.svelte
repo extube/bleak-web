@@ -5,9 +5,9 @@
    * `/landing-old`). The whole page:
    *
    * 1. a BLACK screen — a fixed, full-viewport PURE-BLACK layer
-   *    (--color-black, §2 tokens), page-scoped;
-   * 2. centered on it — the looping background video
-   *    (background-video-loop.mp4), `position: fixed` (it never
+   *    (--color-black = #000000, §2 tokens), page-scoped;
+   * 2. dead-center on it — the looping background video
+   *    (background-video-loop.mp4), `position: fixed` layer (it never
    *    scrolls), NOT scaled up — capped at 720px max width, native
    *    proportions kept: the clip is 1344×768 (7:4), so both size
    *    dimensions stay auto and the max-width/max-height caps scale it
@@ -74,33 +74,28 @@
 
 <style>
   /* 1 — the black screen: fixed, full-viewport, page-scoped PURE black
-   * (--color-black): the sampled border color of the clip itself (the
-   * outer 8px band of decoded frames across the loop is #000000 at
-   * every edge), so the video's edges dissolve into the screen — no
-   * visible seam, no rectangle. (The §4.22.F --color-landing-bg token
-   * reads lighter — its violet cast showed against the clip's own
-   * black; that token stays with /landing-old.) */
+   * (--color-black = #000000, the §2 tokens). */
   .landing-video-page {
     position: fixed;
     inset: 0;
     background: var(--color-black);
-    /* centering: the video is a replaced element sized by its intrinsic
-     * ratio under the max caps below — flex centering places it dead
-     * center without distorting it. */
-    display: flex;
-    align-items: center;
-    justify-content: center;
   }
 
-  /* 2 — the video: NOT enlarged, capped at 720px width, proportions
-   * kept. Both dimensions auto + max caps → the replaced-element
-   * sizing algorithm scales the 1344×768 clip down PROPORTIONALLY to
-   * fit (the ratio is never broken). The phone gutter: the effective
-   * cap is 100% minus a --space-4 (16px) gutter on EACH side — on a
-   * 390px viewport the clip renders 358px wide, centered, clear of
-   * both screen edges; at ≥752px viewports the 720px cap binds
-   * instead. One min() expression, no media query. */
+  /* 2 — the video: DEAD CENTER, NOT enlarged, capped at 720px width,
+   * proportions kept. The classic self-centering pattern (no flex
+   * dependency): position absolute inside the fixed black layer +
+   * inset 0 + margin auto — the replaced-element sizing algorithm
+   * computes the used size from the intrinsic 1344×768 ratio under the
+   * max caps (the ratio is never broken) and the auto margins center
+   * it. The phone gutter: the effective cap is 100% minus a --space-4
+   * (16px) gutter on EACH side — on a 390px viewport the clip renders
+   * 358px wide, centered, clear of both screen edges; at ≥752px
+   * viewports the 720px cap binds instead. One min() expression, no
+   * media query. */
   .video {
+    position: absolute;
+    inset: 0;
+    margin: auto;
     width: auto;
     height: auto;
     max-width: min(calc(100% - 2 * var(--space-4)), 720px);
