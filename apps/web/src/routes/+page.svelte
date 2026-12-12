@@ -325,14 +325,18 @@
   }
   .intent {
     margin: 0;
-    font-family: var(--font-body);
-    font-size: 16px;
+    /* the /record page's body tier (same fonts, owner directive):
+     * --nt-font-sans, 14px / 1.6 — the colors stay the landing's. */
+    font-family: var(--nt-font-sans);
+    font-size: 14px;
     line-height: 1.6;
     color: var(--color-text-muted);
   }
   .label {
-    font-family: var(--font-body);
+    /* the /record .label tier: 14px / 600 */
+    font-family: var(--nt-font-sans);
     font-size: 14px;
+    font-weight: 600;
     color: var(--color-text-muted);
   }
   /* the create-question label reads the TITLE color (#FCE9FF) — the
@@ -343,21 +347,20 @@
 
   /* the SLIDES: one example domain at a time — the slides are stacked
    * absolutely in a fixed-height window and crossfade (opacity, 400ms);
-   * the active one reads in the TITLE color, pixel font (the address
-   * readout treatment). */
+   * the fonts are the /record sans (owner directive), the color stays
+   * the TITLE color (#FCE9FF). */
   .domain-slide {
     position: relative;
-    height: 34px;
+    height: 28px;
     width: 100%;
     display: flex;
     justify-content: center;
   }
   .domain {
     position: absolute;
-    font-family: var(--font-pixel);
+    font-family: var(--nt-font-sans);
     font-weight: 600;
-    font-size: 24px;
-    letter-spacing: 0.04em;
+    font-size: 20px;
     color: var(--color-landing-title);
     opacity: 0;
     transition: opacity 400ms ease-out;
@@ -371,19 +374,23 @@
     }
   }
 
-  /* the create CTA — the v1 accent pill recipe (token-only). */
+  /* the create CTA — the /record .submit construction (same fonts:
+   * --nt-font-sans 14px/600, 36px control height, 6px radius, no
+   * uppercase); the colors stay the landing's (violet fill). */
   .cta {
     border: none;
-    border-radius: var(--radius-pill);
+    border-radius: var(--nt-radius-input);
     background: var(--color-deepa-4);
     color: var(--color-text);
-    font-family: var(--font-pixel);
+    font-family: var(--nt-font-sans);
     font-weight: 600;
-    font-size: 18px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    padding: 12px 28px;
-    min-height: var(--touch-target);
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--nt-control-h);
+    padding: var(--nt-space-2) var(--nt-space-5);
+    cursor: pointer;
     transition:
       filter 120ms ease-out,
       transform 120ms ease-out;
