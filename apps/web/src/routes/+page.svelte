@@ -445,8 +445,6 @@
     line-height: 1.6;
     color: var(--color-text-muted);
   }
-    margin-top: var(--nt-space-6);
-  }
 
   /* the ROTATOR — the /record mechanics verbatim (§22.4.1): the
    * perspective wrapper, the two-face grid solid (both faces share ONE
