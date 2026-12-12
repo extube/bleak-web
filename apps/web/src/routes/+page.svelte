@@ -14,7 +14,7 @@
    *    clear of the screen edges;
    *    2026-12-12 owner amendment: on PHONE the video sits at the TOP
    *    of the screen (the stack top-anchored, no vertical centering)
-   *    with a margin above it (--space-5); desktop keeps it centered.
+   *    with a margin above it (--space-6); desktop keeps it centered.
    * 3. the TITLE under the video — "Not for humans" in
    *    --color-landing-title (#FCE9FF, owner directive), pixel font;
    * 4. the TEXT below the title — the structure copied from the
@@ -133,7 +133,9 @@
       align-items: safe start;
     }
     .stack {
-      padding-top: var(--space-5);
+      /* nudged down: --space-5 → --space-6 (owner directive — "move
+       * video little from top to bottom") */
+      padding-top: var(--space-6);
     }
     .copy {
       width: 78%;
