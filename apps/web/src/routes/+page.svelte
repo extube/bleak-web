@@ -49,6 +49,7 @@
    */
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { onMount } from 'svelte';
   import videoUrl from '#lib/assets/landing/background-video-loop.mp4';
 
   /* --- LANGUAGES (owner directive 2026-12-12) -----------------------------
@@ -167,9 +168,16 @@
 
   let page = $state<LandingLang>(enLanding);
 
-  $effect(() => {
+  /* onMount, NOT a $effect: the effect wrote `page` and read `page.lang`
+   * (for <html lang>) in the same body — Svelte 5 flagged the self-feed
+   * as effect_update_depth_exceeded. A mount-once assignment has no
+   * reactive dependencies and runs exactly once. */
+  onMount(() => {
     if (typeof navigator === 'undefined') return;
-    page = negotiatePageLang(navigator.languages?.length ? navigator.languages : [navigator.language]);
+    const candidates = navigator.languages?.length
+      ? navigator.languages
+      : [navigator.language ?? 'en'];
+    page = negotiatePageLang(candidates);
     document.documentElement.lang = page.lang;
   });
 
