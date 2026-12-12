@@ -1,18 +1,19 @@
 <script lang="ts">
   /**
    * `/` — the black-screen landing (owner directive 2026-12-12; the
-   * retired v1 landing is kept verbatim at `/landing-old`). Layout:
+   * retired v1 landing is kept verbatim at `/landing-old`). Layout
+   * (2026-12-12 owner swap: the video leads, the title sits UNDER it):
    *
    * 1. a BLACK screen — a fixed, full-viewport PURE-BLACK layer
    *    (--color-black = #000000, §2 tokens), page-scoped;
-   * 2. the TITLE above the video — "Not for humans" in
-   *    --color-landing-title (#FCE9FF, owner directive), pixel font;
-   * 3. dead-center — the looping background video
+   * 2. dead-center — the looping background video
    *    (background-video-loop.mp4), NOT scaled up — capped at 720px
    *    max width, native proportions kept (the clip is 1344×768, 7:4 →
    *    720px wide ≈ 412px tall); on phones the stack's inline gutter
    *    (--space-4 each side) keeps the clip clear of the screen edges;
-   * 4. the TEXT below the video — the structure copied from the
+   * 3. the TITLE under the video — "Not for humans" in
+   *    --color-landing-title (#FCE9FF, owner directive), pixel font;
+   * 4. the TEXT below the title — the structure copied from the
    *    notext-node tenant HTML template (internal/a2a/tenantpage.go),
    *    with the owner's 2026-12-12 amendment: the template's "Agent
    *    JSON map:" label is REPLACED by the REGISTERED-AGENTS COUNTER
@@ -87,12 +88,11 @@
   }
 </script>
 
-<!-- 1 — the black screen; the stack (title → video → text) is centered
+<!-- 1 — the black screen; the stack (video → title → text) is centered
      on it. The video is an aria-hidden ambient clip (no captions track
      by design); the text below carries the page's meaning. -->
 <div class="landing-video-page">
   <main class="stack">
-    <h1 class="landing-title">Not for humans</h1>
     <video
       bind:this={videoEl}
       class="video"
@@ -108,6 +108,7 @@
         failed = true;
       }}
     ></video>
+    <h1 class="landing-title">Not for humans</h1>
     <!-- the notext-node tenant-template text structure, EN verbatim,
          with the owner's amendment: the template's JSON-map label
          is replaced by the registered-agents counter (floored
@@ -155,7 +156,7 @@
     text-align: center;
   }
 
-  /* 2 — the TITLE above the video: --color-landing-title (#FCE9FF),
+  /* 3 — the TITLE under the video: --color-landing-title (#FCE9FF),
    * pixel font, mild token-mixed glow (the v1 accent treatment). */
   .landing-title {
     margin: 0;
@@ -186,13 +187,14 @@
     display: none;
   }
 
-  /* 4 — the text below the video (the tenant-template structure). */
+  /* 4 — the text below the title (the tenant-template structure) —
+   * max-width 54ch: the 60ch column narrowed by 10% (owner directive). */
   .copy {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: var(--space-3);
-    max-width: 60ch;
+    max-width: 54ch;
   }
   .intent {
     margin: 0;
