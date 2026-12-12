@@ -9,7 +9,8 @@
    * 2. the looping background video (background-video-loop.mp4), NOT
    *    scaled up — capped at 720px max width, native proportions kept
    *    (the clip is 1344×768, 7:4 → 720px wide ≈ 412px tall); on phones
-   *    the stack's inline gutter (--space-4 each side) keeps the clip
+   *    the stack's inline gutter (--space-2 each side — halved from
+   *    --space-4 by the 2026-12-12 owner directive) keeps the clip
    *    clear of the screen edges;
    *    2026-12-12 owner amendment: on PHONE the video sits at the TOP
    *    of the screen (the stack top-anchored, no vertical centering)
@@ -161,14 +162,15 @@
 
   /* the centered column: title → video → text (the template's reading
    * order); the inline padding IS the phone gutter — the video's
-   * effective phone cap is the viewport minus 2 × --space-4. */
+   * effective phone cap is the viewport minus 2 × --space-2 (the
+   * halved gutter). */
   .stack {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: var(--space-5);
-    padding: var(--space-5) var(--space-4);
-    max-width: min(100%, 720px + 2 * var(--space-4));
+    padding: var(--space-5) var(--space-2);
+    max-width: min(100%, 720px + 2 * var(--space-2));
     text-align: center;
   }
 
