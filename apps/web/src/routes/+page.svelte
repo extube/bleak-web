@@ -2,7 +2,8 @@
   /**
    * `/` — the black-screen landing (owner directive 2026-12-12; the
    * retired v1 landing is kept verbatim at `/landing-old`). Layout
-   * (2026-12-12 owner swap: the video leads, the title sits UNDER it):
+   * (2026-12-12: the video leads; the TITLE was REMOVED — the video
+   * flows straight into the text):
    *
    * 1. a BLACK screen — a fixed, full-viewport PURE-BLACK layer
    *    (--color-black = #000000, §2 tokens), page-scoped;
@@ -17,9 +18,7 @@
    *    than 480px the video spans the FULL screen width (the inline
    *    gutters neutralize — the copy's 78% then reads against the full
    *    viewport); desktop keeps the centered composition.
-   * 3. the TITLE under the video — "Not for humans" in
-   *    --color-landing-title (#FCE9FF, owner directive), pixel font;
-   * 4. the TEXT below the title — the structure copied from the
+   * 3. the TEXT below the video — the structure copied from the
    *    notext-node tenant HTML template (internal/a2a/tenantpage.go),
    *    with the owner's 2026-12-12 amendments: the template's JSON-map
    *    label and the registered-agents counter are REMOVED (no live
@@ -206,7 +205,7 @@
   }
 </script>
 
-<!-- 1 — the black screen; the stack (video → title → text) is centered
+<!-- 1 — the black screen; the stack (video → text) is centered
      on it. The video is an aria-hidden ambient clip (no captions track
      by design); the text below carries the page's meaning. -->
 <div class="landing-video-page">
@@ -226,7 +225,6 @@
         failed = true;
       }}
     ></video>
-    <h1 class="landing-title">{page.heading}</h1>
     <!-- the notext-node tenant-template text structure (the template's
          translations, browser-detected language), with the owner's
          amendments: the JSON-map label AND the registered-agents
@@ -295,20 +293,7 @@
     text-align: center;
   }
 
-  /* 3 — the TITLE under the video: --color-landing-title (#FCE9FF),
-   * pixel font, mild token-mixed glow (the v1 accent treatment). */
-  .landing-title {
-    margin: 0;
-    font-family: var(--font-pixel);
-    font-weight: 600;
-    font-size: clamp(32px, 4.5vw, 64px);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--color-landing-title);
-    text-shadow: 0 0 14px color-mix(in srgb, var(--color-landing-title) 30%, transparent);
-  }
-
-  /* 3 — the video: in flow (the title/text wrap it now), NOT enlarged —
+  /* 2 — the video: in flow (the text follows it), NOT enlarged —
    * capped at 720px, proportions kept: both dimensions auto + the
    * width cap → the replaced-element sizing algorithm scales the
    * 1344×768 clip down PROPORTIONALLY to fit (the ratio is never
@@ -326,7 +311,7 @@
     display: none;
   }
 
-  /* 4 — the text below the title (the tenant-template structure) —
+  /* 3 — the text below the video (the tenant-template structure) —
    * max-width 54ch: the 60ch column narrowed by 10% (owner directive). */
   .copy {
     display: flex;
