@@ -333,25 +333,29 @@
     color: var(--color-text-muted);
   }
   .label {
-    /* the /record .label tier: 14px / 600 */
+    /* the same fonts and size as the common text (owner directive) */
     font-family: var(--nt-font-sans);
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 400;
+    line-height: 1.6;
     color: var(--color-text-muted);
   }
-  /* the create-question label reads the TITLE color (#FCE9FF) — the
-   * owner's 2026-12-12 directive. */
+  /* the create-question label reads the TITLE color (#FCE9FF) and sits
+   * a step away from the domain slides (owner directive: the extra
+   * --nt-space-6 top margin). */
   .label.create-label {
     color: var(--color-landing-title);
+    margin-top: var(--nt-space-6);
   }
 
   /* the SLIDES: one example domain at a time — the slides are stacked
    * absolutely in a fixed-height window and crossfade (opacity, 400ms);
-   * the fonts are the /record sans (owner directive), the color stays
-   * the TITLE color (#FCE9FF). */
+   * the link reads like a /record link (the .owned-link tier: plain
+   * 14px sans, no weight bump), the color stays the TITLE color
+   * (#FCE9FF). */
   .domain-slide {
     position: relative;
-    height: 28px;
+    height: 24px;
     width: 100%;
     display: flex;
     justify-content: center;
@@ -359,8 +363,8 @@
   .domain {
     position: absolute;
     font-family: var(--nt-font-sans);
-    font-weight: 600;
-    font-size: 20px;
+    font-weight: 400;
+    font-size: 14px;
     color: var(--color-landing-title);
     opacity: 0;
     transition: opacity 400ms ease-out;
