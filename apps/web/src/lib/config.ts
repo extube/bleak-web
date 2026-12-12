@@ -79,12 +79,12 @@ export function agentCardUrl(slug: string, mode: 'DEV' | 'STAGE' | 'PROD'): stri
 }
 
 /**
- * The 2026-12-12 black-screen landing's SLIDES of example real domains
- * (owner directive): two real addresses read as slides under the lede.
- * The domain literals live HERE — the one-literal rule (Concept §17.5)
- * keeps every `notext.me` occurrence in exactly one source file.
+ * The 2026-12-12 black-screen landing's DOMAIN ROTATOR (owner
+ * directive): two example agents whose addresses rotate with the /record
+ * cube-flip mechanics (the §22.4.1 rotator, 10s). The slugs drive the
+ * §23.2 mode-composed hrefs; the canonical display composes through
+ * A2A_BASE_DOMAIN. The domain literals live HERE — the one-literal rule
+ * (Concept §17.5) keeps every `notext.me` occurrence in exactly one
+ * source file.
  */
-export const LANDING_EXAMPLE_DOMAINS = [
-  'green-energy.notext.me',
-  'investora.notext.me'
-] as const;
+export const LANDING_EXAMPLE_SLUGS = ['green-energy', 'investora'] as const;

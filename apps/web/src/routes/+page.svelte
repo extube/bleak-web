@@ -45,7 +45,6 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
-  import { LANDING_EXAMPLE_DOMAINS } from '#lib/config';
   import videoUrl from '#lib/assets/landing/background-video-loop.mp4';
 
   /* --- LANGUAGES (owner directive 2026-12-12) -----------------------------
@@ -165,23 +164,128 @@
     document.documentElement.lang = page.lang;
   });
 
-  /* --- the SLIDES of example real domains (owner directive) ---------------
-   * the domains come from lib/config.ts (the one-literal rule);
-   * one at a time, crossfading every 2.5 s. The interval callback
-   * WRITES slideIndex but the effect body never reads it — no
-   * self-feeding effect. Under prefers-reduced-motion the interval
-   * never starts: the FIRST example shows statically. */
-  const SLIDE_INTERVAL_MS = 2500;
+  /* --- the DOMAIN ROTATOR (owner directive 2026-12-12: the SAME
+   * transition as /record) ------------------------------------------------
+   * The /record page's domains rotate in ChatEmptyState variant
+   * 'agents' — the §22.4.1 pinned mechanics, REUSED here unchanged:
+   * 10 s visibility-aware Poller, a two-face grid solid (both faces in
+   * ONE grid cell — zero layout shift), the 600ms 3D cube flip
+   * DOWNWARD (the incoming face pre-folded above, `rotateX(-90deg)` at
+   * mid-flip, the roles swap after the transition with the reset frame
+   * suppressed), `--face-d` = half the measured face height, instant
+   * swap under prefers-reduced-motion. The faces are REAL links (the
+   * /record agents-variant shape): the mode-composed href
+   * (agentAddressUrl), target=_blank + rel noopener/external, the
+   * canonical `{slug}.notext.me` display. The slugs are the landing's
+   * two example domains (lib/config.ts — the one-literal rule). */
+  import { Poller } from '#lib/polling/poller';
+  import {
+    agentAddressUrl,
+    A2A_BASE_DOMAIN,
+    LANDING_EXAMPLE_SLUGS
+  } from '#lib/config';
+  import { MODE } from '#lib/notext/flags';
+  import { tick } from 'svelte';
 
-  let slideIndex = $state(0);
+  /** the pinned flip duration (§22.4.1: transition transform 600ms). */
+  const FLIP_MS = 600;
+
+  /* the canonical display text (the §27.2.3 convention): {slug}.notext.me */
+  function addressDisplay(slug: string): string {
+    return `${slug}.${A2A_BASE_DOMAIN}`;
+  }
+
+  /* the pick: a slug DIFFERENT from the displayed one when the list has
+   * >1 entry (§27.2.5); a single-entry list keeps showing it. */
+  function pickAgent(exclude?: string): string {
+    const list: readonly string[] = LANDING_EXAMPLE_SLUGS;
+    if (list.length <= 1) return list[0] ?? '';
+    let j = Math.floor(Math.random() * list.length);
+    let guard = list.length;
+    while (exclude !== undefined && list[j] === exclude && guard > 0) {
+      j = (j + 1) % list.length;
+      guard -= 1;
+    }
+    return list[j] ?? list[0] ?? '';
+  }
+
+  let faceA = $state<string>(LANDING_EXAMPLE_SLUGS[0]);
+  let faceB = $state<string>(pickAgent(LANDING_EXAMPLE_SLUGS[0]));
+  let frontIsA = $state(true);
+  let flipping = $state(false);
+  let noAnim = $state(false);
+
+  let rotating = false;
+  let swapTimer: ReturnType<typeof setTimeout> | null = null;
+  let rafId: number | null = null;
+  let facesEl: HTMLElement | null = null;
+  let rotatorEl: HTMLElement | null = null;
+
+  /* --face-d = half the measured faces-grid height (plain DOM), set on
+   * the rotator wrapper after the pair takes the faces, before paint. */
+  $effect(() => {
+    const pair = [faceA, faceB];
+    const grid = facesEl;
+    const wrapper = rotatorEl;
+    if (grid === null || wrapper === null || pair.length !== 2) return;
+    const half = Math.round(grid.offsetHeight / 2);
+    wrapper.style.setProperty('--face-d', `${half}px`);
+  });
+
+  /* one rotation step: write the FRESH pick into the folded face, then
+   * flip the solid downward (600ms). */
+  function change(): void {
+    if (rotating) return;
+    const front = frontIsA ? faceA : faceB;
+    const next = pickAgent(front);
+    if (next === '' || next === front) return;
+    if (frontIsA) faceB = next;
+    else faceA = next;
+    rotating = true;
+    flipping = true;
+    swapTimer = setTimeout(completeFlip, FLIP_MS);
+  }
+
+  /* after the transition: the faces swap roles and the solid resets to
+   * rotateX(0) with the transition suppressed for one frame. */
+  function completeFlip(): void {
+    swapTimer = null;
+    noAnim = true;
+    flipping = false;
+    frontIsA = !frontIsA;
+    rotating = false;
+    void reEnableTransition();
+  }
+
+  async function reEnableTransition(): Promise<void> {
+    await tick();
+    const grid = facesEl;
+    if (grid !== null) void grid.offsetHeight;
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(() => {
+      rafId = null;
+      noAnim = false;
+    });
+  }
+
+  /* the 10 s rotation — the repo Poller, started on mount, stopped in
+   * the teardown; the tick is a NO-OP while the tab is hidden. */
+  const rotatorPoller = new Poller({
+    // the pinned §22.4.1 cadence: every 10 seconds
+    intervalMs: 10000,
+    tick: async () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      change();
+    }
+  });
 
   $effect(() => {
-    if (typeof window === 'undefined') return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const id = setInterval(() => {
-      slideIndex = (slideIndex + 1) % LANDING_EXAMPLE_DOMAINS.length;
-    }, SLIDE_INTERVAL_MS);
-    return () => clearInterval(id);
+    rotatorPoller.start();
+    return () => {
+      rotatorPoller.stop();
+      if (swapTimer !== null) clearTimeout(swapTimer);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
   });
 
   let videoEl = $state<HTMLVideoElement | null>(null);
@@ -234,11 +338,24 @@
     <div class="copy">
       <p class="intent">{page.lede}</p>
       <span class="label">{page.examplesLabel}</span>
-      <div class="domain-slide" aria-live="polite">
-        {#each LANDING_EXAMPLE_DOMAINS as domain, i (domain)}
-          <span class="domain" class:active={i === slideIndex}>{domain}</span>
-        {/each}
-      </div>
+      <!-- the domain rotator — the /record mechanics (§22.4.1 cube flip);
+           the faces are REAL links (the agents-variant shape). -->
+      <span class="rotator" bind:this={rotatorEl}>
+        <span class="faces" class:flipping={flipping} class:no-anim={noAnim} bind:this={facesEl}>
+          <a
+            class="domain face"
+            class:front={frontIsA}
+            href={agentAddressUrl(faceA, MODE)}
+            target="_blank"
+            rel="noopener noreferrer external">{addressDisplay(faceA)}</a>
+          <a
+            class="domain face"
+            class:front={!frontIsA}
+            href={agentAddressUrl(faceB, MODE)}
+            target="_blank"
+            rel="noopener noreferrer external">{addressDisplay(faceB)}</a>
+        </span>
+      </span>
       <span class="label create-label">{page.createLabel}</span>
       <button type="button" class="cta" onclick={createCard}>{page.createBtn}</button>
     </div>
@@ -348,32 +465,53 @@
     margin-top: var(--nt-space-6);
   }
 
-  /* the SLIDES: one example domain at a time — the slides are stacked
-   * absolutely in a fixed-height window and crossfade (opacity, 400ms);
-   * the link reads like a /record link (the .owned-link tier: plain
-   * 14px sans, no weight bump), the color stays the TITLE color
-   * (#FCE9FF). */
-  .domain-slide {
-    position: relative;
-    height: 24px;
-    width: 100%;
-    display: flex;
-    justify-content: center;
+  /* the ROTATOR — the /record mechanics verbatim (§22.4.1): the
+   * perspective wrapper, the two-face grid solid (both faces share ONE
+   * cell — zero layout shift), the 600ms downward cube flip, the
+   * reset-frame suppression, backface-visibility hidden faces folded
+   * by --face-d (half the measured face height). It sits FLUSH under
+   * the "For example:" label (no gap — the column's --space-3 gap is
+   * neutralized; owner directive). The link styling: plain sans (the
+   * /record link tier) at 18px (increased twice by owner directive),
+   * the TITLE color. */
+  .rotator {
+    display: block;
+    perspective: 600px;
+    margin-top: calc(0px - var(--space-3));
+  }
+  .faces {
+    display: grid;
+    transform-style: preserve-3d;
+    transform: rotateX(0deg);
+    transition: transform 600ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .faces.flipping {
+    transform: rotateX(-90deg);
+  }
+  .faces.no-anim {
+    transition: none;
+  }
+  .face {
+    grid-area: 1 / 1;
+    backface-visibility: hidden;
+    transform: rotateX(0deg) translateZ(var(--face-d, 0px));
+  }
+  .face:not(.front) {
+    transform: rotateX(90deg) translateZ(var(--face-d, 0px));
   }
   .domain {
-    position: absolute;
     font-family: var(--nt-font-sans);
     font-weight: 400;
-    font-size: 14px;
+    font-size: 18px;
     color: var(--color-landing-title);
-    opacity: 0;
-    transition: opacity 400ms ease-out;
+    text-decoration: none;
+    cursor: pointer;
   }
-  .domain.active {
-    opacity: 1;
+  .domain:focus-visible {
+    outline: 2px solid var(--color-landing-title);
   }
   @media (prefers-reduced-motion: reduce) {
-    .domain {
+    .faces {
       transition: none;
     }
   }
