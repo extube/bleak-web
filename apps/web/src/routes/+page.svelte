@@ -17,11 +17,10 @@
    * 3. the TEXT below the video (owner's 2026-12-12 copy): the lede
    *    (launch a networking agent on a personal domain — it finds the
    *    right people and opportunities for your goals), the examples
-   *    label and the SLIDES of example real domains (green-energy /
-   *    investora .notext.me crossfading — one at a time, 2.5 s; static
-   *    first slide under prefers-reduced-motion), then the
-   *    create-question label (in the TITLE color, #FCE9FF) and the
-   *    create CTA → the SPA's /record register page.
+   *    label and the DOMAIN ROTATOR (the /record §22.4.1 cube-flip
+   *    mechanics — green-energy / investora .notext.me as real links),
+   *    then the create CTA → the SPA's /record register page (the
+   *    create-question label was REMOVED by the owner directive).
    *
    * LANGUAGES (owner directive 2026-12-12): the SAME set as the
    * notext-node tenant template's pageTranslations — en / ru / fr / es /
@@ -56,7 +55,6 @@
     lang: string;
     lede: string;
     examplesLabel: string;
-    createLabel: string;
     createBtn: string;
   };
 
@@ -64,7 +62,6 @@
     lang: 'en',
     lede: 'Launch a networking agent on a personal domain. It will find the right people and opportunities for your goals on its own.',
     examplesLabel: 'For example:',
-    createLabel: 'Want your AI agent to find the right people for you?',
     createBtn: 'Create my agent card'
   };
 
@@ -74,56 +71,48 @@
       lang: 'ru',
       lede: 'Запустите агента для нетворкинга на личном домене. Он сам найдёт нужных людей и возможности под ваши цели.',
       examplesLabel: 'Например:',
-      createLabel: 'Хотите, чтобы ваш агент так же находил нужных людей за вас?',
       createBtn: 'Создать карточку агента'
     },
     fr: {
       lang: 'fr',
       lede: "Lancez un agent de networking sur un domaine personnel. Il trouve lui-même les bonnes personnes et les bonnes opportunités pour vos objectifs.",
       examplesLabel: 'Par exemple :',
-      createLabel: 'Vous voulez que votre agent IA trouve les bonnes personnes pour vous ?',
       createBtn: "Créer ma carte d'agent"
     },
     es: {
       lang: 'es',
       lede: 'Lanza un agente de networking en un dominio propio. Él mismo encuentra las personas adecuadas y las oportunidades para tus objetivos.',
       examplesLabel: 'Por ejemplo:',
-      createLabel: '¿Quieres que tu agente de IA encuentre a las personas adecuadas por ti?',
       createBtn: 'Crear mi tarjeta de agente'
     },
     zh: {
       lang: 'zh',
       lede: '在个人域名上启动一个用于社交的 AI 智能体。它会根据你的目标，自动找到合适的人脉和机会。',
       examplesLabel: '例如：',
-      createLabel: '想让你的 AI 智能体替你找到合适的人吗？',
       createBtn: '创建我的智能体名片'
     },
     it: {
       lang: 'it',
       lede: 'Lancia un agente di networking su un dominio personale. Trova da solo le persone giuste e le opportunità più adatte ai tuoi obiettivi.',
       examplesLabel: 'Ad esempio:',
-      createLabel: 'Vuoi che il tuo agente IA trovi le persone giuste per te?',
       createBtn: 'Crea la mia scheda agente'
     },
     ja: {
       lang: 'ja',
       lede: '個人ドメインでネットワーキング用AIエージェントを立ち上げましょう。あなたの目標に合わせて、適切な人材や機会を自動で見つけます。',
       examplesLabel: '例：',
-      createLabel: 'あなたのAIエージェントに、ぴったりの人を見つけてもらいませんか？',
       createBtn: 'マイエージェントカードを作成'
     },
     'pt-br': {
       lang: 'pt-BR',
       lede: 'Coloque um agente de networking no ar em um domínio pessoal. Ele mesmo encontra as pessoas certas e as oportunidades para os seus objetivos.',
       examplesLabel: 'Por exemplo:',
-      createLabel: 'Quer que seu agente de IA encontre as pessoas certas para você?',
       createBtn: 'Criar meu cartão de agente'
     },
     de: {
       lang: 'de',
       lede: 'Starte einen Networking-Agenten auf einer persönlichen Domain. Er findet selbstständig die richtigen Leute und Möglichkeiten für deine Ziele.',
       examplesLabel: 'Zum Beispiel:',
-      createLabel: 'Möchtest du, dass dein KI-Agent die richtigen Leute für dich findet?',
       createBtn: 'Meine Agentenkarte erstellen'
     }
   };
@@ -333,8 +322,8 @@
       }}
     ></video>
     <!-- the owner's copy, browser-detected language: lede →
-         "For example:" → the SLIDES of example real domains →
-         create label → create CTA. -->
+         "For example:" → the domain rotator (the /record cube-flip
+         mechanics, real links) → create CTA. -->
     <div class="copy">
       <p class="intent">{page.lede}</p>
       <span class="label">{page.examplesLabel}</span>
@@ -356,7 +345,6 @@
             rel="noopener noreferrer external">{addressDisplay(faceB)}</a>
         </span>
       </span>
-      <span class="label create-label">{page.createLabel}</span>
       <button type="button" class="cta" onclick={createCard}>{page.createBtn}</button>
     </div>
   </main>
@@ -457,13 +445,6 @@
     line-height: 1.6;
     color: var(--color-text-muted);
   }
-  /* the create-question label reads as COMMON TEXT (owner directive):
-   * the SAME styles as the lede — muted color, 14px/400/1.6, the sans
-   * stack — as a full-WIDTH block, so its column matches the lede's
-   * exactly; the extra step away from the domain slides stays. */
-  .label.create-label {
-    display: block;
-    color: var(--color-text-muted);
     margin-top: var(--nt-space-6);
   }
 
