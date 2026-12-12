@@ -150,10 +150,11 @@
   /* PHONE (<720px — the repo's phone breakpoint): the video tops the
    * screen — the stack is top-anchored (no vertical centering) with a
    * --space-5 margin above the video (owner directive 2026-12-12);
-   * desktop keeps the centered composition. The TEXT column spans 80%
-   * of the screen width (the stack spans the screen here, so 80% of
-   * its content box ≈ 80% of the viewport; the 54ch cap is inert at
-   * phone widths). */
+   * desktop keeps the centered composition. The TEXT column spans 60%
+   * of the screen width (the stack spans the screen here, so 60% of
+   * its content box ≈ 60% of the viewport; the 54ch cap is inert at
+   * phone widths) — narrowed from 80% by the 2026-12-12 owner
+   * directive. */
   @media (max-width: 719.98px) {
     .landing-video-page {
       align-items: safe start;
@@ -162,7 +163,7 @@
       padding-top: var(--space-5);
     }
     .copy {
-      width: 80%;
+      width: 60%;
     }
   }
 
