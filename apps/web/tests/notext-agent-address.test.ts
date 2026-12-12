@@ -406,8 +406,8 @@ describe('Concept §22 — the backend root landing is ESCALATED, NOT implemente
   it('no subdomain-root landing template/route exists anywhere in src — the §22.5.3 record stands', () => {
     // the owner's verbatim centered text (Concept §21.5/§22) appears
     // NOWHERE in the front-end source (2026-12-12: the hub root landing
-    // carries the tenant-template STRUCTURE with the JSON-map label
-    // replaced by the registered-agents counter — none of the pinned
+    // carries the tenant-template STRUCTURE with the JSON-map label and
+    // the stats counter REMOVED by owner directive — none of the pinned
     // strings below)
     const offenders = ALL_SOURCE.filter((f) =>
       /intended for AI agents|Agent JSON map|create their own card here/.test(
