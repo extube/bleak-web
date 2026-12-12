@@ -55,10 +55,6 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       .map(rel)
       .sort();
     expect(pollingRoutes).toEqual([
-      // §4.1 (the §8.6 landing re-content): the landing polls stats +
-      // interactions every 60 s while the document is visible (paused
-      // hidden) — the Poller lives in the route file, TZ §I7.
-      'src/routes/+page.svelte',
       // the OLD harness shell + page (2026-12-10 swap): the layout's 15 s
       // session-list poll stays. (sorted: harness-old < harness/)
       'src/routes/harness-old/+layout.svelte',
@@ -68,15 +64,16 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       'src/routes/harness/+layout.svelte',
       // the /harness template page (2026-12-10, the /viewchat sandbox
       // promoted): the 15s chats-list poll, page-local.
-      'src/routes/harness/+page.svelte'
+      'src/routes/harness/+page.svelte',
+      // the RETIRED v1 landing (2026-12-12, kept verbatim at
+      // /landing-old): its 60 s stats poll is kept byte-verbatim with
+      // the page. (sorted: landing-old < harness/…)
+      'src/routes/landing-old/+page.svelte'
     ]);
   });
 
-  it('poll cadences match the §2.2 table (60s landing stats, 15s harness shell + template)', () => {
+  it('poll cadences match the §2.2 table (15s harness shell + template)', () => {
     const expected: Record<string, string> = {
-      // §4.1: the landing's stats/graph refresh — 60 s while visible,
-      // matching the server's 60 s cache (paused when hidden).
-      'src/routes/+page.svelte': '60000',
       // TZ §8.2 (harness shell + sessions): the layout's session-list
       // refresh — 15 s while visible, matching the DESIGN §4.3 cadence.
       'src/routes/harness/+layout.svelte': '15000',
