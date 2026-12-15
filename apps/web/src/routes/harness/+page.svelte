@@ -912,6 +912,7 @@
             url={headerUrl}
             status={connection}
             {quotaPercent}
+            guest={$session?.guest === true}
           />
         </div>
         <div class="messages" bind:this={messagesEl} role="log" aria-live="polite">

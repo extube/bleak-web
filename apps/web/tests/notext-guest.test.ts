@@ -228,6 +228,17 @@ describe('guest UI surface (source pins)', () => {
     expect(src).toMatch(/encodeURIComponent\(RETURN_PATH\)/);
   });
 
+  it('the /harness header: guests get a top-left Log in button INSTEAD of the agent name link (the sandbox public page is a 404)', () => {
+    const header = source('src/lib/components/notext/sessions/AgentHeader.svelte');
+    expect(header).toMatch(/\{#if guest\}/);
+    expect(header).toMatch(/class="login" href=\{resolve\('\/login'\)\}/);
+    expect(header).toMatch(/nt\.guest\.login/);
+    // the name-link branches live UNDER the guest branch
+    expect(header.indexOf('{#if guest}')).toBeLessThan(header.indexOf('{:else if url'));
+    const page = source('src/routes/harness/+page.svelte');
+    expect(page).toMatch(/guest=\{\$session\?\.guest === true\}/);
+  });
+
   it('the api-client: the stream is the agent surface; guestLogin posts /api/auth/guest', () => {
     const src = source('../../packages/api-client/src/notext/client.ts');
     expect(src).toMatch(/\/api\/agents\/\$\{encodeURIComponent\(agentId\)\}\/chats\//);

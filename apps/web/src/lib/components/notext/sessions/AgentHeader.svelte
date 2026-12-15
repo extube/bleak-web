@@ -12,6 +12,11 @@
    * §23.5 (pass 10): the in-app icon is the favicon's pixel agent —
    * the agent.png artwork at 20px, decorative, no plate —
    * in BOTH branches; the old gradient-disc artwork left the header.
+   *
+   * GUEST branch (owner directive 2026-12-15): a guest session renders a
+   * "Log in" button in the header's top-left INSTEAD of the agent name
+   * link — the sandbox agent is hidden (its public page answers 404),
+   * so the name must not link anywhere.
    */
   import agentIcon from '#lib/assets/agent.png';
   import StatusChip from '#lib/components/notext/kit/StatusChip.svelte';
@@ -28,16 +33,25 @@
      * rides the header's bottom-border line: the same 1px height, the
      * blue accent, the width = the burned percent. */
     quotaPercent?: number | null;
+    /** Guest session? → the Log in button replaces the name link. */
+    guest?: boolean;
   }
 
-  let { name, url, status, quotaPercent = null }: Props = $props();
+  let { name, url, status, quotaPercent = null, guest = false }: Props = $props();
 
   const statusLabel = $derived(translate($locale, `nt.chat.status.${status}`));
   const openLabel = $derived(translate($locale, 'nt.chat.header.open', { name }));
+  const loginLabel = $derived(translate($locale, 'nt.guest.login'));
 </script>
 
 <header class="header">
-  {#if url !== null && url !== ''}
+  {#if guest}
+    <!-- GUEST: the sandbox agent's public page is a 404 (hidden agent) —
+         the name link is replaced by the Log in button (→ /login; after
+         login the safeNext default returns to /harness). -->
+    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+    <a class="login" href={resolve('/login')}>{loginLabel}</a>
+  {:else if url !== null && url !== ''}
     <a class="agent" href={url} target="_blank" rel="external" title={url} aria-label={openLabel}>
       <span class="icon"><img src={agentIcon} alt="" width="20" height="20" /></span>
       <span class="name">{name}</span>
@@ -103,6 +117,25 @@
     min-width: 0;
     text-decoration: none;
     color: var(--text-primary);
+  }
+  /* The guest branch's Log in button (compact, the same 48px header row). */
+  .login {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px var(--nt-space-3);
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--accent-blue);
+    border: 1px solid var(--border-default);
+    border-radius: var(--nt-radius-input);
+  }
+  .login:hover {
+    border-color: var(--accent-blue);
+  }
+  .login:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
   }
   .agent.plain {
     cursor: default;
