@@ -219,6 +219,15 @@ describe('guest UI surface (source pins)', () => {
     expect(src).toMatch(/const registerHref = resolve\('\/record'\)/);
   });
 
+  it('/record guest flow: the sandbox agent is NOT "already owned" — the form shows; a guest submit (403) goes to GitHub login and returns to /record', () => {
+    const src = source('src/routes/record/+page.svelte');
+    // the already-owned gate excludes guest sessions
+    expect(src).toMatch(/\$session\?\.guest !== true && \(\$session\?\.agents\?\.length \?\? 0\) > 0/);
+    // the guest 403 → the login redirect with the /record return path
+    expect(src).toMatch(/result\.error\.status === 403/);
+    expect(src).toMatch(/encodeURIComponent\(RETURN_PATH\)/);
+  });
+
   it('the api-client: the stream is the agent surface; guestLogin posts /api/auth/guest', () => {
     const src = source('../../packages/api-client/src/notext/client.ts');
     expect(src).toMatch(/\/api\/agents\/\$\{encodeURIComponent\(agentId\)\}\/chats\//);

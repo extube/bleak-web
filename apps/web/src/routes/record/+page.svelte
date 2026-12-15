@@ -188,7 +188,12 @@
 
   const sessionReady = $derived(!checkingSession);
   const authenticated = $derived($session !== null);
-  const alreadyOwned = $derived(($session?.agents?.length ?? 0) > 0);
+  // Guest sessions (2026-12-15) always own the hidden sandbox agent —
+  // that must NOT read as "already owned": a guest is here to create a
+  // REAL agent (after the GitHub sign-in the 403 branch below enforces).
+  const alreadyOwned = $derived(
+    $session?.guest !== true && ($session?.agents?.length ?? 0) > 0
+  );
   const agentsHref = resolve('/harness/agents');
   const dialogHref = resolve('/harness');
   const canSubmit = $derived(isSlugShapeValid(slug) && !submitting);
@@ -360,6 +365,16 @@
     if (result.kind === 'http' && result.error.status === 401) {
       // Session expired mid-form → the login redirect (guard semantics).
       // The return literal is '/record' (DESIGN §18.6a).
+      // eslint-disable-next-line svelte/no-navigation-without-resolve
+      await goto(`${resolve('/login')}?next=${encodeURIComponent(RETURN_PATH)}`);
+      return;
+    }
+    if (result.kind === 'http' && result.error.status === 403) {
+      // A GUEST session (owner directive 2026-12-15): registration is a
+      // real-account act — the guest form submit sends the visitor to
+      // GitHub login; the safeNext return lands them back here as a
+      // real user to register for real (the sandbox agent is not
+      // adopted — Q1).
       // eslint-disable-next-line svelte/no-navigation-without-resolve
       await goto(`${resolve('/login')}?next=${encodeURIComponent(RETURN_PATH)}`);
       return;
