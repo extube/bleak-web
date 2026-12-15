@@ -5,7 +5,8 @@
    * template design (no left panel). The machinery is PORTED from the
    * harness Sessions page (routes/harness/+page.svelte — the reference):
    *
-   * - the boot: initSession (+ the health probe) → the agent resolution
+   * - the boot: ensureSessionOrGuest (init + the AUTO-GUEST + the health
+   *   probe) → the agent resolution
    *   (activeAgent) → loadChats + the 15s chats Poller (visibility-aware);
    * - the states: boot / sign-in (no session — a card linking to
    *   /login?next=%2Fharness; the login's safeNext whitelist carries
@@ -22,7 +23,8 @@
    *   copy); the ?chat= deep link and the ?chat=-less new-chat view
    *   stay.
    * - the send: STREAM-FIRST (§26.1) with the ONE sync fallback —
-   *   postChatStream (the a2u_ session surface) → phase/delta feed the
+   *   postChatStream (the a2h_ agent surface since the 2026-12-15
+   *   restructure) → phase/delta feed the
    *   pending bubble → done swaps via the reload machinery; an error
    *   frame inline + the reload; a START failure → ONE postChatMessage
    *   fallback. The state rides the MODULE-SCOPED stream store
@@ -57,7 +59,7 @@
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import {
     session,
-    initSession,
+    ensureSessionOrGuest,
     refreshQuotaUsage,
     quotaUsage,
     logoutSession
@@ -65,7 +67,7 @@
   import { activeAgent, initActiveAgent, setActiveAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
   import { NotextApiError, NotextNetworkError } from '@bleak/api-client/notext';
-  import { getAgentToken, readStoredSessionToken } from '#lib/notext/agentTokens';
+  import { getAgentToken } from '#lib/notext/agentTokens';
   import { agentAddressUrl } from '#lib/config';
   import { MODE } from '#lib/notext/flags';
   import { startAppHeight } from '#lib/notext/appHeight';
@@ -195,10 +197,13 @@
   }
 
   onMount(async () => {
-    await initSession();
-    if (get(session) === null) {
-      // the session is unusable — the health probe splits "unauthenticated"
-      // (the sign-in card) from "the hub is unreachable" (the error card).
+    // 2026-12-15 guest mode: the boot AUTO-GUESTS — no session →
+    // POST /api/auth/guest (device-bound). The sign-in card appears
+    // only when even the guest login failed (capacity / limiter); the
+    // health probe splits that from "the hub is unreachable" (the
+    // error card).
+    const ensured = await ensureSessionOrGuest();
+    if (!ensured) {
       try {
         await notext.health();
       } catch (error) {
@@ -615,7 +620,7 @@
     let appErrorMessage = '';
     let failedKind: 'llm' | 'token' | 'quota' | 'generic' = 'generic';
     try {
-      await notext.postChatStream(agentId, chatId, message, readStoredSessionToken() ?? undefined, {
+      await notext.postChatStream(agentId, chatId, message, agentToken, {
         onPhase: (tool) => {
           streamPhase(tool);
         },

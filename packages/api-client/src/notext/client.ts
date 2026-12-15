@@ -45,6 +45,7 @@ import type {
   ChatDetail,
   ChatSummary,
   FileUpsert,
+  GuestLoginResponse,
   Health,
   JsonRpcId,
   MeResponse,
@@ -204,6 +205,21 @@ export class NotextClient {
     return this.requestJson<MeResponse>('GET', '/api/me', undefined, sessionToken);
   }
 
+  /**
+   * POST /api/auth/guest — guest login (2026-12-15). No body, no auth:
+   * the hub issues a REAL session for a guest user (kind 'guest') and
+   * auto-provisions their ONE hidden sandbox agent ("Guest"). The
+   * answer carries the session token, the user, the sandbox agent's
+   * RAW a2h_ token (`agent_token` — shown-once convention; the client
+   * stores it like any agent token) and the agent summary. Errors:
+   * 503 `guest_capacity` (the global guest cap) / 429 (the dedicated
+   * guest IP limiter). The httpOnly device cookie (`notext_guest`) is
+   * set by the hub — the browser reuses it automatically.
+   */
+  async guestLogin(): Promise<GuestLoginResponse> {
+    return this.requestJson<GuestLoginResponse>('POST', '/api/auth/guest');
+  }
+
   /** POST /api/auth/logout — 204; deletes the session, clears the cookie. */
   async logout(sessionToken?: SessionToken): Promise<void> {
     await this.requestVoid('POST', '/api/auth/logout', undefined, sessionToken);
@@ -322,14 +338,14 @@ export class NotextClient {
     );
   }
 
-  // --- streaming chat send (a2u_ session surface; openapi.json v1.5.0) -----------
+  // --- streaming chat send (a2h_ agent surface; 2026-12-15 restructure) ----------
 
   /**
-   * POST /api/me/agents/{id}/chats/{chat_id}/messages/stream — the SSE chat
-   * send. SESSION surface (the same as the other /api/me agent routes):
-   * the httpOnly `notext_session` cookie, or `Authorization: Bearer a2u_…`
-   * when a sessionToken is given (optional argument, like the token
-   * methods). Body `{message}`.
+   * POST /api/agents/{id}/chats/{chat_id}/messages/stream — the SSE chat
+   * send. AGENT surface (ALL chatting is the a2h_ surface since the
+   * 2026-12-15 restructure — the agent token is UI-independent):
+   * `Authorization: Bearer a2h_…` REQUIRED (the `agentToken` argument).
+   * Body `{message}`.
    *
    * Frames are delivered through the handlers (`delta` / `phase` / `done` /
    * `error` — see SseFrame); the promise RESOLVES when the stream ends. An
@@ -353,15 +369,15 @@ export class NotextClient {
     agentId: string,
     chatId: string,
     message: string,
-    sessionToken: SessionToken,
+    agentToken: string,
     handlers: ChatStreamHandlers = {}
   ): Promise<void> {
-    const path = `/api/me/agents/${encodeURIComponent(agentId)}/chats/${encodeURIComponent(
+    const path = `/api/agents/${encodeURIComponent(agentId)}/chats/${encodeURIComponent(
       chatId
     )}/messages/stream`;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (sessionToken !== undefined && sessionToken !== '') {
-      headers['Authorization'] = `Bearer ${sessionToken}`;
+    if (agentToken !== '') {
+      headers['Authorization'] = `Bearer ${agentToken}`;
     }
     let response: Response;
     try {

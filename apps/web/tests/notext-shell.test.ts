@@ -581,8 +581,10 @@ describe('the mobile off-canvas drawer (<768px, §14.2.3 + §14.2.4)', () => {
     expect(within(chip).getByRole('button', { name: en['nt.shell.user.logout'] })).toBeTruthy();
     // the pass-4 §16.2 icon-only block and its breakpoint toggles are
     // DELETED — no residue in markup or styles (the same `UserChip`
-    // component renders at both breakpoints)
-    expect(SIDEBAR_SRC).toMatch(/\{#if user !== null\}\s*\n\s*<UserChip \{user\} \{onlogout\} \/>/);
+    // component renders at both breakpoints; the 2026-12-15 guest
+    // branch renders the chip under `{:else if user !== null}` after
+    // the guest Log in link)
+    expect(SIDEBAR_SRC).toMatch(/\{:else if user !== null\}\s*\n\s*<UserChip \{user\} \{onlogout\} \/>/);
     expect(SIDEBAR_SRC).not.toMatch(/user-block|chip-slot|block-avatar|block-logout/);
     // the retired avatar→Settings wiring is gone with the block
     expect(SIDEBAR_SRC).not.toMatch(/onsettings/);

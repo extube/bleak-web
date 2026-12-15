@@ -13,6 +13,13 @@
    * panel's first nav item reads "New chat" (§17.2b — its own key, no
    * key collision). Presentational: the layout owns
    * the drawer state, the data, the navigation and the logout.
+   *
+   * GUEST branch (owner directive 2026-12-15): a guest session
+   * (users.kind='guest') gets NO sessions place — the saved-sessions
+   * section is not rendered (the dialog is one ongoing conversation;
+   * the chats persist server-side and TTL out) — and the bottom zone
+   * renders a "Log in" button instead of the UserChip (opens /login;
+   * after login the safeNext default returns to /harness).
    */
   import type { ChatSummary, NotextUser } from '@bleak/api-client/notext';
   import { page } from '$app/state';
@@ -56,6 +63,10 @@
   const agentsHref = resolve('/harness/agents');
   const settingsHref = resolve('/harness/settings');
   const tokenHref = resolve('/harness/token');
+  const loginHref = resolve('/login');
+  const loginLabel = $derived(translate($locale, 'nt.guest.login'));
+  /** Guest session? → no sessions place + the Log in bottom zone. */
+  const isGuest = $derived(user?.kind === 'guest');
 
   interface NavItem {
     href: string;
@@ -188,30 +199,39 @@
 
   <div class="divider" role="presentation"></div>
 
-  <div class="sessions-area">
-    <p class="area-label">{listLabel}</p>
-    {#if !hasAgent}
-      <p class="muted">{noAgent}</p>
-    {:else if chats.length === 0 && chatsStatus === 'loading'}
-      <div class="skeleton" aria-hidden="true">
-        <span class="ghost"></span>
-        <span class="ghost"></span>
-        <span class="ghost"></span>
-      </div>
-    {:else if chats.length === 0 && chatsStatus === 'error'}
-      <p class="muted">{listError}</p>
-    {:else if chats.length === 0}
-      <p class="muted">{noChats}</p>
-    {:else}
-      <SessionList {chats} {activeChatId} {onselect} {ondelete} />
-    {/if}
-  </div>
+  {#if !isGuest}
+    <div class="sessions-area">
+      <p class="area-label">{listLabel}</p>
+      {#if !hasAgent}
+        <p class="muted">{noAgent}</p>
+      {:else if chats.length === 0 && chatsStatus === 'loading'}
+        <div class="skeleton" aria-hidden="true">
+          <span class="ghost"></span>
+          <span class="ghost"></span>
+          <span class="ghost"></span>
+        </div>
+      {:else if chats.length === 0 && chatsStatus === 'error'}
+        <p class="muted">{listError}</p>
+      {:else if chats.length === 0}
+        <p class="muted">{noChats}</p>
+      {:else}
+        <SessionList {chats} {activeChatId} {onselect} {ondelete} />
+      {/if}
+    </div>
+  {/if}
 
   <!-- §18.4b: the panel's bottom zone — the SAME UserChip component at
        BOTH breakpoints (the exact desktop copy; the pass-4 §16.2
-       icon-only mobile block is deleted). -->
+       icon-only mobile block is deleted). GUEST branch: a "Log in"
+       button instead of the chip (opens /login; after login the
+       safeNext default returns to /harness). -->
   <div class="bottom">
-    {#if user !== null}
+    {#if user?.kind === 'guest'}
+      <!-- item.href IS a resolve() result (loginHref above); the rule
+           cannot trace through the $derived — disabled here. -->
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+      <a class="login-link" href={loginHref} onclick={() => onnavigate()}>{loginLabel}</a>
+    {:else if user !== null}
       <UserChip {user} {onlogout} />
     {/if}
   </div>
@@ -360,6 +380,23 @@
   .bottom {
     flex: none;
     display: grid;
+  }
+  /* The guest branch's bottom-zone Log in button (the same visual
+   * weight as the UserChip row: full-width quiet surface link). */
+  .login-link {
+    display: block;
+    padding: var(--nt-space-2) var(--nt-space-3);
+    font-family: var(--nt-font-sans);
+    font-size: 14px;
+    color: var(--accent-blue);
+    text-align: center;
+    border: 1px solid var(--border-default);
+    border-radius: var(--nt-radius-input);
+  }
+  .login-link:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
   }
   /* --- mobile <768px: the off-canvas drawer (§14.2.3) — the §3.2 64px
        icon rail is SUPERSEDED; the full panel content (nav with labels,

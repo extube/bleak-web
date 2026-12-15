@@ -13,6 +13,7 @@
 | **concept** | `docs/Concept.md` (whole) + current-pass docs as needed |
 | **devops** | `AGENTS.md` + `.opencode/**` (environment ownership) |
 | API contract (notext pivot) | `/mount/notext-node/internal/swagger/openapi.json` (read-only) + `/mount/notext-node/README.md` endpoint table |
+| Guest mode for /harness (DRAFT plan, awaiting owner approval) | `docs/GUEST-MODE-PLAN.md` |
 | Visual refs (gitignored, local only) | `docs/refs/*.png` |
 | Rules of engagement (all agents) | `AGENTS.md` — communication/escalation, git flow, task/session/log system, QA-is-CI |
 

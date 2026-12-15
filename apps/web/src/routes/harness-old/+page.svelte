@@ -52,7 +52,7 @@
   import { activeAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
   import { NotextApiError } from '@bleak/api-client/notext';
-  import { getAgentToken, readStoredSessionToken } from '#lib/notext/agentTokens';
+  import { getAgentToken } from '#lib/notext/agentTokens';
   import { agentAddressUrl } from '#lib/config';
   import { MODE } from '#lib/notext/flags';
   import {
@@ -486,7 +486,7 @@
     let appErrorMessage = '';
     let failedKind: 'llm' | 'token' | 'quota' | 'generic' = 'generic';
     try {
-      await notext.postChatStream(agentId, chatId, message, readStoredSessionToken() ?? undefined, {
+      await notext.postChatStream(agentId, chatId, message, agentToken, {
         onPhase: (tool) => {
           streamPhase(tool); // the indicator names the running tool
         },

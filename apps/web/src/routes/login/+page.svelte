@@ -120,7 +120,7 @@
     poll: async () => {
       try {
         const me = await notext.me();
-        session.set({ user: me.user, agents: me.agents, viaFallbackToken: false });
+        session.set({ user: me.user, agents: me.agents, viaFallbackToken: false, guest: false });
         void reuseOrMintLoginToken(me.agents); // §25.3 — best-effort, never blocks the routing
         return true;
       } catch {

@@ -167,16 +167,16 @@ const DELTA_OK = [
 ];
 
 describe('postChatStream — the sender', () => {
-  it('POSTs {message} to /api/me/agents/{id}/chats/{chat_id}/messages/stream and dispatches every frame kind', async () => {
+  it('POSTs {message} to /api/agents/{id}/chats/{chat_id}/messages/stream (the a2h_ agent surface, 2026-12-15) and dispatches every frame kind', async () => {
     const rec = recordingFetch(() => sseResponse(DELTA_OK));
     const c = new NotextClient({ fetch: rec.fetchImpl });
     const seen: SseFrame[] = [];
-    await c.postChatStream('a1', 'c1', 'hello', undefined, {
+    await c.postChatStream('a1', 'c1', 'hello', '', {
       onPhase: (tool) => seen.push({ kind: 'phase', tool }),
       onDelta: (text) => seen.push({ kind: 'delta', text }),
       onDone: (message) => seen.push({ kind: 'done', message })
     });
-    expect(rec.calls[0]?.url).toBe('/api/me/agents/a1/chats/c1/messages/stream');
+    expect(rec.calls[0]?.url).toBe('/api/agents/a1/chats/c1/messages/stream');
     expect(rec.calls[0]?.method).toBe('POST');
     expect(rec.calls[0]?.body).toBe('{"message":"hello"}');
     expect(seen).toEqual([
@@ -186,12 +186,12 @@ describe('postChatStream — the sender', () => {
     ]);
   });
 
-  it('attaches the a2u_ Bearer ONLY when a session token is given (cookie flow otherwise)', async () => {
+  it('attaches the a2h_ Bearer and omits the header for an empty token', async () => {
     const rec = recordingFetch(() => sseResponse(DELTA_OK));
     const c = new NotextClient({ fetch: rec.fetchImpl });
-    await c.postChatStream('a1', 'c1', 'm', 'a2u_sess', {});
-    expect(rec.calls[0]?.headers['Authorization']).toBe('Bearer a2u_sess');
-    await c.postChatStream('a1', 'c1', 'm', undefined, {});
+    await c.postChatStream('a1', 'c1', 'm', 'a2h_agent', {});
+    expect(rec.calls[0]?.headers['Authorization']).toBe('Bearer a2h_agent');
+    await c.postChatStream('a1', 'c1', 'm', '', {});
     expect(rec.calls[1]?.headers['Authorization']).toBeUndefined();
   });
 
@@ -203,7 +203,7 @@ describe('postChatStream — the sender', () => {
       })
     );
     const c = new NotextClient({ fetch: rec.fetchImpl });
-    await expect(c.postChatStream('a1', 'c1', 'm', undefined, {})).rejects.toMatchObject({
+    await expect(c.postChatStream('a1', 'c1', 'm', '', {})).rejects.toMatchObject({
       name: 'NotextApiError',
       status: 401,
       code: 'unauthorized'
@@ -219,7 +219,7 @@ describe('postChatStream — the sender', () => {
         })
     );
     const c = new NotextClient({ fetch: rec.fetchImpl });
-    await expect(c.postChatStream('a1', 'c1', 'm', undefined, {})).rejects.toMatchObject({
+    await expect(c.postChatStream('a1', 'c1', 'm', '', {})).rejects.toMatchObject({
       name: 'NotextApiError',
       status: 200,
       code: 'not_event_stream'
@@ -231,7 +231,7 @@ describe('postChatStream — the sender', () => {
     const c = new NotextClient({ fetch: rec.fetchImpl });
     const seen: SseFrame[] = [];
     await expect(
-      c.postChatStream('a1', 'c1', 'm', undefined, {
+      c.postChatStream('a1', 'c1', 'm', '', {
         onPhase: (tool) => seen.push({ kind: 'phase', tool })
       })
     ).rejects.toBeInstanceOf(NotextNetworkError);
@@ -245,7 +245,7 @@ describe('postChatStream — the sender', () => {
     const c = new NotextClient({ fetch: rec.fetchImpl });
     const errors: Array<{ code: string; message: string }> = [];
     let doneSeen = false;
-    await c.postChatStream('a1', 'c1', 'm', undefined, {
+    await c.postChatStream('a1', 'c1', 'm', '', {
       onDone: () => {
         doneSeen = true;
       },
@@ -258,8 +258,8 @@ describe('postChatStream — the sender', () => {
   it('URL-encodes the agent id and chat id in the stream path', async () => {
     const rec = recordingFetch(() => sseResponse(DELTA_OK));
     const c = new NotextClient({ fetch: rec.fetchImpl });
-    await c.postChatStream('a b', 'c/d', 'm', undefined, {});
-    expect(rec.calls[0]?.url).toBe('/api/me/agents/a%20b/chats/c%2Fd/messages/stream');
+    await c.postChatStream('a b', 'c/d', 'm', '', {});
+    expect(rec.calls[0]?.url).toBe('/api/agents/a%20b/chats/c%2Fd/messages/stream');
   });
 });
 

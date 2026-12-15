@@ -15,13 +15,23 @@ import { get, writable } from 'svelte/store';
 import type { NotextUser, MeUsage, OwnedAgent } from '@bleak/api-client/notext';
 import { notext } from './api';
 import { clearActiveAgent } from './activeAgent';
-import { clearSessionToken, readStoredSessionToken, storeSessionToken } from './agentTokens';
+import {
+  clearSessionToken,
+  readStoredSessionToken,
+  saveAgentTokenPair,
+  storeSessionToken
+} from './agentTokens';
 
 export interface NotextSession {
   user: NotextUser;
   agents: OwnedAgent[];
   /** True when the session came from the `a2u_` localStorage fallback. */
   viaFallbackToken: boolean;
+  /** Guest mode (owner directive 2026-12-15): users.kind='guest' — the
+   * restricted session that owns exactly one hidden sandbox agent.
+   * Optional in the type for test/literal ergonomics; initSession always
+   * sets it. */
+  guest?: boolean;
 }
 
 export const session = writable<NotextSession | null>(null);
@@ -48,13 +58,49 @@ export async function initSession(): Promise<void> {
     session.set({
       user: me.user,
       agents: me.agents,
-      viaFallbackToken: token !== null
+      viaFallbackToken: token !== null,
+      guest: me.user.kind === 'guest'
     });
     applyUsage(me.usage);
   } catch {
     clearSessionToken();
     session.set(null);
   }
+}
+
+/**
+ * Guest login (owner directive 2026-12-15): POST /api/auth/guest — the
+ * hub issues a REAL session for a guest user and auto-provisions their
+ * ONE hidden sandbox agent. Custody: the `a2u_` fallback token AND the
+ * sandbox agent's raw `a2h_` token (the chat credential — all chatting
+ * is the agent surface since the endpoint-space restructure) are stored
+ * exactly like a registered user's. Returns false when the guest login
+ * itself failed (guest capacity, the guest IP limiter, network) — the
+ * callers fall back to the sign-in card. A known device (the httpOnly
+ * `notext_guest` cookie) re-enters the SAME guest user.
+ */
+export async function guestLogin(): Promise<boolean> {
+  try {
+    const res = await notext.guestLogin();
+    storeSessionToken(res.token);
+    saveAgentTokenPair(res.agent.id, { token: res.agent_token, id: null });
+    await initSession();
+    return get(session) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The harness boot's session step (2026-12-15): init the stored
+ * session; with none, AUTO-GUEST (the visitor lands directly in the
+ * dialog — no sign-up click). False only when even the guest login
+ * failed (capacity / limiter / network) — the sign-in card state.
+ */
+export async function ensureSessionOrGuest(): Promise<boolean> {
+  await initSession();
+  if (get(session) !== null) return true;
+  return await guestLogin();
 }
 
 /** Apply a /api/me usage block into the quota store (null = no bar). */

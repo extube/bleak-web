@@ -4,7 +4,8 @@
    * (240px in-flow drawer at ≥768px — default open, persisted via
    * `notext.sidebar`; an off-canvas scrim drawer below 768px — always
    * starts closed) + a spacious pane. The layout owns the harness entry
-   * sequence — `initSession()` once per entry + the guard
+   * sequence — `ensureSessionOrGuest()` once per entry (init + the
+   * 2026-12-15 AUTO-GUEST) + the guard
    * (unauthenticated /harness/* → /login?next=…), the active-agent
    * resolution, the saved-sessions list of the active agent, session
    * switching/deleting and the 15 s session-list Poller (visible-tab
@@ -30,7 +31,7 @@
   import { locale, translate } from '#lib/i18n/locale';
   import {
     session,
-    initSession,
+    ensureSessionOrGuest,
     logoutSession,
     requireSessionOrRedirect
   } from '#lib/notext/session';
@@ -224,9 +225,13 @@
    * the guard handles) keeps the user here with an error card + Retry.
    */
   async function boot(): Promise<void> {
-    bootFailed = false;    await initSession();
+    bootFailed = false;
+    // 2026-12-15 guest mode: the boot AUTO-GUESTS — no session →
+    // POST /api/auth/guest (device-bound); the sign-in card appears
+    // only when even the guest login failed.
+    const ensured = await ensureSessionOrGuest();
     const returnPath = page.url.pathname + page.url.search;
-    if (get(session) === null) {
+    if (!ensured || get(session) === null) {
       // The session is unusable — distinguish "unauthenticated" (the
       // guard redirects to /login) from "the hub is unreachable" (the
       // error card + Retry): one public health probe.
@@ -240,6 +245,20 @@
       }
       requireSessionOrRedirect(returnPath);
       return;
+    }
+    // The guest route policy: guests own the sandbox agent already —
+    // register/token pages are not theirs (the agents/settings pages
+    // render the guest states instead). register → the /record
+    // create-agent flow; token → the settings guest state.
+    if (get(session)?.guest === true) {
+      if (page.url.pathname === resolve('/harness/register')) {
+        void goto(resolve('/record'));
+        return;
+      }
+      if (page.url.pathname === resolve('/harness/token')) {
+        void goto(resolve('/harness/settings'));
+        return;
+      }
     }
     initActiveAgent();
     ready = true;

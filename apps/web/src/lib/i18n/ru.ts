@@ -697,6 +697,10 @@ export const ru: Record<MessageKey, string> = {
   'nt.shell.drawer.close': 'Закрыть панель',
   'nt.shell.aria': 'Навигация харнесса',
 
+  /* --- nt.guest (директива владельца 2026-12-15 — копия гостевого режима) --- */
+  'nt.guest.login': 'Войти',
+  'nt.guest.create': 'Создать агента',
+
   /* --- nt.login (DESIGN §4.2 — копия страницы) --- */
   'nt.login.title': 'Вход в notext',
   'nt.login.sub':

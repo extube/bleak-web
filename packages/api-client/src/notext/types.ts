@@ -31,6 +31,8 @@ export interface NotextUser {
   login: string;
   name?: string;
   avatar_url?: string;
+  /** 'github' | 'guest' — guest sessions are restricted (2026-12-15). */
+  kind?: 'github' | 'guest';
 }
 
 /**
@@ -63,6 +65,16 @@ export interface MeResponse {
   user: NotextUser;
   agents: OwnedAgent[];
   usage?: MeUsage | null;
+}
+
+/** POST /api/auth/guest — the guest login answer (2026-12-15): the
+ * session token + user, the sandbox agent's RAW a2h_ token (shown
+ * once) and the agent summary. */
+export interface GuestLoginResponse {
+  token: string;
+  user: NotextUser;
+  agent_token: string;
+  agent: OwnedAgent;
 }
 
 /** GET /api/auth/github/callback — JSON fallback body; the httpOnly

@@ -241,8 +241,8 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock, releaseHe
     if (/^\/api\/agents\/a1\/chats\/[^/]+$/.test(path) && method === 'DELETE') {
       return new Response(null, { status: 204 });
     }
-    // §26.1: the STREAM send (a2u_ session surface) — POST …/messages/stream
-    const streamMatch = path.match(/^\/api\/me\/agents\/a1\/chats\/([^/]+)\/messages\/stream$/);
+    // §26.1: the STREAM send (the a2h_ agent surface, 2026-12-15) — POST …/messages/stream
+    const streamMatch = path.match(/^\/api\/agents\/a1\/chats\/([^/]+)\/messages\/stream$/);
     if (streamMatch !== null && method === 'POST') {
       if (state.streamMode === 'fail-start') {
         // a START failure (plain JSON 4xx/5xx before the stream opens) —
@@ -2217,7 +2217,7 @@ describe('§26.1 — the streaming send (SSE + pending bubble + ONE fallback)', 
     const textarea = await typeAndSend('how warm is it?');
     await waitFor(() => {
       expect(
-        calls.some((c) => c.method === 'POST' && c.path === '/api/me/agents/a1/chats/c1/messages/stream')
+        calls.some((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c1/messages/stream')
       ).toBe(true);
     });
     // chunk 1 (the phase) delivered → the pending indicator NAMES the tool
@@ -2458,7 +2458,7 @@ describe('§26.1 — the streaming send (SSE + pending bubble + ONE fallback)', 
     // ONE stream attempt + ONE sync POST — never a retry loop
     await tick();
     expect(
-      calls.filter((c) => c.method === 'POST' && c.path === '/api/me/agents/a1/chats/c1/messages/stream')
+      calls.filter((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c1/messages/stream')
     ).toHaveLength(1);
     expect(
       calls.filter((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c1')
@@ -2510,13 +2510,13 @@ describe('§26.1 — the streaming send (SSE + pending bubble + ONE fallback)', 
       expect(textarea.value).toBe(''); // the fallback settled the send
     });
     expect(
-      calls.filter((c) => c.method === 'POST' && c.path === '/api/me/agents/a1/chats/c1/messages/stream')
+      calls.filter((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c1/messages/stream')
     ).toHaveLength(1);
     expect(
       calls.filter((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c1')
     ).toHaveLength(1); // the ONE fallback — no retry loop
     const stream = calls.find(
-      (c) => c.method === 'POST' && c.path === '/api/me/agents/a1/chats/c1/messages/stream'
+      (c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c1/messages/stream'
     );
     expect((stream?.body as { message?: string })?.message).toBe('how warm is it?');
   });
@@ -2539,7 +2539,7 @@ describe('§26.1 — the streaming send (SSE + pending bubble + ONE fallback)', 
     });
     // exactly one stream POST per send
     expect(
-      calls.filter((c) => c.method === 'POST' && c.path === '/api/me/agents/a1/chats/c1/messages/stream')
+      calls.filter((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c1/messages/stream')
     ).toHaveLength(2);
     // each user turn renders EXACTLY once (no duplicated optimistic turns)
     expect(screen.getAllByText('first question')).toHaveLength(1);
@@ -2558,7 +2558,7 @@ describe('§26.1 — the streaming send (SSE + pending bubble + ONE fallback)', 
     fireEvent.keyDown(textarea, { key: 'Enter' });
     await waitFor(() => {
       expect(
-        calls.some((c) => c.method === 'POST' && c.path === '/api/me/agents/a1/chats/c-new/messages/stream')
+        calls.some((c) => c.method === 'POST' && c.path === '/api/agents/a1/chats/c-new/messages/stream')
       ).toBe(true);
     });
     // §14.4.3 + §26.1: the first-message optimistic bubble is visible

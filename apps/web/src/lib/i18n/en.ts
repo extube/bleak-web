@@ -705,6 +705,10 @@ export const en = {
   'nt.shell.drawer.close': 'Close panel',
   'nt.shell.aria': 'Harness navigation',
 
+  /* --- nt.guest (owner directive 2026-12-15 — the guest-mode copy) --- */
+  'nt.guest.login': 'Log in',
+  'nt.guest.create': 'Create your agent',
+
   /* --- nt.login (DESIGN §4.2 — the page copy) --- */
   'nt.login.title': 'Sign in to notext',
   'nt.login.sub':
