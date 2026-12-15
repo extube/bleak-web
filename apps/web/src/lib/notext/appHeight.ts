@@ -213,3 +213,32 @@ export function startAppHeight(options: AppHeightOptions = {}): () => void {
     body.style.transform = prevBodyTransform;
   };
 }
+
+/**
+ * The document-lock invariant (owner bug report 2026-12-15: /harness →
+ * /record left /record vertically unscrollable until a reload). The
+ * harness owns these document-level writes; after a navigation OUT of
+ * /harness/*, whatever the outgoing harness tree left behind is
+ * cleared here — a no-op when the teardown ran cleanly, a repair when
+ * the live SPA flush leaked it. Lives in the driver module because it
+ * clears exactly the driver's surface (the ONE document writer).
+ * Never call this while a harness route is active — it would fight
+ * the running driver.
+ */
+export function clearDocumentLocks(): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  const body = document.body;
+  root.style.removeProperty('--app-height');
+  root.style.removeProperty('--app-top');
+  root.style.removeProperty('--app-kb');
+  delete root.dataset.keyboardOpen;
+  body.style.overflow = '';
+  root.style.overflow = '';
+  body.style.overscrollBehavior = '';
+  root.style.overscrollBehavior = '';
+  body.style.transform = '';
+  root.style.height = '';
+  body.style.height = '';
+  body.style.minHeight = '';
+}

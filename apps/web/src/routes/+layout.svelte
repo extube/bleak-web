@@ -14,6 +14,8 @@
   // notext design tokens (DESIGN §2, TZ §I1): declared once, on :root.
   import '#lib/components/notext/tokens-notext.css';
   import { onMount } from 'svelte';
+  import { afterNavigate } from '$app/navigation';
+  import { clearDocumentLocks } from '#lib/notext/appHeight';
   import { initLocale, locale, translate } from '#lib/i18n/locale';
   import VvDebug from '#lib/components/notext/VvDebug.svelte';
 
@@ -21,6 +23,22 @@
 
   onMount(() => {
     initLocale();
+  });
+
+  // The harness document-lock invariant (owner bug report 2026-12-15:
+  // /harness or /harness/agents → /record left /record vertically
+  // unscrollable until a reload). The harness owns the document-level
+  // locks; they must NEVER leak outside /harness/*. After EVERY
+  // navigation to a non-harness route, clear whatever the outgoing
+  // harness tree left behind — a no-op when the teardown ran cleanly,
+  // a repair when the real-flush ordering leaked it (the isolated
+  // teardowns are provably clean; the leak lives only in the live SPA
+  // flush). Never fires inside /harness/*, so it can never fight the
+  // active driver. (afterNavigate is a client hook; clearDocumentLocks
+  // additionally guards the document itself.)
+  afterNavigate(({ to }) => {
+    if (to?.url.pathname.startsWith('/harness')) return;
+    clearDocumentLocks();
   });
 </script>
 
