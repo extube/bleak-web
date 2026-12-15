@@ -340,7 +340,7 @@ describe('dev consent → session issued by the real hub endpoint', () => {
     expect(document.body.textContent).not.toContain('a2h_devmintedtoken99999');
   });
 
-  it('safeNext validation on the dev path: out-of-scope ?next= falls back to /harness', async () => {    vi.stubGlobal('open', openMock);
+  it('safeNext validation on the dev path: out-of-scope ?next= falls to the agent-aware default (/record for an unregistered user)', async () => {    vi.stubGlobal('open', openMock);
     pageMock.url = new URL('http://localhost/login?next=//evil.example');
     render(Page);
     await settle();
@@ -349,7 +349,7 @@ describe('dev consent → session issued by the real hub endpoint', () => {
     await (await screen.findByRole('button', { name: 'Authorize' })).click();
     await vi.waitFor(() => expect(gotoMock).toHaveBeenCalled());
 
-    expect(gotoMock).toHaveBeenCalledWith('/harness'); // no open redirect
+    expect(gotoMock).toHaveBeenCalledWith('/record'); // no open redirect; the unregistered dev user registers
   });
 
   it('a refused dev login (flag off → 403) lands on the generic error card with Retry', async () => {

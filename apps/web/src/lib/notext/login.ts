@@ -54,6 +54,17 @@ export function safeNext(value: string | null): string {
   return path === RECORD_NEXT ? RECORD_NEXT : '/harness';
 }
 
+/** True when the RAW `?next=` value is ACCEPTED by safeNext — a harness
+ * path (query dropped) or /record. The login page's agent-aware default
+ * (owner directive 2026-12-15: an unregistered user lands on /record)
+ * applies only to ABSENT or out-of-scope values — safeNext's /harness
+ * fallback for those must not mask the default. */
+export function acceptsNext(value: string | null): boolean {
+  if (value === null) return false;
+  const path = value.split('?')[0] ?? '';
+  return HARNESS_NEXT_RE.test(path) || path === RECORD_NEXT;
+}
+
 /** The mapped error reasons (DESIGN §4.2's error table): the HTTP status
  * the start/callback surfaces (`429` rate_limited / `503` not_configured /
  * `502` exchange failures) + `network` for everything generic — including

@@ -35,6 +35,7 @@
   import {
     LoginMachine,
     LOGIN_ERROR_COPY,
+    acceptsNext,
     loginErrorReason,
     safeNext,
     type HarnessRoute,
@@ -132,11 +133,31 @@
       return () => clearTimeout(id);
     },
     now: () => Date.now(),
-    onDone: (target) =>
-      // target is already resolve(safeNext(...)) — the validated route
+    onDone: () =>
+      // the post-login destination (owner directive 2026-12-15): the
+      // accepted ?next= or the agent-aware default (/record for an
+      // unregistered user) — resolved NOW, when the session is set
       // eslint-disable-next-line svelte/no-navigation-without-resolve
-      void goto(target)
+      void goto(postLoginTarget())
   });
+
+  /** The post-login destination (owner directive 2026-12-15): an
+   * ACCEPTED `?next=` (a harness path or /record — acceptsNext) is
+   * honored as-is; an ABSENT or out-of-scope next falls to the
+   * agent-aware default: a user with no agent is not registered yet —
+   * they land on /record (the create-agent form), a registered user on
+   * /harness (the dialog). A guest session never reaches the
+   * authenticated branches: /login treats guests as unauthenticated
+   * (the sign-in card shows — the upgrade path; the old
+   * bounce-to-/harness swallowed the login page). */
+  function postLoginTarget(): string {
+    const raw = page.url.searchParams.get('next');
+    if (acceptsNext(raw)) return resolve(safeNext(raw) as HarnessRoute);
+    if ((get(session)?.agents?.length ?? 0) === 0) return recordRoute;
+    return currentTarget();
+  }
+
+  const recordRoute = resolve('/record');
 
   const st = machine.state; // `$st` in the template — the machine's store
 
@@ -167,9 +188,9 @@
       const { token } = await notext.devLogin(login);
       await adoptSession(token);
       void reuseOrMintLoginToken(get(session)?.agents ?? []); // §25.3 — best-effort
-      // currentTarget() is resolve(safeNext(...)) — the validated route
+      // the agent-aware post-login destination (see postLoginTarget)
       // eslint-disable-next-line svelte/no-navigation-without-resolve
-      await goto(currentTarget());
+      await goto(postLoginTarget());
     } catch {
       // The hub refused the dev login (flag off / rate limit / bad
       // login): the generic card, with the server code when shaped.
@@ -202,10 +223,14 @@
   devScreenPromise?.then((component) => (DevAuthScreen = component));
   onMount(async () => {
     await refreshSession();
-    if (get(session) !== null) {
-      // currentTarget() is resolve(safeNext(...)) — the validated route
+    // Already-authed arrival → immediate redirect (DESIGN §4.2) — but a
+    // GUEST session is NOT authenticated here (owner directive
+    // 2026-12-15): guests must see the GitHub sign-in card (the upgrade
+    // path); the old bounce-to-/harness swallowed the login page.
+    if (get(session) !== null && get(session)?.guest !== true) {
+      // the agent-aware post-login destination (see postLoginTarget)
       // eslint-disable-next-line svelte/no-navigation-without-resolve
-      void goto(currentTarget());
+      void goto(postLoginTarget());
       return;
     }
     checking = false;

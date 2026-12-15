@@ -89,6 +89,13 @@
   ]);
 
   const path = $derived(page.url.pathname);
+  /** GUEST branch (owner directive 2026-12-15): the Agents/Settings nav
+   * items are REMOVED — guests see only "New chat" (their agents and
+   * settings pages render the guest card anyway, and the header's
+   * register-agent button is their create-agent entry). */
+  const visibleNav = $derived(
+    user?.kind === 'guest' ? nav.filter((item) => item.icon === 'sessions') : nav
+  );
   const sessionsActive = $derived(path === sessionsHref);
   const agentsActive = $derived(path === agentsHref || path.startsWith(`${agentsHref}/`));
   const settingsActive = $derived(
@@ -150,7 +157,7 @@
   </div>
 
   <nav aria-label={ariaLabel}>
-    {#each nav as item (item.href)}
+    {#each visibleNav as item (item.href)}
       <!-- item.href IS a resolve() result (sessionsHref/agentsHref/settingsHref
            above); the rule cannot trace through the $derived — disabled here. -->
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->

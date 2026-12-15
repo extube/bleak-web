@@ -644,7 +644,7 @@ describe('/login page (DESIGN §4.2)', () => {
     );
   });
 
-  it('§25.3 me.agents EMPTY → neither the cross-check GET nor the POST runs; custody under a DIFFERENT agent id is never consulted', async () => {
+  it('§25.3 me.agents EMPTY → neither the cross-check GET nor the POST runs; custody under a DIFFERENT agent id is never consulted (and the unregistered user lands on /record — owner directive 2026-12-15)', async () => {
     vi.useFakeTimers();
     const { openMock } = fakeGithubWindow();
     vi.stubGlobal('open', openMock);
@@ -656,7 +656,8 @@ describe('/login page (DESIGN §4.2)', () => {
     await vi.advanceTimersByTimeAsync(1600);
     await tick();
 
-    expect(gotoMock).toHaveBeenCalledWith('/harness');
+    // the unregistered user's default landing is /record (2026-12-15)
+    expect(gotoMock).toHaveBeenCalledWith('/record');
     expect(listMock).not.toHaveBeenCalled();
     expect(createMock).not.toHaveBeenCalled();
 
@@ -772,7 +773,7 @@ describe('/login page (DESIGN §4.2)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('out-of-scope ?next= is ignored (default /harness); no token material in the DOM', async () => {
+  it('out-of-scope ?next= is ignored (the agent-aware default: /record for an unregistered user); no token material in the DOM', async () => {
     vi.useFakeTimers();
     const { openMock } = fakeGithubWindow();
     vi.stubGlobal('open', openMock);
@@ -784,7 +785,7 @@ describe('/login page (DESIGN §4.2)', () => {
 
     await screen.getByRole('button', { name: 'Sign in with GitHub' }).click();
     await vi.advanceTimersByTimeAsync(1600);
-    expect(gotoMock).toHaveBeenCalledWith('/harness');
+    expect(gotoMock).toHaveBeenCalledWith('/record');
     // the start URL carries no token material; nothing token-shaped in the DOM
     expect(openMock).toHaveBeenCalledWith(
       '/api/auth/github/start',

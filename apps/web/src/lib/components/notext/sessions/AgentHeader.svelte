@@ -14,9 +14,10 @@
    * in BOTH branches; the old gradient-disc artwork left the header.
    *
    * GUEST branch (owner directive 2026-12-15): a guest session renders a
-   * "Log in" button in the header's top-left INSTEAD of the agent name
-   * link — the sandbox agent is hidden (its public page answers 404),
-   * so the name must not link anywhere.
+   * "Create your agent" button in the header's top-left INSTEAD of the
+   * agent name link — the sandbox agent is hidden (its public page
+   * answers 404), so the name must not link anywhere; the button opens
+   * /record (the create-agent flow).
    */
   import agentIcon from '#lib/assets/agent.png';
   import StatusChip from '#lib/components/notext/kit/StatusChip.svelte';
@@ -41,16 +42,16 @@
 
   const statusLabel = $derived(translate($locale, `nt.chat.status.${status}`));
   const openLabel = $derived(translate($locale, 'nt.chat.header.open', { name }));
-  const loginLabel = $derived(translate($locale, 'nt.guest.login'));
+  const registerLabel = $derived(translate($locale, 'nt.guest.create'));
 </script>
 
 <header class="header">
   {#if guest}
     <!-- GUEST: the sandbox agent's public page is a 404 (hidden agent) —
-         the name link is replaced by the Log in button (→ /login; after
-         login the safeNext default returns to /harness). -->
+         the name link is replaced by the register-agent button
+         (→ /record, the create-agent flow). -->
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-    <a class="login" href={resolve('/login')}>{loginLabel}</a>
+    <a class="register" href={resolve('/record')}>{registerLabel}</a>
   {:else if url !== null && url !== ''}
     <a class="agent" href={url} target="_blank" rel="external" title={url} aria-label={openLabel}>
       <span class="icon"><img src={agentIcon} alt="" width="20" height="20" /></span>
@@ -118,8 +119,9 @@
     text-decoration: none;
     color: var(--text-primary);
   }
-  /* The guest branch's Log in button (compact, the same 48px header row). */
-  .login {
+  /* The guest branch's register-agent button (compact, the same 48px
+   * header row). */
+  .register {
     display: inline-flex;
     align-items: center;
     padding: 4px var(--nt-space-3);
@@ -129,10 +131,10 @@
     border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-input);
   }
-  .login:hover {
-    border-color: var(--accent-blue);
+  .register:hover {
+    border-color: var(--accent-green, var(--accent-blue));
   }
-  .login:focus-visible {
+  .register:focus-visible {
     outline: 2px solid var(--accent-blue);
     outline-offset: 2px;
     box-shadow: var(--nt-focus-ring);
