@@ -40,7 +40,6 @@
 </script>
 
 <div class="edge {stand}" aria-hidden="true">
-  <div class="line" class:left></div>
   <div class="side">
     {#each left as id, i (id + '-' + i)}
       <span class="m"><PixelAgent sprite={SPRITES[id]} scale={3} facing={1} delay={phase(i)} dur={period(i)} tickDelay={tickPhase(i)} /></span>
@@ -53,24 +52,40 @@
       <span class="d"><PixelAgent sprite={SPRITES[id]} scale={4} facing={-1} delay={phase(i + 2)} dur={period(i + 2)} tickDelay={tickPhase(i + 2)} /></span>
     {/each}
   </div>
-  <div class="line right"></div>
 </div>
 
 <style>
   .edge {
     position: absolute;
-    /* inside the block's content column — the same centered 760px
-     * column the copy uses — with the common block's side margins
-     * (20px phones / 32px desktop) insetting the corner groups */
+    /* the block's content column — the corner groups start at the SAME
+     * margin as the copy (owner rule 2026-12-16, bug-example-3: green
+     * = content margin, agents must match it, no extra inset) */
     left: 50%;
     transform: translateX(-50%);
     bottom: 0;
     width: min(100% - 40px, 760px);
-    padding-inline: 20px;
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
     pointer-events: none;
+  }
+  /* the thin ground under each group's feet — exactly the group's own
+   * footprint, so the span BETWEEN the left and right groups stays
+   * clean (owner follow-up 2026-12-16) */
+  .side {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: 0; /* packed, as in the queue */
+  }
+  .side::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: var(--lp-ink);
   }
   /* perched on a bottom rule: the whole strip overhangs above it; the
    * rule already carries the block's side padding, so no extra inset */
@@ -82,14 +97,6 @@
     display: flex;
     align-items: flex-end;
     gap: 0; /* packed, as in the queue */
-  }
-  /* the thin ground segments running to the column edges under the
-   * agents' feet — visually continuing toward the composition */
-  .line {
-    flex: 1;
-    align-self: flex-end;
-    height: 1px;
-    background: var(--lp-ink);
   }
   .d {
     display: none;
@@ -108,5 +115,4 @@
     .d {
       display: inline-flex;
     }
-  }
-</style>
+  }</style>
