@@ -357,8 +357,6 @@
   .answer {
     align-self: flex-start;
     width: 100%;
-    border-left: 2px solid var(--lp-ink);
-    padding-left: 10px;
   }
   .summary {
     margin: 0;
@@ -372,8 +370,8 @@
     flex-wrap: wrap;
     gap: 10px;
     margin-top: 10px;
-    padding: 10px;
-    border: 1px solid var(--lp-ink);
+    padding: 0;
+    background: transparent;
   }
   .portrait {
     flex: none;

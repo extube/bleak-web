@@ -1,17 +1,22 @@
 <script lang="ts">
   /**
-   * The landing's bottom anchor (owner brief 2026-12-15 + owner patch
-   * 2026-12-16): the 8-bit agent queue — ONE packed line, no margins
-   * between the agents (their transparent edge columns are the only
-   * breathing room), feet resting on a thin ground rule, and the whole
-   * group sitting a little above the bottom edge. TWO compositions
-   * from one roster, both rendered and switched by CSS (SSR-safe, no
+   * The landing's horizon (owner brief 2026-12-15 + continuation and
+   * follow-ups 2026-12-16): the 8-bit agent queue standing on the 1px
+   * charcoal ground rule. The rule IS the overlay sheet's leading top
+   * edge; the agents overhang ABOVE it (absolutely positioned strip,
+   * feet resting exactly on the rule), so at scroll zero the full
+   * queue is visible against the hero's empty lower band, with the
+   * sheet's curtain interval below the line.
+   *
+   * TWO compositions from one roster, switched by CSS (SSR-safe, no
    * matchMedia):
    *   - MOBILE (<768px): 9 agents at scale 3, mostly facing right, two
    *     turned left; anchored left so the rightmost agent crops at the
    *     screen edge at every phone width;
    *   - DESKTOP (≥768px): the 28-agent panorama at scale 4, centered
    *     so both edges crop naturally at any viewport.
+   * The horizon strip clips the row's horizontal overflow only (the
+   * hover chips stay inside via the strip's top headroom).
    * Deterministic per-instance animation staggering (arithmetic, no
    * Math.random) keeps SSR and client markup identical.
    */
@@ -55,44 +60,56 @@
 </script>
 
 <div class="queue" aria-hidden="true">
-  <!-- mobile line -->
-  <div class="row row-mobile">
-    {#each mobileAgents as a, i (i)}
-      <PixelAgent
-        sprite={SPRITES[a.sprite]}
-        scale={3}
-        facing={a.facing}
-        delay={a.delay}
-        dur={a.dur}
-        tickDelay={a.tickDelay}
-      />
-    {/each}
+  <!-- the overhang strip: full queue width, clipped, feet on the rule -->
+  <div class="horizon">
+    <!-- mobile line -->
+    <div class="row row-mobile">
+      {#each mobileAgents as a, i (i)}
+        <PixelAgent
+          sprite={SPRITES[a.sprite]}
+          scale={3}
+          facing={a.facing}
+          delay={a.delay}
+          dur={a.dur}
+          tickDelay={a.tickDelay}
+        />
+      {/each}
+    </div>
+    <!-- desktop panorama -->
+    <div class="row row-desktop">
+      {#each desktopAgents as a, i (i)}
+        <PixelAgent
+          sprite={SPRITES[a.sprite]}
+          scale={4}
+          facing={a.facing}
+          delay={a.delay}
+          dur={a.dur}
+          tickDelay={a.tickDelay}
+          tip={SPRITES[a.sprite].role}
+        />
+      {/each}
+    </div>
   </div>
-  <!-- desktop panorama -->
-  <div class="row row-desktop">
-    {#each desktopAgents as a, i (i)}
-      <PixelAgent
-        sprite={SPRITES[a.sprite]}
-        scale={4}
-        facing={a.facing}
-        delay={a.delay}
-        dur={a.dur}
-        tickDelay={a.tickDelay}
-        tip={SPRITES[a.sprite].role}
-      />
-    {/each}
-  </div>
-  <!-- the ground rule the agents stand on (feet touch it, no gap) -->
+  <!-- the ground rule: the sheet's leading top edge -->
   <div class="ground"></div>
 </div>
 
 <style>
-  /* The whole group (agents + ground rule) is the leading top edge of
-   * the overlay sheet: no bottom padding — at scroll zero the line
-   * sits exactly at the viewport bottom edge. */
   .queue {
+    position: relative;
     width: 100%;
+  }
+  /* The overhang: sits entirely ABOVE the rule (bottom: 100%), spans
+   * the viewport width, clips the row's horizontal overflow. Its
+   * height follows the row; the top headroom keeps the hover chips
+   * inside the clip region. */
+  .horizon {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    right: 0;
     overflow: hidden;
+    padding-top: 44px;
   }
   .row {
     display: flex;
@@ -101,10 +118,7 @@
     /* ONE packed line: no margin between the agents */
     gap: 0;
   }
-  /* The ground rule: full-bleed 1px ink — the sheet's leading top
-   * edge that the agents stand on (owner continuation 2026-12-16);
-   * the feet rest directly on it, no gap, no bottom margin (the sheet
-   * flows straight on beneath it). */
+  /* the ground rule: full-bleed 1px ink */
   .ground {
     height: 1px;
     background: var(--lp-ink);
