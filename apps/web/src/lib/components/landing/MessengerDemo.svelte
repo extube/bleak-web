@@ -420,6 +420,15 @@
     color: var(--lp-canvas);
   }
 
+  /* phone: the dialog runs edge-to-edge (the side rails sit at the
+   * screen edges, owner direction 2026-12-16) */
+  @media (max-width: 767.98px) {
+    .frame {
+      max-width: none;
+      margin-inline: -20px;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .cursor {
       animation: none;
