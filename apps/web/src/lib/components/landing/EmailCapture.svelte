@@ -64,7 +64,7 @@
       </div>
     </div>
 
-    <BlockEdge left={['orb']} right={['pup']} stand="rule" seed={3} />
+    <BlockEdge left={['orb', 'attache', 'dish']} right={['pup']} stand="rule" seed={3} />
   </footer>
 </section>
 

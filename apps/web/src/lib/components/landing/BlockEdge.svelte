@@ -40,6 +40,7 @@
 </script>
 
 <div class="edge {stand}" aria-hidden="true">
+  <div class="line" class:left></div>
   <div class="side">
     {#each left as id, i (id + '-' + i)}
       <span class="m"><PixelAgent sprite={SPRITES[id]} scale={3} facing={1} delay={phase(i)} dur={period(i)} tickDelay={tickPhase(i)} /></span>
@@ -52,17 +53,20 @@
       <span class="d"><PixelAgent sprite={SPRITES[id]} scale={4} facing={-1} delay={phase(i + 2)} dur={period(i + 2)} tickDelay={tickPhase(i + 2)} /></span>
     {/each}
   </div>
+  <div class="line right"></div>
 </div>
 
 <style>
   .edge {
     position: absolute;
     /* inside the block's content column — the same centered 760px
-     * column the copy uses — not pinned to the screen edges */
+     * column the copy uses — with the common block's side margins
+     * (20px phones / 32px desktop) insetting the corner groups */
     left: 50%;
     transform: translateX(-50%);
     bottom: 0;
     width: min(100% - 40px, 760px);
+    padding-inline: 20px;
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
@@ -78,6 +82,14 @@
     display: flex;
     align-items: flex-end;
     gap: 0; /* packed, as in the queue */
+  }
+  /* the thin ground segments running to the column edges under the
+   * agents' feet — visually continuing toward the composition */
+  .line {
+    flex: 1;
+    align-self: flex-end;
+    height: 1px;
+    background: var(--lp-ink);
   }
   .d {
     display: none;

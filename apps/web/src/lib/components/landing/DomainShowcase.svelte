@@ -63,7 +63,7 @@
     </div>
   </div>
 
-  <BlockEdge left={['attache', 'pup']} right={['orb', 'dish']} seed={1} />
+  <BlockEdge left={['attache', 'pup', 'dish']} right={['orb', 'notes', 'drone']} seed={1} />
 </section>
 
 <style>
