@@ -20,6 +20,7 @@
   import { onMount } from 'svelte';
   import { A2A_BASE_DOMAIN } from '#lib/config';
   import PixelAgent from './PixelAgent.svelte';
+  import BlockEdge from './BlockEdge.svelte';
   import { AVATAR } from './pixelAgents';
 
   interface Contact {
@@ -234,10 +235,13 @@
       </footer>
     </div>
   </div>
+
+  <BlockEdge left={['notes', 'drone']} right={['pup', 'attache']} seed={2} />
 </section>
 
 <style>
   .block {
+    position: relative;
     min-height: 100vh;
     min-height: 100dvh;
     display: flex;

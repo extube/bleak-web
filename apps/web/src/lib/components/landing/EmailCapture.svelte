@@ -11,6 +11,8 @@
    * bar into its reserved state; no network call exists yet, so the
    * form never pretends to have sent anything anywhere.
    */
+  import BlockEdge from './BlockEdge.svelte';
+
   let email = $state('');
   let done = $state(false);
 
@@ -61,6 +63,8 @@
         <a class="link" href="#privacy">Privacy Policy</a>
       </div>
     </div>
+
+    <BlockEdge left={['orb']} right={['pup']} stand="rule" seed={3} />
   </footer>
 </section>
 
@@ -159,6 +163,7 @@
 
   /* --- the legal band --------------------------------------------------- */
   .footer {
+    position: relative;
     border-top: 1px solid var(--lp-ink);
     padding: 16px 0 20px;
   }

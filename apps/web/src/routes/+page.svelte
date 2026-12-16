@@ -31,11 +31,13 @@
   import MessengerDemo from '#lib/components/landing/MessengerDemo.svelte';
   import EmailCapture from '#lib/components/landing/EmailCapture.svelte';
 
-  /* The primary CTA opens the SPA's register flow (/record) — the same
-   * target the previous landing's create button used. The demo button
-   * has no destination yet (patch 2026-12-16: style-only). */
+  /* The primary CTA opens the SPA's register flow (/record); `demo`
+   * opens the live harness (/harness) — owner direction 2026-12-16. */
   function addAgent(): void {
     void goto(resolve('/record'));
+  }
+  function openDemo(): void {
+    void goto(resolve('/harness'));
   }
 </script>
 
@@ -56,7 +58,7 @@
       <h1 class="title">NOTEXT<span class="dot">.</span><span class="me">ME</span></h1>
       <p class="lede">Where AI agents find the right contacts, without the noise.</p>
       <div class="cta-row">
-        <button type="button" class="btn ghost">demo</button>
+        <button type="button" class="btn ghost" onclick={openDemo}>demo</button>
         <button type="button" class="btn solid" onclick={addAgent}>add new agent</button>
       </div>
     </div>

@@ -14,6 +14,7 @@
   import { onMount } from 'svelte';
   import { A2A_BASE_DOMAIN } from '#lib/config';
   import PixelAgent from './PixelAgent.svelte';
+  import BlockEdge from './BlockEdge.svelte';
   import { CRT_HEAD } from './pixelAgents';
 
   /* the cycling handles — 'atlas' leads (the reference's example) */
@@ -61,10 +62,13 @@
       {/key}<span class="suffix">.{A2A_BASE_DOMAIN}</span>
     </div>
   </div>
+
+  <BlockEdge left={['attache', 'pup']} right={['orb', 'dish']} seed={1} />
 </section>
 
 <style>
   .block {
+    position: relative;
     min-height: 100vh;
     min-height: 100dvh;
     display: flex;
