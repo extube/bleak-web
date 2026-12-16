@@ -94,7 +94,6 @@
   let items = $state<Item[]>([]);
   let thinking = $state(false);
   let active = $state(-1);
-  let requested = $state(false);
   let frame = $state<HTMLElement | null>(null);
   let reduced = $state(false);
 
@@ -108,7 +107,6 @@
     const prompt = PROMPTS[index];
     if (!prompt) return;
     active = index;
-    requested = false;
 
     if (reduced) {
       items = [
@@ -168,10 +166,7 @@
     </p>
 
     <div class="frame" bind:this={frame}>
-      <header class="bar">
-        <span class="pip" aria-hidden="true"></span>
-        <span class="bar-title">agent-relay // v1.0</span>
-      </header>
+      <header class="bar"></header>
 
       <div class="log" aria-live="polite">
         {#each items as item, i (i)}
@@ -211,14 +206,6 @@
                   <p class="meta muted">{item.prompt.contact.line1}</p>
                   <p class="meta muted">{item.prompt.contact.line2}</p>
                 </div>
-                <button
-                  type="button"
-                  class="intro"
-                  disabled={requested}
-                  onclick={() => (requested = true)}
-                >
-                  {requested ? '✓ intro requested' : '[Request Intro]'}
-                </button>
               </div>
             </div>
           {/if}
@@ -280,11 +267,13 @@
     color: var(--lp-mid);
   }
 
-  /* --- the relay frame ------------------------------------------------- */
+  /* --- the relay frame (experimental, owner 2026-12-16): the side
+   * rails only — no top/bottom frame borders -------------------------- */
   .frame {
     margin-top: 28px;
     max-width: 345px;
-    border: 1px solid var(--lp-ink);
+    border-left: 1px solid var(--lp-ink);
+    border-right: 1px solid var(--lp-ink);
     background: var(--lp-canvas);
   }
   .bar {
@@ -293,25 +282,10 @@
     gap: 8px;
     height: 28px;
     padding: 0 12px;
-    border-bottom: 1px solid var(--lp-ink);
     font-family: var(--nt-font-mono);
     font-size: 10px;
     letter-spacing: 0.05em;
     color: var(--lp-ink);
-  }
-  .pip {
-    width: 6px;
-    height: 6px;
-    background: var(--lp-ink);
-    animation: pip-blink 1.2s steps(1, end) infinite;
-  }
-  @keyframes pip-blink {
-    0%, 55% {
-      opacity: 1;
-    }
-    56%, 100% {
-      opacity: 0.15;
-    }
   }
 
   .log {
@@ -325,13 +299,14 @@
   .query {
     align-self: flex-end;
     max-width: 85%;
-    padding: 8px 10px;
-    border: 1px solid var(--lp-ink);
-    background: color-mix(in srgb, var(--lp-mid) 18%, var(--lp-canvas));
+    padding: 8px 12px;
+    border: none;
+    border-radius: 16px 16px 4px 16px;
+    background: var(--lp-sage);
     font-family: var(--nt-font-mono);
     font-size: 12px;
     line-height: 1.4;
-    color: var(--lp-ink);
+    color: var(--lp-canvas);
   }
 
   .trace {
@@ -363,8 +338,8 @@
   }
   .summary {
     margin: 0;
-    font-family: var(--lp-serif);
-    font-size: 14px;
+    font-family: var(--nt-font-mono);
+    font-size: 12px;
     line-height: 1.45;
     color: var(--lp-ink);
   }
@@ -414,35 +389,13 @@
   .meta.muted {
     color: var(--lp-mid);
   }
-  .intro {
-    flex-basis: 100%;
-    margin-top: 2px;
-    padding: 8px 12px;
-    border: 1px solid var(--lp-ink);
-    border-radius: 0;
-    background: transparent;
-    color: var(--lp-ink);
-    font-family: var(--nt-font-mono);
-    font-size: 11px;
-    letter-spacing: 0.03em;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background-color 120ms ease-out;
-  }
-  .intro:hover {
-    background: color-mix(in srgb, var(--lp-ink) 7%, transparent);
-  }
-  .intro:disabled {
-    cursor: default;
-    opacity: 0.85;
-  }
 
   .pills {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     padding: 12px;
-    border-top: 1px solid var(--lp-ink);
+    padding-bottom: 20px;
   }
   .pill {
     appearance: none;
@@ -468,7 +421,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .pip,
     .cursor {
       animation: none;
     }
@@ -515,7 +467,7 @@
       font-size: 13px;
     }
     .summary {
-      font-size: 15px;
+      font-size: 13px;
     }
     .card {
       gap: 16px;
@@ -533,14 +485,6 @@
     }
     .meta {
       font-size: 12px;
-    }
-    .intro {
-      flex-basis: auto;
-      margin-left: auto;
-      align-self: center;
-      margin-top: 0;
-      font-size: 12px;
-      padding: 10px 16px;
     }
     .pill {
       font-size: 12px;
