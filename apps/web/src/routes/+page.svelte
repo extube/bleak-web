@@ -79,13 +79,16 @@
   }
 
   /* LAYER 1 — the locked hero poster: pinned for the whole scroll
-   * (sticky within the page flow), the sheet glides over it. */
+   * (sticky within the page flow), the sheet glides over it. The
+   * height is the viewport minus the curtain gap, so the sheet's
+   * leading edge (agent line + ground rule) always rides at the bottom
+   * of screen 1 with an interval below it. */
   .hero {
     position: sticky;
     top: 0;
     z-index: 1;
-    height: 100vh;
-    height: 100dvh;
+    height: calc(100vh - var(--lp-curtain-gap));
+    height: calc(100dvh - var(--lp-curtain-gap));
     overflow: hidden;
     background: var(--lp-canvas);
   }
@@ -161,9 +164,10 @@
   }
 
   /* --- 2b — the CTA pair (owner patch 2026-12-16) ----------------------
-   * ONE footprint for both buttons: equal width and height, border-box
-   * so the 1px borders never skew the pair; `appearance: none` keeps
-   * native UA button chrome (iOS Safari gradients) out.
+   * Natural widths (each fits its label — the pair is NOT equalized;
+   * owner follow-up 2026-12-16), one shared height, border-box so the
+   * 1px borders never skew the pair; `appearance: none` keeps native
+   * UA button chrome (iOS Safari gradients) out.
    * Left: `demo` — transparent, thin ink border + ink text (the ghost
    * choice: #EBE4E0 border/text would vanish on the alabaster canvas).
    * Right: `add new agent` — solid sage #5E8C6A, #EBE4E0 text. */
@@ -182,9 +186,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 148px;
     min-height: 46px;
-    padding: 0 18px;
+    padding: 0 26px;
     border: 1px solid transparent;
     border-radius: 6px;
     font-family: var(--nt-font-mono);
@@ -245,7 +248,6 @@
       font-size: 17.5px;
     }
     .btn {
-      min-width: 176px;
       min-height: 50px;
     }
   }

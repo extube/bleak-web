@@ -417,15 +417,19 @@
     flex-basis: 100%;
     margin-top: 2px;
     padding: 8px 12px;
-    border: none;
+    border: 1px solid var(--lp-ink);
     border-radius: 0;
-    background: var(--lp-ink);
-    color: var(--lp-canvas);
+    background: transparent;
+    color: var(--lp-ink);
     font-family: var(--nt-font-mono);
     font-size: 11px;
     letter-spacing: 0.03em;
     white-space: nowrap;
     cursor: pointer;
+    transition: background-color 120ms ease-out;
+  }
+  .intro:hover {
+    background: color-mix(in srgb, var(--lp-ink) 7%, transparent);
   }
   .intro:disabled {
     cursor: default;

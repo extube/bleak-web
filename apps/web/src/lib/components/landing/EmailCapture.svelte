@@ -47,9 +47,6 @@
     <div class="cols">
       <div class="group brand">
         <span class="copy">notext.me — 2026 ©</span>
-        <a class="link" href="https://github.com/extube" target="_blank" rel="external noopener noreferrer"
-          >an extube project</a
-        >
       </div>
       <div class="group repos">
         <a

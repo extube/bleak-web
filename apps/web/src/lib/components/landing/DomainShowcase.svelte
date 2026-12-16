@@ -117,8 +117,7 @@
   .domain-box {
     width: max-content;
     margin: 16px auto 0;
-    padding: 10px 20px;
-    border: 1px solid var(--lp-ink);
+    padding: 10px 0;
     background: var(--lp-canvas);
     font-family: var(--nt-font-mono);
     font-size: 20px;
@@ -174,7 +173,7 @@
     }
     .domain-box {
       margin-top: 24px;
-      padding: 14px 28px;
+      padding: 14px 0;
       font-size: 34px;
     }
   }
