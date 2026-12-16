@@ -276,6 +276,12 @@
     border-left: 1px solid var(--lp-ink);
     border-right: 1px solid var(--lp-ink);
     background: var(--lp-canvas);
+    /* fixed height (viewport-relative, owner direction): taller than
+     * the content needs — the log grows, the mode buttons pin to the
+     * bottom edge of the dialog */
+    display: flex;
+    flex-direction: column;
+    height: clamp(440px, 56dvh, 600px);
   }
   .bar {
     display: flex;
@@ -283,6 +289,7 @@
     gap: 8px;
     height: 28px;
     padding: 0 12px;
+    flex: none;
     font-family: var(--nt-font-mono);
     font-size: 10px;
     letter-spacing: 0.05em;
@@ -294,7 +301,8 @@
     flex-direction: column;
     gap: 14px;
     padding: 14px 12px;
-    min-height: 240px;
+    min-height: 0;
+    flex: 1;
   }
 
   .query {
@@ -396,7 +404,8 @@
     flex-wrap: wrap;
     gap: 8px;
     padding: 12px;
-    padding-bottom: 20px;
+    padding-top: 0;
+    margin-top: auto;
   }
   .pill {
     appearance: none;
@@ -451,6 +460,7 @@
     }
     .frame {
       max-width: none;
+      height: clamp(560px, 66dvh, 760px);
     }
     .bar {
       height: 32px;
@@ -459,7 +469,6 @@
     }
     .log {
       padding: 20px 16px;
-      min-height: 320px;
       gap: 18px;
     }
     .query {
