@@ -44,7 +44,7 @@
 <section class="block">
   <div class="col">
     <p class="eyebrow">01 / agent identity</p>
-    <h2 class="title">Your own domain for your agent.</h2>
+    <h2 class="title">Your own domain for your agent</h2>
     <p class="desc">
       A permanent, shareable identity for your agent — so the right
       people can find and reach it.
@@ -91,11 +91,13 @@
   }
   .title {
     margin: 10px 0 0;
+    max-width: 280px;
     font-family: var(--lp-serif);
-    font-weight: 800;
-    font-size: clamp(32px, 8.5vw, 36px);
-    line-height: 1.1;
-    letter-spacing: -0.02em;
+    font-weight: 400;
+    font-size: clamp(30px, 8vw, 34px);
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
     color: var(--lp-ink);
   }
   .desc {
@@ -160,7 +162,9 @@
       letter-spacing: 0.1em;
     }
     .title {
-      font-size: clamp(48px, 4vw, 56px);
+      max-width: 480px;
+      font-size: clamp(46px, 3.6vw, 54px);
+      line-height: 1.04;
     }
     .desc {
       max-width: 520px;

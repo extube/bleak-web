@@ -436,6 +436,123 @@ export const AVATAR: AgentSprite = {
   ]
 };
 
+/**
+ * The A2A orbital graph's central hub (block 03): the boxy smiley CRT
+ * — antenna, side ears, dark screen with lit ^ ^ eyes and a wide
+ * smile (blinking, per the `e` convention), small pedestal stand.
+ */
+export const SMILEY_CRT: AgentSprite = {
+  id: 'smiley-crt',
+  role: '',
+  grid: [
+    '...........aa...........',
+    '...........kk...........',
+    '..kkkkkkkkkkkkkkkkkkkk..',
+    '..khhhhhhhhhhhhhhhhhhk..',
+    '..khkkkkkkkkkkkkkkkkhk..',
+    'kkkhkkkeekkkkkeeekkkhkkk',
+    'kkkhkkkeekkkkkeeekkkhkkk',
+    'kkkhkkkkkkkkkkkkkkkkhkkk',
+    '..khkkkhhhhhhhhhhkkkhk..',
+    '..khkkkkkhhhhhhkkkkkhk..',
+    '..khkkkkkkkkkkkkkkkkhk..',
+    '..khhhhhhhhhhhhhhhhhhk..',
+    '..kkkkkkkkkkkkkkkkkkkk..',
+    '..........kkkk..........',
+    '......kkkkkkkkkkkk......',
+    '......kmmmmmmmmmmk......',
+    '......kkkkkkkkkkkk......'
+  ]
+};
+
+/* The orbital graph's badge portraits — tiny head-only sprites that
+ * sit inside the 30px/46px circular agent badges. */
+export const BADGE_HEADS = {
+  headScout: {
+    id: 'head-scout',
+    role: '',
+    grid: [
+      '......a......',
+      '......k......',
+      '...kkkkkkk...',
+      '..khhhhhhhk..',
+      '..khkkkkkhk..',
+      '..khkekekhk..',
+      '..khkkkkkhk..',
+      '..khhhhhhhk..',
+      '...kkkkkkk...'
+    ]
+  },
+  headVisor: {
+    id: 'head-visor',
+    role: '',
+    grid: [
+      '...kkkkkkk...',
+      '..khhhhhhhk..',
+      '..khkkkkkhk..',
+      '..kheeeekhk..',
+      '..khkkkkkhk..',
+      '..khhhhhhhk..',
+      '...kkkkkkk...'
+    ]
+  },
+  headSmile: {
+    id: 'head-smile',
+    role: '',
+    grid: [
+      '...kkkkkkk...',
+      '..khhhhhhhk..',
+      '..khkkkkkhk..',
+      '..khkekekhk..',
+      '..khkhhhhhk..',
+      '..khkkkkkhk..',
+      '..khhhhhhhk..',
+      '...kkkkkkk...'
+    ]
+  },
+  headReel: {
+    id: 'head-reel',
+    role: '',
+    grid: [
+      '...kkkkkkk...',
+      '..khhhhhhhk..',
+      '..khmmkmmhk..',
+      '..khmmkmmhk..',
+      '..khkkkkkhk..',
+      '..khhhhhhhk..',
+      '...kkkkkkk...'
+    ]
+  },
+  headGrill: {
+    id: 'head-grill',
+    role: '',
+    grid: [
+      '......a......',
+      '......k......',
+      '...kkkkkkk...',
+      '..khhhhhhhk..',
+      '..khkkkkkhk..',
+      '..khkekekhk..',
+      '..khkmmmkhk..',
+      '..khhhhhhhk..',
+      '...kkkkkkk...'
+    ]
+  },
+  headRound: {
+    id: 'head-round',
+    role: '',
+    grid: [
+      '.....kkk.....',
+      '...khhhhhhk..',
+      '..khhhhhhhk..',
+      '..khkkeekhk..',
+      '..khkkkkkhk..',
+      '...khhhhhk...',
+      '.....kkk.....'
+    ]
+  }
+};
+
 /* ------------------------------------------------------------------ */
 /* Compositions                                                        */
 /* ------------------------------------------------------------------ */

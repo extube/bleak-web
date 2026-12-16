@@ -29,6 +29,7 @@
   import AgentQueue from '#lib/components/landing/AgentQueue.svelte';
   import DomainShowcase from '#lib/components/landing/DomainShowcase.svelte';
   import MessengerDemo from '#lib/components/landing/MessengerDemo.svelte';
+  import OrbitalGraph from '#lib/components/landing/OrbitalGraph.svelte';
   import EmailCapture from '#lib/components/landing/EmailCapture.svelte';
 
   /* The primary CTA opens the SPA's register flow (/record); `demo`
@@ -70,6 +71,7 @@
     <AgentQueue />
     <DomainShowcase />
     <MessengerDemo />
+    <OrbitalGraph />
     <EmailCapture />
   </div>
 </main>
