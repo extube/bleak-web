@@ -370,6 +370,73 @@ export const SPRITES = {
 };
 
 /* ------------------------------------------------------------------ */
+/* Standalone sprites                                                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The CRT monitor head for the domain showcase (block 01): a big
+ * boxy 80s monitor with a mid-tone bezel, dark screen, symmetric lit
+ * eyes (blinking, per the `e` convention) and an 8-bit grin, side
+ * ears, a neck and a base plate — rendered 96px wide on phones and
+ * 128px on desktop, inside the square head box.
+ */
+export const CRT_HEAD: AgentSprite = {
+  id: 'crt-head',
+  role: '',
+  grid: [
+    '...............aa...............',
+    '...............kk...............',
+    '...............kk...............',
+    '....kkkkkkkkkkkkkkkkkkkkkkkk....',
+    '...kmmmmmmmmmmmmmmmmmmmmmmmmk...',
+    '...kmkkkkkkkkkkkkkkkkkkkkkkmk...',
+    '...kmkkeeeekkkkkkkkkeeeekkkmk...',
+    '...kmkkeeeekkkkkkkkkeeeekkkmk...',
+    '.kkkmkkeeeekkkkkkkkkeeeekkmkkk.',
+    '...kmkkkkkkkkkkkkkkkkkkkkkkmk...',
+    '...kmkkkkkkkkeeeekkkkkkkkkkmk...',
+    '...kmkkkkkkkkeeeekkkkkkkkkkmk...',
+    '...kmkkkkkkkkkkkkkkkkkkkkkkmk...',
+    '...kmkkkkkkkkkkkkkkkkkkkkkkmk...',
+    '...kmkkkkkkkkkkkkkkkkkkkkkkmk...',
+    '...kmmmmmmmmmmmmmmmmmmmmmmmmk...',
+    '....kkkkkkkkkkkkkkkkkkkkkkkk....',
+    '..........kkkkkkkkkkkk..........',
+    '.......kkkkkkkkkkkkkkkkkk.......',
+    '.......kmmmmmmmmmmmmmmmmk.......',
+    '.......kmmmmmmmmmmmmmmmmk.......',
+    '.......kkkkkkkkkkkkkkkkkk.......'
+  ]
+};
+
+/**
+ * The contact portrait for the relay demo's answer card: a small
+ * 8-bit bust (hair, rectangular glasses, shirt) — static, no blink.
+ */
+export const AVATAR: AgentSprite = {
+  id: 'avatar',
+  role: '',
+  grid: [
+    '..kkkkkkkkkk..',
+    '.kkkkkkkkkkkk.',
+    '.kkkkkkkkkkkk.',
+    '.khhhhhhhhhhk.',
+    '.khkkkkkkkkhk.',
+    '.khkhhhhhhkhk.',
+    '.khkhhhhhhkhk.',
+    '.khkkkkkkkkhk.',
+    '.khhhhhhhhhhk.',
+    '.khhhmmmmhhhk.',
+    '.khhhhhhhhhhk.',
+    '..khhhhhhhhk..',
+    '..kkkkkkkkkk..',
+    '.kkhhhhhhhhkk.',
+    '.kkhhhhhhhhkk.',
+    '..kkkkkkkkkk..'
+  ]
+};
+
+/* ------------------------------------------------------------------ */
 /* Compositions                                                        */
 /* ------------------------------------------------------------------ */
 

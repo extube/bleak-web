@@ -1,28 +1,25 @@
 <script lang="ts">
   /**
-   * `/` — the editorial landing (owner brief 2026-12-15, refs
-   * landing-reference.jpg / landing-reference-pc.jpg). The retired
-   * video landing (2026-12-12) and the v1 landing (`/landing-old`)
-   * stay in git history and at the old route.
+   * `/` — the editorial landing (owner brief 2026-12-15 + continuation
+   * 2026-12-16, refs landing-reference*.jpg / landing-reference-
+   * continue.png). The retired video landing (2026-12-12) and the v1
+   * landing (`/landing-old`) stay in git history and at the old route.
    *
-   * ONE full-height, zero-scroll editorial poster on the warm
-   * alabaster canvas (#EBE4E0):
-   *   1. the breadcrumb bar, pinned top-left — monospaced
-   *      `notext.me / agent directory / the network`, the `.me` in the
-   *      sage accent (#5E8C6A), the last segment muted (#8C8782);
-   *   2. the hero centerpiece — high-contrast Playfair Display serif
-   *      `NOTEXT.ME` (the `.ME` in sage, per the refs) over the single
-   *      lede line; centered at ~42% viewport height on phones, exact
-   *      center on desktop;
-   *   3. the bottom anchor — the 8-bit 80s agent queue (AgentQueue:
-   *      9 agents at 3x on phones, the 28-agent panorama at 4x on
-   *      desktop), pinned flush to the bottom edge with idle blink /
-   *      antenna-tick animation.
-   *
-   * The section is structured so future content can follow BELOW it:
-   * the page wrapper grows naturally; the hero itself stays a locked
-   * 100dvh overflow-hidden stage (zero vertical scrolling today, the
-   * poster is the whole page).
+   * TWO-LAYER CURTAIN SCROLL:
+   *   1. the HERO LAYER — a locked editorial poster, `position: sticky;
+   *      top: 0; height: 100dvh; z-index: 1`: the breadcrumb bar, the
+   *      serif `NOTEXT.ME` centerpiece over the lede line, and the CTA
+   *      pair. It never moves while the user scrolls.
+   *   2. the OVERLAY SHEET — `position: relative; z-index: 10`: its
+   *      leading top edge is the packed 8-bit agent line standing on
+   *      the 1px charcoal ground rule; beneath it, three sequential
+   *      full-height editorial spreads (01 agent identity, 02 network
+   *      relay, 03 handle reservation + legal footer). On downward
+   *      scroll the sheet glides up over the pinned hero, the agents
+   *      wiping across the title, until the ground rule reaches the
+   *      top edge and the spreads take over. The sheet's background is
+   *      the same alabaster canvas, so the wipe reads as a clean sheet
+   *      sliding over a print.
    */
   import '@fontsource/playfair-display/latin-400.css';
   import '@fontsource/playfair-display/latin-800.css';
@@ -30,6 +27,9 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import AgentQueue from '#lib/components/landing/AgentQueue.svelte';
+  import DomainShowcase from '#lib/components/landing/DomainShowcase.svelte';
+  import MessengerDemo from '#lib/components/landing/MessengerDemo.svelte';
+  import EmailCapture from '#lib/components/landing/EmailCapture.svelte';
 
   /* The primary CTA opens the SPA's register flow (/record) — the same
    * target the previous landing's create button used. The demo button
@@ -40,6 +40,7 @@
 </script>
 
 <main class="landing">
+  <!-- layer 1 — the locked hero poster (sticky, stays put on scroll) -->
   <section class="hero">
     <header class="crumbs">
       <p class="crumbs-line">
@@ -59,28 +60,41 @@
         <button type="button" class="btn solid" onclick={addAgent}>add new agent</button>
       </div>
     </div>
-
-    <div class="stage">
-      <AgentQueue />
-    </div>
   </section>
+
+  <!-- layer 2 — the rising sheet: agent line on the ground rule, then
+       the three full-height spreads -->
+  <div class="sheet">
+    <AgentQueue />
+    <DomainShowcase />
+    <MessengerDemo />
+    <EmailCapture />
+  </div>
 </main>
 
 <style>
-  /* The page wrapper: exactly the poster today; future sections drop
-   * below the hero and the page scrolls naturally then. */
+  /* The page wrapper: the sticky hero + the rising sheet. */
   .landing {
-    min-height: 100vh;
-    min-height: 100dvh;
     background: var(--lp-canvas);
   }
 
-  /* The locked poster stage: full viewport, nothing scrolls inside. */
+  /* LAYER 1 — the locked hero poster: pinned for the whole scroll
+   * (sticky within the page flow), the sheet glides over it. */
   .hero {
-    position: relative;
+    position: sticky;
+    top: 0;
+    z-index: 1;
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
+    background: var(--lp-canvas);
+  }
+
+  /* LAYER 2 — the overlay sheet: opaque, above the hero, its leading
+   * top edge is the agent line + ground rule (AgentQueue). */
+  .sheet {
+    position: relative;
+    z-index: 10;
     background: var(--lp-canvas);
   }
 
@@ -207,16 +221,6 @@
   }
   .btn.solid:hover {
     background: color-mix(in srgb, var(--lp-sage) 86%, var(--lp-ink));
-  }
-
-  /* --- 3 — the bottom anchor ------------------------------------------ */
-  .stage {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 1;
-    overflow: hidden;
   }
 
   /* --- desktop (≥768px) ------------------------------------------------ */

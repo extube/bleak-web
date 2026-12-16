@@ -15,6 +15,10 @@
   --lp-mid: #8c8782; /* warm slate — muted segments, mid-tone pixels */
   --lp-hi: #d6d2cc; /* alabaster highlight — pixel art + screens */
   --lp-sage: #5e8c6a; /* muted sage — the .me brand accent */
+  --lp-terra: #b86b52; /* muted terracotta — cycling domain ink 2 */
+  --lp-steel: #5a768c; /* muted slate-blue — cycling domain ink 3 */
+  --lp-ochre: #b38a4c; /* muted ochre — cycling domain ink 4 */
+  --lp-plum: #85627b; /* muted plum — cycling domain ink 5 */
   --lp-chip-bg: #f7f4f1; /* the hover tooltip chip's near-white fill */
   --lp-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
 }

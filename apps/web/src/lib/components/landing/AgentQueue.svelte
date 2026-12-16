@@ -87,12 +87,12 @@
 </div>
 
 <style>
-  /* The whole group (agents + ground rule) floats a little above the
-   * bottom edge — the line's margin (owner patch 2026-12-16). */
+  /* The whole group (agents + ground rule) is the leading top edge of
+   * the overlay sheet: no bottom padding — at scroll zero the line
+   * sits exactly at the viewport bottom edge. */
   .queue {
     width: 100%;
     overflow: hidden;
-    padding-bottom: 10px;
   }
   .row {
     display: flex;
@@ -101,16 +101,17 @@
     /* ONE packed line: no margin between the agents */
     gap: 0;
   }
-  /* the ground rule: full-bleed, 2px, soft mid-tone — the feet rest
-   * directly on its top edge */
+  /* The ground rule: full-bleed 1px ink — the sheet's leading top
+   * edge that the agents stand on (owner continuation 2026-12-16);
+   * the feet rest directly on it, no gap, no bottom margin (the sheet
+   * flows straight on beneath it). */
   .ground {
-    height: 2px;
-    background: color-mix(in srgb, var(--lp-mid) 55%, var(--lp-canvas));
+    height: 1px;
+    background: var(--lp-ink);
   }
 
   /* mobile: anchored left, the line runs off the right edge */
   .row-mobile {
-    padding-left: 0;
     justify-content: flex-start;
   }
   /* desktop: centered — both edges crop, the stage always feels full
@@ -122,9 +123,6 @@
   }
 
   @media (min-width: 768px) {
-    .queue {
-      padding-bottom: 14px;
-    }
     .row-mobile {
       display: none;
     }
