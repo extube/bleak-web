@@ -275,9 +275,9 @@
     max-width: 420px;
     font-family: var(--lp-serif);
     font-weight: 400;
-    font-size: 15px;
+    font-size: 14px;
     line-height: 1.45;
-    color: var(--lp-ink);
+    color: var(--lp-mid);
   }
 
   /* --- the relay frame ------------------------------------------------- */
@@ -490,7 +490,7 @@
     }
     .desc {
       max-width: 520px;
-      font-size: 17px;
+      font-size: 16px;
       line-height: 1.5;
     }
     .frame {
