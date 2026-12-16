@@ -279,8 +279,9 @@
   }
 
   /* mobile poster: the header OVERLAYS the graph (absolute), the graph
-   * sits high under it, and the micro-copy follows right beneath the
-   * bottom ring — a small, even interval (owner direction 2026-12-16) */
+   * follows in flow right under it, and the micro-copy sits directly
+   * below the graph in plain flow — the interval is structural, no
+   * calc positioning (owner direction 2026-12-16) */
   .head {
     position: absolute;
     top: 24px;
@@ -313,10 +314,9 @@
     align-self: center;
   }
   .stage-m {
-    position: absolute;
-    top: 96px;
-    left: 50%;
-    transform: translateX(-50%);
+    /* pushed up under the absolute header so the title's last lines
+     * overlay the top rings; plain flow — the copy follows it */
+    margin: 112px auto 0;
     width: min(350px, calc(100vw - 40px));
     aspect-ratio: 1;
   }
@@ -406,11 +406,9 @@
 
   /* --- the bottom micro-copy ------------------------------------------- */
   .copy-m {
-    position: absolute;
-    /* exactly below the graph: stage top + stage width + 20px */
-    top: calc(96px + min(350px, calc(100vw - 40px)) + 20px);
-    left: 20px;
-    right: 20px;
+    /* plain flow: directly below the graph in the flex column, 20px
+     * below its bottom edge, full column width */
+    margin: 20px 20px 0;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 14px;
