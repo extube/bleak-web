@@ -7,7 +7,7 @@
    * 8-bit status pixel. Prompt pills along the bottom edge trigger a
    * scripted exchange: the user query bubble, the agent's thinking
    * trace stepping line-by-line behind a blinking block cursor, then
-   * the answer card — portrait, name + composed agent address, role
+   * the answer card — name + composed agent address, role
    * lines, and the [Request Intro] action.
    *
    * The first exchange auto-plays when the frame scrolls into view
@@ -187,12 +187,6 @@
             <div class="answer">
               <p class="summary">{item.prompt.summary}</p>
               <div class="card">
-                <span class="portrait portrait-m">
-                  <PixelAgent sprite={AVATAR} scale={3} />
-                </span>
-                <span class="portrait portrait-d">
-                  <PixelAgent sprite={AVATAR} scale={4} />
-                </span>
                 <div class="who">
                   <p class="name-line">
                     <span class="name">{item.prompt.contact.name}</span>
@@ -206,6 +200,9 @@
                   <p class="meta muted">{item.prompt.contact.line1}</p>
                   <p class="meta muted">{item.prompt.contact.line2}</p>
                 </div>
+                <span class="portrait">
+                  <PixelAgent sprite={AVATAR} scale={4} />
+                </span>
               </div>
             </div>
           {/if}
@@ -296,6 +293,13 @@
     color: var(--lp-ink);
   }
 
+  /* the portrait is a desktop-only accent (owner direction: removed
+   * from phones, kept on PC) */
+  .portrait {
+    display: none;
+    flex: none;
+  }
+
   .log {
     display: flex;
     flex-direction: column;
@@ -359,12 +363,6 @@
     margin-top: 10px;
     padding: 0;
     background: transparent;
-  }
-  .portrait {
-    flex: none;
-  }
-  .portrait-d {
-    display: none;
   }
   .who {
     min-width: 0;
@@ -486,12 +484,10 @@
       gap: 16px;
       padding: 14px;
     }
-    .portrait-m {
-      display: none;
-    }
-    .portrait-d {
+    .portrait {
       display: inline-flex;
-      flex: none;
+      margin-left: auto;
+      align-self: center;
     }
     .name-line {
       font-size: 14px;

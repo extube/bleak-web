@@ -406,11 +406,14 @@
 
   /* --- the bottom micro-copy ------------------------------------------- */
   .copy-m {
-    flex: none;
+    position: absolute;
+    /* exactly below the graph: stage top + stage width + 20px */
+    top: calc(96px + min(350px, calc(100vw - 40px)) + 20px);
+    left: 20px;
+    right: 20px;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 14px;
-    padding-top: 20px;
   }
   .copy-m p,
   .corner p {
