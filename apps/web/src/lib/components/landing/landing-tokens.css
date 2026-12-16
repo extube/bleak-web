@@ -1,0 +1,20 @@
+/*
+ * Editorial landing palette (route `/`, owner brief 2026-12-15) —
+ * declared once on :root, imported by the landing route file (the
+ * same declare-once pattern as tokens-notext.css).
+ *
+ * The landing is a standalone poster surface, deliberately OUTSIDE the
+ * notext token families (DESIGN §2.4 keeps every .svelte file free of
+ * raw hex; the landing components reference ONLY these --lp-* vars).
+ * The §2.4 sweep scans .svelte files only, but the palette still lives
+ * in exactly one file, like every other token family in the repo.
+ */
+:root {
+  --lp-canvas: #ebe4e0; /* warm off-white / light alabaster canvas */
+  --lp-ink: #262423; /* deep charcoal — primary serif + pixel outlines */
+  --lp-mid: #8c8782; /* warm slate — muted segments, mid-tone pixels */
+  --lp-hi: #d6d2cc; /* alabaster highlight — pixel art + screens */
+  --lp-sage: #5e8c6a; /* muted sage — the .me brand accent */
+  --lp-chip-bg: #f7f4f1; /* the hover tooltip chip's near-white fill */
+  --lp-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
+}

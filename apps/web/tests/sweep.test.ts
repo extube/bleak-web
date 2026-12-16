@@ -55,10 +55,10 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       .map(rel)
       .sort();
     expect(pollingRoutes).toEqual([
-      // 2026-12-12: the landing's DOMAIN ROTATOR — the /record cube-flip
-      // mechanics (§22.4.1) rotate the example addresses every 10 s; the
-      // Poller lives in the route file, TZ §I7.
-      'src/routes/+page.svelte',
+      // 2026-12-15: the editorial landing (owner brief) RETIRED the
+      // agents-online counter — the poster page polls nothing; the
+      // previous 60 s stats Poller lived here until the 2026-12-12
+      // video landing was replaced.
       // the OLD harness shell + page (2026-12-10 swap): the layout's 15 s
       // session-list poll stays. (sorted: harness-old < landing-old < harness)
       'src/routes/harness-old/+layout.svelte',
@@ -76,11 +76,8 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
     ]);
   });
 
-  it('poll cadences match the §2.2 table (10s landing rotator, 15s harness shell + template)', () => {
+  it('poll cadences match the §2.2 table (15s harness shell + template; the 2026-12-15 editorial landing polls nothing)', () => {
     const expected: Record<string, string> = {
-      // 2026-12-12: the landing's domain rotator — the /record §22.4.1
-      // cadence (every 10 s, visibility-aware).
-      'src/routes/+page.svelte': '10000',
       // TZ §8.2 (harness shell + sessions): the layout's session-list
       // refresh — 15 s while visible, matching the DESIGN §4.3 cadence.
       'src/routes/harness/+layout.svelte': '15000',
