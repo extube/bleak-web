@@ -276,12 +276,12 @@
     border-left: 1px solid var(--lp-ink);
     border-right: 1px solid var(--lp-ink);
     background: var(--lp-canvas);
-    /* fixed height (viewport-relative, owner direction): taller than
-     * the content needs — the log grows, the mode buttons pin to the
+    /* FIXED height (owner direction): plain pixels — taller than the
+     * content needs; the log grows, the mode buttons pin to the
      * bottom edge of the dialog */
     display: flex;
     flex-direction: column;
-    height: clamp(440px, 56dvh, 600px);
+    height: 480px;
   }
   .bar {
     display: flex;
@@ -460,7 +460,7 @@
     }
     .frame {
       max-width: none;
-      height: clamp(560px, 66dvh, 760px);
+      height: 640px;
     }
     .bar {
       height: 32px;

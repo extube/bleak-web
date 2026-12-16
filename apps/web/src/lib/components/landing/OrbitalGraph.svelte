@@ -275,11 +275,18 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    padding: 24px 20px 24px;
+    padding: 0;
   }
 
+  /* mobile poster: the header OVERLAYS the graph (absolute), the graph
+   * sits high under it, and the micro-copy follows right beneath the
+   * bottom ring — a small, even interval (owner direction 2026-12-16) */
   .head {
-    flex: none;
+    position: absolute;
+    top: 24px;
+    left: 20px;
+    right: 20px;
+    z-index: 5;
   }
   .eyebrow {
     margin: 0;
@@ -306,9 +313,12 @@
     align-self: center;
   }
   .stage-m {
+    position: absolute;
+    top: 96px;
+    left: 50%;
+    transform: translateX(-50%);
     width: min(350px, calc(100vw - 40px));
     aspect-ratio: 1;
-    margin: auto 0;
   }
   .stage-d {
     display: none;
