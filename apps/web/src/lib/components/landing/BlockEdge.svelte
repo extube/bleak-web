@@ -69,9 +69,10 @@
     align-items: flex-end;
     pointer-events: none;
   }
-  /* the thin ground under each group's feet — exactly the group's own
-   * footprint, so the span BETWEEN the left and right groups stays
-   * clean (owner follow-up 2026-12-16) */
+  /* the thin ground under each group's feet: 1px BELOW the bottom
+   * pixel row (overlapping the feet read as ink-on-ink = invisible),
+   * extending a stub past each group's inner end; the span BETWEEN
+   * the two stubs stays clean (owner follow-up 2026-12-16) */
   .side {
     position: relative;
     display: flex;
@@ -81,11 +82,17 @@
   .side::after {
     content: '';
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    bottom: -1px;
     height: 1px;
     background: var(--lp-ink);
+  }
+  .side:first-child::after {
+    left: 0;
+    width: calc(100% + 48px);
+  }
+  .side.right::after {
+    right: 0;
+    width: calc(100% + 48px);
   }
   /* perched on a bottom rule: the whole strip overhangs above it; the
    * rule already carries the block's side padding, so no extra inset */
@@ -108,6 +115,12 @@
     }
     .edge.rule {
       width: min(100%, 760px);
+    }
+    .side:first-child::after {
+      width: calc(100% + 72px);
+    }
+    .side.right::after {
+      width: calc(100% + 72px);
     }
     .m {
       display: none;
