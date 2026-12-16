@@ -147,28 +147,38 @@
   }
 
   /* --- 2b — the CTA pair (owner patch 2026-12-16) ----------------------
+   * ONE footprint for both buttons: equal width and height, border-box
+   * so the 1px borders never skew the pair; `appearance: none` keeps
+   * native UA button chrome (iOS Safari gradients) out.
    * Left: `demo` — transparent, thin ink border + ink text (the ghost
    * choice: #EBE4E0 border/text would vanish on the alabaster canvas).
    * Right: `add new agent` — solid sage #5E8C6A, #EBE4E0 text. */
   .cta-row {
     display: flex;
-    flex-wrap: wrap;
     justify-content: center;
     align-items: center;
     gap: 12px;
     margin-top: 26px;
   }
   .btn {
+    box-sizing: border-box;
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    min-width: 148px;
     min-height: 46px;
-    padding: 0 26px;
+    padding: 0 18px;
+    border: 1px solid transparent;
     border-radius: 6px;
-    font-family: var(--nt-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-family: var(--nt-font-mono);
     font-size: 13px;
-    letter-spacing: 0.04em;
+    font-weight: 400;
     line-height: 1;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
     cursor: pointer;
     transition:
       background-color 140ms ease-out,
@@ -184,7 +194,7 @@
   }
   .btn.ghost {
     background: transparent;
-    border: 1px solid var(--lp-ink);
+    border-color: var(--lp-ink);
     color: var(--lp-ink);
   }
   .btn.ghost:hover {
@@ -192,7 +202,7 @@
   }
   .btn.solid {
     background: var(--lp-sage);
-    border: 1px solid var(--lp-sage);
+    border-color: var(--lp-sage);
     color: var(--lp-canvas);
   }
   .btn.solid:hover {
@@ -229,6 +239,10 @@
       margin-top: 18px;
       max-width: none;
       font-size: 17.5px;
+    }
+    .btn {
+      min-width: 176px;
+      min-height: 50px;
     }
   }
 </style>
