@@ -57,17 +57,22 @@
 <style>
   .edge {
     position: absolute;
-    left: 0;
-    right: 0;
+    /* inside the block's content column — the same centered 760px
+     * column the copy uses — not pinned to the screen edges */
+    left: 50%;
+    transform: translateX(-50%);
     bottom: 0;
+    width: min(100% - 40px, 760px);
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
     pointer-events: none;
   }
-  /* perched on a bottom rule: the whole strip overhangs above it */
+  /* perched on a bottom rule: the whole strip overhangs above it; the
+   * rule already carries the block's side padding, so no extra inset */
   .edge.rule {
     bottom: 100%;
+    width: min(100%, 760px);
   }
   .side {
     display: flex;
@@ -79,6 +84,12 @@
   }
 
   @media (min-width: 768px) {
+    .edge {
+      width: min(100% - 64px, 760px);
+    }
+    .edge.rule {
+      width: min(100%, 760px);
+    }
     .m {
       display: none;
     }
