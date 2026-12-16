@@ -187,6 +187,9 @@
             <div class="answer">
               <p class="summary">{item.prompt.summary}</p>
               <div class="card">
+                <span class="portrait">
+                  <PixelAgent sprite={AVATAR} scale={4} />
+                </span>
                 <div class="who">
                   <p class="name-line">
                     <span class="name">{item.prompt.contact.name}</span>
@@ -200,9 +203,6 @@
                   <p class="meta muted">{item.prompt.contact.line1}</p>
                   <p class="meta muted">{item.prompt.contact.line2}</p>
                 </div>
-                <span class="portrait">
-                  <PixelAgent sprite={AVATAR} scale={4} />
-                </span>
               </div>
             </div>
           {/if}
@@ -294,10 +294,17 @@
   }
 
   /* the portrait is a desktop-only accent (owner direction: removed
-   * from phones, kept on PC) */
+   * from phones, kept on PC) — hidden unconditionally AND re-hidden
+   * under an explicit max-width guard, so no parser ordering or
+   * viewport quirk can leak it onto a phone */
   .portrait {
     display: none;
     flex: none;
+  }
+  @media (max-width: 767.98px) {
+    .portrait {
+      display: none !important;
+    }
   }
 
   .log {
@@ -486,8 +493,7 @@
     }
     .portrait {
       display: inline-flex;
-      margin-left: auto;
-      align-self: center;
+      align-self: flex-start;
     }
     .name-line {
       font-size: 14px;
