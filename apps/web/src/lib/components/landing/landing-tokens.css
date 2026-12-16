@@ -24,10 +24,10 @@
   /* the interval between the ground line and the bottom screen edge at
    * scroll zero — the hero layer is shortened by exactly this, so the
    * agent line always rides visibly at the bottom of screen 1 */
-  --lp-curtain-gap: 24px;
+  --lp-curtain-gap: 40px;
 }
 @media (min-width: 768px) {
   :root {
-    --lp-curtain-gap: 32px;
+    --lp-curtain-gap: 52px;
   }
 }
