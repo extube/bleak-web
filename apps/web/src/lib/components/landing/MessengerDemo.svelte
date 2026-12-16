@@ -268,10 +268,11 @@
   }
 
   /* --- the relay frame (experimental, owner 2026-12-16): the side
-   * rails only — no top/bottom frame borders -------------------------- */
+   * rails only — no top/bottom frame borders; the frame fills the
+   * SAME content margins as the title/description (owner correction:
+   * no full-bleed) ---------------------------------------------------- */
   .frame {
     margin-top: 28px;
-    max-width: 345px;
     border-left: 1px solid var(--lp-ink);
     border-right: 1px solid var(--lp-ink);
     background: var(--lp-canvas);
@@ -420,14 +421,8 @@
     color: var(--lp-canvas);
   }
 
-  /* phone: the dialog runs edge-to-edge (the side rails sit at the
-   * screen edges, owner direction 2026-12-16) */
-  @media (max-width: 767.98px) {
-    .frame {
-      max-width: none;
-      margin-inline: -20px;
-    }
-  }
+  /* phone: the dialog shares the block's side margins — same 20px
+   * gutters as the title/description (owner correction 2026-12-16) */
 
   @media (prefers-reduced-motion: reduce) {
     .cursor {
@@ -455,7 +450,7 @@
       line-height: 1.5;
     }
     .frame {
-      max-width: 820px;
+      max-width: none;
     }
     .bar {
       height: 32px;
