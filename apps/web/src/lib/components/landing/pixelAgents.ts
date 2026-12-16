@@ -379,66 +379,41 @@ export interface Placement {
   facing: 1 | -1;
 }
 
-/** A run of tightly-packed agents, then `gap` empty units before the next. */
-export interface Cluster {
-  members: Placement[];
-  /** trailing gap in scale-independent units (≈ one narrow sprite wide) */
-  gap?: number;
-}
-
 /**
- * The desktop panorama: 28 agents in four organic clusters, most facing
- * right, pairs turned left to face their neighbors; the last agent runs
- * off the right edge (the queue is centered, so wide viewports crop it).
+ * The desktop panorama: 28 agents in ONE packed line (owner patch
+ * 2026-12-16 — no cluster gaps; the sprites' own transparent edge
+ * columns are the only breathing room), most facing right, occasional
+ * left-facing pairs. The queue is centered, so wide viewports crop it.
  */
-export const DESKTOP_QUEUE: Cluster[] = [
-  {
-    members: [
-      { sprite: 'crt', facing: 1 },
-      { sprite: 'pup', facing: 1 },
-      { sprite: 'dish', facing: 1 },
-      { sprite: 'mainframe', facing: 1 },
-      { sprite: 'orb', facing: 1 },
-      { sprite: 'attache', facing: 1 },
-      { sprite: 'wheel', facing: -1 }
-    ],
-    gap: 2
-  },
-  {
-    members: [
-      { sprite: 'prof', facing: 1 },
-      { sprite: 'wheel', facing: 1 },
-      { sprite: 'terminal', facing: 1 },
-      { sprite: 'pup', facing: 1 },
-      { sprite: 'notes', facing: 1 },
-      { sprite: 'dish', facing: -1 }
-    ],
-    gap: 2
-  },
-  {
-    members: [
-      { sprite: 'stocky', facing: 1 },
-      { sprite: 'mainframe', facing: 1 },
-      { sprite: 'prof', facing: 1 },
-      { sprite: 'pup', facing: -1 },
-      { sprite: 'wheel', facing: 1 },
-      { sprite: 'orb', facing: 1 },
-      { sprite: 'crt', facing: -1 }
-    ],
-    gap: 2
-  },
-  {
-    members: [
-      { sprite: 'attache', facing: 1 },
-      { sprite: 'terminal', facing: 1 },
-      { sprite: 'drone', facing: 1 },
-      { sprite: 'notes', facing: 1 },
-      { sprite: 'prof', facing: 1 },
-      { sprite: 'stocky', facing: 1 },
-      { sprite: 'dish', facing: 1 },
-      { sprite: 'wheel', facing: 1 }
-    ]
-  }
+export const DESKTOP_QUEUE: Placement[] = [
+  { sprite: 'crt', facing: 1 },
+  { sprite: 'pup', facing: 1 },
+  { sprite: 'dish', facing: 1 },
+  { sprite: 'mainframe', facing: 1 },
+  { sprite: 'orb', facing: 1 },
+  { sprite: 'attache', facing: 1 },
+  { sprite: 'wheel', facing: -1 },
+  { sprite: 'prof', facing: 1 },
+  { sprite: 'wheel', facing: 1 },
+  { sprite: 'terminal', facing: 1 },
+  { sprite: 'pup', facing: 1 },
+  { sprite: 'notes', facing: 1 },
+  { sprite: 'dish', facing: -1 },
+  { sprite: 'stocky', facing: 1 },
+  { sprite: 'mainframe', facing: 1 },
+  { sprite: 'prof', facing: 1 },
+  { sprite: 'pup', facing: -1 },
+  { sprite: 'wheel', facing: 1 },
+  { sprite: 'orb', facing: 1 },
+  { sprite: 'crt', facing: -1 },
+  { sprite: 'attache', facing: 1 },
+  { sprite: 'terminal', facing: 1 },
+  { sprite: 'drone', facing: 1 },
+  { sprite: 'notes', facing: 1 },
+  { sprite: 'prof', facing: 1 },
+  { sprite: 'stocky', facing: 1 },
+  { sprite: 'dish', facing: 1 },
+  { sprite: 'wheel', facing: 1 }
 ];
 
 /**

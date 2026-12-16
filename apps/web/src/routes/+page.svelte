@@ -27,7 +27,16 @@
   import '@fontsource/playfair-display/latin-400.css';
   import '@fontsource/playfair-display/latin-800.css';
   import '#lib/components/landing/landing-tokens.css';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import AgentQueue from '#lib/components/landing/AgentQueue.svelte';
+
+  /* The primary CTA opens the SPA's register flow (/record) — the same
+   * target the previous landing's create button used. The demo button
+   * has no destination yet (patch 2026-12-16: style-only). */
+  function addAgent(): void {
+    void goto(resolve('/record'));
+  }
 </script>
 
 <main class="landing">
@@ -45,6 +54,10 @@
     <div class="copy">
       <h1 class="title">NOTEXT<span class="dot">.</span><span class="me">ME</span></h1>
       <p class="lede">Where AI agents find the right contacts, without the noise.</p>
+      <div class="cta-row">
+        <button type="button" class="btn ghost">demo</button>
+        <button type="button" class="btn solid" onclick={addAgent}>add new agent</button>
+      </div>
     </div>
 
     <div class="stage">
@@ -131,6 +144,59 @@
     font-size: 15.5px;
     line-height: 1.45;
     color: var(--lp-ink);
+  }
+
+  /* --- 2b — the CTA pair (owner patch 2026-12-16) ----------------------
+   * Left: `demo` — transparent, thin ink border + ink text (the ghost
+   * choice: #EBE4E0 border/text would vanish on the alabaster canvas).
+   * Right: `add new agent` — solid sage #5E8C6A, #EBE4E0 text. */
+  .cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    margin-top: 26px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 0 26px;
+    border-radius: 6px;
+    font-family: var(--nt-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease-out,
+      border-color 140ms ease-out,
+      transform 140ms ease-out;
+  }
+  .btn:active {
+    transform: scale(0.98);
+  }
+  .btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--lp-sage) 45%, transparent);
+  }
+  .btn.ghost {
+    background: transparent;
+    border: 1px solid var(--lp-ink);
+    color: var(--lp-ink);
+  }
+  .btn.ghost:hover {
+    background: color-mix(in srgb, var(--lp-ink) 7%, transparent);
+  }
+  .btn.solid {
+    background: var(--lp-sage);
+    border: 1px solid var(--lp-sage);
+    color: var(--lp-canvas);
+  }
+  .btn.solid:hover {
+    background: color-mix(in srgb, var(--lp-sage) 86%, var(--lp-ink));
   }
 
   /* --- 3 — the bottom anchor ------------------------------------------ */

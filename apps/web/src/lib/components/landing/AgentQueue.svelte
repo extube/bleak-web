@@ -1,15 +1,17 @@
 <script lang="ts">
   /**
-   * The landing's bottom anchor (owner brief 2026-12-15): the 8-bit
-   * agent queue pinned flush to the bottom edge. TWO compositions from
-   * one roster, both rendered and switched by CSS (SSR-safe, no
+   * The landing's bottom anchor (owner brief 2026-12-15 + owner patch
+   * 2026-12-16): the 8-bit agent queue — ONE packed line, no margins
+   * between the agents (their transparent edge columns are the only
+   * breathing room), feet resting on a thin ground rule, and the whole
+   * group sitting a little above the bottom edge. TWO compositions
+   * from one roster, both rendered and switched by CSS (SSR-safe, no
    * matchMedia):
-   *   - MOBILE (<768px): 9 agents at scale 3 in a patient line, mostly
-   *     facing right, two turned left; anchored left so the rightmost
-   *     agent crops at the screen edge at every phone width;
-   *   - DESKTOP (≥768px): the 28-agent panorama at scale 4 — four
-   *     organic clusters with subtle gaps, occasional left-facing
-   *     pairs, centered so both edges crop naturally at any viewport.
+   *   - MOBILE (<768px): 9 agents at scale 3, mostly facing right, two
+   *     turned left; anchored left so the rightmost agent crops at the
+   *     screen edge at every phone width;
+   *   - DESKTOP (≥768px): the 28-agent panorama at scale 4, centered
+   *     so both edges crop naturally at any viewport.
    * Deterministic per-instance animation staggering (arithmetic, no
    * Math.random) keeps SSR and client markup identical.
    */
@@ -44,32 +46,12 @@
     tickDelay: tickPhase(i)
   }));
 
-  /* The desktop panorama: clusters flattened; gaps become spacer runs
-   * (one gap unit ≈ 0.7 sprite width at scale 4, as previewed). */
-  interface DesktopItem {
-    kind: 'agent' | 'gap';
-    agent?: AgentInstance;
-    gapPx?: number;
-  }
-  const desktopItems: DesktopItem[] = [];
-  let index = 0;
-  for (const cluster of DESKTOP_QUEUE) {
-    for (const p of cluster.members) {
-      desktopItems.push({
-        kind: 'agent',
-        agent: {
-          ...p,
-          delay: phase(index),
-          dur: period(index),
-          tickDelay: tickPhase(index)
-        }
-      });
-      index++;
-    }
-    if (cluster.gap) {
-      desktopItems.push({ kind: 'gap', gapPx: cluster.gap * 28 });
-    }
-  }
+  const desktopAgents: AgentInstance[] = DESKTOP_QUEUE.map((p, i) => ({
+    ...p,
+    delay: phase(i),
+    dur: period(i),
+    tickDelay: tickPhase(i)
+  }));
 </script>
 
 <div class="queue" aria-hidden="true">
@@ -88,42 +70,47 @@
   </div>
   <!-- desktop panorama -->
   <div class="row row-desktop">
-    {#each desktopItems as item, i (i)}
-      {#if item.kind === 'agent' && item.agent}
-        <PixelAgent
-          sprite={SPRITES[item.agent.sprite]}
-          scale={4}
-          facing={item.agent.facing}
-          delay={item.agent.delay}
-          dur={item.agent.dur}
-          tickDelay={item.agent.tickDelay}
-          tip={SPRITES[item.agent.sprite].role}
-        />
-      {:else}
-        <span class="gap" style="width:{item.gapPx}px"></span>
-      {/if}
+    {#each desktopAgents as a, i (i)}
+      <PixelAgent
+        sprite={SPRITES[a.sprite]}
+        scale={4}
+        facing={a.facing}
+        delay={a.delay}
+        dur={a.dur}
+        tickDelay={a.tickDelay}
+        tip={SPRITES[a.sprite].role}
+      />
     {/each}
   </div>
+  <!-- the ground rule the agents stand on (feet touch it, no gap) -->
+  <div class="ground"></div>
 </div>
 
 <style>
+  /* The whole group (agents + ground rule) floats a little above the
+   * bottom edge — the line's margin (owner patch 2026-12-16). */
   .queue {
     width: 100%;
     overflow: hidden;
+    padding-bottom: 10px;
   }
   .row {
     display: flex;
     align-items: flex-end;
     width: max-content;
+    /* ONE packed line: no margin between the agents */
+    gap: 0;
   }
-  .gap {
-    display: inline-block;
-    flex: none;
+  /* the ground rule: full-bleed, 2px, soft mid-tone — the feet rest
+   * directly on its top edge */
+  .ground {
+    height: 2px;
+    background: color-mix(in srgb, var(--lp-mid) 55%, var(--lp-canvas));
   }
 
   /* mobile: anchored left, the line runs off the right edge */
   .row-mobile {
-    padding-left: 12px;
+    padding-left: 0;
     justify-content: flex-start;
   }
   /* desktop: centered — both edges crop, the stage always feels full
@@ -135,6 +122,9 @@
   }
 
   @media (min-width: 768px) {
+    .queue {
+      padding-bottom: 14px;
+    }
     .row-mobile {
       display: none;
     }
