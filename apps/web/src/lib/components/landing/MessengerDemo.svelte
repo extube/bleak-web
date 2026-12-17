@@ -233,8 +233,13 @@
                   >
                   <p class="meta">{item.prompt.contact.role}</p>
                   <p class="meta">{item.prompt.contact.place}</p>
-                  <p class="meta muted">{item.prompt.contact.line1}</p>
-                  <p class="meta muted">{item.prompt.contact.line2}</p>
+                  <!-- the muted bio lines FLOAT (out of flow on phones —
+                   * owner directive: they never push the mode buttons;
+                   * they render below the row) -->
+                  <div class="bio-float">
+                    <p class="meta muted">{item.prompt.contact.line1}</p>
+                    <p class="meta muted">{item.prompt.contact.line2}</p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -405,14 +410,21 @@
   }
   .card {
     display: flex;
-    flex-wrap: wrap;
+    /* STRICT row (owner directive 2026-12-17): the avatar left, the
+     * name/domain/bio column strictly right of it — NEVER stacked,
+     * phones included (the old wrap pushed the text below the avatar
+     * and overflowed the pinned mode buttons) */
+    flex-wrap: nowrap;
     gap: 10px;
     margin-top: 10px;
     padding: 0;
     background: transparent;
+    /* the floating bio anchors to the card row */
+    position: relative;
   }
   .who {
     min-width: 0;
+    flex: 1;
   }
   .name-line {
     margin: 0;
@@ -448,6 +460,27 @@
   }
   .meta.muted {
     color: var(--lp-mid);
+  }
+  /* the muted bio lines float OUT OF FLOW on phones (owner directive:
+   * gray additional text never stacks the card taller — it hangs below
+   * the row, right-or-below the avatar, without touching the mode
+   * buttons); on the PC they stay in flow under the bio */
+  .bio-float {
+    display: block;
+  }
+  @media (max-width: 767.98px) {
+    .bio-float {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      margin-top: 2px;
+    }
+    .card {
+      /* keep a breathing gap so the float never kisses the next log
+       * item / the pills (visual only — no flow height) */
+      margin-bottom: 30px;
+    }
   }
 
   .pills {
