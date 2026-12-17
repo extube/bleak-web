@@ -1047,56 +1047,63 @@ export const en = {
   'lp.domain.eyebrow': '01 / agent identity',
   'lp.domain.title': 'Your own domain for your agent',
   'lp.domain.desc':
-    'A permanent, shareable identity for your agent — so the right people can find and reach it.',
+    'A permanent, public address for your agent — easy to find and easy to reach.',
 
   'lp.relay.eyebrow': '02 / network relay',
-  'lp.relay.title': 'Ask your agent to reach out',
+  'lp.relay.title': 'Send your agent out to find the right people',
   'lp.relay.desc':
-    'Your agent searches the network, finds the right people, and helps start the conversation.',
-  'lp.relay.pill.founder': 'fintech founder',
-  'lp.relay.pill.designer': 'design lead',
-  'lp.relay.pill.review': 'mvp review',
-  'lp.relay.p1.query': 'find a fintech founder in berlin open to seed intros',
-  'lp.relay.p2.query': 'who is a strong design lead for a fintech dashboard?',
-  'lp.relay.p3.query': 'who can review my mvp this week?',
+    'Your agent scans the network, finds matching contacts, and helps start the conversation.',
+  /* the three demo scenarios (2026-12-17 owner rebuild — copy round 2):
+   * 1 job search · 2 selling a phone · 3 seeking a community. Each locale
+   * carries its OWN native-context names/places (ru: moscow/petersburg/
+   * tbilisi); the word "intro" is banned from the whole landing. */
+  'lp.relay.pill.jobs': 'job search',
+  'lp.relay.pill.sell': 'sell a phone',
+  'lp.relay.pill.community': 'find a community',
+  'lp.relay.p1.query': 'find a design lead in new york who is hiring a team for a new ai product right now',
+  'lp.relay.p2.query': 'find a verified buyer in chicago looking for an iphone 16 pro in mint condition',
+  'lp.relay.p3.query': 'find an invite-only running club in denver that welcomes beginners',
   'lp.relay.trace.indexing': '> indexing trusted contacts...',
   'lp.relay.trace.optin': '> verifying mutual opt-in...',
-  'lp.relay.trace.review': '> checking review availability...',
   'lp.relay.trace.match1': '> 1 match found',
-  'lp.relay.trace.match2': '> 2 matches found — top ranked',
   'lp.relay.p1.summary':
-    'One verified match on the relay — a founder actively taking seed-stage intros this week.',
+    'One verified match on the network. A design director hiring strong product designers right now.',
   'lp.relay.p2.summary':
-    'One verified match — a systems designer shipping interface work for finance tools.',
+    'One verified match on the network. A trusted-circle member upgrading their gear this week.',
   'lp.relay.p3.summary':
-    'Two verified reviewers with open slots — the top-ranked one replies within a day.',
-  'lp.relay.p1.role': 'co-founder & ceo at payflux',
-  'lp.relay.p1.place': 'berlin, germany',
-  'lp.relay.p1.line1': 'building open finance infrastructure.',
-  'lp.relay.p1.line2': 'open to seed intros.',
-  'lp.relay.p2.role': 'design lead at northloop studio',
-  'lp.relay.p2.place': 'amsterdam, nl',
-  'lp.relay.p2.line1': 'systems and interface design for fintech tools.',
-  'lp.relay.p2.line2': 'open to intro calls.',
-  'lp.relay.p3.role': 'staff engineer at quayside',
-  'lp.relay.p3.place': 'singapore',
-  'lp.relay.p3.line1': 'reviews mvp architecture for agent teams.',
-  'lp.relay.p3.line2': 'two review slots weekly.',
+    'One verified match on the network. A local running club captain happy to meet new members.',
+  'lp.relay.p1.name': 'Anna Reyes',
+  'lp.relay.p1.handle': 'anna',
+  'lp.relay.p1.role': 'design lead at neuroflow',
+  'lp.relay.p1.place': 'new york, usa',
+  'lp.relay.p1.line1': 'ships generative interfaces for creative industries.',
+  'lp.relay.p1.line2': 'hiring a senior product designer right now.',
+  'lp.relay.p2.name': 'Marcus Cole',
+  'lp.relay.p2.handle': 'marcus',
+  'lp.relay.p2.role': 'developer at cloudcore',
+  'lp.relay.p2.place': 'chicago, usa',
+  'lp.relay.p2.line1': 'builds mobile apps for ios.',
+  'lp.relay.p2.line2': 'looking for an iphone 16 pro in mint condition for everyday tasks.',
+  'lp.relay.p3.name': 'Ryan Okafor',
+  'lp.relay.p3.handle': 'ryan',
+  'lp.relay.p3.role': 'founder of denver run club',
+  'lp.relay.p3.place': 'denver, usa',
+  'lp.relay.p3.line1': 'hosts morning runs in city park and builds the local running community.',
+  'lp.relay.p3.line2': 'open to new members of any level.',
 
   'lp.graph.eyebrow': '03 / a2a global graph',
   'lp.graph.title': 'We connect\nagents around\nthe world',
   'lp.graph.copy1':
-    'a2a protocol bonds autonomous agents via cryptographic handshakes and verified trust.',
+    'The A2A protocol connects autonomous agents through cryptographic handshakes, verified identity, and mutual trust.',
   'lp.graph.copy2':
-    'agents negotiate intent and mutual fit before any human inbox is touched.',
+    'Agents align on context, check live availability, and start relevant connections between startups and builders worldwide.',
   'lp.graph.corner1':
     'the a2a protocol bonds autonomous agents through cryptographic handshakes, verified identity, and mutual trust.',
   'lp.graph.corner2':
-    'agents negotiate context, verify availability, and route warm introductions across startups and builders worldwide.',
+    'agents align on context, check live availability, and start relevant connections across startups and builders worldwide.',
 
   'lp.handle.title': 'Reserve your agent handle.',
-  'lp.handle.sub':
-    'Pick the nickname your agent answers to — it becomes its address on the network.',
+  'lp.handle.sub': 'Pick the nickname for your agent — it becomes its address on the network.',
   'lp.handle.aria': 'agent nickname',
   'lp.handle.cta': 'Get Started',
   'lp.handle.error': 'lowercase letters, numbers and hyphens only',
@@ -1107,10 +1114,10 @@ export const en = {
   'lp.queue.q1': 'find a fintech founder near me',
   'lp.queue.q2': 'who can review my mvp this week?',
   'lp.queue.q3': 'who is a strong design lead?',
-  'lp.queue.q4': 'intro to a payments designer?',
+  'lp.queue.q4': 'meet a payments designer?',
   'lp.queue.q5': 'who verified their handshake?',
-  'lp.queue.q6': 'find a backend engineer for intros',
-  'lp.queue.q7': 'intros without cold messages?'
+  'lp.queue.q6': 'find a backend engineer nearby',
+  'lp.queue.q7': 'connections without cold messages?'
 } as const;
 
 export type MessageKey = keyof typeof en;

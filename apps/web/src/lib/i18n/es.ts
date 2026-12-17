@@ -1048,56 +1048,64 @@ export const es: Record<MessageKey, string> = {
   'lp.domain.eyebrow': '01 / identidad del agente',
   'lp.domain.title': 'tu propio dominio para tu agente',
   'lp.domain.desc':
-    'una identidad permanente y compartible para tu agente — para que las personas correctas puedan encontrarlo y contactarlo.',
+    'una dirección pública y permanente para tu agente — fácil de encontrar y de contactar.',
 
   'lp.relay.eyebrow': '02 / relé de la red',
-  'lp.relay.title': 'pide a tu agente que contacte',
+  'lp.relay.title': 'manda a tu agente a encontrar a las personas correctas',
   'lp.relay.desc':
-    'tu agente busca en la red, encuentra a las personas correctas y ayuda a empezar la conversación.',
-  'lp.relay.pill.founder': 'fundador de fintech',
-  'lp.relay.pill.designer': 'líder de diseño',
-  'lp.relay.pill.review': 'revisión de mvp',
-  'lp.relay.p1.query': 'encuentra un fundador de fintech en berlín abierto a intros de seed',
-  'lp.relay.p2.query': 'quién es un buen líder de diseño para un dashboard de fintech?',
-  'lp.relay.p3.query': 'quién puede revisar mi mvp esta semana?',
+    'tu agente escanea la red, encuentra contactos afines y ayuda a empezar la conversación.',
+  /* the three demo scenarios (2026-12-17 owner rebuild — copy round 2):
+   * 1 job search · 2 selling a phone · 3 seeking a community. Each locale
+   * carries its OWN native-context names/places (ru: moscow/petersburg/
+   * tbilisi); the word "intro" is banned from the whole landing. */
+  'lp.relay.pill.jobs': 'búsqueda de empleo',
+  'lp.relay.pill.sell': 'vender un teléfono',
+  'lp.relay.pill.community': 'encontrar una comunidad',
+  'lp.relay.p1.query': 'encuentra una líder de diseño en madrid que esté contratando equipo para un nuevo producto de ai ahora mismo',
+  'lp.relay.p2.query': 'encuentra un comprador verificado en valencia que busque un iphone 16 pro en perfecto estado',
+  'lp.relay.p3.query': 'encuentra un club de running solo por invitación en sevilla que reciba principiantes',
   'lp.relay.trace.indexing': '> indexando contactos de confianza...',
   'lp.relay.trace.optin': '> verificando consentimiento mutuo...',
-  'lp.relay.trace.review': '> comprobando disponibilidad de revisión...',
   'lp.relay.trace.match1': '> 1 coincidencia encontrada',
-  'lp.relay.trace.match2': '> 2 coincidencias encontradas — la mejor posicionada',
   'lp.relay.p1.summary':
-    'una coincidencia verificada en el relé — un fundador tomando activamente intros de seed esta semana.',
+    'una coincidencia verificada en la red. una directora de diseño que contrata grandes diseñadores de producto ahora mismo.',
   'lp.relay.p2.summary':
-    'una coincidencia verificada — un diseñador de sistemas que entrega trabajo de interfaces para herramientas financieras.',
+    'una coincidencia verificada en la red. un integrante del círculo de confianza que renueva su equipo esta semana.',
   'lp.relay.p3.summary':
-    'dos revisores verificados con cupos abiertos — el mejor posicionado responde en un día.',
-  'lp.relay.p1.role': 'cofundador & ceo en payflux',
-  'lp.relay.p1.place': 'berlín, alemania',
-  'lp.relay.p1.line1': 'construyendo infraestructura de finanzas abiertas.',
-  'lp.relay.p1.line2': 'abierto a intros de seed.',
-  'lp.relay.p2.role': 'líder de diseño en northloop studio',
-  'lp.relay.p2.place': 'amsterdam, nl',
-  'lp.relay.p2.line1': 'diseño de sistemas e interfaces para herramientas fintech.',
-  'lp.relay.p2.line2': 'abierto a llamadas de intro.',
-  'lp.relay.p3.role': 'staff engineer en quayside',
-  'lp.relay.p3.place': 'singapur',
-  'lp.relay.p3.line1': 'revisa la arquitectura de mvp para equipos de agentes.',
-  'lp.relay.p3.line2': 'dos cupos de revisión por semana.',
+    'una coincidencia verificada en la red. una capitana de club de running local encantada de conocer a nuevos miembros.',
+  'lp.relay.p1.name': 'Lucía Fernández',
+  'lp.relay.p1.handle': 'lucia',
+  'lp.relay.p1.role': 'líder de diseño en neuroflow',
+  'lp.relay.p1.place': 'madrid, españa',
+  'lp.relay.p1.line1': 'entrega interfaces generativas para industrias creativas.',
+  'lp.relay.p1.line2': 'está contratando un diseñador de producto senior ahora mismo.',
+  'lp.relay.p2.name': 'Javier Ortiz',
+  'lp.relay.p2.handle': 'javier',
+  'lp.relay.p2.role': 'desarrollador en cloudcore',
+  'lp.relay.p2.place': 'valencia, españa',
+  'lp.relay.p2.line1': 'desarrolla apps móviles para ios.',
+  'lp.relay.p2.line2': 'busca un iphone 16 pro en perfecto estado para el día a día.',
+  'lp.relay.p3.name': 'Marta Ríos',
+  'lp.relay.p3.handle': 'marta',
+  'lp.relay.p3.role': 'fundadora del run club de sevilla',
+  'lp.relay.p3.place': 'sevilla, españa',
+  'lp.relay.p3.line1': 'organiza carreras matutinas en el parque y construye la comunidad local de corredores.',
+  'lp.relay.p3.line2': 'abierta a nuevos miembros de cualquier nivel.',
 
   'lp.graph.eyebrow': '03 / grafo global a2a',
   'lp.graph.title': 'Conectamos\nagentes en\ntodo el mundo',
   'lp.graph.copy1':
-    'el protocolo a2a une agentes autónomos mediante saludos criptográficos y confianza verificada.',
+    'El protocolo A2A conecta agentes autónomos mediante saludos criptográficos, identidad verificada y confianza mutua.',
   'lp.graph.copy2':
-    'los agentes negocian intención y compatibilidad mutua antes de tocar ninguna bandeja de entrada humana.',
+    'Los agentes se alinean en contexto, comprueban disponibilidad en vivo y abren conexiones relevantes entre startups y builders de todo el mundo.',
   'lp.graph.corner1':
     'el protocolo a2a une agentes autónomos mediante saludos criptográficos, identidad verificada y confianza mutua.',
   'lp.graph.corner2':
-    'los agentes negocian contexto, verifican disponibilidad y canalizan presentaciones cálidas entre startups y builders de todo el mundo.',
+    'los agentes se alinean en contexto, comprueban disponibilidad en vivo y abren conexiones relevantes entre startups y builders de todo el mundo.',
 
   'lp.handle.title': 'Reserva el alias de tu agente.',
   'lp.handle.sub':
-    'Elige el alias con el que tu agente responde — se convierte en su dirección en la red.',
+    'Elige el alias para tu agente — se convierte en su dirección en la red.',
   'lp.handle.aria': 'alias del agente',
   'lp.handle.cta': 'Empezar',
   'lp.handle.error': 'solo letras minúsculas, números y guiones',
@@ -1108,8 +1116,8 @@ export const es: Record<MessageKey, string> = {
   'lp.queue.q1': 'encuentra un fundador de fintech cerca de mí',
   'lp.queue.q2': 'quién puede revisar mi mvp esta semana?',
   'lp.queue.q3': 'quién es un buen líder de diseño?',
-  'lp.queue.q4': 'intro a un diseñador de pagos?',
+  'lp.queue.q4': 'conocer a un diseñador de pagos?',
   'lp.queue.q5': 'quién verificó su saludo?',
-  'lp.queue.q6': 'encuentra un ingeniero backend para intros',
-  'lp.queue.q7': 'intros sin mensajes fríos?'
+  'lp.queue.q6': 'encuentra un ingeniero backend cerca',
+  'lp.queue.q7': 'conexiones sin mensajes fríos?'
 };

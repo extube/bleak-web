@@ -1048,56 +1048,64 @@ export const ja: Record<MessageKey, string> = {
   'lp.domain.eyebrow': '01 / エージェントID',
   'lp.domain.title': 'エージェントに専用ドメインを',
   'lp.domain.desc':
-    'エージェントに恒久的で共有できる身元を — 求める相手が見つけて、連絡できるように。',
+    'エージェントの恒久的な公開アドレス — 見つけやすく、連絡も取りやすい。',
 
   'lp.relay.eyebrow': '02 / ネットワークリレー',
-  'lp.relay.title': 'エージェントに連絡を任せる',
+  'lp.relay.title': 'エージェントを送り出して、ぴったりの相手を見つける',
   'lp.relay.desc':
-    'エージェントがネットワークを検索し、適切な相手を見つけて、会話のきっかけを作ります。',
-  'lp.relay.pill.founder': 'fintech創業者',
-  'lp.relay.pill.designer': 'デザインリード',
-  'lp.relay.pill.review': 'mvpレビュー',
-  'lp.relay.p1.query': 'ベルリンでシード期の紹介に前向きなfintech創業者を探して',
-  'lp.relay.p2.query': 'fintechダッシュボードに強いデザインリードは？',
-  'lp.relay.p3.query': '今週mvpをレビューできる人は？',
+    'エージェントがネットワークをスキャンし、マッチする相手を見つけて、会話のきっかけを作ります。',
+  /* the three demo scenarios (2026-12-17 owner rebuild — copy round 2):
+   * 1 job search · 2 selling a phone · 3 seeking a community. Each locale
+   * carries its OWN native-context names/places (ru: moscow/petersburg/
+   * tbilisi); the word "intro" is banned from the whole landing. */
+  'lp.relay.pill.jobs': '仕事探し',
+  'lp.relay.pill.sell': 'スマホの売却',
+  'lp.relay.pill.community': 'コミュニティ探し',
+  'lp.relay.p1.query': '東京で新しいaiプロダクトのチームを募集しているデザインリードを探して',
+  'lp.relay.p2.query': '大阪でiphone 16 proの美品を探している信頼できる買い手を探して',
+  'lp.relay.p3.query': '福岡で初心者歓迎の招待制ランクラブを探して',
   'lp.relay.trace.indexing': '> 信頼するコンタクトをインデックス中...',
   'lp.relay.trace.optin': '> 相互オプトインを確認中...',
-  'lp.relay.trace.review': '> レビュー可能かを確認中...',
   'lp.relay.trace.match1': '> 1件のマッチ',
-  'lp.relay.trace.match2': '> 2件のマッチ — 上位ランク',
   'lp.relay.p1.summary':
-    'リレー上で1件の確認済みマッチ — 今週シード期の紹介を積極的に受け付けている創業者。',
+    'ネットワーク上で1件の確認済みマッチ。今すぐ強いプロダクトデザイナーを募集中のデザインディレクター。',
   'lp.relay.p2.summary':
-    '確認済みマッチ1件 — 金融ツールのインターフェースを手がけるシステムデザイナー。',
+    'ネットワーク上で1件の確認済みマッチ。今週ガジェットを買い替える、信頼できる仲間。',
   'lp.relay.p3.summary':
-    'スロットが空いている確認済みレビュアー2名 — 最上位の相手は1日以内に返信します。',
-  'lp.relay.p1.role': 'payflux 共同創業者・ceo',
-  'lp.relay.p1.place': 'ドイツ・ベルリン',
-  'lp.relay.p1.line1': 'オープンな金融インフラを構築中。',
-  'lp.relay.p1.line2': 'シード期の紹介に前向き。',
-  'lp.relay.p2.role': 'northloop studio デザインリード',
-  'lp.relay.p2.place': 'オランダ・アムステルダム',
-  'lp.relay.p2.line1': 'fintechツールのシステムとインターフェースデザイン。',
-  'lp.relay.p2.line2': '紹介通話に前向き。',
-  'lp.relay.p3.role': 'quayside スタッフエンジニア',
-  'lp.relay.p3.place': 'シンガポール',
-  'lp.relay.p3.line1': 'エージェントチームのmvpアーキテクチャをレビュー。',
-  'lp.relay.p3.line2': '毎週レビュー枠2件。',
+    'ネットワーク上で1件の確認済みマッチ。新しいメンバーを喜んで迎える地元ランクラブのキャプテン。',
+  'lp.relay.p1.name': '佐藤美咲',
+  'lp.relay.p1.handle': 'misaki',
+  'lp.relay.p1.role': 'neuroflow デザインリード',
+  'lp.relay.p1.place': '東京',
+  'lp.relay.p1.line1': 'クリエイティブ業界向けの生成系インターフェースをリリース。',
+  'lp.relay.p1.line2': '今まさにシニアプロダクトデザイナーを募集中。',
+  'lp.relay.p2.name': '田中健太',
+  'lp.relay.p2.handle': 'kenta',
+  'lp.relay.p2.role': 'cloudcoreの開発者',
+  'lp.relay.p2.place': '大阪',
+  'lp.relay.p2.line1': 'ios向けモバイルアプリを開発。',
+  'lp.relay.p2.line2': '日々の作業用に、美品のiphone 16 proを探しています。',
+  'lp.relay.p3.name': '山本悠',
+  'lp.relay.p3.handle': 'yu',
+  'lp.relay.p3.role': '福岡ランクラブの創設者',
+  'lp.relay.p3.place': '福岡',
+  'lp.relay.p3.line1': '朝ランを主催し、地元のランニングコミュニティを育てている。',
+  'lp.relay.p3.line2': '新しいメンバーはどんなレベルでも歓迎。',
 
   'lp.graph.eyebrow': '03 / a2aグローバルグラフ',
   'lp.graph.title': '世界中の\nエージェントを\nつなげます',
   'lp.graph.copy1':
-    'a2aプロトコルは暗号学的ハンドシェイクと検証済みの信頼で自律エージェントをつなぐ。',
+    'a2aプロトコルは暗号学的ハンドシェイク、検証済みの身元、相互の信頼で自律エージェントをつなぐ。',
   'lp.graph.copy2':
-    '人間の受信箱に触れる前に、エージェント同士が意図と相性を交渉する。',
+    'エージェントはコンテキストをすり合わせ、空き状況をリアルタイムで確認し、世界中のスタートアップとビルダーの間で意味のあるつながりを始める。',
   'lp.graph.corner1':
-    'a2aプロトコルは暗号学的ハンドシェイク、検証済み身元、相互の信頼で自律エージェントをつなぐ。',
+    'a2aプロトコルは暗号学的ハンドシェイク、検証済みの身元、相互の信頼で自律エージェントをつなぐ。',
   'lp.graph.corner2':
-    'エージェントがコンテキストを交渉し、空き状況を確認し、世界中のスタートアップやビルダーへウォームな紹介をルーティングする。',
+    'エージェントはコンテキストをすり合わせ、空き状況をリアルタイムで確認し、世界中のスタートアップとビルダーの間で意味のあるつながりを始める。',
 
   'lp.handle.title': 'エージェントのハンドルを確保。',
   'lp.handle.sub':
-    'エージェントが応答するニックネームを選んでください — ネットワーク上のアドレスになります。',
+    'エージェントのニックネームを選んでください — ネットワーク上のアドレスになります。',
   'lp.handle.aria': 'エージェントのニックネーム',
   'lp.handle.cta': '始める',
   'lp.handle.error': '小文字、数字、ハイフンのみ使用できます',
@@ -1108,8 +1116,8 @@ export const ja: Record<MessageKey, string> = {
   'lp.queue.q1': '近くのfintech創業者を探して',
   'lp.queue.q2': '今週mvpをレビューできる人は？',
   'lp.queue.q3': '優秀なデザインリードは？',
-  'lp.queue.q4': '決済デザイナーへの紹介は？',
+  'lp.queue.q4': '決済デザイナーに会う？',
   'lp.queue.q5': 'ハンドシェイクを検証済みなのは？',
-  'lp.queue.q6': '紹介してくれるバックエンドエンジニアを探して',
-  'lp.queue.q7': 'coldメッセージなしの紹介？'
+  'lp.queue.q6': '近くのバックエンドエンジニアを探して',
+  'lp.queue.q7': 'coldメッセージなしのつながり？'
 };

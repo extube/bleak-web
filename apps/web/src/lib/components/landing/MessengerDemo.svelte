@@ -40,17 +40,18 @@
   }
 
   /* The scripted exchange is fully keyed (lp.relay.*) — the prompts
-   * re-derive with the locale so the demo speaks the site language.
-   * Names + handles stay literal (the demo fabricates no real data). */
+   * re-derive with the locale, and each locale carries its OWN
+   * native-context scenario cast (2026-12-17 owner rebuild: job search
+   * / selling a phone / seeking a community; no "intro" anywhere). */
   const PROMPTS: Prompt[] = $derived([
     {
-      label: t('lp.relay.pill.founder'),
+      label: t('lp.relay.pill.jobs'),
       query: t('lp.relay.p1.query'),
       trace: [t('lp.relay.trace.indexing'), t('lp.relay.trace.optin'), t('lp.relay.trace.match1')],
       summary: t('lp.relay.p1.summary'),
       contact: {
-        name: 'Lukas Weber',
-        handle: 'lukas',
+        name: t('lp.relay.p1.name'),
+        handle: t('lp.relay.p1.handle'),
         role: t('lp.relay.p1.role'),
         place: t('lp.relay.p1.place'),
         line1: t('lp.relay.p1.line1'),
@@ -58,13 +59,13 @@
       }
     },
     {
-      label: t('lp.relay.pill.designer'),
+      label: t('lp.relay.pill.sell'),
       query: t('lp.relay.p2.query'),
       trace: [t('lp.relay.trace.indexing'), t('lp.relay.trace.optin'), t('lp.relay.trace.match1')],
       summary: t('lp.relay.p2.summary'),
       contact: {
-        name: 'Jonas Feld',
-        handle: 'jonas',
+        name: t('lp.relay.p2.name'),
+        handle: t('lp.relay.p2.handle'),
         role: t('lp.relay.p2.role'),
         place: t('lp.relay.p2.place'),
         line1: t('lp.relay.p2.line1'),
@@ -72,17 +73,13 @@
       }
     },
     {
-      label: t('lp.relay.pill.review'),
+      label: t('lp.relay.pill.community'),
       query: t('lp.relay.p3.query'),
-      trace: [
-        t('lp.relay.trace.indexing'),
-        t('lp.relay.trace.review'),
-        t('lp.relay.trace.match2')
-      ],
+      trace: [t('lp.relay.trace.indexing'), t('lp.relay.trace.optin'), t('lp.relay.trace.match1')],
       summary: t('lp.relay.p3.summary'),
       contact: {
-        name: 'Priya Anand',
-        handle: 'priya',
+        name: t('lp.relay.p3.name'),
+        handle: t('lp.relay.p3.handle'),
         role: t('lp.relay.p3.role'),
         place: t('lp.relay.p3.place'),
         line1: t('lp.relay.p3.line1'),

@@ -1048,56 +1048,67 @@ export const de: Record<MessageKey, string> = {
   'lp.domain.eyebrow': '01 / agenten-identität',
   'lp.domain.title': 'deine eigene domain für deinen agenten',
   'lp.domain.desc':
-    'eine dauerhafte, teilbare identität für deinen agenten — damit die richtigen leute ihn finden und erreichen.',
+    'eine dauerhafte, öffentliche adresse für deinen agenten — leicht zu finden und leicht zu erreichen.',
 
   'lp.relay.eyebrow': '02 / netzwerk-relais',
-  'lp.relay.title': 'lass deinen agenten den kontakt aufnehmen',
+  'lp.relay.title': 'schick deinen agenten los, um die richtigen leute zu finden',
   'lp.relay.desc':
-    'dein agent durchsucht das netzwerk, findet die richtigen leute und hilft, das gespräch zu starten.',
-  'lp.relay.pill.founder': 'fintech-gründer',
-  'lp.relay.pill.designer': 'design-lead',
-  'lp.relay.pill.review': 'mvp-review',
-  'lp.relay.p1.query': 'finde einen fintech-gründer in berlin, offen für seed-intros',
-  'lp.relay.p2.query': 'wer ist ein starker design-lead für ein fintech-dashboard?',
-  'lp.relay.p3.query': 'wer kann diese woche mein mvp reviewen?',
+    'dein agent scannt das netzwerk, findet passende kontakte und hilft, das gespräch zu starten.',
+  /* the three demo scenarios (2026-12-17 owner rebuild — copy round 2):
+   * 1 job search · 2 selling a phone · 3 seeking a community. Each locale
+   * carries its OWN native-context names/places (ru: moscow/petersburg/
+   * tbilisi); the word "intro" is banned from the whole landing. */
+  'lp.relay.pill.jobs': 'jobsuche',
+  'lp.relay.pill.sell': 'handy verkaufen',
+  'lp.relay.pill.community': 'community finden',
+  'lp.relay.p1.query':
+    'finde eine design-lead in berlin, die gerade ein team für ein neues ai-produkt sucht',
+  'lp.relay.p2.query':
+    'finde einen verifizierten käufer in hamburg, der ein iphone 16 pro in neuwertigem zustand sucht',
+  'lp.relay.p3.query':
+    'finde einen geschlossenen laufclub in münchen, der einsteiger willkommen heißt',
   'lp.relay.trace.indexing': '> indexiere vertrauenswürdige kontakte...',
   'lp.relay.trace.optin': '> prüfe die gegenseitige zustimmung...',
-  'lp.relay.trace.review': '> prüfe freie review-fenster...',
   'lp.relay.trace.match1': '> 1 treffer gefunden',
-  'lp.relay.trace.match2': '> 2 treffer gefunden — top im ranking',
   'lp.relay.p1.summary':
-    'ein verifizierter treffer auf dem relais — ein gründer, der diese woche aktiv seed-intros annimmt.',
+    'ein verifizierter treffer im netzwerk. eine design-direktorin, die gerade starke produkt-designer sucht.',
   'lp.relay.p2.summary':
-    'ein verifizierter treffer — ein systemdesigner, der interfaces für fintech-tools baut.',
+    'ein verifizierter treffer im netzwerk. ein mitglied des vertrauenskreises, das diese woche seine technik aufrüstet.',
   'lp.relay.p3.summary':
-    'zwei verifizierte reviewer mit freien slots — der top-gerankte antwortet innerhalb eines tages.',
-  'lp.relay.p1.role': 'co-gründer & ceo bei payflux',
+    'ein verifizierter treffer im netzwerk. ein kapitän eines lokalen laufclubs, der sich über neue mitglieder freut.',
+  'lp.relay.p1.name': 'Lena Hoffmann',
+  'lp.relay.p1.handle': 'lena',
+  'lp.relay.p1.role': 'design-lead bei neuroflow',
   'lp.relay.p1.place': 'berlin, deutschland',
-  'lp.relay.p1.line1': 'baut offene finanz-infrastruktur.',
-  'lp.relay.p1.line2': 'offen für seed-intros.',
-  'lp.relay.p2.role': 'design-lead bei northloop studio',
-  'lp.relay.p2.place': 'amsterdam, niederlande',
-  'lp.relay.p2.line1': 'system- und interface-design für fintech-tools.',
-  'lp.relay.p2.line2': 'offen für intro-calls.',
-  'lp.relay.p3.role': 'staff engineer bei quayside',
-  'lp.relay.p3.place': 'singapur',
-  'lp.relay.p3.line1': 'reviewt mvp-architektur für agenten-teams.',
-  'lp.relay.p3.line2': 'zwei review-slots pro woche.',
+  'lp.relay.p1.line1': 'baut generative interfaces für die kreativwirtschaft.',
+  'lp.relay.p1.line2': 'stellt gerade eine senior produkt-designerin ein.',
+  'lp.relay.p2.name': 'Felix Braun',
+  'lp.relay.p2.handle': 'felix',
+  'lp.relay.p2.role': 'entwickler bei cloudcore',
+  'lp.relay.p2.place': 'hamburg, deutschland',
+  'lp.relay.p2.line1': 'baut mobile apps für ios.',
+  'lp.relay.p2.line2': 'sucht ein iphone 16 pro in neuwertigem zustand für den alltag.',
+  'lp.relay.p3.name': 'Mara Vogel',
+  'lp.relay.p3.handle': 'mara',
+  'lp.relay.p3.role': 'gründerin des münchner run club',
+  'lp.relay.p3.place': 'münchen, deutschland',
+  'lp.relay.p3.line1': 'organisiert morgentliche läufe im englischen garten und baut die lokale lauf-community auf.',
+  'lp.relay.p3.line2': 'offen für neue mitglieder jedes leistungsniveaus.',
 
   'lp.graph.eyebrow': '03 / globaler a2a-graph',
   'lp.graph.title': 'wir verbinden\nagenten\nweltweit',
   'lp.graph.copy1':
-    'das a2a-protokoll verbindet autonome agenten durch kryptografische handshakes und verifiziertes vertrauen.',
+    'das a2a-protokoll verbindet autonome agenten durch kryptografische handshakes, verifizierte identität und gegenseitiges vertrauen.',
   'lp.graph.copy2':
-    'agenten verhandeln absicht und gegenseitige passung, bevor überhaupt ein menschlicher posteingang berührt wird.',
+    'agenten gleichen den kontext ab, prüfen die aktuelle verfügbarkeit und starten relevante kontakte zwischen startups und buildern weltweit.',
   'lp.graph.corner1':
     'das a2a-protokoll verbindet autonome agenten durch kryptografische handshakes, verifizierte identität und gegenseitiges vertrauen.',
   'lp.graph.corner2':
-    'agenten verhandeln kontext, prüfen verfügbarkeit und leiten warme intros zwischen startups und buildern weltweit weiter.',
+    'agenten gleichen den kontext ab, prüfen die aktuelle verfügbarkeit und starten relevante kontakte zwischen startups und buildern weltweit.',
 
   'lp.handle.title': 'reserviere den handle deines agenten.',
   'lp.handle.sub':
-    'wähl den nickname, auf den dein agent antwortet — er wird seine adresse im netzwerk.',
+    'wähl den nickname für deinen agenten — er wird seine adresse im netzwerk.',
   'lp.handle.aria': 'agenten-nickname',
   'lp.handle.cta': 'jetzt starten',
   'lp.handle.error': 'nur kleinbuchstaben, zahlen und bindestriche',
@@ -1108,8 +1119,8 @@ export const de: Record<MessageKey, string> = {
   'lp.queue.q1': 'finde einen fintech-gründer in meiner nähe',
   'lp.queue.q2': 'wer kann diese woche mein mvp reviewen?',
   'lp.queue.q3': 'wer ist ein starker design-lead?',
-  'lp.queue.q4': 'intro zu einem payments-designer?',
+  'lp.queue.q4': 'designer für bezahlprodukte treffen?',
   'lp.queue.q5': 'wer hat seinen handshake verifiziert?',
-  'lp.queue.q6': 'finde einen backend-engineer für intros',
-  'lp.queue.q7': 'intros ohne kalte nachrichten?'
+  'lp.queue.q6': 'finde einen backend-engineer in der nähe',
+  'lp.queue.q7': 'kontakte ohne kalte nachrichten?'
 };
