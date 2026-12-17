@@ -114,6 +114,10 @@
   @media (min-width: 768px) {
     .edge {
       width: min(100% - 64px, 760px);
+      /* the groups ride fully INSIDE the column area with their own
+       * clearance from its edges (owner direction, bug-example-4);
+       * mobile keeps the content-margin alignment */
+      padding-inline: 32px;
     }
     .edge.rule {
       width: min(100%, 760px);
