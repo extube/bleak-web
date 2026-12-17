@@ -115,10 +115,9 @@
 
   @media (min-width: 768px) {
     .edge {
-      /* the groups ride fully INSIDE the column area with their own
-       * clearance from its edges (owner direction, bug-example-4);
-       * mobile keeps the content-margin alignment */
-      padding-inline: 32px;
+      /* the groups run to the column's own edges inside div.col (no
+       * extra inset — owner direction 2026-12-17) */
+      padding-inline: 0;
     }
     .side:first-child::after {
       width: calc(100% + 72px);
