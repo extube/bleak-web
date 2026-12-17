@@ -61,8 +61,11 @@
 <style>
   .block {
     position: relative;
-    min-height: 100vh;
-    min-height: 100dvh;
+    /* DEFINITE height (not min-height): a min-height'd column flex
+     * container resolves children BEFORE growing, so flex: 1 gets no
+     * free space and the block collapses (bug-example-6) */
+    height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
     padding: 64px 20px 0;
