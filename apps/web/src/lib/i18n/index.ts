@@ -48,10 +48,6 @@ export function translate(locale: Locale, key: MessageKey, params?: Record<strin
   return template.replace(/\{(\w+)\}/g, (match, name: string) => params[name] ?? match);
 }
 
-function isLocale(value: unknown): value is Locale {
-  return typeof value === 'string' && LOCALE_SET.has(value);
-}
-
 /**
  * The locale detected from the BROWSER's language settings (owner
  * directive 2026-12-17): navigator.languages in order of preference,
@@ -75,17 +71,14 @@ export function detectLocale(): Locale {
 }
 
 /**
- * Preferred locale: the persisted MANUAL choice first (a pre-2026-12-17
- * visitor's EN/RU switch, or the legacy /landing-old control), else the
- * browser-detected locale.
+ * The BROWSER-DETECTED locale — the SINGLE source of truth (owner
+ * directive 2026-12-17 + owner bug report 2026-12-17: a stale legacy
+ * `bleak.locale` value, written by the retired RU/EN switcher era,
+ * overrode an English browser's detection — the persisted key is NEVER
+ * read; `persistLocale` survives only as the legacy /landing-old
+ * control's write side, unread).
  */
 export function storedLocale(): Locale {
-  try {
-    const value = localStorage.getItem(STORAGE_KEY);
-    if (isLocale(value)) return value;
-  } catch {
-    /* storage unavailable (private mode) — detect */
-  }
   return detectLocale();
 }
 

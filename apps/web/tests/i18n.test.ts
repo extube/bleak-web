@@ -148,21 +148,21 @@ describe('locale detection (browser auto-detect, owner directive 2026-12-17)', (
     expect(detectLocale()).toBe('en');
   });
 
-  it('storedLocale honors the persisted manual choice over detection', () => {
+  it('storedLocale IGNORES any persisted value — the browser settings are the single source of truth (owner bug report 2026-12-17: a stale bleak.locale=ru from the retired switcher era overrode an English browser)', () => {
     persistLocale('ru');
     setBrowserLanguages(['fr-FR']);
-    expect(storedLocale()).toBe('ru');
+    expect(storedLocale()).toBe('fr');
+    setBrowserLanguages(['en-US', 'en']);
+    expect(storedLocale()).toBe('en');
   });
 
-  it('storedLocale falls back to browser detection with empty storage', () => {
-    setBrowserLanguages(['de-DE']);
-    expect(storedLocale()).toBe('de');
-  });
-
-  it('corrupt stored values fall back to detection', () => {
-    localStorage.setItem('bleak.locale', 'xx');
+  it('storedLocale always equals the browser detection (empty storage, corrupt values — all ignored)', () => {
+    localStorage.setItem('bleak.locale', 'ru');
     setBrowserLanguages(['ja']);
     expect(storedLocale()).toBe('ja');
+    localStorage.setItem('bleak.locale', 'xx');
+    setBrowserLanguages(['de-DE']);
+    expect(storedLocale()).toBe('de');
   });
 });
 
