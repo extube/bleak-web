@@ -63,10 +63,13 @@
     position: relative;
     min-height: 100vh;
     min-height: 100dvh;
-    padding: 64px 20px;
+    display: flex;
+    flex-direction: column;
+    padding: 64px 20px 0;
   }
   .col {
     position: relative;
+    flex: 1;
     width: 100%;
     max-width: 760px;
     margin: 0 auto;
@@ -103,7 +106,8 @@
 
   .domain-box {
     /* the structure stays: text top, agents bottom — the cycling
-     * domain is anchored at the BLOCK's vertical center */
+     * domain is anchored at the BLOCK's vertical center (the col
+     * spans the block's full inner height) */
     position: absolute;
     top: 50%;
     left: 50%;
@@ -141,7 +145,7 @@
 
   @media (min-width: 768px) {
     .block {
-      padding: 96px 32px;
+      padding: 96px 32px 0;
     }
     .eyebrow {
       font-size: 12px;
