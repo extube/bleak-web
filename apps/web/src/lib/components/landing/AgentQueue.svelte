@@ -137,11 +137,14 @@
 
         const text =
           QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)] ?? '';
-        const safeM = mobileLayout.centers.filter(
-          (c) => c >= marginM && c <= vw - marginM
-        );
-        const mi = safeM[Math.floor(Math.random() * safeM.length)] ?? 0;
-        const centerM = mobileLayout.centers[mi] ?? 0;
+        const mLeft = (vw - mobileLayout.total) / 2;
+        const safeM = mobileLayout.centers
+          .map((c, idx) => ({ c: mLeft + c, idx }))
+          .filter(({ c }) => c >= marginM && c <= vw - marginM);
+        const mi =
+          safeM[Math.floor(Math.random() * safeM.length)]?.idx ??
+          mobileLayout.centers.length - 1;
+        const centerM = (safeM[mi] ?? { c: 0 }).c;
         chipsM = [makeChip(centerM, text, marginM, fontSizeM, vw)];
 
         const safeD = desktopLayout.centers
@@ -319,9 +322,11 @@
     }
   }
 
-  /* mobile: anchored left, the line runs off the right edge */
+  /* mobile: centered — equal crop/margins on both sides, symmetric
+   * like the desktop panorama (owner direction, bug-example-8) */
   .row-mobile {
-    justify-content: flex-start;
+    width: 100%;
+    justify-content: center;
   }
   /* desktop: centered — both edges crop, the stage always feels full
    * (an overflowing centered flex row spills symmetrically) */
