@@ -313,10 +313,12 @@
     background: var(--lp-canvas);
     /* FIXED height (owner direction): plain pixels — taller than the
      * content needs; the log grows, the mode buttons pin to the
-     * bottom edge of the dialog */
+     * bottom edge of the dialog. 520px = the owner's 2026-12-17
+     * "make dialog form higher" round (480 → 520; avatars now ride
+     * the card). */
     display: flex;
     flex-direction: column;
-    height: 480px;
+    height: 520px;
   }
   .bar {
     display: flex;
@@ -544,7 +546,7 @@
     }
     .frame {
       max-width: none;
-      height: 640px;
+      height: 720px;
     }
     .bar {
       height: 32px;
