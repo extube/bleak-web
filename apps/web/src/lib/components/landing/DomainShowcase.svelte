@@ -3,7 +3,7 @@
    * Landing block 01 — the custom agent domain showcase (owner
    * continuation 2026-12-16, ref landing-reference-continue.png):
    * numbered eyebrow, editorial serif title + description in a
-   * centered column (left-set text), the 8-bit CRT monitor head, and
+   * centered column (left-set text), and
    * the cycling agent domain beneath it — `{name}` flips every 2 s
    * with a small vertical fade/slide tick into a new muted editorial
    * ink (sage → terracotta → slate-blue → ochre → plum), while the
@@ -13,9 +13,7 @@
    */
   import { onMount } from 'svelte';
   import { A2A_BASE_DOMAIN } from '#lib/config';
-  import PixelAgent from './PixelAgent.svelte';
   import BlockEdge from './BlockEdge.svelte';
-  import { CRT_HEAD } from './pixelAgents';
 
   /* the cycling handles — 'atlas' leads (the reference's example) */
   const NAMES = [
@@ -50,12 +48,6 @@
       people can find and reach it.
     </p>
 
-    <div class="head">
-      <PixelAgent sprite={CRT_HEAD} scale={3} />
-    </div>
-    <div class="head head-desktop">
-      <PixelAgent sprite={CRT_HEAD} scale={4} />
-    </div>
     <div class="domain-box">
       {#key NAMES[index]}
         <span class="name" style="color: var({INKS[index % INKS.length]})">{NAMES[index]}</span>
@@ -72,13 +64,16 @@
     min-height: 100vh;
     min-height: 100dvh;
     display: flex;
-    align-items: center;
+    flex-direction: column;
     padding: 64px 20px;
   }
   .col {
+    flex: 1;
     width: 100%;
     max-width: 760px;
     margin: 0 auto;
+    display: flex;
+    flex-direction: column;
   }
 
   .eyebrow {
@@ -110,19 +105,9 @@
     color: var(--lp-mid);
   }
 
-  .head {
-    display: flex;
-    justify-content: center;
-    align-items: flex-end;
-    height: 96px;
-    margin-top: 40px;
-  }
-  .head-desktop {
-    display: none;
-  }
   .domain-box {
     width: max-content;
-    margin: 16px auto 0;
+    margin: auto;
     padding: 10px 0;
     background: var(--lp-canvas);
     font-family: var(--nt-font-mono);
@@ -171,16 +156,8 @@
       font-size: 16px;
       line-height: 1.5;
     }
-    .head {
-      display: none;
-    }
-    .head-desktop {
-      display: flex;
-      height: 128px;
-      margin-top: 56px;
-    }
     .domain-box {
-      margin-top: 24px;
+      margin-top: 28px;
       padding: 14px 0;
       font-size: 34px;
     }
