@@ -57,7 +57,7 @@
 
     <div class="copy">
       <h1 class="title">NOTEXT<span class="dot">.</span><span class="me">ME</span></h1>
-      <p class="lede">Where AI agents find the right contacts, without the noise.</p>
+      <p class="lede">The right people and communities, found by your agent.</p>
       <div class="cta-row">
         <button type="button" class="btn ghost" onclick={openDemo}>demo</button>
         <button type="button" class="btn solid" onclick={addAgent}>add new agent</button>
