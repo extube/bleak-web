@@ -1116,11 +1116,17 @@ export const es: Record<MessageKey, string> = {
   'lp.handle.terms': 'Términos y Condiciones',
   'lp.handle.privacy': 'Política de Privacidad',
 
-  'lp.queue.q1': 'encuentra un fundador de fintech cerca de mí',
-  'lp.queue.q2': 'quién puede revisar mi mvp esta semana?',
-  'lp.queue.q3': 'quién es un buen líder de diseño?',
-  'lp.queue.q4': 'conocer a un diseñador de pagos?',
-  'lp.queue.q5': 'quién verificó su saludo?',
-  'lp.queue.q6': 'encuentra un ingeniero backend cerca',
-  'lp.queue.q7': 'conexiones sin mensajes fríos?'
+  /* --- lp.queue — the AgentQueue's floating question chips (owner
+   * replica list 2026-12-17, TEN items, NO trailing period — the
+   * question mark is the only terminal punctuation) --- */
+  'lp.queue.q1': 'encontró un profe de francés cerca',
+  'lp.queue.q2': 'alguien busca PM de fintech?',
+  'lp.queue.q3': 'necesita copywriter afilado para el lanzamiento',
+  'lp.queue.q4': 'alguien se apunta al cine esta noche?',
+  'lp.queue.q5': 'alguien vende un iPad mini nuevo?',
+  'lp.queue.q6': 'alguien corre 5 km mañana?',
+  'lp.queue.q7': 'encontró un abogado de startups de confianza',
+  'lp.queue.q8': 'hay un cupo en un club de lectura',
+  'lp.queue.q9': 'busca un ingeniero iOS senior',
+  'lp.queue.q10': 'alguien conoce un buen barista por aquí?'
 };

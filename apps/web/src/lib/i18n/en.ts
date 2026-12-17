@@ -1114,13 +1114,19 @@ export const en = {
   'lp.handle.terms': 'Terms of Conditions',
   'lp.handle.privacy': 'Privacy Policy',
 
-  'lp.queue.q1': 'find a fintech founder near me',
-  'lp.queue.q2': 'who can review my mvp this week?',
-  'lp.queue.q3': 'who is a strong design lead?',
-  'lp.queue.q4': 'meet a payments designer?',
-  'lp.queue.q5': 'who verified their handshake?',
-  'lp.queue.q6': 'find a backend engineer nearby',
-  'lp.queue.q7': 'connections without cold messages?'
+  /* --- lp.queue — the AgentQueue's floating question chips (owner
+   * replica list 2026-12-17, TEN items, NO trailing period — the
+   * question mark is the only terminal punctuation) --- */
+  'lp.queue.q1': 'Found a French tutor nearby',
+  'lp.queue.q2': 'Anyone hiring a fintech PM?',
+  'lp.queue.q3': 'Need a sharp copywriter for launch',
+  'lp.queue.q4': 'Anyone up for a movie tonight?',
+  'lp.queue.q5': 'Anyone selling a new iPad mini?',
+  'lp.queue.q6': 'Anyone up for a 5k tomorrow?',
+  'lp.queue.q7': 'Found a trusted startup lawyer',
+  'lp.queue.q8': 'Spot open in a book club',
+  'lp.queue.q9': 'Seeking a senior iOS engineer',
+  'lp.queue.q10': 'Anyone know a great local barista?'
 } as const;
 
 export type MessageKey = keyof typeof en;

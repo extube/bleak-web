@@ -1119,11 +1119,17 @@ export const de: Record<MessageKey, string> = {
   'lp.handle.terms': 'nutzungsbedingungen',
   'lp.handle.privacy': 'datenschutzerklärung',
 
-  'lp.queue.q1': 'finde einen fintech-gründer in meiner nähe',
-  'lp.queue.q2': 'wer kann diese woche mein mvp reviewen?',
-  'lp.queue.q3': 'wer ist ein starker design-lead?',
-  'lp.queue.q4': 'designer für bezahlprodukte treffen?',
-  'lp.queue.q5': 'wer hat seinen handshake verifiziert?',
-  'lp.queue.q6': 'finde einen backend-engineer in der nähe',
-  'lp.queue.q7': 'kontakte ohne kalte nachrichten?'
+  /* --- lp.queue — the AgentQueue's floating question chips (owner
+   * replica list 2026-12-17, TEN items, NO trailing period — the
+   * question mark is the only terminal punctuation) --- */
+  'lp.queue.q1': 'französisch-lehrer in der nähe gefunden',
+  'lp.queue.q2': 'jemand sucht einen fintech-pm?',
+  'lp.queue.q3': 'brauche einen scharfen copywriter für den launch',
+  'lp.queue.q4': 'jemand lust heute abend auf kino?',
+  'lp.queue.q5': 'verkauft jemand ein neues ipad mini?',
+  'lp.queue.q6': 'jemand lust morgen auf 5 km?',
+  'lp.queue.q7': 'vertrauenswürdigen startup-anwalt gefunden',
+  'lp.queue.q8': 'platz frei im buchclub',
+  'lp.queue.q9': 'suche eine senior iOS-entwicklerin',
+  'lp.queue.q10': 'kennt jemand eine richtig gute barista vor ort?'
 };

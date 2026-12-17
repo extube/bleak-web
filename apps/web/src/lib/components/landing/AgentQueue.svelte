@@ -66,8 +66,9 @@
 
   /* --- question bubbles ---------------------------------------------- */
 
-  /* The chips speak the site language (lp.queue.* — re-derived with the
-   * locale; the rotation loop reads the current array each cycle). */
+  /* The chips speak the site language (lp.queue.* — the owner's
+   * TEN-replica list 2026-12-17, re-derived with the locale; the
+   * rotation loop reads the current array each cycle). */
   const QUESTIONS: string[] = $derived([
     translate($locale, 'lp.queue.q1'),
     translate($locale, 'lp.queue.q2'),
@@ -75,7 +76,10 @@
     translate($locale, 'lp.queue.q4'),
     translate($locale, 'lp.queue.q5'),
     translate($locale, 'lp.queue.q6'),
-    translate($locale, 'lp.queue.q7')
+    translate($locale, 'lp.queue.q7'),
+    translate($locale, 'lp.queue.q8'),
+    translate($locale, 'lp.queue.q9'),
+    translate($locale, 'lp.queue.q10')
   ]);
 
   /** the chip's text-width estimate — latin ≈ 0.62 em per char, CJK

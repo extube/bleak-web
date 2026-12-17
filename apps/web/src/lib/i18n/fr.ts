@@ -1117,11 +1117,17 @@ export const fr: Record<MessageKey, string> = {
   'lp.handle.terms': 'Conditions générales',
   'lp.handle.privacy': 'Politique de confidentialité',
 
-  'lp.queue.q1': 'trouver un fondateur fintech près de moi',
-  'lp.queue.q2': 'qui peut relire mon mvp cette semaine ?',
-  'lp.queue.q3': 'qui est un lead design solide ?',
-  'lp.queue.q4': 'rencontrer un designer paiements ?',
-  'lp.queue.q5': 'qui a vérifié sa poignée de main ?',
-  'lp.queue.q6': 'trouver un ingénieur back-end près de moi',
-  'lp.queue.q7': 'des connexions sans messages froids ?'
+  /* --- lp.queue — the AgentQueue's floating question chips (owner
+   * replica list 2026-12-17, TEN items, NO trailing period — the
+   * question mark is the only terminal punctuation) --- */
+  'lp.queue.q1': 'Trouvé un prof de français près de moi',
+  'lp.queue.q2': 'Quelqu’un recrute un PM fintech ?',
+  'lp.queue.q3': 'Besoin d’un copywriter affûté pour un lancement',
+  'lp.queue.q4': 'Quelqu’un pour un film ce soir ?',
+  'lp.queue.q5': 'Quelqu’un vend un iPad mini neuf ?',
+  'lp.queue.q6': 'Quelqu’un pour un 5 km demain ?',
+  'lp.queue.q7': 'Trouvé un avocat startup de confiance',
+  'lp.queue.q8': 'Place disponible dans un club de lecture',
+  'lp.queue.q9': 'Cherche un ingénieur iOS senior',
+  'lp.queue.q10': 'Quelqu’un connaît un bon barista du coin ?'
 };

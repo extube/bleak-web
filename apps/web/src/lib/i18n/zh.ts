@@ -1113,11 +1113,14 @@ export const zh: Record<MessageKey, string> = {
   'lp.handle.terms': '服务条款',
   'lp.handle.privacy': '隐私政策',
 
-  'lp.queue.q1': '在我附近找一位金融科技创始人',
-  'lp.queue.q2': '这周谁能评审我的 mvp？',
-  'lp.queue.q3': '谁是很强的设计负责人？',
-  'lp.queue.q4': '想认识支付领域的设计师？',
-  'lp.queue.q5': '谁的握手已通过验证？',
-  'lp.queue.q6': '在我附近找一位后端工程师',
-  'lp.queue.q7': '不用冷消息也能建立连接？'
+  'lp.queue.q1': '在附近找到一位法语家教',
+  'lp.queue.q2': '有人在招金融科技产品经理吗？',
+  'lp.queue.q3': '产品发布需要一位犀利的文案',
+  'lp.queue.q4': '今晚有人想看电影吗？',
+  'lp.queue.q5': '有人出新 iPad mini 吗？',
+  'lp.queue.q6': '明天有人想去跑 5 公里吗？',
+  'lp.queue.q7': '找到一位靠谱的初创律师',
+  'lp.queue.q8': '读书会还有空位',
+  'lp.queue.q9': '在找一位资深 iOS 工程师',
+  'lp.queue.q10': '有人认识很棒的本地咖啡师吗？'
 };

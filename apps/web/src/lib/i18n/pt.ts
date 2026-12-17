@@ -1116,11 +1116,14 @@ export const pt: Record<MessageKey, string> = {
   'lp.handle.terms': 'Termos e Condições',
   'lp.handle.privacy': 'Política de Privacidade',
 
-  'lp.queue.q1': 'encontrar um fundador de fintech perto de mim',
-  'lp.queue.q2': 'quem pode revisar meu mvp esta semana?',
-  'lp.queue.q3': 'quem é um forte líder de design?',
-  'lp.queue.q4': 'encontrar um designer de pagamentos?',
-  'lp.queue.q5': 'quem verificou o aperto de mão?',
-  'lp.queue.q6': 'encontrar um engenheiro backend por perto',
-  'lp.queue.q7': 'conexões sem mensagens frias?'
+  'lp.queue.q1': 'Achei um professor de francês por perto',
+  'lp.queue.q2': 'Alguém contratando PM de fintech?',
+  'lp.queue.q3': 'Preciso de um copywriter afiado para o lançamento',
+  'lp.queue.q4': 'Alguém a fim de um filme hoje?',
+  'lp.queue.q5': 'Alguém vendendo um iPad mini novo?',
+  'lp.queue.q6': 'Alguém a fim de uma corrida de 5 km amanhã?',
+  'lp.queue.q7': 'Achei um advogado de startups de confiança',
+  'lp.queue.q8': 'Vaga aberta em um clube do livro',
+  'lp.queue.q9': 'Procurando engenheiro iOS sênior',
+  'lp.queue.q10': 'Alguém conhece um barista incrível por aqui?'
 };

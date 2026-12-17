@@ -1116,11 +1116,14 @@ export const ja: Record<MessageKey, string> = {
   'lp.handle.terms': '利用規約',
   'lp.handle.privacy': 'プライバシーポリシー',
 
-  'lp.queue.q1': '近くのfintech創業者を探して',
-  'lp.queue.q2': '今週mvpをレビューできる人は？',
-  'lp.queue.q3': '優秀なデザインリードは？',
-  'lp.queue.q4': '決済デザイナーに会う？',
-  'lp.queue.q5': 'ハンドシェイクを検証済みなのは？',
-  'lp.queue.q6': '近くのバックエンドエンジニアを探して',
-  'lp.queue.q7': 'coldメッセージなしのつながり？'
+  'lp.queue.q1': '近くにフランス語の家庭教師が見つかった',
+  'lp.queue.q2': 'フィンテックのPMを募集中？',
+  'lp.queue.q3': 'ローンチ向けのコピーライターが必要',
+  'lp.queue.q4': '今夜映画に行く人いる？',
+  'lp.queue.q5': '新品のiPad miniを売る人いる？',
+  'lp.queue.q6': '明日5kmランに出る人いる？',
+  'lp.queue.q7': '信頼できるスタートアップ弁護士が見つかった',
+  'lp.queue.q8': '読書会に空きあり',
+  'lp.queue.q9': 'シニアiOSエンジニアを探している',
+  'lp.queue.q10': 'おすすめの地元のバリスタ知ってる？'
 };
