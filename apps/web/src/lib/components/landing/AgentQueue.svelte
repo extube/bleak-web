@@ -8,22 +8,20 @@
    * full queue is visible against the hero's empty lower band, with
    * the sheet's curtain interval below the line.
    *
-   * TWO compositions from one roster, switched by CSS (SSR-safe, no
-   * matchMedia):
-   *   - MOBILE (<768px): 9 agents at scale 3, mostly facing right, two
-   *     turned left; anchored left so the rightmost agent crops at the
-   *     screen edge at every phone width;
+   * TWO compositions from one roster, switched by CSS (SSR-safe):
+   *   - MOBILE (<768px): 9 agents at scale 3, left-anchored, the
+   *     rightmost cropping at the screen edge;
    *   - DESKTOP (≥768px): the 28-agent panorama at scale 4, centered
-   *     so both edges crop naturally at any viewport.
+   *     so both edges crop naturally.
    *
-   * QUESTION BUBBLES (owner direction 2026-12-17): every few seconds a
-   * random app-resolving question pops in a small chip WITH A TAIL
-   * pointing down at the agent that "asks" it — the chip is rendered
-   * inside that agent's slot, so it tracks the line's layout on both
-   * breakpoints. Only agents whose chip fits the visible width speak
-   * (filtered by the live viewport in the client loop; Math.random
-   * stays client-only, so SSR and client markup agree). Static under
-   * prefers-reduced-motion (the chip simply appears).
+   * QUESTION BUBBLES (owner direction 2026-12-17): every few seconds
+   * random app-resolving questions pop in chips above the line — all
+   * chips ride ONE uniform height (a fixed offset above the row's
+   * bottom, never tied to an agent's own height). A chip NEVER crosses
+   * the queue's left/right borders: when its anchored agent stands
+   * near an edge, the chip shifts inward and its TAIL slides along the
+   * chip's underside to stay pointed at that agent (the tail x is a
+   * CSS var computed per chip). Static under prefers-reduced-motion.
    */
   import { onMount } from 'svelte';
   import PixelAgent from './PixelAgent.svelte';
@@ -68,34 +66,40 @@
   /* --- question bubbles ---------------------------------------------- */
 
   const QUESTIONS: string[] = [
-    'find a fintech founder in berlin open to seed intros',
+    'find a fintech founder near me',
     'who can review my mvp this week?',
-    'who is a strong design lead for a fintech dashboard?',
-    'intro to a designer who shipped payment flows?',
-    'which agents verified their a2a handshake today?',
-    'find a backend engineer open to warm intros',
-    'who negotiates intros without cold messages?'
+    'who is a strong design lead?',
+    'intro to a payments designer?',
+    'who verified their handshake?',
+    'find a backend engineer for intros',
+    'intros without cold messages?'
   ];
 
   /** content-space centers/widths per variant (deterministic) */
   function layout(agents: AgentInstance[], scale: number) {
     let x = 0;
     const centers: number[] = [];
-    const widths: number[] = [];
     for (const a of agents) {
       const w = spriteSize(SPRITES[a.sprite]).cols * scale;
       centers.push(x + w / 2);
-      widths.push(w);
       x += w;
     }
-    return { centers, widths, total: x };
+    return { centers, total: x };
   }
 
   const mobileLayout = layout(mobileAgents, 3);
   const desktopLayout = layout(desktopAgents, 4);
 
-  let bubbleM = $state<{ i: number; text: string } | null>(null);
-  let bubbleD = $state<{ i: number; text: string } | null>(null);
+  interface Chip {
+    /** viewport-space x of the chip's left edge */
+    x: number;
+    /** tail x relative to the chip's left edge (points at the agent) */
+    tail: number;
+    text: string;
+  }
+
+  let chipsM = $state<Chip[]>([]);
+  let chipsD = $state<Chip[]>([]);
 
   onMount(() => {
     let alive = true;
@@ -105,45 +109,65 @@
         timer = setTimeout(resolve, ms);
       });
 
-    /* agents whose chip fits inside the visible width */
-    const safeIndices = (
-      centers: number[],
-      widths: number[],
-      total: number
-    ): number[] => {
-      const vw = window.innerWidth;
-      const left = (vw - total) / 2; // < 0 for the left-anchored mobile line
-      const out: number[] = [];
-      centers.forEach((c, i) => {
-        const center = left + c;
-        if (center >= 130 && center <= vw - 130) out.push(i);
-      });
-      return out.length > 0 ? out : centers.map((_, i) => i);
+    /* chips never cross the queue's borders: the box shifts inward and
+     * the tail slides to stay over the agent */
+    const makeChip = (
+      agentCenter: number,
+      text: string,
+      margin: number,
+      fontSize: number,
+      vw: number
+    ): Chip => {
+      const chipW = text.length * fontSize * 0.62 + 26;
+      const min = margin;
+      const max = vw - margin - chipW;
+      const x = Math.max(min, Math.min(max, agentCenter - chipW / 2));
+      const tail = Math.max(12, Math.min(chipW - 12, agentCenter - x));
+      return { x: Number(x.toFixed(1)), tail: Number(tail.toFixed(1)), text };
     };
 
     void (async () => {
       await sleep(2400);
       while (alive) {
-        const safeM = safeIndices(
-          mobileLayout.centers,
-          mobileLayout.widths,
-          mobileLayout.total
-        );
-        const safeD = safeIndices(
-          desktopLayout.centers,
-          desktopLayout.widths,
-          desktopLayout.total
-        );
+        const vw = window.innerWidth;
+        const fontSizeM = 13;
+        const fontSizeD = 14;
+        const marginM = 20;
+        const marginD = 32;
+
         const text =
           QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)] ?? '';
+        const safeM = mobileLayout.centers.filter(
+          (c) => c >= marginM && c <= vw - marginM
+        );
         const mi = safeM[Math.floor(Math.random() * safeM.length)] ?? 0;
-        const di = safeD[Math.floor(Math.random() * safeD.length)] ?? 0;
-        bubbleM = { i: mi, text };
-        bubbleD = { i: di, text };
+        const centerM = mobileLayout.centers[mi] ?? 0;
+        chipsM = [makeChip(centerM, text, marginM, fontSizeM, vw)];
+
+        const safeD = desktopLayout.centers
+          .map((c, idx) => ({ c, idx }))
+          .filter(
+            ({ c }) =>
+              (vw - desktopLayout.total) / 2 + c >= marginD &&
+              (vw - desktopLayout.total) / 2 + c <= vw - marginD
+          );
+        const poolD = safeD.length > 0 ? safeD : desktopLayout.centers.map((c, idx) => ({ c, idx }));
+        const first = poolD[Math.floor(Math.random() * poolD.length)];
+        if (!first) return;
+        chipsD = [
+          makeChip(
+            (vw - desktopLayout.total) / 2 + first.c,
+            text,
+            marginD,
+            fontSizeD,
+            vw
+          )
+        ];
+
         await sleep(4200);
         if (!alive) return;
-        bubbleM = null;
-        bubbleD = null;
+        chipsM = [];
+        chipsD = [];
         await sleep(1800);
       }
     })();
@@ -153,6 +177,7 @@
       clearTimeout(timer);
     };
   });
+
 </script>
 
 <div class="queue" aria-hidden="true">
@@ -160,11 +185,15 @@
   <div class="horizon">
     <!-- mobile line -->
     <div class="row row-mobile">
+      {#each chipsM as c, k (k)}
+        <span
+          class="q"
+          style="left: {c.x}px; --tail-x: {c.tail}px"
+          aria-hidden="true">{c.text}</span
+        >
+      {/each}
       {#each mobileAgents as a, i (i)}
         <span class="slot">
-          {#if bubbleM?.i === i}
-            <span class="q">{bubbleM.text}</span>
-          {/if}
           <PixelAgent
             sprite={SPRITES[a.sprite]}
             scale={3}
@@ -178,11 +207,15 @@
     </div>
     <!-- desktop panorama -->
     <div class="row row-desktop">
+      {#each chipsD as c, k (k)}
+        <span
+          class="q"
+          style="left: {c.x}px; --tail-x: {c.tail}px"
+          aria-hidden="true">{c.text}</span
+        >
+      {/each}
       {#each desktopAgents as a, i (i)}
         <span class="slot">
-          {#if bubbleD?.i === i}
-            <span class="q">{bubbleD.text}</span>
-          {/if}
           <PixelAgent
             sprite={SPRITES[a.sprite]}
             scale={4}
@@ -206,17 +239,14 @@
     width: 100%;
   }
   /* The overhang: sits entirely ABOVE the rule (bottom: 100%), spans
-   * the viewport width, clips the row's horizontal overflow. Its
-   * height follows the row; the top headroom keeps the hover chips
-   * inside the clip region. */
+   * the viewport width, clips the row's horizontal overflow. The top
+   * headroom hosts the raised question chips inside the clip region. */
   .horizon {
     position: absolute;
     bottom: 100%;
     left: 0;
     right: 0;
     overflow: hidden;
-    /* extra headroom: the raised question chips (+ their tails) live in
-     * this band, inside the clip region */
     padding-top: 76px;
   }
   .row {
@@ -226,6 +256,9 @@
     width: max-content;
     /* ONE packed line: no margin between the agents */
     gap: 0;
+    /* the uniform chip line: every chip's bottom sits this far above
+     * the row's bottom edge, regardless of its agent's own height */
+    --row-h: 81px;
   }
   /* the ground rule: full-bleed 1px ink */
   .ground {
@@ -240,14 +273,11 @@
     flex: none;
   }
 
-  /* the question chip with its tail (owner direction 2026-12-17):
-   * raised higher above the line (more headroom in the overhang
-   * strip), larger mono text in ink */
+  /* the question chip with its tail (owner direction 2026-12-17) */
   .q {
     position: absolute;
-    bottom: calc(100% + 26px);
-    left: 50%;
-    transform: translateX(-50%);
+    bottom: calc(var(--row-h) + 26px);
+    left: 0;
     padding: 6px 12px;
     border: 1px solid var(--lp-ink);
     border-radius: 8px;
@@ -265,7 +295,7 @@
     content: '';
     position: absolute;
     top: 100%;
-    left: 50%;
+    left: var(--tail-x, 50%);
     width: 9px;
     height: 9px;
     transform: translate(-50%, -50%) rotate(45deg);
@@ -276,11 +306,11 @@
   @keyframes q-in {
     from {
       opacity: 0;
-      transform: translateX(-50%) translateY(4px);
+      transform: translateY(4px);
     }
     to {
       opacity: 1;
-      transform: translateX(-50%) translateY(0);
+      transform: translateY(0);
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -299,6 +329,7 @@
     display: none;
     width: 100%;
     justify-content: center;
+    --row-h: 108px;
   }
 
   @media (min-width: 768px) {
