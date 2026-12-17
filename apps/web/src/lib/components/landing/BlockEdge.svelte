@@ -62,7 +62,9 @@
      * = content margin, agents must match it, no extra inset) */
     left: 50%;
     transform: translateX(-50%);
-    bottom: 0;
+    /* raised INTO the block's area, off its bottom seam (owner
+     * direction 2026-12-17) */
+    bottom: 24px;
     width: min(100% - 40px, 760px);
     display: flex;
     justify-content: space-between;
