@@ -225,11 +225,12 @@
                 <div class="who">
                   <p class="name-line">
                     <span class="name">{item.prompt.contact.name}</span>
-                    <span class="dot">·</span>
-                    <span class="handle"
-                      >{item.prompt.contact.handle}.{A2A_BASE_DOMAIN}</span
-                    >
                   </p>
+                  <!-- the composed agent address rides UNDER the name
+                   * (owner directive: both phone and PC) -->
+                  <p class="domain-line"
+                    >{item.prompt.contact.handle}.{A2A_BASE_DOMAIN}</p
+                  >
                   <p class="meta">{item.prompt.contact.role}</p>
                   <p class="meta">{item.prompt.contact.place}</p>
                   <p class="meta muted">{item.prompt.contact.line1}</p>
@@ -325,25 +326,24 @@
     color: var(--lp-ink);
   }
 
-  /* the portrait is a desktop-only accent (owner direction: removed
-   * from phones, kept on PC) — hidden unconditionally AND re-hidden
-   * under an explicit max-width guard, so no parser ordering or
-   * viewport quirk can leak it onto a phone */
+  /* the gendered portrait now shows on BOTH phone and PC (owner
+   * directive superseding the old desktop-only accent) */
   .portrait {
-    display: none;
+    display: inline-flex;
+    align-self: flex-start;
     flex: none;
   }
   /* the gendered pixel busts (avatar-female-N / avatar-male-N png,
    * 466x600) — ~2x the bust's art grid, white ground blends into the
-   * alabaster canvas */
+   * alabaster canvas; slightly smaller on phones */
   .portrait-img {
     display: block;
     height: 120px;
     width: auto;
   }
   @media (max-width: 767.98px) {
-    .portrait {
-      display: none !important;
+    .portrait-img {
+      height: 96px;
     }
   }
 
@@ -427,11 +427,17 @@
   .name {
     font-weight: 700;
   }
-  .dot {
-    color: var(--lp-mid);
-  }
-  .handle {
+  /* the composed agent address — its OWN line under the name (owner
+   * directive, both phone and PC) */
+  .domain-line {
+    margin: 2px 0 0;
+    font-family: var(--nt-font-mono);
+    font-size: 11px;
+    line-height: 1.35;
     color: var(--lp-sage);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .meta {
     margin: 4px 0 0;
@@ -530,10 +536,6 @@
     .card {
       gap: 16px;
       padding: 14px;
-    }
-    .portrait {
-      display: inline-flex;
-      align-self: flex-start;
     }
     .name-line {
       font-size: 14px;
