@@ -562,6 +562,11 @@ describe('sweep: the A2A base domain constant (Concept §17.5, DESIGN §18.5a)',
     expect(config).toMatch(/export const A2A_BASE_DOMAIN = 'notext\.me'/);
     const offenders = ALL_SOURCE.filter((f) => rel(f) !== 'src/lib/config.ts')
       .filter((f) => !rel(f).startsWith('src/lib/i18n/'))
+      // task 246 (compliance P0): the legal document copy (privacy/terms/
+      // cookies) is PROSE — it legitimately names the service domain in
+      // the operator/service descriptions, exactly like the i18n copy
+      // templates; no construction composes the domain there.
+      .filter((f) => !rel(f).startsWith('src/lib/legal/'))
       .filter((f) => DOMAIN_LITERAL.test(noComments(readFileSync(f, 'utf8'))))
       .map(rel);
     expect(offenders, `hardcoded notext.me domain in: ${offenders.join(', ')}`).toEqual([]);

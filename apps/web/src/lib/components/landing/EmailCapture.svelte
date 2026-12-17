@@ -23,6 +23,10 @@
     return translate($locale, key);
   }
 
+  /* Task 246 (owner directive 2026-12-17): the legal links leave the
+   * dead #terms/#privacy anchors for the DEDICATED document paths
+   * /docs/<name>/<locale>, following the site's CURRENT locale. */
+
   let handle = $state('');
   let error = $state<string | null>(null);
 
@@ -81,8 +85,15 @@
         >
       </div>
       <div class="group legal">
-        <a class="link" href="#terms">{t('lp.handle.terms')}</a>
-        <a class="link" href="#privacy">{t('lp.handle.privacy')}</a>
+        <a class="link" href={resolve('/docs/[name]/[locale]', { name: 'terms', locale: $locale })}
+          >{t('lp.handle.terms')}</a
+        >
+        <a class="link" href={resolve('/docs/[name]/[locale]', { name: 'privacy', locale: $locale })}
+          >{t('lp.handle.privacy')}</a
+        >
+        <a class="link" href={resolve('/docs/[name]/[locale]', { name: 'cookies', locale: $locale })}
+          >{t('lp.handle.cookies')}</a
+        >
       </div>
     </div>
 

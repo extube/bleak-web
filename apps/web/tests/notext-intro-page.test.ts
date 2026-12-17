@@ -199,9 +199,13 @@ describe('§22.11 the intro funnel is DISABLED — provable unreachability', () 
     // are the ONLY mentions: the layout no longer references the flag
     // module at all (no import, no reader, not even a comment token).
     expect(referencing.sort()).toEqual([
+      'lib/legal/cookies.ts',
       'lib/notext/introSeen.ts',
       'routes/harness/intro/+page.svelte'
     ]);
+    // (lib/legal/cookies.ts — task 246: the cookies declaration NAMES the
+    // storage-key family `notext.introSeen.<userId>` in legal copy; it is
+    // not a code consumer — no import, no reader, no navigation.)
     // The READER API (`hasSeenIntro` — the old navigation driver) has NO
     // consumer anywhere in src: the module keeps it, but nothing navigates
     // on it anymore (the pass-8 layout-boot reader is gone).

@@ -1122,5 +1122,10 @@ export const zh: Record<MessageKey, string> = {
   'lp.queue.q7': '找到一位靠谱的初创律师',
   'lp.queue.q8': '读书会还有空位',
   'lp.queue.q9': '在找一位资深 iOS 工程师',
-  'lp.queue.q10': '有人认识很棒的本地咖啡师吗？'
+  'lp.queue.q10': '有人认识很棒的本地咖啡师吗？',
+  /* --- task 246 (compliance P0): EN copy as the pending-translation
+   * placeholder (owner directive 2026-12-17: RU + EN only for now) --- */
+  'lp.handle.cookies': 'Cookies',
+  'nt.login.legal.title': 'Legal documents',
+
 };

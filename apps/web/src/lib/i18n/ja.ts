@@ -1125,5 +1125,10 @@ export const ja: Record<MessageKey, string> = {
   'lp.queue.q7': '信頼できるスタートアップ弁護士が見つかった',
   'lp.queue.q8': '読書会に空きあり',
   'lp.queue.q9': 'シニアiOSエンジニアを探している',
-  'lp.queue.q10': 'おすすめの地元のバリスタ知ってる？'
+  'lp.queue.q10': 'おすすめの地元のバリスタ知ってる？',
+  /* --- task 246 (compliance P0): EN copy as the pending-translation
+   * placeholder (owner directive 2026-12-17: RU + EN only for now) --- */
+  'lp.handle.cookies': 'Cookies',
+  'nt.login.legal.title': 'Legal documents',
+
 };

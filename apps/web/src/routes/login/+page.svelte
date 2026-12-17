@@ -159,6 +159,11 @@
 
   const recordRoute = resolve('/record');
 
+  /* Task 246 (owner directive 2026-12-17): a legal-links block visible
+   * BEFORE consent — the three dedicated document paths, the CURRENT
+   * locale, each in a new tab (the login state stays intact). The hrefs
+   * resolve inline in the template. */
+
   const st = machine.state; // `$st` in the template — the machine's store
 
   // Unmount: abort the poll timers + close the popup (no stray polls).
@@ -298,6 +303,29 @@
     {:else}
       <GithubSignInButton onclick={start} />
       <p class="note">{redirectNote}</p>
+    {/if}
+
+    {#if !checking}
+      <div class="legal">
+        <p class="legal-title">{translate($locale, 'nt.login.legal.title')}</p>
+        <div class="legal-row">
+          <a
+            href={resolve('/docs/[name]/[locale]', { name: 'privacy', locale: $locale })}
+            target="_blank"
+            rel="noopener noreferrer">{translate($locale, 'lp.handle.privacy')}</a
+          >
+          <a
+            href={resolve('/docs/[name]/[locale]', { name: 'terms', locale: $locale })}
+            target="_blank"
+            rel="noopener noreferrer">{translate($locale, 'lp.handle.terms')}</a
+          >
+          <a
+            href={resolve('/docs/[name]/[locale]', { name: 'cookies', locale: $locale })}
+            target="_blank"
+            rel="noopener noreferrer">{translate($locale, 'lp.handle.cookies')}</a
+          >
+        </div>
+      </div>
     {/if}
   </div>
 </main>
@@ -451,5 +479,38 @@
     font-family: var(--nt-font-sans);
     font-size: 12px;
     color: var(--text-tertiary);
+  }
+
+  /* The legal-links block (task 246): quiet, secondary copy — visible
+   * BEFORE the consent step so the documents are reachable first. */
+  .legal {
+    display: grid;
+    gap: var(--nt-space-2);
+    padding-top: var(--nt-space-2);
+    border-top: 1px solid var(--border-default);
+  }
+  .legal-title {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+  }
+  .legal-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .legal-row a {
+    font-family: var(--nt-font-sans);
+    font-size: 12px;
+    color: var(--text-secondary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .legal-row a:hover,
+  .legal-row a:focus-visible {
+    color: var(--text-primary);
   }
 </style>

@@ -1131,5 +1131,10 @@ export const de: Record<MessageKey, string> = {
   'lp.queue.q7': 'vertrauenswürdigen startup-anwalt gefunden',
   'lp.queue.q8': 'platz frei im buchclub',
   'lp.queue.q9': 'suche eine senior iOS-entwicklerin',
-  'lp.queue.q10': 'kennt jemand eine richtig gute barista vor ort?'
+  'lp.queue.q10': 'kennt jemand eine richtig gute barista vor ort?',
+  /* --- task 246 (compliance P0): EN copy as the pending-translation
+   * placeholder (owner directive 2026-12-17: RU + EN only for now) --- */
+  'lp.handle.cookies': 'Cookies',
+  'nt.login.legal.title': 'Legal documents',
+
 };

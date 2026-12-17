@@ -1126,7 +1126,15 @@ export const en = {
   'lp.queue.q7': 'Found a trusted startup lawyer',
   'lp.queue.q8': 'Spot open in a book club',
   'lp.queue.q9': 'Seeking a senior iOS engineer',
-  'lp.queue.q10': 'Anyone know a great local barista?'
+  'lp.queue.q10': 'Anyone know a great local barista?',
+  /* --- task 246 (compliance P0): the legal-footer Cookies label + the
+   * /login legal-links block title. The three document labels reuse the
+   * existing lp.handle.terms/privacy keys. Non-ru locales carry EN copy
+   * as the pending-translation placeholder (owner directive
+   * 2026-12-17: RU + EN only for now). --- */
+  'lp.handle.cookies': 'Cookies',
+  'nt.login.legal.title': 'Legal documents',
+
 } as const;
 
 export type MessageKey = keyof typeof en;
