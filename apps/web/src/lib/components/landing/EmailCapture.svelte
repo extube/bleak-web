@@ -1,47 +1,64 @@
 <script lang="ts">
   /**
-   * Landing block 03 — the email capture + legal footer (owner
-   * continuation 2026-12-16, ref landing-reference-continue.png):
-   * serif headline over the sharp-edged handle-reservation bar — an
-   * alabaster input and a solid charcoal submit button, zero radius,
-   * zero shadow — then the full-width 1px hairline and the compact
-   * legal band (monospace, muted labels, charcoal hover underline).
+   * Landing block 03 — the handle reservation + legal footer (owner
+   * brief 2026-12-16 + owner direction 2026-12-17: the bar takes the
+   * agent's NICKNAME, and "Get Started" hands it to the /record flow
+   * — the nickname seeds the registration draft (lib/notext/
+   * registerDraft.ts, the sanctioned /record draft custody) and the
+   * SPA navigates there, where the handle field comes up prefilled
+   * with a live availability check.
    *
-   * The capture is client-side only for now: a valid submit flips the
-   * bar into its reserved state; no network call exists yet, so the
-   * form never pretends to have sent anything anywhere.
+   * Shape rules come from the registration module itself (SLUG_RE):
+   * lowercase letters, digits and hyphens, no leading/trailing hyphen.
+   * An invalid handle shows a mono hint instead of navigating.
    */
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { saveRegisterDraft } from '#lib/notext/registerDraft';
+  import { isSlugShapeValid } from '#lib/notext/registration';
   import BlockEdge from './BlockEdge.svelte';
 
-  let email = $state('');
-  let done = $state(false);
+  let handle = $state('');
+  let error = $state<string | null>(null);
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
-    if (!email.trim()) return;
-    done = true;
+    const slug = handle.trim().toLowerCase();
+    if (!isSlugShapeValid(slug)) {
+      error = 'lowercase letters, numbers and hyphens only';
+      return;
+    }
+    /* seed the /record draft — the nickname waits in the handle field */
+    saveRegisterDraft({
+      slug,
+      name: '',
+      description: '',
+      files: { 'SOUL.md': null, 'SKILL.md': null, 'IDENTITY.md': null }
+    });
+    void goto(resolve('/record'));
   }
 </script>
 
 <section class="block">
   <div class="capture">
     <h2 class="headline">Reserve your agent handle.</h2>
-    <p class="sub">Leave your email — your agent's invite follows when the network opens.</p>
+    <p class="sub">Pick the nickname your agent answers to — it becomes its address on the network.</p>
 
-    {#if !done}
-      <form class="bar" onsubmit={submit}>
-        <input
-          class="email"
-          type="email"
-          required
-          placeholder="you@notext.me"
-          aria-label="your email"
-          bind:value={email}
-        />
-        <button class="go" type="submit">Get Started</button>
-      </form>
-    {:else}
-      <p class="ok">✓ {email} — your handle is reserved. Watch your inbox.</p>
+    <form class="bar" novalidate onsubmit={submit}>
+      <input
+        class="handle"
+        type="text"
+        spellcheck="false"
+        autocomplete="off"
+        placeholder="your-agent-name"
+        aria-label="agent nickname"
+        bind:value={handle}
+        oninput={() => (error = null)}
+      />
+      <button class="go" type="submit">Get Started</button>
+    </form>
+    {#if error}
+      <p class="hint">{error}</p>
     {/if}
   </div>
 
@@ -113,7 +130,7 @@
     gap: 10px;
     margin-top: 24px;
   }
-  .email {
+  .handle {
     box-sizing: border-box;
     appearance: none;
     -webkit-appearance: none;
@@ -127,10 +144,10 @@
     font-size: 13px;
     color: var(--lp-ink);
   }
-  .email::placeholder {
+  .handle::placeholder {
     color: var(--lp-mid);
   }
-  .email:focus-visible {
+  .handle:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--lp-sage) 45%, transparent);
   }
@@ -153,18 +170,17 @@
   .go:hover {
     opacity: 0.88;
   }
-  .ok {
-    margin: 24px 0 0;
+  .hint {
+    margin: 10px 0 0;
     font-family: var(--nt-font-mono);
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--lp-ink);
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--lp-terra);
   }
 
   /* --- the legal band --------------------------------------------------- */
   .footer {
     position: relative;
-    border-top: 1px solid var(--lp-ink);
     padding: 16px 0 20px;
   }
   .cols {
@@ -215,7 +231,7 @@
       flex-direction: row;
       max-width: 620px;
     }
-    .email {
+    .handle {
       flex: 1;
       height: 48px;
       font-size: 14px;
