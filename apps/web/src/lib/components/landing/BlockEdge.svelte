@@ -57,19 +57,27 @@
 <style>
   .edge {
     position: absolute;
-    /* the block's content column — the corner groups start at the SAME
-     * margin as the copy (owner rule 2026-12-16, bug-example-3: green
-     * = content margin, agents must match it, no extra inset) */
-    left: 50%;
-    transform: translateX(-50%);
+    /* fills its PARENT — block 01 places the component INSIDE the .col
+     * content column element, so the agents line lives inside it
+     * (owner direction 2026-12-17) */
+    left: 0;
+    right: 0;
     /* raised INTO the block's area, off its bottom seam (owner
      * direction 2026-12-17) */
     bottom: 24px;
-    width: min(100% - 40px, 760px);
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
     pointer-events: none;
+  }
+  /* perched on a bottom rule (block 03's footer): centered to the
+   * sanctioned column width, overhanging above the rule */
+  .edge.rule {
+    bottom: 100%;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(100%, 760px);
   }
   /* the thin ground under each group's feet: 1px BELOW the bottom
    * pixel row (overlapping the feet read as ink-on-ink = invisible),
@@ -96,12 +104,6 @@
     right: 0;
     width: calc(100% + 48px);
   }
-  /* perched on a bottom rule: the whole strip overhangs above it; the
-   * rule already carries the block's side padding, so no extra inset */
-  .edge.rule {
-    bottom: 100%;
-    width: min(100%, 760px);
-  }
   .side {
     display: flex;
     align-items: flex-end;
@@ -113,14 +115,10 @@
 
   @media (min-width: 768px) {
     .edge {
-      width: min(100% - 64px, 760px);
       /* the groups ride fully INSIDE the column area with their own
        * clearance from its edges (owner direction, bug-example-4);
        * mobile keeps the content-margin alignment */
       padding-inline: 32px;
-    }
-    .edge.rule {
-      width: min(100%, 760px);
     }
     .side:first-child::after {
       width: calc(100% + 72px);

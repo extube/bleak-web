@@ -53,9 +53,9 @@
         <span class="name" style="color: var({INKS[index % INKS.length]})">{NAMES[index]}</span>
       {/key}<span class="suffix">.{A2A_BASE_DOMAIN}</span>
     </div>
-  </div>
 
-  <BlockEdge left={['attache', 'pup', 'dish']} right={['orb', 'notes', 'drone']} seed={1} />
+    <BlockEdge left={['attache', 'pup', 'dish']} right={['orb', 'notes', 'drone']} seed={1} />
+  </div>
 </section>
 
 <style>
@@ -66,6 +66,7 @@
     padding: 64px 20px;
   }
   .col {
+    position: relative;
     width: 100%;
     max-width: 760px;
     margin: 0 auto;
