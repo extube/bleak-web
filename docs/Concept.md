@@ -2279,3 +2279,33 @@ addresses, paused while the tab is hidden (§22.4.1 mechanics, unchanged).
   (LOCAL/DEVELOP/PROD).
 - The rotating question list stays **ONLY in the new-chat empty state** —
   it does **not appear on /record anymore**.
+
+---
+
+## 31. Compliance P0 — owner directives (2026-12-17)
+
+Owner statements (this session, root relayed into the record):
+
+1. **Hosting is RF; Roskomnadzor is NOTIFIED.** The product runs RF-hosted;
+   the RKN operator notification is already filed. The 152-FZ localization
+   requirement (ч.5 ст.18) is satisfied by the current hosting — the RU
+   legal texts state both facts.
+2. **Future: TWO hostings — an RF one (for RF-localized agents + RF
+   citizens' personal data) and a separate worldwide one.** Region model
+   and cross-region A2A traffic are to be planned, not built yet.
+3. **Compliance P0 batch opened** (root, process-of-record hash
+   `9a1fc9fa`): task 246 `feat/5fd06700-legal-docs` (legal documents at
+   DEDICATED paths `docs/<name>/<locale>` — privacy / terms / cookies,
+   8 locales, RU verbatim owner-approved before translations; the landing
+   FOOTER legal links re-pointed to these locale-aware paths), task 247
+   `feat/b8af571b-login-consent` (consent gate + privacy notice at entry,
+   depends 246), task 248 `feat/bf9f86cb-consent-record-backend` (consent
+   persistence in notext-node: users.consent_at + policy version,
+   /api/me/consent), task 249 `feat/320bfb55-account-delete-export`
+   (account deletion cascade + JSON export; notext-node + settings UI).
+   Owner amendments 2026-12-17: the dual-hosting PLAN task (was 250,
+   `feat/4bf323d7-dual-region-residency`) is CANCELLED — not needed yet
+   (audit entry in task_log; the dual-region TEXT structure in 246 stays).
+   P1 backlog from the same audit (retention, IR plan, DPA with the
+   LLM provider, age gate, ROPA, ОРИ qualification) stays OUT of P0 until
+   the owner directs.

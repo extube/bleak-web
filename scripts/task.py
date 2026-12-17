@@ -603,7 +603,44 @@ def cmd_show(args):
             print(f"    {e['at']} [{e['actor']}] {e['action']}: {e['detail']}")
 
 
+def cmd_cancel(args):
+    # cancel <id> --as <processHash> [--reason "<text>"]
+    # Owner-directed cancellation of a task that never started (todo only),
+    # by its creator (process authority). The row is removed from `tasks`
+    # after a task_log audit entry — the trail keeps the record.
+    actor, positional = parse_as(args, "processHash")
+    reason = None
+    rest = []
+    i = 0
+    while i < len(positional):
+        if positional[i] == "--reason":
+            if i + 1 >= len(positional):
+                die("--reason requires a quoted text value")
+            reason = positional[i + 1]
+            i += 2
+        else:
+            rest.append(positional[i])
+            i += 1
+    if len(rest) != 1:
+        die('usage: task.py cancel <id> --as <processHash> [--reason "<text>"]')
+    task_id = rest[0]
+    con = connect()
+    task = get_task(con, task_id)
+    if task["status"] != "todo":
+        die(f"task {task_id} is '{task['status']}' — only a 'todo' task (never started) can be cancelled")
+    if actor != task["created_by"]:
+        die(f"only the creator ({task['created_by']}) may cancel task {task_id}")
+    detail = (reason or "").strip() or "cancelled by owner direction"
+    with con:
+        con.execute("INSERT INTO task_log (task_id, actor, action, detail, at) VALUES (?,?,?,?,?)",
+                    (task["id"], actor, "cancelled", detail, NOW()))
+        con.execute("DELETE FROM tasks WHERE id=?", (task["id"],))
+    con.close()
+    print(f"task {task_id} cancelled ({detail}); audit entry kept in task_log")
+
+
 COMMANDS = {
+    "cancel": cmd_cancel,
     "init": cmd_init,
     "new": cmd_new,
     "criteria": cmd_criteria,
