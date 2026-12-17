@@ -315,7 +315,7 @@
      * content needs; the log grows, the mode buttons pin to the
      * bottom edge of the dialog. 520px = the owner's 2026-12-17
      * "make dialog form higher" round (480 → 520; avatars now ride
-     * the card). */
+     * the card; PC stays 640px — the raise is phone-only). */
     display: flex;
     flex-direction: column;
     height: 520px;
@@ -546,7 +546,9 @@
     }
     .frame {
       max-width: none;
-      height: 720px;
+      /* the height raise is PHONE-ONLY (owner correction 2026-12-17) —
+       * the PC frame keeps its 640px */
+      height: 640px;
     }
     .bar {
       height: 32px;
