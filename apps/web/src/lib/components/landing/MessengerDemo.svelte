@@ -20,12 +20,27 @@
   import { onMount } from 'svelte';
   import { A2A_BASE_DOMAIN } from '#lib/config';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
-  import PixelAgent from './PixelAgent.svelte';
-  import { AVATAR } from './pixelAgents';
+  /* The answer card's portrait: the owner's gendered pixel busts
+   * (avatar-female-N / avatar-male-N png assets) — the per-locale cast
+   * picks its avatar code via lp.relay.p{1,2,3}.avatar (f1/f2/m1/m2).
+   * The PNGs ride the hashed-asset import (the surf-agent pattern). */
+  import avatarF1 from '#lib/assets/avatar-female-1.png';
+  import avatarF2 from '#lib/assets/avatar-female-2.png';
+  import avatarM1 from '#lib/assets/avatar-male-1.png';
+  import avatarM2 from '#lib/assets/avatar-male-2.png';
+
+  const AVATAR_BY_CODE: Record<string, string> = {
+    f1: avatarF1,
+    f2: avatarF2,
+    m1: avatarM1,
+    m2: avatarM2
+  };
 
   interface Contact {
     name: string;
     handle: string;
+    /** the gendered bust code (f1/f2/m1/m2) → AVATAR_BY_CODE */
+    avatar: string;
     role: string;
     place: string;
     line1: string;
@@ -52,6 +67,7 @@
       contact: {
         name: t('lp.relay.p1.name'),
         handle: t('lp.relay.p1.handle'),
+        avatar: t('lp.relay.p1.avatar'),
         role: t('lp.relay.p1.role'),
         place: t('lp.relay.p1.place'),
         line1: t('lp.relay.p1.line1'),
@@ -66,6 +82,7 @@
       contact: {
         name: t('lp.relay.p2.name'),
         handle: t('lp.relay.p2.handle'),
+        avatar: t('lp.relay.p2.avatar'),
         role: t('lp.relay.p2.role'),
         place: t('lp.relay.p2.place'),
         line1: t('lp.relay.p2.line1'),
@@ -80,6 +97,7 @@
       contact: {
         name: t('lp.relay.p3.name'),
         handle: t('lp.relay.p3.handle'),
+        avatar: t('lp.relay.p3.avatar'),
         role: t('lp.relay.p3.role'),
         place: t('lp.relay.p3.place'),
         line1: t('lp.relay.p3.line1'),
@@ -197,7 +215,12 @@
               <p class="summary">{item.prompt.summary}</p>
               <div class="card">
                 <span class="portrait">
-                  <PixelAgent sprite={AVATAR} scale={4} />
+                  <img
+                    class="portrait-img"
+                    src={AVATAR_BY_CODE[item.prompt.contact.avatar]}
+                    alt=""
+                    aria-hidden="true"
+                  />
                 </span>
                 <div class="who">
                   <p class="name-line">
@@ -309,6 +332,14 @@
   .portrait {
     display: none;
     flex: none;
+  }
+  /* the gendered pixel busts (avatar-female-N / avatar-male-N png,
+   * 466x600) — ~2x the bust's art grid, white ground blends into the
+   * alabaster canvas */
+  .portrait-img {
+    display: block;
+    height: 120px;
+    width: auto;
   }
   @media (max-width: 767.98px) {
     .portrait {
