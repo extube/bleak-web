@@ -423,4 +423,23 @@ describe('consent passthrough (task 247 → 248)', () => {
     await new NotextClient({ fetch: f2 }).devLogin('octo');
     expect(JSON.parse(c2[0]?.body ?? '{}')).toEqual({ login: 'octo' });
   });
+
+  it('deleteMe sends the DELETE with the exact confirm body (task 249)', async () => {
+    const { fetchImpl, calls } = recordingFetch(() => noContent());
+    await new NotextClient({ fetch: fetchImpl }).deleteMe('delete-account');
+    expect(calls[0]?.method).toBe('DELETE');
+    expect(calls[0]?.url).toContain('/api/me');
+    expect(JSON.parse(calls[0]?.body ?? '{}')).toEqual({ confirm: 'delete-account' });
+  });
+
+  it('exportMe GETs /api/me/export and parses the attachment body (task 249)', async () => {
+    const { fetchImpl, calls } = recordingFetch(() =>
+      ok({ account: { id: 'u1', login: 'octo' }, agents: [{ id: 'a1' }] })
+    );
+    const out = await new NotextClient({ fetch: fetchImpl }).exportMe();
+    expect(calls[0]?.method).toBe('GET');
+    expect(calls[0]?.url).toContain('/api/me/export');
+    expect(out.account).toEqual({ id: 'u1', login: 'octo' });
+    expect(out.agents).toEqual([{ id: 'a1' }]);
+  });
 });

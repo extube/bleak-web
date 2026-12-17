@@ -39,6 +39,7 @@
   import { resolve } from '$app/paths';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import { session, refreshSession, logoutSession } from '#lib/notext/session';
+  import AccountDangerZone from '#lib/components/notext/settings/AccountDangerZone.svelte';
   import { activeAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
   import {
@@ -351,6 +352,12 @@
            additive, below the button -->
       <p class="block-desc">{logoutDesc}</p>
     </div>
+    <!-- task 249 (compliance P0): the account danger zone — the data
+         export + the irreversible account deletion (typed confirmation,
+         full local cleanup, landing redirect). -->
+    {#if $session !== null}
+      <AccountDangerZone login={$session.user?.login ?? ''} />
+    {/if}
   {/if}
 </div>
 

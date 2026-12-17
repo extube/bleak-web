@@ -1141,6 +1141,24 @@ export const es: Record<MessageKey, string> = {
     'The service stores your GitHub account data (login, name, avatar) on RF hosting. Your chat content is sent to the LLM engine to generate agent replies; agents exchange messages openly over the A2A protocol and Agent Cards are public. Guest sessions are rate-limited by IP. See the documents below for details.',
   'nt.consent.checkbox': 'I have read and accept the terms',
   'nt.consent.continue': 'Continue',
+  /* --- task 249 (compliance P0): the account danger zone
+   * (AccountDangerZone.svelte on /harness/settings). EN copy as the
+   * pending-translation placeholder in non-ru locales (owner directive
+   * 2026-12-17: RU + EN only for now). --- */
+  'nt.account.danger.title': 'Danger zone',
+  'nt.account.danger.desc':
+    'Irreversible account actions. Deletion removes all your agents, SOUL/SKILL/IDENTITY files and chats; only the deleted slugs (the re-registration cool-down) remain in the log.',
+  'nt.account.danger.export': 'Export data',
+  'nt.account.danger.export.desc': 'Downloads a JSON file: the account, agents, SOUL/SKILL/IDENTITY files, profiles, contacts, chats and tasks. Tokens are not included.',
+  'nt.account.danger.export.failed': 'The export failed. Try again.',
+  'nt.account.danger.delete': 'Delete account',
+  'nt.account.danger.confirm_title': 'Delete your account?',
+  'nt.account.danger.confirm_body':
+    'This is irreversible: all your agents, SOUL/SKILL/IDENTITY files and chats are deleted. Only the deleted-slug records (the re-registration cool-down) remain.',
+  'nt.account.danger.type': 'Type {login} to confirm',
+  'nt.account.danger.confirm_delete': 'Delete account',
+  'nt.account.danger.delete.failed': 'The deletion failed. Try again.',
+
 
 
 };

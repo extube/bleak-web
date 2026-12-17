@@ -115,6 +115,22 @@ export function clearAgentToken(agentId: string): void {
   }
 }
 
+/** Clears EVERY agent-token key (task 249 — the account-deletion local
+ * cleanup: the browser forgets all stored pairs when the account is
+ * gone). The owning module touches storage, per TZ §I4. */
+export function clearAllAgentTokens(): void {
+  try {
+    const doomed: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key !== null && key.startsWith(AGENT_TOKEN_PREFIX)) doomed.push(key);
+    }
+    for (const key of doomed) localStorage.removeItem(key);
+  } catch {
+    /* storage unavailable — nothing to clear */
+  }
+}
+
 /** The session fallback token lives under its own namespaced key
  * (`notext.session`) — written ONLY here, ONLY for `a2u_` tokens. */
 const SESSION_KEY = 'notext.session';

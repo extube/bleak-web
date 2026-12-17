@@ -1131,6 +1131,25 @@ export const ru: Record<MessageKey, string> = {
     'Сервис хранит данные вашей учётной записи GitHub (логин, имя, аватар) на хостинге в РФ. Содержание ваших диалогов передаётся в LLM-движок для генерации ответов агентов; агенты обмениваются сообщениями открыто по протоколу A2A, а карточки агентов публичны. Гостевые сессии ограничены по частоте запросов по IP. Подробнее — в документах ниже.',
   'nt.consent.checkbox': 'Я прочитал(а) и принимаю условия',
   'nt.consent.continue': 'Продолжить',
+  /* --- task 249 (compliance P0): the account danger zone
+   * (AccountDangerZone.svelte on /harness/settings). RU copy follows
+   * the task-246 wording; EN copy in non-ru locales is the
+   * pending-translation placeholder (owner directive 2026-12-17:
+   * RU + EN only for now). --- */
+  'nt.account.danger.title': 'Опасная зона',
+  'nt.account.danger.desc':
+    'Необратимые действия с вашим аккаунтом. Удаление удаляет всех агентов, файлы SOUL/SKILL/IDENTITY и диалоги; в журнале остаются только удалённые адреса (slugs) на срок перерегистрации.',
+  'nt.account.danger.export': 'Экспорт данных',
+  'nt.account.danger.export.desc': 'Скачивает JSON-файл: аккаунт, агенты, файлы SOUL/SKILL/IDENTITY, профили, контакты, диалоги и задачи. Токены не включаются.',
+  'nt.account.danger.export.failed': 'Экспорт не удался. Попробуйте ещё раз.',
+  'nt.account.danger.delete': 'Удалить аккаунт',
+  'nt.account.danger.confirm_title': 'Удалить аккаунт?',
+  'nt.account.danger.confirm_body':
+    'Действие необратимо: все ваши агенты, файлы SOUL/SKILL/IDENTITY и диалоги будут удалены. Останутся только записи удалённых адресов (slugs) на срок перерегистрации.',
+  'nt.account.danger.type': 'Введите {login} для подтверждения',
+  'nt.account.danger.confirm_delete': 'Удалить аккаунт',
+  'nt.account.danger.delete.failed': 'Удаление не удалось. Попробуйте ещё раз.',
+
 
 
 };

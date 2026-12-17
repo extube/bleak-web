@@ -346,6 +346,26 @@ export class NotextClient {
     );
   }
 
+  /** DELETE /api/me {confirm:"delete-account"} — the irreversible account
+   * deletion (task 249, compliance P0): the owned agents cascade, the
+   * sessions + the users row go. 204; the session cookie is cleared. */
+  async deleteMe(confirm: 'delete-account', sessionToken?: SessionToken): Promise<void> {
+    await this.requestVoid('DELETE', '/api/me', { confirm }, sessionToken);
+  }
+
+  /** GET /api/me/export — the JSON data export (task 249): the account +
+   * every owned agent (files, profiles, contacts, chats, tasks); tokens
+   * as ids + created_at only. Returns the parsed body — the CALLER turns
+   * it into the download (the custody stays with the user's browser). */
+  async exportMe(sessionToken?: SessionToken): Promise<{ account: unknown; agents: unknown[] }> {
+    return this.requestJson<{ account: unknown; agents: unknown[] }>(
+      'GET',
+      '/api/me/export',
+      undefined,
+      sessionToken
+    );
+  }
+
   // --- streaming chat send (a2h_ agent surface; 2026-12-15 restructure) ----------
 
   /**
