@@ -388,4 +388,39 @@ describe('githubStartUrl', () => {
       'https://hub.example/api/auth/github/start'
     );
   });
+
+  it('the entry consent (task 247) rides as the consent query param when passed', () => {
+    expect(new NotextClient().githubStartUrl('1')).toBe('/api/auth/github/start?consent=1');
+    expect(new NotextClient().githubStartUrl('2026-12-17.a')).toBe(
+      '/api/auth/github/start?consent=2026-12-17.a'
+    );
+    expect(new NotextClient().githubStartUrl()).toBe('/api/auth/github/start');
+  });
+});
+
+describe('consent passthrough (task 247 → 248)', () => {
+  it('guestLogin sends the {policy_version} body when passed, none otherwise', async () => {
+    const { fetchImpl, calls } = recordingFetch(() =>
+      ok({ token: 'a2u_1', user: {}, agent: { id: 'a1', token: 'a2h_1' } })
+    );
+    const c = new NotextClient({ fetch: fetchImpl });
+    await c.guestLogin({ policy_version: '1' });
+    expect(calls[0]?.method).toBe('POST');
+    expect(calls[0]?.url).toContain('/api/auth/guest');
+    expect(JSON.parse(calls[0]?.body ?? '{}')).toEqual({ policy_version: '1' });
+    const { fetchImpl: f2, calls: c2 } = recordingFetch(() =>
+      ok({ token: 'a2u_1', user: {}, agent: { id: 'a1', token: 'a2h_1' } })
+    );
+    await new NotextClient({ fetch: f2 }).guestLogin();
+    expect(c2[0]?.body).toBeUndefined();
+  });
+
+  it('devLogin sends the policy_version field when passed', async () => {
+    const { fetchImpl, calls } = recordingFetch(() => ok({ token: 'a2u_1', user: {} }));
+    await new NotextClient({ fetch: fetchImpl }).devLogin('octo', '1');
+    expect(JSON.parse(calls[0]?.body ?? '{}')).toEqual({ login: 'octo', policy_version: '1' });
+    const { fetchImpl: f2, calls: c2 } = recordingFetch(() => ok({ token: 'a2u_1', user: {} }));
+    await new NotextClient({ fetch: f2 }).devLogin('octo');
+    expect(JSON.parse(c2[0]?.body ?? '{}')).toEqual({ login: 'octo' });
+  });
 });

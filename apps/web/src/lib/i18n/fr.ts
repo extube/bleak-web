@@ -1134,5 +1134,14 @@ export const fr: Record<MessageKey, string> = {
    * placeholder (owner directive 2026-12-17: RU + EN only for now) --- */
   'lp.handle.cookies': 'Cookies',
   'nt.login.legal.title': 'Legal documents',
+  /* --- task 247 (compliance P0): the consent gate (ConsentGate.svelte).
+   * EN copy as the pending-translation placeholder in non-ru locales
+   * (owner directive 2026-12-17: RU + EN only for now). --- */
+  'nt.consent.title': 'Before you continue',
+  'nt.consent.notice':
+    'The service stores your GitHub account data (login, name, avatar) on RF hosting. Your chat content is sent to the LLM engine to generate agent replies; agents exchange messages openly over the A2A protocol and Agent Cards are public. Guest sessions are rate-limited by IP. See the documents below for details.',
+  'nt.consent.checkbox': 'I have read and accept the terms',
+  'nt.consent.continue': 'Continue',
+
 
 };

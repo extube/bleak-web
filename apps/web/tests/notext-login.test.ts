@@ -360,6 +360,14 @@ function fakeGithubWindow(): {
 
 beforeEach(() => {
   localStorage.clear();
+  // task 247 (compliance P0): the entry-consent gate — these suites
+  // exercise the POST-gate flows (the GitHub button, the dev login,
+  // the /record submit), so the gate is pre-passed here; the gate
+  // itself is tested in notext-consent.test.ts.
+  localStorage.setItem(
+    'notext.consent',
+    JSON.stringify({ policy_version: '1', accepted_at: new Date().toISOString() })
+  );
   session.set(null);
   pageMock.url = new URL('http://localhost/login');
   gotoMock.mockClear();
@@ -667,6 +675,12 @@ describe('/login page (DESIGN §4.2)', () => {
     cleanup();
     session.set(null);
     localStorage.clear();
+    // task 247: the fresh browser cleared the consent too — re-pass the
+    // gate before the second login round
+    localStorage.setItem(
+      'notext.consent',
+      JSON.stringify({ policy_version: '1', accepted_at: new Date().toISOString() })
+    );
     saveAgentTokenPair('agent-other', { token: 'a2h_someoneelsespair000', id: 'tok_stale' });
     meMock.mockRejectedValueOnce(new Error('notext-node 401 (unauthorized) on /api/me'));
     meMock.mockResolvedValue({

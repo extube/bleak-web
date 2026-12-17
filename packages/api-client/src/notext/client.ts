@@ -107,9 +107,12 @@ export class NotextClient {
   // --- auth URL (browser navigation, not fetch) --------------------------------
 
   /** GET /api/auth/github/start — 302 to GitHub (the browser navigates; the
-   * backend sets the CSRF state cookie itself). */
-  githubStartUrl(): string {
-    return `${this.baseUrl}/api/auth/github/start`;
+   * backend sets the CSRF state cookie itself). With the entry consent
+   * (task 247, compliance P0) the policy version rides as the `consent`
+   * query param — the callback persists it (task 248). */
+  githubStartUrl(consent?: string): string {
+    const base = `${this.baseUrl}/api/auth/github/start`;
+    return consent ? `${base}?consent=${encodeURIComponent(consent)}` : base;
   }
 
   /**
@@ -117,11 +120,13 @@ export class NotextClient {
    * (A2A_HUB_DEV_LOGIN=1): upserts a synthetic-negative-GitHub-id user and
    * issues a REAL session (`{token, user}` + httpOnly cookie), exactly like
    * the OAuth callback. 403 forbidden when the hub runs with the flag off
-   * (stage/prod). The web calls it only in its DEV mode.
+   * (stage/prod). The web calls it only in its DEV mode. The entry consent
+   * policy version (task 247/248) rides in the body when passed.
    */
-  async devLogin(login: string): Promise<SessionResponse> {
+  async devLogin(login: string, consent?: string): Promise<SessionResponse> {
     return this.requestJson<SessionResponse>('POST', '/api/auth/dev-login', {
-      login
+      login,
+      ...(consent !== undefined ? { policy_version: consent } : {})
     });
   }
 
@@ -216,8 +221,11 @@ export class NotextClient {
    * guest IP limiter). The httpOnly device cookie (`notext_guest`) is
    * set by the hub — the browser reuses it automatically.
    */
-  async guestLogin(): Promise<GuestLoginResponse> {
-    return this.requestJson<GuestLoginResponse>('POST', '/api/auth/guest');
+  /** POST /api/auth/guest — the entry consent (task 247, compliance P0)
+   * rides in the body as {policy_version} when passed; the hub persists it
+   * (task 248) and ignores an absent payload (pre-248 hubs included). */
+  async guestLogin(consent?: { policy_version: string }): Promise<GuestLoginResponse> {
+    return this.requestJson<GuestLoginResponse>('POST', '/api/auth/guest', consent);
   }
 
   /** POST /api/auth/logout — 204; deletes the session, clears the cookie. */

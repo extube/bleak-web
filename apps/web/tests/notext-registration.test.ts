@@ -128,6 +128,14 @@ vi.mock('#lib/notext/api', async () => {
 
 beforeEach(() => {
   localStorage.clear();
+  // task 247 (compliance P0): the entry-consent gate — these suites
+  // exercise the POST-gate flows (the GitHub button, the dev login,
+  // the /record submit), so the gate is pre-passed here; the gate
+  // itself is tested in notext-consent.test.ts.
+  localStorage.setItem(
+    'notext.consent',
+    JSON.stringify({ policy_version: '1', accepted_at: new Date().toISOString() })
+  );
   session.set({ user: USER, agents: [], viaFallbackToken: false });
   calls.length = 0;
   state.registerStatus = 201;

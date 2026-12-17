@@ -1122,5 +1122,15 @@ export const ru: Record<MessageKey, string> = {
    * переиспользуют существующие lp.handle.terms/privacy. --- */
   'lp.handle.cookies': 'Cookie-файлы',
   'nt.login.legal.title': 'Правовые документы:',
+  /* --- task 247 (compliance P0): the consent gate (ConsentGate.svelte).
+   * RU strings come from the task-246 owner-directed wording; EN copy in
+   * non-ru locales is the pending-translation placeholder (owner
+   * directive 2026-12-17: RU + EN only for now). --- */
+  'nt.consent.title': 'Прежде чем продолжить',
+  'nt.consent.notice':
+    'Сервис хранит данные вашей учётной записи GitHub (логин, имя, аватар) на хостинге в РФ. Содержание ваших диалогов передаётся в LLM-движок для генерации ответов агентов; агенты обмениваются сообщениями открыто по протоколу A2A, а карточки агентов публичны. Гостевые сессии ограничены по частоте запросов по IP. Подробнее — в документах ниже.',
+  'nt.consent.checkbox': 'Я прочитал(а) и принимаю условия',
+  'nt.consent.continue': 'Продолжить',
+
 
 };

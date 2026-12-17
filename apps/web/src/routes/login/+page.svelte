@@ -31,6 +31,8 @@
   import { saveAgentTokenPair, getAgentTokenPair } from '#lib/notext/agentTokens';
   import { loadDevLoginScreen, type DevAuthScreenComponent } from '#lib/notext/devLogin';
   import { adoptSession, refreshSession, session } from '#lib/notext/session';
+  import ConsentGate from '#lib/components/notext/consent/ConsentGate.svelte';
+  import { hasCurrentConsent, POLICY_VERSION } from '#lib/notext/consent';
   import type { OwnedAgent } from '@bleak/api-client/notext';
   import {
     LoginMachine,
@@ -113,7 +115,7 @@
   }
 
   const machine = new LoginMachine({
-    startUrl: () => notext.githubStartUrl(),
+    startUrl: () => openGithubStartUrl(),
     openPopup: openGithubPopup,
     navigate: (url) => window.location.assign(url),
     // The cookie-based poll (NO token argument — the httpOnly cookie rides
@@ -181,6 +183,16 @@
     machine.start(currentTarget());
   }
 
+  /* Task 247 (compliance P0): the consent gate precedes the GitHub
+   * sign-in — the button (and the DEV simulated authorize screen) render
+   * only AFTER acceptance; the acceptance rides with the account-creating
+   * request (the start URL `?consent=` param / the dev-login body). */
+  let consentGiven = $state(hasCurrentConsent());
+
+  function openGithubStartUrl(): string {
+    return notext.githubStartUrl(consentGiven ? POLICY_VERSION : undefined);
+  }
+
   /** Consent on the dev authorize screen: the hub's REAL, env-gated
    * `POST /api/auth/dev-login` issues the session exactly like the real
    * OAuth callback would — the same session store write via the owning
@@ -190,7 +202,7 @@
   async function authorizeDev(login: string): Promise<void> {
     devWorking = true;
     try {
-      const { token } = await notext.devLogin(login);
+      const { token } = await notext.devLogin(login, consentGiven ? POLICY_VERSION : undefined);
       await adoptSession(token);
       void reuseOrMintLoginToken(get(session)?.agents ?? []); // §25.3 — best-effort
       // the agent-aware post-login destination (see postLoginTarget)
@@ -300,6 +312,11 @@
         </button>
         <p class="hint">{waitingHint}</p>
       </div>
+    {:else if !consentGiven}
+      <!-- task 247: the entry consent gate — precedes the account-creating
+           request (the GitHub start URL / the dev login); the sign-in
+           button renders only after acceptance. -->
+      <ConsentGate onaccept={() => (consentGiven = true)} />
     {:else}
       <GithubSignInButton onclick={start} />
       <p class="note">{redirectNote}</p>

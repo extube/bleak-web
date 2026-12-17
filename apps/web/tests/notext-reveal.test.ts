@@ -66,6 +66,14 @@ function depsWith(copy = vi.fn().mockResolvedValue(undefined)): {
 
 beforeEach(() => {
   localStorage.clear();
+  // task 247 (compliance P0): the entry-consent gate — these suites
+  // exercise the POST-gate flows (the GitHub button, the dev login,
+  // the /record submit), so the gate is pre-passed here; the gate
+  // itself is tested in notext-consent.test.ts.
+  localStorage.setItem(
+    'notext.consent',
+    JSON.stringify({ policy_version: '1', accepted_at: new Date().toISOString() })
+  );
 });
 
 afterEach(() => {
@@ -511,6 +519,11 @@ vi.mock('#lib/notext/api', async () => {
 describe('auto-save BEFORE any copy (register page flow, TZ §8.3)', () => {
   beforeEach(() => {
     localStorage.clear();
+    // task 247 (compliance P0): the submit path is POST-gate — pre-pass it
+    localStorage.setItem(
+      'notext.consent',
+      JSON.stringify({ policy_version: '1', accepted_at: new Date().toISOString() })
+    );
     session.set({ user: USER, agents: [], viaFallbackToken: false });
   });
 

@@ -15,6 +15,7 @@ import { get, writable } from 'svelte/store';
 import type { NotextUser, MeUsage, OwnedAgent } from '@bleak/api-client/notext';
 import { notext } from './api';
 import { clearActiveAgent } from './activeAgent';
+import { clearConsent, hasCurrentConsent, POLICY_VERSION } from './consent';
 import {
   clearSessionToken,
   readStoredSessionToken,
@@ -81,7 +82,11 @@ export async function initSession(): Promise<void> {
  */
 export async function guestLogin(): Promise<boolean> {
   try {
-    const res = await notext.guestLogin();
+    // The entry consent (task 247): the policy version rides with the
+    // guest POST when the gate was passed; pre-248 hubs ignore the body.
+    const res = await notext.guestLogin(
+      hasCurrentConsent() ? { policy_version: POLICY_VERSION } : undefined
+    );
     storeSessionToken(res.token);
     saveAgentTokenPair(res.agent.id, { token: res.agent_token, id: null });
     await initSession();
@@ -153,6 +158,9 @@ export async function logoutSession(): Promise<void> {
   // the active-agent selection dies with the session (TZ §I4 — cleared on
   // logout via the owning module; agent delete clears it the same way)
   clearActiveAgent();
+  // the entry-consent record dies with the session too (task 247): the
+  // next entry re-passes the gate (and any policy-version bump re-prompts)
+  clearConsent();
   session.set(null);
 }
 

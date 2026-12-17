@@ -173,17 +173,19 @@ describe('guest session store (2026-12-15)', () => {
 });
 
 describe('guest UI surface (source pins)', () => {
-  it('/harness boot: auto-guest instead of the plain init (the sign-in card only on guest failure)', () => {
+  it('/harness boot: auto-guest instead of the plain init (the sign-in card only on guest failure) — task 247: the consent gate precedes the guest POST', () => {
     const src = source('src/routes/harness/+page.svelte');
-    expect(src).toMatch(/ensureSessionOrGuest\(\)/);
-    expect(src).not.toMatch(/await initSession\(\)/);
+    expect(src).toMatch(/hasCurrentConsent\(\)/);
+    expect(src).toMatch(/guestLogin\(\)/);
     // the send rides the agent surface: the sandbox agent's own token
     expect(src).toMatch(/postChatStream\(agentId, chatId, message, agentToken,/);
   });
 
-  it('the shell boot: auto-guest + the guest route policy (register → /record, token → settings)', () => {
+  it('the shell boot: auto-guest + the guest route policy (register → /record, token → settings) — task 247: the consent gate precedes the guest POST', () => {
     const src = source('src/routes/harness/+layout.svelte');
-    expect(src).toMatch(/ensureSessionOrGuest\(\)/);
+    expect(src).toMatch(/hasCurrentConsent\(\)/);
+    expect(src).toMatch(/guestLogin\(\)/);
+    expect(src).toMatch(/ConsentGate/);
     expect(src).toMatch(/\.guest === true\)/);
     expect(src).toMatch(/resolve\('\/harness\/register'\)/);
     expect(src).toMatch(/resolve\('\/record'\)/);
@@ -247,7 +249,7 @@ describe('guest UI surface (source pins)', () => {
     const src = source('../../packages/api-client/src/notext/client.ts');
     expect(src).toMatch(/\/api\/agents\/\$\{encodeURIComponent\(agentId\)\}\/chats\//);
     expect(src).not.toMatch(/\/api\/me\/agents\/\$\{encodeURIComponent\(agentId\)\}\/chats\//);
-    expect(src).toMatch(/async guestLogin\(\)/);
+    expect(src).toMatch(/async guestLogin\(consent\?:/);
     expect(src).toMatch(/'POST', '\/api\/auth\/guest'/);
   });
 

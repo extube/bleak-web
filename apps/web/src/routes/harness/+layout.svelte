@@ -31,10 +31,13 @@
   import { locale, translate } from '#lib/i18n/locale';
   import {
     session,
-    ensureSessionOrGuest,
+    initSession,
+    guestLogin,
     logoutSession,
     requireSessionOrRedirect
   } from '#lib/notext/session';
+  import { hasCurrentConsent } from '#lib/notext/consent';
+  import ConsentGate from '#lib/components/notext/consent/ConsentGate.svelte';
   import { activeAgent, initActiveAgent, setActiveAgent } from '#lib/notext/activeAgent';
   import {
     chats,
@@ -69,6 +72,9 @@
   let ready = $state(false);
   let booted = $state(false);
   let bootFailed = $state(false);
+  /** task 247 (compliance P0): the boot's consent gate state — true when
+   * the harness entry needs the consent BEFORE the guest POST. */
+  let consentNeeded = $state(false);
   let loadedAgentId = $state<string | null>(null);
   let pendingDelete = $state<{ id: string; title: string } | null>(null);
 
@@ -229,7 +235,17 @@
     // 2026-12-15 guest mode: the boot AUTO-GUESTS — no session →
     // POST /api/auth/guest (device-bound); the sign-in card appears
     // only when even the guest login failed.
-    const ensured = await ensureSessionOrGuest();
+    // Task 247 (compliance P0): the consent gate precedes the guest
+    // POST — with no session AND no current consent, the gate renders
+    // instead of the auto-guest; acceptance records the consent and
+    // re-runs the boot (the POST then carries {policy_version}).
+    await initSession();
+    if (get(session) === null && !hasCurrentConsent()) {
+      consentNeeded = true;
+      return;
+    }
+    const ensured =
+      get(session) !== null ? true : await guestLogin();
     const returnPath = page.url.pathname + page.url.search;
     if (!ensured || get(session) === null) {
       // The session is unusable — distinguish "unauthenticated" (the
@@ -375,6 +391,13 @@
 {:else if bootFailed}
   <div class="boot">
     <ErrorCard message={bootError} retryLabel={retryLabel} onretry={() => void boot()} />
+  </div>
+{:else if consentNeeded}
+  <!-- task 247 (compliance P0): the entry consent gate — precedes the
+       guest POST (the acceptance rides {policy_version}); acceptance
+       re-runs the boot. -->
+  <div class="boot">
+    <ConsentGate onaccept={() => { consentNeeded = false; void boot(); }} />
   </div>
 {:else if !ready}
   <div class="boot" role="status" aria-live="polite">

@@ -119,6 +119,14 @@ setLocale('en');
 
 beforeEach(async () => {
   localStorage.clear();
+  // task 247 (compliance P0): the entry-consent gate — these suites
+  // exercise the POST-gate flows (the GitHub button, the dev login,
+  // the /record submit), so the gate is pre-passed here; the gate
+  // itself is tested in notext-consent.test.ts.
+  localStorage.setItem(
+    'notext.consent',
+    JSON.stringify({ policy_version: '1', accepted_at: new Date().toISOString() })
+  );
   session.set(null);
   hubState.token = null;
   hubState.agents = [];

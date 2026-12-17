@@ -51,9 +51,12 @@ describe('/harness — the template with the real API interactions', () => {
     expect(rule).toMatch(/touch-action:\s*pan-y/);
   });
 
-  it('the boot: ensureSessionOrGuest (init + the 2026-12-15 AUTO-GUEST) + the health probe split + initActiveAgent + the 15s chats Poller + the agent → loadChats wiring', () => {
+  it('the boot: init + the 2026-12-15 AUTO-GUEST (task 247: the consent gate precedes the guest POST) + the health probe split + initActiveAgent + the 15s chats Poller + the agent → loadChats wiring', () => {
     const src = source(PAGE);
-    expect(src).toMatch(/await ensureSessionOrGuest\(\)/);
+    expect(src).toMatch(/await initSession\(\)/);
+    expect(src).toMatch(/hasCurrentConsent\(\)/);
+    expect(src).toMatch(/guestLogin\(\)/);
+    expect(src).toMatch(/'consent'/);
     expect(src).toMatch(/NotextNetworkError/);
     expect(src).toMatch(/initActiveAgent\(\)/);
     expect(src).toMatch(/new Poller\(\{ intervalMs: 15000, tick: refreshChatsIfVisible \}\)/);

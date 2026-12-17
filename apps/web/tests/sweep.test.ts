@@ -191,10 +191,17 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     expect(writers.sort()).toEqual([
       'src/lib/notext/activeAgent.ts',
       'src/lib/notext/agentTokens.ts',
+      'src/lib/notext/consent.ts',
       'src/lib/notext/introSeen.ts',
       'src/lib/notext/registerDraft.ts',
       'src/lib/notext/sidebar.ts'
     ]);
+    // task 247 (compliance P0): the entry-consent record is owned by the
+    // consent module — the family gains `notext.consent`
+    // ({policy_version, accepted_at}; the gate precedes every
+    // account-creating request; logout clears it via session.ts).
+    const consent = readFileSync(join(WEB_ROOT, 'src/lib/notext/consent.ts'), 'utf8');
+    expect(consent).toContain("'notext.consent'");
     // and the family literals live in exactly those modules
     const tokens = readFileSync(join(WEB_ROOT, 'src/lib/notext/agentTokens.ts'), 'utf8');
     expect(tokens).toContain("'notext.agentToken.'");

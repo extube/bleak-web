@@ -131,6 +131,14 @@ beforeEach(() => {
   // set below is purely the pre-existing storage hygiene ('u1' is the
   // fixture user id).
   localStorage.setItem('notext.introSeen.u1', '1');
+  // task 247 (compliance P0): the entry-consent gate — the shell suites
+  // exercise the POST-gate boot flows (auto-guest, the 401 redirect,
+  // the health split), so the gate is pre-passed here; the gate itself
+  // is tested in notext-consent.test.ts.
+  localStorage.setItem(
+    'notext.consent',
+    JSON.stringify({ policy_version: '1', accepted_at: new Date().toISOString() })
+  );
   session.set(null);
   chats.set([]);
   chatsStatus.set('idle');

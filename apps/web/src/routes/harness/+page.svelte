@@ -59,11 +59,14 @@
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import {
     session,
-    ensureSessionOrGuest,
+    initSession,
+    guestLogin,
     refreshQuotaUsage,
     quotaUsage,
     logoutSession
   } from '#lib/notext/session';
+  import { hasCurrentConsent } from '#lib/notext/consent';
+  import ConsentGate from '#lib/components/notext/consent/ConsentGate.svelte';
   import { activeAgent, initActiveAgent, setActiveAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
   import { NotextApiError, NotextNetworkError } from '@bleak/api-client/notext';
@@ -184,8 +187,34 @@
 
   let ready = $state(false);
   let bootFailed = $state(false);
+  let consentNeeded = $state(false);
   let poller: Poller | null = null;
   let loadedAgentId: string | null = null;
+
+  /** The consent gate's continue: the acceptance is recorded by the
+   * gate itself; re-run this boot (the guest POST now carries the
+   * policy version). */
+  function acceptConsent(): void {
+    consentNeeded = false;
+    void (async () => {
+      const ensured = get(session) !== null ? true : await guestLogin();
+      if (!ensured) {
+        try {
+          await notext.health();
+        } catch (error) {
+          if (error instanceof NotextNetworkError) bootFailed = true;
+        }
+      } else {
+        initActiveAgent();
+        if (poller === null) {
+          poller = new Poller({ intervalMs: 15000, tick: refreshChatsIfVisible });
+          poller.start();
+          document.addEventListener('visibilitychange', onVisibility);
+        }
+      }
+      ready = true;
+    })();
+  }
 
   async function refreshChatsIfVisible(): Promise<void> {
     if (document.visibilityState !== 'visible') return;
@@ -202,7 +231,18 @@
     // only when even the guest login failed (capacity / limiter); the
     // health probe splits that from "the hub is unreachable" (the
     // error card).
-    const ensured = await ensureSessionOrGuest();
+    // Task 247 (compliance P0): the consent gate precedes the guest
+    // POST — with no session AND no current consent, the gate renders
+    // instead of the auto-guest; acceptance records the consent and
+    // re-runs this boot.
+    await initSession();
+    if (get(session) === null && !hasCurrentConsent()) {
+      consentNeeded = true;
+      ready = true;
+      return;
+    }
+    const ensured =
+      get(session) !== null ? true : await guestLogin();
     if (!ensured) {
       try {
         await notext.health();
@@ -239,10 +279,11 @@
   );
 
   const stage = $derived.by<
-    'A' | 'C' | 'boot' | 'boot-error' | 'sign-in' | 'list-error'
+    'A' | 'C' | 'boot' | 'boot-error' | 'consent' | 'sign-in' | 'list-error'
   >(() => {
     if (!ready) return 'boot';
     if (bootFailed) return 'boot-error';
+    if (consentNeeded) return 'consent';
     if ($session === null) return 'sign-in';
     if (agent === null) return 'A';
     if ($chatsStatus === 'loading') return 'boot';
@@ -850,6 +891,15 @@
           <GithubSignInButton />
         </a>
       </div>
+    </div>
+  </section>
+{:else if stage === 'consent'}
+  <!-- task 247 (compliance P0): the entry consent gate — precedes the
+       guest POST (the acceptance rides {policy_version}); acceptance
+       re-runs this boot. -->
+  <section class="center">
+    <div class="card">
+      <ConsentGate onaccept={acceptConsent} />
     </div>
   </section>
 {:else if stage === 'list-error'}

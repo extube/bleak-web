@@ -68,6 +68,8 @@
   import { resolve } from '$app/paths';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import { session, refreshSession } from '#lib/notext/session';
+  import { hasCurrentConsent } from '#lib/notext/consent';
+  import ConsentGate from '#lib/components/notext/consent/ConsentGate.svelte';
   import { setActiveAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
   import { saveAgentToken } from '#lib/notext/agentTokens';
@@ -188,6 +190,9 @@
 
   const sessionReady = $derived(!checkingSession);
   const authenticated = $derived($session !== null);
+  // task 247 (compliance P0): the consent gate before the create-agent
+  // submit (the account-creating POST); the gate records the acceptance.
+  let consentGiven = $state(hasCurrentConsent());
   // Guest sessions (2026-12-15) always own the hidden sandbox agent —
   // that must NOT read as "already owned": a guest is here to create a
   // REAL agent (after the GitHub sign-in the 403 branch below enforces).
@@ -616,6 +621,12 @@
         <div class="sign-in">
           <GithubSignInButton onclick={signIn} />
         </div>
+      {:else if !consentGiven}
+        <!-- task 247 (compliance P0): the entry consent gate — precedes
+             the create-agent submit (POST /api/me/agents). The session
+             may exist (e.g. an old guest or a pre-gate login); the
+             registration cannot proceed without the consent. -->
+        <ConsentGate onaccept={() => (consentGiven = true)} />
       {:else}
         <button type="submit" class="submit" disabled={!canSubmit}>
           {#if submitting}
