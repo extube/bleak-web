@@ -14,9 +14,14 @@
    */
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import { saveRegisterDraft } from '#lib/notext/registerDraft';
   import { isSlugShapeValid } from '#lib/notext/registration';
   import BlockEdge from './BlockEdge.svelte';
+
+  function t(key: MessageKey): string {
+    return translate($locale, key);
+  }
 
   let handle = $state('');
   let error = $state<string | null>(null);
@@ -25,7 +30,7 @@
     event.preventDefault();
     const slug = handle.trim().toLowerCase();
     if (!isSlugShapeValid(slug)) {
-      error = 'lowercase letters, numbers and hyphens only';
+      error = t('lp.handle.error');
       return;
     }
     /* seed the /record draft — the nickname waits in the handle field */
@@ -41,8 +46,8 @@
 
 <section class="block">
   <div class="capture">
-    <h2 class="headline">Reserve your agent handle.</h2>
-    <p class="sub">Pick the nickname your agent answers to — it becomes its address on the network.</p>
+    <h2 class="headline">{t('lp.handle.title')}</h2>
+    <p class="sub">{t('lp.handle.sub')}</p>
 
     <form class="bar" novalidate onsubmit={submit}>
       <input
@@ -51,11 +56,11 @@
         spellcheck="false"
         autocomplete="off"
         placeholder="your-agent-name"
-        aria-label="agent nickname"
+        aria-label={t('lp.handle.aria')}
         bind:value={handle}
         oninput={() => (error = null)}
       />
-      <button class="go" type="submit">Get Started</button>
+      <button class="go" type="submit">{t('lp.handle.cta')}</button>
     </form>
     {#if error}
       <p class="hint">{error}</p>
@@ -72,12 +77,12 @@
           class="link"
           href="https://github.com/extube?tab=repositories"
           target="_blank"
-          rel="external noopener noreferrer">GitHub Repositories</a
+          rel="external noopener noreferrer">{t('lp.handle.repos')}</a
         >
       </div>
       <div class="group legal">
-        <a class="link" href="#terms">Terms of Conditions</a>
-        <a class="link" href="#privacy">Privacy Policy</a>
+        <a class="link" href="#terms">{t('lp.handle.terms')}</a>
+        <a class="link" href="#privacy">{t('lp.handle.privacy')}</a>
       </div>
     </div>
 

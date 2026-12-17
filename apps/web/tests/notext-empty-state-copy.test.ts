@@ -29,8 +29,14 @@ import * as emptyStateCopyModule from '../src/lib/notext/emptyStateCopy';
 import {
   emptyStateCaption,
   emptyStateCaptionParts,
+  CAPTION_DE,
   CAPTION_EN,
-  CAPTION_RU
+  CAPTION_ES,
+  CAPTION_FR,
+  CAPTION_JA,
+  CAPTION_PT,
+  CAPTION_RU,
+  CAPTION_ZH
 } from '../src/lib/notext/emptyStateCopy';
 
 const WEB_ROOT = process.cwd().endsWith(`${join('apps', 'web')}`)
@@ -82,8 +88,29 @@ describe('§22.4.4 — the caption module carries the re-worded owner wording VE
     expect(CAPTION_RU).toContain('партнеров! Просто спроси:');
   });
 
-  it('NO quotes around the question in EITHER locale — the pass-6 single AND the pass-8 double quote shapes are both retired (owner directive 2026-12-07: the question renders bare)', () => {
-    expect(CAPTION_EN).toContain('Just ask: {question}');
+  it('the six 2026-12-17 locale captions keep the module invariants ({question} last, structural split works, EN fallback for unknown locales)', () => {
+    for (const [locale, caption] of [
+      ['fr', CAPTION_FR],
+      ['de', CAPTION_DE],
+      ['es', CAPTION_ES],
+      ['pt', CAPTION_PT],
+      ['zh', CAPTION_ZH],
+      ['ja', CAPTION_JA]
+    ] as const) {
+      // the {question} slot is the caption's LAST token, never quoted
+      expect(caption.endsWith('{question}'), `${locale} slot last`).toBe(true);
+      expect(caption, `${locale} slot filled`).toContain('{question}');
+      // the structural split (head/lead/outro) works for the locale
+      const parts = emptyStateCaptionParts(locale, 'ada');
+      expect(parts.lead.trim().length, `${locale} lead`).toBeGreaterThan(0);
+      expect(parts.outro, `${locale} outro empty`).toBe('');
+      // the caption survives a full render (head + lead + question)
+      const rendered = emptyStateCaption('Q?', locale, 'ada');
+      expect(rendered.endsWith('Q?'), `${locale} render`).toBe(true);
+    }
+  });
+
+  it('NO quotes around the question in EITHER locale — the pass-6 single AND the pass-8 double quote shapes are both retired (owner directive 2026-12-07: the question renders bare)', () => {    expect(CAPTION_EN).toContain('Just ask: {question}');
     expect(CAPTION_RU).toContain('Просто спроси: {question}');
     // no quote of any family touches the slot
     expect(CAPTION_EN).not.toContain('"{question}');
@@ -218,12 +245,19 @@ describe('§22.4.4 — the caption module carries the re-worded owner wording VE
   });
 
   it('the module is the rendering path’s only dependency — an API- or persona-provided caption would replace the constants’ source with no rendering-path changes (the §15.1 seam)', () => {
-    // the module exports exactly the pinned surface: the two constants +
-    // the two functions (no fetch, no i18n-table read; EmptyStateLocale
-    // is a type-only export, erased at runtime)
+    // the module exports exactly the pinned surface: the EIGHT locale
+    // constants (2026-12-17 rollout) + the two functions (no fetch, no
+    // i18n-table read; EmptyStateLocale is a type-only export, erased at
+    // runtime)
     expect(Object.keys(emptyStateCopyModule).sort()).toEqual([
+      'CAPTION_DE',
       'CAPTION_EN',
+      'CAPTION_ES',
+      'CAPTION_FR',
+      'CAPTION_JA',
+      'CAPTION_PT',
       'CAPTION_RU',
+      'CAPTION_ZH',
       'emptyStateCaption',
       'emptyStateCaptionParts'
     ]);

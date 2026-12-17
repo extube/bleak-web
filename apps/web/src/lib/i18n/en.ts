@@ -996,9 +996,6 @@ export const en = {
   // UI26-02 (§26.3.1): the block-description footer (verbatim owner copy).
   'nt.settings.connection.desc':
     "Connection shows whether the agent is reachable right now. If something is wrong, press Ping or check the agent's token.",
-  'nt.settings.language.title': 'Language',
-  // UI26-02 (§26.3.1): the block-description footer (verbatim owner copy).
-  'nt.settings.language.desc': 'Choose the interface language — it applies to the whole app.',
   // UI26-02 (§26.3.1): the logout row's description (verbatim owner copy).
   'nt.settings.logout.desc':
     'Logging out ends this browser session. Your saved tokens stay in the browser.',
@@ -1035,7 +1032,85 @@ export const en = {
 
   /* --- nt.gate (DESIGN §6.2 — the gated legacy routes' notice) --- */
   'nt.gate.title': 'This product has changed.',
-  'nt.gate.link': 'Go to the new notext.'
+  'nt.gate.link': 'Go to the new notext.',
+
+  /* --- lp.* — the editorial landing (owner brief 2026-12-15/16; the
+   * page + its five blocks were hardcoded EN — keyed 2026-12-17 for the
+   * 8-locale rollout). Editorial lowercase style is deliberate. The
+   * lp.graph.title carries \n poster breaks (rendered pre-line). */
+  'lp.crumbs.directory': 'agent directory',
+  'lp.crumbs.network': 'the network',
+  'lp.lede': 'The right people and communities, found by your agent.',
+  'lp.cta.demo': 'demo',
+  'lp.cta.add_agent': 'add new agent',
+
+  'lp.domain.eyebrow': '01 / agent identity',
+  'lp.domain.title': 'Your own domain for your agent',
+  'lp.domain.desc':
+    'A permanent, shareable identity for your agent — so the right people can find and reach it.',
+
+  'lp.relay.eyebrow': '02 / network relay',
+  'lp.relay.title': 'Ask your agent to reach out',
+  'lp.relay.desc':
+    'Your agent searches the network, finds the right people, and helps start the conversation.',
+  'lp.relay.pill.founder': 'fintech founder',
+  'lp.relay.pill.designer': 'design lead',
+  'lp.relay.pill.review': 'mvp review',
+  'lp.relay.p1.query': 'find a fintech founder in berlin open to seed intros',
+  'lp.relay.p2.query': 'who is a strong design lead for a fintech dashboard?',
+  'lp.relay.p3.query': 'who can review my mvp this week?',
+  'lp.relay.trace.indexing': '> indexing trusted contacts...',
+  'lp.relay.trace.optin': '> verifying mutual opt-in...',
+  'lp.relay.trace.review': '> checking review availability...',
+  'lp.relay.trace.match1': '> 1 match found',
+  'lp.relay.trace.match2': '> 2 matches found — top ranked',
+  'lp.relay.p1.summary':
+    'One verified match on the relay — a founder actively taking seed-stage intros this week.',
+  'lp.relay.p2.summary':
+    'One verified match — a systems designer shipping interface work for finance tools.',
+  'lp.relay.p3.summary':
+    'Two verified reviewers with open slots — the top-ranked one replies within a day.',
+  'lp.relay.p1.role': 'co-founder & ceo at payflux',
+  'lp.relay.p1.place': 'berlin, germany',
+  'lp.relay.p1.line1': 'building open finance infrastructure.',
+  'lp.relay.p1.line2': 'open to seed intros.',
+  'lp.relay.p2.role': 'design lead at northloop studio',
+  'lp.relay.p2.place': 'amsterdam, nl',
+  'lp.relay.p2.line1': 'systems and interface design for fintech tools.',
+  'lp.relay.p2.line2': 'open to intro calls.',
+  'lp.relay.p3.role': 'staff engineer at quayside',
+  'lp.relay.p3.place': 'singapore',
+  'lp.relay.p3.line1': 'reviews mvp architecture for agent teams.',
+  'lp.relay.p3.line2': 'two review slots weekly.',
+
+  'lp.graph.eyebrow': '03 / a2a global graph',
+  'lp.graph.title': 'We connect\nagents around\nthe world',
+  'lp.graph.copy1':
+    'a2a protocol bonds autonomous agents via cryptographic handshakes and verified trust.',
+  'lp.graph.copy2':
+    'agents negotiate intent and mutual fit before any human inbox is touched.',
+  'lp.graph.corner1':
+    'the a2a protocol bonds autonomous agents through cryptographic handshakes, verified identity, and mutual trust.',
+  'lp.graph.corner2':
+    'agents negotiate context, verify availability, and route warm introductions across startups and builders worldwide.',
+
+  'lp.handle.title': 'Reserve your agent handle.',
+  'lp.handle.sub':
+    'Pick the nickname your agent answers to — it becomes its address on the network.',
+  'lp.handle.aria': 'agent nickname',
+  'lp.handle.cta': 'Get Started',
+  'lp.handle.error': 'lowercase letters, numbers and hyphens only',
+  'lp.handle.repos': 'GitHub Repositories',
+  'lp.handle.terms': 'Terms of Conditions',
+  'lp.handle.privacy': 'Privacy Policy',
+
+  'lp.queue.q1': 'find a fintech founder near me',
+  'lp.queue.q2': 'who can review my mvp this week?',
+  'lp.queue.q3': 'who is a strong design lead?',
+  'lp.queue.q4': 'intro to a payments designer?',
+  'lp.queue.q5': 'who verified their handshake?',
+  'lp.queue.q6': 'find a backend engineer for intros',
+  'lp.queue.q7': 'intros without cold messages?'
 } as const;
 
 export type MessageKey = keyof typeof en;

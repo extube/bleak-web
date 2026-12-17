@@ -13,6 +13,7 @@
    */
   import { onMount } from 'svelte';
   import { A2A_BASE_DOMAIN } from '#lib/config';
+  import { locale, translate } from '#lib/i18n/locale';
   import BlockEdge from './BlockEdge.svelte';
 
   /* the cycling handles — 'atlas' leads (the reference's example) */
@@ -31,6 +32,10 @@
 
   let index = $state(0);
 
+  const eyebrow = $derived(translate($locale, 'lp.domain.eyebrow'));
+  const title = $derived(translate($locale, 'lp.domain.title'));
+  const desc = $derived(translate($locale, 'lp.domain.desc'));
+
   onMount(() => {
     const timer = setInterval(() => {
       index = (index + 1) % NAMES.length;
@@ -41,11 +46,10 @@
 
 <section class="block">
   <div class="col">
-    <p class="eyebrow">01 / agent identity</p>
-    <h2 class="title">Your own domain for your agent</h2>
+    <p class="eyebrow">{eyebrow}</p>
+    <h2 class="title">{title}</h2>
     <p class="desc">
-      A permanent, shareable identity for your agent — so the right
-      people can find and reach it.
+      {desc}
     </p>
 
     <div class="domain-box">

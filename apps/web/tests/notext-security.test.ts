@@ -778,12 +778,13 @@ describe('the Tokens block on /harness/settings', () => {
     expect(screen.getByRole('button', { name: t('nt.settings.tokens.export') })).toBeTruthy();
   });
 
-  it('renders FIRST in the order tokens → connection → language → log out, and lists the served tokens', async () => {
+  it('renders FIRST in the order tokens → connection → log out, and lists the served tokens', async () => {
     state.tokens = [ROW_OLD, ROW_NEW];
     render(Page);
     await waitFor(() => screen.getByText('2026-12-01 10:00'));
-    // the block order (§26.2: the Tokens block is FIRST)
-    const ids: string[] = ['tokens', 'connection', 'language'];
+    // the block order (§26.2: the Tokens block is FIRST; the language
+    // panel is gone — 2026-12-17 auto-detected locale)
+    const ids: string[] = ['tokens', 'connection'];
     for (let i = 0; i < ids.length - 1; i++) {
       const a = document.getElementById(ids[i] ?? '');
       const b = document.getElementById(ids[i + 1] ?? '');

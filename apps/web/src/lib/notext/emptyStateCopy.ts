@@ -55,7 +55,28 @@ export const CAPTION_EN =
 export const CAPTION_RU =
   'Привет! Помогу найти полезные контакты, новые знакомства или подходящих партнеров! Просто спроси: {question}';
 
-export type EmptyStateLocale = 'en' | 'ru';
+export const CAPTION_FR =
+  'Salut ! Je peux vous aider à trouver des contacts utiles, de nouvelles rencontres ou des partenaires d’affaires adaptés ! Posez simplement : {question}';
+
+export const CAPTION_DE =
+  'Hallo! Ich helfe dir, nützliche Kontakte, neue Bekanntschaften oder passende Geschäftspartner zu finden! Frag einfach: {question}';
+
+export const CAPTION_ES =
+  '¡Hola! Puedo ayudarte a encontrar contactos útiles, nuevas amistades o socios de negocios adecuados! Solo pregunta: {question}';
+
+export const CAPTION_PT =
+  'Oi! Posso te ajudar a encontrar contatos úteis, novas amizades ou parceiros de negócios adequados! Pergunte: {question}';
+
+export const CAPTION_ZH =
+  '你好！我可以帮你找到有用的人脉、结识新朋友或找到合适的商务伙伴！直接问：{question}';
+
+export const CAPTION_JA =
+  'こんにちは！役立つコンタクト、新しい出会い、適切なビジネスパートナーを見つけるお手伝いをします！聞いてみて：{question}';
+
+/** The 2026-12-17 8-locale rollout: the caption speaks every site locale
+ * (the type IS the i18n Locale union; the i18n parity test still exempts
+ * this module — the copy stays hardcoded in ONE place). */
+export type EmptyStateLocale = 'en' | 'ru' | 'fr' | 'de' | 'es' | 'pt' | 'zh' | 'ja';
 
 const NAME_SLOT = '{name}';
 const QUESTION_SLOT = '{question}';
@@ -65,9 +86,37 @@ const QUESTION_SLOT = '{question}';
  * colon. The trailing colon lives inside the lead, so "the colon must
  * never wrap alone onto the next line" and "the word must immediately
  * follow it" hold STRUCTURALLY (there IS no text-node↔inline-element
- * boundary outside the span). */
+ * boundary outside the span). zh/ja use the full-width '：' (no space). */
 const LEAD_EN = 'Just ask: ';
 const LEAD_RU = 'Просто спроси: ';
+const LEAD_FR = 'Posez simplement : ';
+const LEAD_DE = 'Frag einfach: ';
+const LEAD_ES = 'Solo pregunta: ';
+const LEAD_PT = 'Pergunte: ';
+const LEAD_ZH = '直接问：';
+const LEAD_JA = '聞いてみて：';
+
+const CAPTIONS: Record<EmptyStateLocale, string> = {
+  en: CAPTION_EN,
+  ru: CAPTION_RU,
+  fr: CAPTION_FR,
+  de: CAPTION_DE,
+  es: CAPTION_ES,
+  pt: CAPTION_PT,
+  zh: CAPTION_ZH,
+  ja: CAPTION_JA
+};
+
+const LEADS: Record<EmptyStateLocale, string> = {
+  en: LEAD_EN,
+  ru: LEAD_RU,
+  fr: LEAD_FR,
+  de: LEAD_DE,
+  es: LEAD_ES,
+  pt: LEAD_PT,
+  zh: LEAD_ZH,
+  ja: LEAD_JA
+};
 
 /** The caption template split at the `{question}` slot into the THREE
  * parts the component renders (§22.4.4 — the pass-7 intro/outro
@@ -87,11 +136,8 @@ export function emptyStateCaptionParts(
   locale: EmptyStateLocale,
   agentName: string
 ): { head: string; lead: string; outro: string } {
-  const lead = locale === 'ru' ? LEAD_RU : LEAD_EN;
-  const template = (locale === 'ru' ? CAPTION_RU : CAPTION_EN).replace(
-    NAME_SLOT,
-    () => agentName
-  );
+  const lead = LEADS[locale] ?? LEAD_EN;
+  const template = (CAPTIONS[locale] ?? CAPTION_EN).replace(NAME_SLOT, () => agentName);
   const slot = template.indexOf(QUESTION_SLOT);
   if (slot < 0) return { head: template, lead: '', outro: '' };
   const leadStart = slot - lead.length;

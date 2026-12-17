@@ -19,6 +19,7 @@
    */
   import { onMount } from 'svelte';
   import { A2A_BASE_DOMAIN } from '#lib/config';
+  import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import PixelAgent from './PixelAgent.svelte';
   import { AVATAR } from './pixelAgents';
 
@@ -38,53 +39,65 @@
     contact: Contact;
   }
 
-  const PROMPTS: Prompt[] = [
+  /* The scripted exchange is fully keyed (lp.relay.*) — the prompts
+   * re-derive with the locale so the demo speaks the site language.
+   * Names + handles stay literal (the demo fabricates no real data). */
+  const PROMPTS: Prompt[] = $derived([
     {
-      label: 'fintech founder',
-      query: 'find a fintech founder in berlin open to seed intros',
-      trace: ['> indexing trusted contacts...', '> verifying mutual opt-in...', '> 1 match found'],
-      summary:
-        'One verified match on the relay — a founder actively taking seed-stage intros this week.',
+      label: t('lp.relay.pill.founder'),
+      query: t('lp.relay.p1.query'),
+      trace: [t('lp.relay.trace.indexing'), t('lp.relay.trace.optin'), t('lp.relay.trace.match1')],
+      summary: t('lp.relay.p1.summary'),
       contact: {
         name: 'Lukas Weber',
         handle: 'lukas',
-        role: 'co-founder & ceo at payflux',
-        place: 'berlin, germany',
-        line1: 'building open finance infrastructure.',
-        line2: 'open to seed intros.'
+        role: t('lp.relay.p1.role'),
+        place: t('lp.relay.p1.place'),
+        line1: t('lp.relay.p1.line1'),
+        line2: t('lp.relay.p1.line2')
       }
     },
     {
-      label: 'design lead',
-      query: 'who is a strong design lead for a fintech dashboard?',
-      trace: ['> indexing trusted contacts...', '> verifying mutual opt-in...', '> 1 match found'],
-      summary:
-        'One verified match — a systems designer shipping interface work for finance tools.',
+      label: t('lp.relay.pill.designer'),
+      query: t('lp.relay.p2.query'),
+      trace: [t('lp.relay.trace.indexing'), t('lp.relay.trace.optin'), t('lp.relay.trace.match1')],
+      summary: t('lp.relay.p2.summary'),
       contact: {
         name: 'Jonas Feld',
         handle: 'jonas',
-        role: 'design lead at northloop studio',
-        place: 'amsterdam, nl',
-        line1: 'systems and interface design for fintech tools.',
-        line2: 'open to intro calls.'
+        role: t('lp.relay.p2.role'),
+        place: t('lp.relay.p2.place'),
+        line1: t('lp.relay.p2.line1'),
+        line2: t('lp.relay.p2.line2')
       }
     },
     {
-      label: 'mvp review',
-      query: 'who can review my mvp this week?',
-      trace: ['> indexing trusted contacts...', '> checking review availability...', '> 2 matches found — top ranked'],
-      summary:
-        'Two verified reviewers with open slots — the top-ranked one replies within a day.',
+      label: t('lp.relay.pill.review'),
+      query: t('lp.relay.p3.query'),
+      trace: [
+        t('lp.relay.trace.indexing'),
+        t('lp.relay.trace.review'),
+        t('lp.relay.trace.match2')
+      ],
+      summary: t('lp.relay.p3.summary'),
       contact: {
         name: 'Priya Anand',
         handle: 'priya',
-        role: 'staff engineer at quayside',
-        place: 'singapore',
-        line1: 'reviews mvp architecture for agent teams.',
-        line2: 'two review slots weekly.'
+        role: t('lp.relay.p3.role'),
+        place: t('lp.relay.p3.place'),
+        line1: t('lp.relay.p3.line1'),
+        line2: t('lp.relay.p3.line2')
       }
     }
-  ];
+  ]);
+
+  function t(key: MessageKey): string {
+    return translate($locale, key);
+  }
+
+  const eyebrow = $derived(translate($locale, 'lp.relay.eyebrow'));
+  const title = $derived(translate($locale, 'lp.relay.title'));
+  const desc = $derived(translate($locale, 'lp.relay.desc'));
 
   type Item =
     | { kind: 'query'; text: string }
@@ -158,11 +171,10 @@
 
 <section class="block">
   <div class="col">
-    <p class="eyebrow">02 / network relay</p>
-    <h2 class="title">Ask your agent to reach out</h2>
+    <p class="eyebrow">{eyebrow}</p>
+    <h2 class="title">{title}</h2>
     <p class="desc">
-      Your agent searches the network, finds the right people, and helps
-      start the conversation.
+      {desc}
     </p>
 
     <div class="frame" bind:this={frame}>

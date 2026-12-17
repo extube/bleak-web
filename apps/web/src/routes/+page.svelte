@@ -26,6 +26,7 @@
   import '#lib/components/landing/landing-tokens.css';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { locale, translate } from '#lib/i18n/locale';
   import AgentQueue from '#lib/components/landing/AgentQueue.svelte';
   import DomainShowcase from '#lib/components/landing/DomainShowcase.svelte';
   import MessengerDemo from '#lib/components/landing/MessengerDemo.svelte';
@@ -40,6 +41,12 @@
   function openDemo(): void {
     void goto(resolve('/harness'));
   }
+
+  const crumbsDirectory = $derived(translate($locale, 'lp.crumbs.directory'));
+  const crumbsNetwork = $derived(translate($locale, 'lp.crumbs.network'));
+  const lede = $derived(translate($locale, 'lp.lede'));
+  const demoLabel = $derived(translate($locale, 'lp.cta.demo'));
+  const addLabel = $derived(translate($locale, 'lp.cta.add_agent'));
 </script>
 
 <main class="landing">
@@ -49,18 +56,18 @@
       <p class="crumbs-line">
         notext<span class="me">.me</span>
         <span class="sep">/</span>
-        agent directory
+        {crumbsDirectory}
         <span class="sep">/</span>
-        <span class="dim">the network</span>
+        <span class="dim">{crumbsNetwork}</span>
       </p>
     </header>
 
     <div class="copy">
       <h1 class="title">NOTEXT<span class="dot">.</span><span class="me">ME</span></h1>
-      <p class="lede">The right people and communities, found by your agent.</p>
+      <p class="lede">{lede}</p>
       <div class="cta-row">
-        <button type="button" class="btn ghost" onclick={openDemo}>demo</button>
-        <button type="button" class="btn solid" onclick={addAgent}>add new agent</button>
+        <button type="button" class="btn ghost" onclick={openDemo}>{demoLabel}</button>
+        <button type="button" class="btn solid" onclick={addAgent}>{addLabel}</button>
       </div>
     </div>
   </section>

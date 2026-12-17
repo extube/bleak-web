@@ -24,6 +24,7 @@
    * CSS var computed per chip). Static under prefers-reduced-motion.
    */
   import { onMount } from 'svelte';
+  import { locale, translate } from '#lib/i18n/locale';
   import PixelAgent from './PixelAgent.svelte';
   import {
     SPRITES,
@@ -65,15 +66,25 @@
 
   /* --- question bubbles ---------------------------------------------- */
 
-  const QUESTIONS: string[] = [
-    'find a fintech founder near me',
-    'who can review my mvp this week?',
-    'who is a strong design lead?',
-    'intro to a payments designer?',
-    'who verified their handshake?',
-    'find a backend engineer for intros',
-    'intros without cold messages?'
-  ];
+  /* The chips speak the site language (lp.queue.* — re-derived with the
+   * locale; the rotation loop reads the current array each cycle). */
+  const QUESTIONS: string[] = $derived([
+    translate($locale, 'lp.queue.q1'),
+    translate($locale, 'lp.queue.q2'),
+    translate($locale, 'lp.queue.q3'),
+    translate($locale, 'lp.queue.q4'),
+    translate($locale, 'lp.queue.q5'),
+    translate($locale, 'lp.queue.q6'),
+    translate($locale, 'lp.queue.q7')
+  ]);
+
+  /** the chip's text-width estimate — latin ≈ 0.62 em per char, CJK
+   * (zh/ja values) ≈ 1 em, so the zh/ja chips never overflow */
+  function chipTextWidth(text: string, fontSize: number): number {
+    let em = 0;
+    for (const ch of text) em += ch.codePointAt(0)! > 0x2e80 ? 1 : 0.62;
+    return fontSize * em + 26;
+  }
 
   /** content-space centers/widths per variant (deterministic) */
   function layout(agents: AgentInstance[], scale: number) {
@@ -118,7 +129,7 @@
       fontSize: number,
       vw: number
     ): Chip => {
-      const chipW = text.length * fontSize * 0.62 + 26;
+      const chipW = chipTextWidth(text, fontSize);
       const min = margin;
       const max = vw - margin - chipW;
       const x = Math.max(min, Math.min(max, agentCenter - chipW / 2));

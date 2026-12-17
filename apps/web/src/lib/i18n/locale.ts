@@ -1,5 +1,6 @@
 /**
- * Locale store: persisted preference, RU default, document.lang sync.
+ * Locale store: browser-detected locale (auto-detection, owner directive
+ * 2026-12-17) with the persisted manual choice honored, <html lang> sync.
  * Classic writable store (works in Svelte 5, testable without the compiler).
  */
 import { get, writable } from 'svelte/store';

@@ -6,12 +6,14 @@
  * DELETED §26.2, so no Export/Import/Restore/Revoke UI remains), the
  * live connection mapping 200/401/403/none with the entry/token-change/
  * manual triggers (no idle polling) and the GREEN "Ping" re-check
- * (§26.7), the site-language panel, the Log out button and the lifecycle
+ * (§26.7), the Log out button and the lifecycle
  * error mapping. The transport is a controllable fake — no real network,
  * tokens never asserted into logs/URLs.
+ * 2026-12-17 (i18n-8-locales): the site-language panel is REMOVED — the
+ * interface language is auto-detected from the browser settings.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 
 /* --- the controllable fake transport ------------------------------------ */
@@ -113,14 +115,13 @@ vi.mock('#lib/notext/api', async () => {
 
 import Page from '../src/routes/harness/settings/+page.svelte';
 import ConnectionPanel from '../src/lib/components/notext/settings/ConnectionPanel.svelte';
-import LanguageSetting from '../src/lib/components/notext/settings/LanguageSetting.svelte';
 import { session } from '../src/lib/notext/session';
 import { chats } from '../src/lib/notext/chatState';
 import { setActiveAgent } from '../src/lib/notext/activeAgent';
 import { saveAgentToken, clearAgentToken, AGENT_TOKEN_RE } from '../src/lib/notext/agentTokens';
 import { tokenFileName, readImportedToken, exportTokenFileName } from '../src/lib/notext/tokenFiles';import { en } from '../src/lib/i18n/en';
 import { ru } from '../src/lib/i18n/ru';
-import { locale, setLocale } from '#lib/i18n/locale';
+import { setLocale } from '#lib/i18n/locale';
 import { readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 
@@ -164,14 +165,14 @@ afterEach(() => {
 });
 
 /* ------------------------------------------------------------------ */
-/* (§26.2) the block order: tokens FIRST, then connection → language    */
+/* (§26.2) the block order: tokens FIRST, then connection               */
 /* ------------------------------------------------------------------ */
 
 describe('§26.2 the Tokens block order + the deleted custody panel', () => {
-  it('renders in the order tokens → connection → language (the Tokens block is FIRST; the "Agent token" panel is gone)', async () => {
+  it('renders in the order tokens → connection (the Tokens block is FIRST; the "Agent token" panel is gone; the language panel is gone — 2026-12-17 auto-detected locale)', async () => {
     render(Page);
     await waitFor(() => screen.getByText(t('nt.settings.tokens.title')));
-    const ids: string[] = ['tokens', 'connection', 'language'];
+    const ids: string[] = ['tokens', 'connection'];
     for (let i = 0; i < ids.length - 1; i++) {
       const a = document.getElementById(ids[i] ?? '');
       const b = document.getElementById(ids[i + 1] ?? '');
@@ -179,6 +180,8 @@ describe('§26.2 the Tokens block order + the deleted custody panel', () => {
       expect(b).toBeTruthy();
       expect(a!.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
+    // the removed language panel: its anchor renders NOWHERE
+    expect(document.getElementById('language')).toBeNull();
     // the deleted custody panel: its anchor, its title and every one of
     // its UI controls render NOWHERE. UI26-02 (§26.3.2): the "Export
     // token" NAME now belongs to the Tokens block's header icon button
@@ -190,8 +193,8 @@ describe('§26.2 the Tokens block order + the deleted custody panel', () => {
     expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Revoke' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Export token' })).toBeTruthy();
-    // no text-input renders anywhere in the settings column (the only
-    // inputs left are the language radiogroup's radios)
+    // no text-input renders anywhere in the settings column (the language
+    // radiogroup is gone with the panel — 2026-12-17)
     expect(document.querySelectorAll('input[type="text"]')).toHaveLength(0);
   });
 
@@ -253,11 +256,10 @@ describe('UI26-02 §26.3.1 — the Settings block-description footers', () => {
   const FOOTERS: Array<[string, string]> = [
     ['#tokens', 'nt.settings.tokens.desc'],
     ['#connection', 'nt.settings.connection.desc'],
-    ['#language', 'nt.settings.language.desc'],
     ['.logout-row', 'nt.settings.logout.desc']
   ];
 
-  it('every Settings block (Tokens, Connection, Language, the logout row) carries the verbatim description footer as its LAST child — muted small text, no interactive elements (purely additive: existing content precedes it, geometry pinned)', async () => {
+  it('every Settings block (Tokens, Connection, the logout row) carries the verbatim description footer as its LAST child — muted small text, no interactive elements (purely additive: existing content precedes it, geometry pinned)', async () => {
     render(Page);
     await waitFor(() => screen.getByText(t('nt.settings.tokens.title')));
     for (const [shell, key] of FOOTERS) {
@@ -357,90 +359,28 @@ describe('connection panel (200/401/403/none + triggers; the Ping re-check)', ()
 });
 
 /* ------------------------------------------------------------------ */
-/* (g) §13.2.3: the site-language panel (EN/RU segmented radiogroup)     */
+/* (g) REMOVED §13.2.3 — the site-language panel died with the 2026-12-17
+ *     auto-detected locale (browser settings drive the language; the
+ *     keys nt.settings.language.* are gone from the dictionaries).       */
 /* ------------------------------------------------------------------ */
-
-describe('the site-language setting (§13.2.3)', () => {
-  it('renders a radiogroup of EN/RU after the Tokens panel (compact panel at the column bottom)', async () => {
-    render(Page);
-    await waitFor(() => screen.getByText(t('nt.settings.language.title')));
-    expect(screen.getByText(t('nt.settings.language.title'))).toBeTruthy();
-    // placement: the language panel comes AFTER the tokens panel (§26.2)
-    const tokens = document.getElementById('tokens');
-    const language = document.getElementById('language');
-    expect(tokens).toBeTruthy();
-    expect(language).toBeTruthy();
-    expect(tokens!.compareDocumentPosition(language!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-    const group = screen.getByRole('radiogroup');
-    const radios = within(group).getAllByRole('radio');
-    expect(radios).toHaveLength(2);
-    // the literals ARE the labels (no keys)
-    expect(within(group).getByText('EN')).toBeTruthy();
-    expect(within(group).getByText('RU')).toBeTruthy();
-    // the pinned EN locale has EN selected
-    const checked = radios.filter((r) => (r as HTMLInputElement).checked);
-    expect(checked).toHaveLength(1);
-    expect((checked[0] as HTMLInputElement).value).toBe('en');
-  });
-
-  it('switching to RU persists to localStorage bleak.locale, updates the store and <html lang> instantly', async () => {
-    render(Page);
-    await waitFor(() => screen.getByRole('radiogroup'));
-    const group = screen.getByRole('radiogroup');
-    const ruRadio = within(group)
-      .getAllByRole('radio')
-      .find((r) => (r as HTMLInputElement).value === 'ru') as HTMLInputElement;
-    await fireEvent.click(ruRadio);
-    await waitFor(() => {
-      expect(localStorage.getItem('bleak.locale')).toBe('ru');
-      expect(get(locale)).toBe('ru');
-      expect(document.documentElement.getAttribute('lang')).toBe('ru');
-    });
-    // the whole harness re-renders in RU instantly (no reload) — the panel
-    // title itself flips to the RU value
-    expect(screen.getByText('Язык интерфейса')).toBeTruthy();
-    // RU is now the selected segment
-    const checked = within(screen.getByRole('radiogroup'))
-      .getAllByRole('radio')
-      .filter((r) => (r as HTMLInputElement).checked);
-    expect((checked[0] as HTMLInputElement).value).toBe('ru');
-
-    // …and back to EN (also restores the pinned locale for later suites)
-    const enRadio = within(screen.getByRole('radiogroup'))
-      .getAllByRole('radio')
-      .find((r) => (r as HTMLInputElement).value === 'en') as HTMLInputElement;
-    await fireEvent.click(enRadio);
-    await waitFor(() => {
-      expect(localStorage.getItem('bleak.locale')).toBe('en');
-      expect(get(locale)).toBe('en');
-      expect(document.documentElement.getAttribute('lang')).toBe('en');
-    });
-  });
-
-  it('LanguageSetting alone renders the labeled radiogroup (transport-free smoke)', () => {
-    render(LanguageSetting);
-    expect(screen.getByText(t('nt.settings.language.title'))).toBeTruthy();
-    expect(screen.getByRole('radiogroup').getAttribute('aria-labelledby')).toBe(
-      'nt-settings-language-title'
-    );
-  });
-});
 
 /* ------------------------------------------------------------------ */
 /* (h) §13.2.4: the Log out button                                       */
 /* ------------------------------------------------------------------ */
 
 describe('the Log out button (§13.2.4)', () => {
-  it('renders at the bottom of the column (below the language panel) with the nt.shell.user.logout label', async () => {
+  it('renders at the bottom of the column (below the connection panel) with the nt.shell.user.logout label', async () => {
     render(Page);
     const logout = await waitFor(() =>
       screen.getByRole('button', { name: t('nt.shell.user.logout') })
     );
     expect(logout.textContent).toBe('Log out');
-    // placement: below the language panel
-    const language = document.getElementById('language');
-    expect(language!.compareDocumentPosition(logout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // placement: below the connection panel (the language panel is gone —
+    // 2026-12-17 auto-detected locale)
+    const connection = document.getElementById('connection');
+    expect(
+      connection!.compareDocumentPosition(logout) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it('click → POST /api/auth/logout + ALL local state cleared + navigate /login (no confirm)', async () => {
@@ -518,7 +458,7 @@ describe('component smoke', () => {
 
   it('§23.3: the Subdomain panel is REMOVED — the file is gone, nothing references it, and its four keys are gone from BOTH dictionaries', async () => {
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.settings.language.title')));
+    await waitFor(() => screen.getByText(t('nt.settings.tokens.title')));
     // the panel's anchor and copy render NOWHERE in the settings column
     expect(document.getElementById('subdomain')).toBeNull();
     expect(screen.queryByText('Subdomain')).toBeNull();

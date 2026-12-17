@@ -18,8 +18,14 @@ import { readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import * as questionsModule from '../src/lib/notext/questions';
 import {
+  QUESTIONS_DE,
   QUESTIONS_EN,
+  QUESTIONS_ES,
+  QUESTIONS_FR,
+  QUESTIONS_JA,
+  QUESTIONS_PT,
   QUESTIONS_RU,
+  QUESTIONS_ZH,
   randomQuestion
 } from '../src/lib/notext/questions';
 
@@ -87,6 +93,22 @@ describe('§21.3 — exactly 48 EN + 48 RU business-networking pairs', () => {
     expect(QUESTIONS_RU).toHaveLength(48);
   });
 
+  it('the six 2026-12-17 locale pools each carry EXACTLY 48 unique entries and randomQuestion serves them', () => {
+    for (const [locale, pool] of [
+      ['fr', QUESTIONS_FR],
+      ['de', QUESTIONS_DE],
+      ['es', QUESTIONS_ES],
+      ['pt', QUESTIONS_PT],
+      ['zh', QUESTIONS_ZH],
+      ['ja', QUESTIONS_JA]
+    ] as const) {
+      expect(pool, `${locale} pool length`).toHaveLength(48);
+      expect(new Set(pool).size, `${locale} pool uniqueness`).toBe(48);
+      // the pick routes to the locale's own pool (always-0 rng → the first)
+      expect(randomQuestion(locale, () => 0)).toBe(pool[0]);
+    }
+  });
+
   it('QUESTIONS_RU equals the Concept §20.3 owner list VERBATIM, item-by-item (the §21.3 machine diff made permanent — the wrapped doc lines re-joined)', () => {
     expect(QUESTIONS_RU).toEqual(CONCEPT_20_3_VERBATIM);
   });
@@ -151,8 +173,14 @@ describe('§21.3 — randomQuestion(locale, rng?) is PURE with an injectable rng
 
   it('the module is PURE — no fetch, no storage access, no POST (the sweep custody rule; source-pinned)', () => {
     expect(Object.keys(questionsModule).sort()).toEqual([
+      'QUESTIONS_DE',
       'QUESTIONS_EN',
+      'QUESTIONS_ES',
+      'QUESTIONS_FR',
+      'QUESTIONS_JA',
+      'QUESTIONS_PT',
       'QUESTIONS_RU',
+      'QUESTIONS_ZH',
       'randomQuestion'
     ]);
     // EmptyStateLocale rides along as a type-only re-export (erased at

@@ -1,9 +1,11 @@
 /** Locale + i18n dictionary tests. */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   DEFAULT_LOCALE,
+  LOCALES,
+  detectLocale,
   storedLocale,
   persistLocale,
   translate,
@@ -12,16 +14,26 @@ import {
 } from '../src/lib/i18n/index';
 import { en } from '../src/lib/i18n/en';
 import { ru } from '../src/lib/i18n/ru';
+import { fr } from '../src/lib/i18n/fr';
+import { de } from '../src/lib/i18n/de';
+import { es } from '../src/lib/i18n/es';
+import { pt } from '../src/lib/i18n/pt';
+import { zh } from '../src/lib/i18n/zh';
+import { ja } from '../src/lib/i18n/ja';
+
+/** all eight dictionaries (owner directive 2026-12-17: en ru fr de es pt zh ja) */
+const DICTS = { en, ru, fr, de, es, pt, zh, ja } as const;
 
 const WEB_ROOT = process.cwd().endsWith(`${join('apps', 'web')}`)
   ? process.cwd()
   : join(process.cwd(), 'apps', 'web');
 
-describe('i18n dictionaries (RU primary, EN second)', () => {
-  it('ru and en have exactly the same keys', () => {
+describe('i18n dictionaries (the 8 site locales, owner directive 2026-12-17)', () => {
+  it('every locale has exactly the same keys as en (the MessageKey set)', () => {
     const enKeys = Object.keys(en).sort();
-    const ruKeys = Object.keys(ru).sort();
-    expect(ruKeys).toEqual(enKeys);
+    for (const [code, dict] of Object.entries(DICTS)) {
+      expect(Object.keys(dict).sort(), `dict ${code} parity`).toEqual(enKeys);
+    }
   });
 
   it('Concept §47 (2026-11-23): the resume-card keys are GONE from BOTH dictionaries — the 6-digit form is the only form on /invite', () => {
@@ -38,8 +50,8 @@ describe('i18n dictionaries (RU primary, EN second)', () => {
     }
   });
 
-  it('every entry is a non-empty string in both languages', () => {
-    for (const dict of [en, ru]) {
+  it('every entry is a non-empty string in every locale', () => {
+    for (const dict of Object.values(DICTS)) {
       for (const value of Object.values(dict)) {
         expect(typeof value).toBe('string');
         expect((value as string).trim().length).toBeGreaterThan(0);
@@ -72,26 +84,85 @@ describe('i18n dictionaries (RU primary, EN second)', () => {
   });
 });
 
-describe('locale persistence', () => {
-  afterEach(() => {
+/**
+ * The six 2026-12-17 locales are REAL translations — not EN mirrors.
+ * Each language gets a spot-check pinning a few keys verbatim + the
+ * guard that the values genuinely differ from the EN dictionary.
+ */
+describe('fr/de/es/pt/zh/ja are real translations (owner directive 2026-12-17)', () => {
+  for (const code of ['fr', 'de', 'es', 'pt', 'zh', 'ja'] as const) {
+    const dict = DICTS[code];
+    it(`${code}: the spot keys are translated (never EN mirrors)`, () => {
+      for (const key of [
+        'join.subtitle',
+        'join.enter',
+        'chat.summary.title',
+        'lp.lede',
+        'lp.handle.cta'
+      ] as const) {
+        expect(dict[key], `${code}.${key}`).toBeTruthy();
+        expect(dict[key], `${code} mirrors EN on "${key}"`).not.toBe(en[key]);
+      }
+      // the editorial poster title keeps its three \n-broken lines
+      expect(dict['lp.graph.title'].split('\n')).toHaveLength(3);
+      // the lp.relay demo traces keep the terminal-style prefix
+      expect(dict['lp.relay.trace.indexing'].startsWith('> ')).toBe(true);
+    });
+  }
+});
+
+describe('locale detection (browser auto-detect, owner directive 2026-12-17)', () => {  afterEach(() => {
     localStorage.clear();
+    vi.restoreAllMocks();
   });
 
-  it('defaults to ru with empty storage', () => {
-    expect(DEFAULT_LOCALE).toBe('ru');
-    expect(storedLocale()).toBe('ru');
+  /** stub the browser's language settings (navigator.languages order of
+   * preference; happy-dom exposes both as Navigator.prototype getters) */
+  function setBrowserLanguages(langs: readonly string[]): void {
+    vi.spyOn(Navigator.prototype, 'languages', 'get').mockReturnValue([...langs]);
+    vi.spyOn(Navigator.prototype, 'language', 'get').mockReturnValue(langs[0] ?? 'en-US');
+  }
+
+  it('exactly the eight site locales are registered', () => {
+    expect(LOCALES).toEqual(['en', 'ru', 'fr', 'de', 'es', 'pt', 'zh', 'ja']);
   });
 
-  it('persists and restores a chosen locale', () => {
-    persistLocale('en');
-    expect(storedLocale()).toBe('en');
+  it('detects the base language tag from navigator.languages in preference order', () => {
+    setBrowserLanguages(['pt-BR', 'pt', 'en-US']);
+    expect(detectLocale()).toBe('pt');
+    setBrowserLanguages(['it-IT', 'fr-CA']);
+    expect(detectLocale()).toBe('fr');
+    setBrowserLanguages(['zh-TW', 'en']);
+    expect(detectLocale()).toBe('zh');
+    setBrowserLanguages(['de-AT']);
+    expect(detectLocale()).toBe('de');
+    setBrowserLanguages(['es-419', 'es']);
+    expect(detectLocale()).toBe('es');
+    setBrowserLanguages(['ja-JP']);
+    expect(detectLocale()).toBe('ja');
+  });
+
+  it('no supported browser language falls back to en (the international default)', () => {
+    expect(DEFAULT_LOCALE).toBe('en');
+    setBrowserLanguages(['it-IT', 'ko-KR']);
+    expect(detectLocale()).toBe('en');
+  });
+
+  it('storedLocale honors the persisted manual choice over detection', () => {
     persistLocale('ru');
+    setBrowserLanguages(['fr-FR']);
     expect(storedLocale()).toBe('ru');
   });
 
-  it('ignores corrupt values', () => {
-    localStorage.setItem('bleak.locale', 'fr');
-    expect(storedLocale()).toBe('ru');
+  it('storedLocale falls back to browser detection with empty storage', () => {
+    setBrowserLanguages(['de-DE']);
+    expect(storedLocale()).toBe('de');
+  });
+
+  it('corrupt stored values fall back to detection', () => {
+    localStorage.setItem('bleak.locale', 'xx');
+    setBrowserLanguages(['ja']);
+    expect(storedLocale()).toBe('ja');
   });
 });
 
@@ -1390,9 +1461,11 @@ describe('UI13 §13.8 — settings + copy-token screens (UI13-02) key table', ()
     }
   });
 
-  it('the new language key exists in BOTH dictionaries (RU/EN parity — and not a mirror)', () => {
-    expect(en['nt.settings.language.title']).toBe('Language');
-    expect(ru['nt.settings.language.title']).toBe('Язык интерфейса');
+  it('the language-panel keys are GONE from BOTH dictionaries (2026-12-17: the language is auto-detected from the browser settings — the switcher panel is removed)', () => {
+    expect(en).not.toHaveProperty('nt.settings.language.title');
+    expect(ru).not.toHaveProperty('nt.settings.language.title');
+    expect(en).not.toHaveProperty('nt.settings.language.desc');
+    expect(ru).not.toHaveProperty('nt.settings.language.desc');
   });
 
   it('the reused keys keep their values (the Settings logout button + the kit copy labels)', () => {

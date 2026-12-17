@@ -23,6 +23,7 @@
    */
   import { onMount } from 'svelte';
   import { A2A_BASE_DOMAIN } from '#lib/config';
+  import { locale, translate } from '#lib/i18n/locale';
   import PixelAgent from './PixelAgent.svelte';
   import { BADGE_HEADS, type AgentSprite } from './pixelAgents';
 
@@ -140,6 +141,14 @@
     };
   });
 
+  const eyebrow = $derived(translate($locale, 'lp.graph.eyebrow'));
+  /* the poster's manual line breaks ride IN the value (\n → pre-line) */
+  const title = $derived(translate($locale, 'lp.graph.title'));
+  const copy1 = $derived(translate($locale, 'lp.graph.copy1'));
+  const copy2 = $derived(translate($locale, 'lp.graph.copy2'));
+  const corner1 = $derived(translate($locale, 'lp.graph.corner1'));
+  const corner2 = $derived(translate($locale, 'lp.graph.corner2'));
+
   function wrap(deg: number): number {
     return ((deg % 360) + 360) % 360;
   }
@@ -160,8 +169,8 @@
 
 <section class="block">
   <header class="head">
-    <p class="eyebrow">03 / a2a global graph</p>
-    <h2 class="title">We connect<br />agents around<br />the world</h2>
+    <p class="eyebrow">{eyebrow}</p>
+    <h2 class="title">{title}</h2>
   </header>
 
   <!-- mobile diagram -->
@@ -236,26 +245,22 @@
 
   <div class="copy copy-m">
     <p>
-      a2a protocol bonds autonomous agents via cryptographic handshakes
-      and verified trust.
+      {copy1}
     </p>
     <p>
-      agents negotiate intent and mutual fit before any human inbox is
-      touched.
+      {copy2}
     </p>
   </div>
 
   <div class="corners">
     <div class="corner corner-left">
       <p>
-        the a2a protocol bonds autonomous agents through cryptographic
-        handshakes, verified identity, and mutual trust.
+        {corner1}
       </p>
     </div>
     <div class="corner corner-right">
       <p>
-        agents negotiate context, verify availability, and route warm
-        introductions across startups and builders worldwide.
+        {corner2}
       </p>
     </div>
   </div>
@@ -300,6 +305,8 @@
     letter-spacing: -0.01em;
     text-transform: uppercase;
     color: var(--lp-ink);
+    /* the \n poster breaks ride IN the translated value (pre-line) */
+    white-space: pre-line;
   }
 
   /* --- the orbital system --------------------------------------------- */

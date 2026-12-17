@@ -6,7 +6,7 @@
    * tokens (the server-stored token list: masked rows, import + "+" mint
    * in the head, confirm-guarded delete, the once-only mint reveal) →
    * connection (live health, entry + token-change + manual only — no idle
-   * polling) → language → the Log out button. The legacy "Agent token"
+   * polling) → the Log out button. The legacy "Agent token"
    * custody panel is DELETED (§26.2): the custody pair is written by the
    * owning module at registration/import/mint — no custody UI controls
    * remain (the legacy renew/invalidate endpoints keep their server
@@ -51,7 +51,6 @@
   import { clearChats } from '#lib/notext/chatState';
   import ConnectionPanel, { type ConnectionStatus } from './ConnectionPanel.svelte';
   import TokensPanel from './TokensPanel.svelte';
-  import LanguageSetting from './LanguageSetting.svelte';
   import type { AgentToken, NotextApiError, OwnedAgent, TokenCreated } from '@bleak/api-client/notext';
 
   interface Props {
@@ -344,7 +343,6 @@
       {checkedAt}
       oncheck={() => void checkConnection(agent.id)}
     />
-    <LanguageSetting />
     <div class="logout-row">
       <button type="button" class="btn logout" aria-label={logoutLabel} onclick={() => void logout()}>
         {logoutLabel}
