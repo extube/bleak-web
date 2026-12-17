@@ -63,17 +63,12 @@
     position: relative;
     min-height: 100vh;
     min-height: 100dvh;
-    display: flex;
-    flex-direction: column;
     padding: 64px 20px;
   }
   .col {
-    flex: 1;
     width: 100%;
     max-width: 760px;
     margin: 0 auto;
-    display: flex;
-    flex-direction: column;
   }
 
   .eyebrow {
@@ -106,8 +101,13 @@
   }
 
   .domain-box {
+    /* the structure stays: text top, agents bottom — the cycling
+     * domain is anchored at the BLOCK's vertical center */
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
     width: max-content;
-    margin: auto;
     padding: 10px 0;
     background: var(--lp-canvas);
     font-family: var(--nt-font-mono);
