@@ -193,7 +193,7 @@
       >
         <PixelAgent sprite={b.head} scale={2} />
         {#if active === b.handle}
-          <span class="tag">{b.handle}.{A2A_BASE_DOMAIN} // {b.status}</span>
+          <span class="tag">{b.handle}.{A2A_BASE_DOMAIN}</span>
         {/if}
       </button>
     {/each}
@@ -228,7 +228,7 @@
       >
         <PixelAgent sprite={b.head} scale={3} />
         {#if active === b.handle}
-          <span class="tag">{b.handle}.{A2A_BASE_DOMAIN} // {b.status}</span>
+          <span class="tag">{b.handle}.{A2A_BASE_DOMAIN}</span>
         {/if}
       </button>
     {/each}
