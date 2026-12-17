@@ -3,7 +3,7 @@
    * Landing block 03 — the A2A Global Orbital Graph (owner brief
    * 2026-12-16 + owner follow-up: ref landing-reference-block-03.jpg):
    * a full-height editorial poster with four concentric light-stone
-   * orbital rings, the 8-bit smiley CRT hub at the dead center, and
+   * orbital rings, and
    * 7 (mobile) / 8 (desktop) circular agent badges ORBITING their
    * rings continuously — each badge at its own speed (and direction),
    * advanced by a requestAnimationFrame loop (static under
@@ -24,7 +24,7 @@
   import { onMount } from 'svelte';
   import { A2A_BASE_DOMAIN } from '#lib/config';
   import PixelAgent from './PixelAgent.svelte';
-  import { SMILEY_CRT, BADGE_HEADS, type AgentSprite } from './pixelAgents';
+  import { BADGE_HEADS, type AgentSprite } from './pixelAgents';
 
   interface OrbBadge {
     handle: string;
@@ -180,9 +180,6 @@
         {/if}
       {/if}
     </svg>
-    <div class="hub">
-      <PixelAgent sprite={SMILEY_CRT} scale={4} />
-    </div>
     {#each MOBILE_BADGES as b, i (b.handle)}
       {@const spot = centerPct(MOBILE_SPEC, b.r, anglesM[i] ?? b.deg)}
       <button
@@ -218,9 +215,6 @@
         {/if}
       {/if}
     </svg>
-    <div class="hub">
-      <PixelAgent sprite={SMILEY_CRT} scale={5} />
-    </div>
     {#each DESKTOP_BADGES as b, i (b.handle)}
       {@const spot = centerPct(DESKTOP_SPEC, b.r, anglesD[i] ?? b.deg)}
       <button
@@ -355,14 +349,6 @@
     .bonds line {
       animation: none;
     }
-  }
-
-  .hub {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    line-height: 0;
   }
 
   .badge {
