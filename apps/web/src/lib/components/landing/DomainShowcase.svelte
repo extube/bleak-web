@@ -16,16 +16,18 @@
   import { locale, translate } from '#lib/i18n/locale';
   import BlockEdge from './BlockEdge.svelte';
 
-  /* the cycling handles — 'atlas' leads (the reference's example) */
+  /* the cycling handles — ancient Greek philosophers (owner directive
+   * 2026-12-17: block 01's example names); 'socrates' leads. All
+   * slug-safe: lowercase latin, no hyphens needed (SLUG_RE-safe). */
   const NAMES = [
-    'atlas',
-    'iron-hunter',
-    'quiet-heron',
-    'amber-orchid',
-    'slate-fox',
-    'plum-sparrow',
-    'terra-lynx',
-    'glass-otter'
+    'socrates',
+    'plato',
+    'aristotle',
+    'pythagoras',
+    'heraclitus',
+    'democritus',
+    'epicurus',
+    'zeno'
   ];
   /* the muted editorial inks, as landing tokens (cycled in step) */
   const INKS = ['--lp-sage', '--lp-terra', '--lp-steel', '--lp-ochre', '--lp-plum'];
