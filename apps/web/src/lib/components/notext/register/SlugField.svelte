@@ -99,28 +99,32 @@
     {disabled}
     aria-describedby="nt-register-slug-helper nt-register-slug-check"
   />
-  <span
-    class="counter"
-    class:empty={counterState === 'empty'}
-    class:normal={counterState === 'normal'}
-    class:warn={counterState === 'warn'}
-    class:danger={counterState === 'danger'}
-    aria-hidden="true"
-  >
-    {counterText}
-  </span>
   {#if shapeInvalid}
     <p class="shape-error">{shapeError}</p>
   {/if}
-  <div class="check" id="nt-register-slug-check" aria-live="polite">
-    {#if $checkState.kind === 'checking'}
-      <span class="spinner" aria-hidden="true"></span>
-      <span class="checking">{checkingLabel}</span>
-    {:else if $checkState.kind === 'available'}
-      <span class="state available">✓ {availableText}</span>
-    {:else if $checkState.kind === 'taken'}
-      <span class="state taken">✗ {takenText}</span>
-    {/if}
+  <!-- the owner layout (2026-12-18): the availability message and the
+       {n}/24 limit share ONE line — check left, counter right -->
+  <div class="limit-line">
+    <div class="check" id="nt-register-slug-check" aria-live="polite">
+      {#if $checkState.kind === 'checking'}
+        <span class="spinner" aria-hidden="true"></span>
+        <span class="checking">{checkingLabel}</span>
+      {:else if $checkState.kind === 'available'}
+        <span class="state available">✓ {availableText}</span>
+      {:else if $checkState.kind === 'taken'}
+        <span class="state taken">✗ {takenText}</span>
+      {/if}
+    </div>
+    <span
+      class="counter"
+      class:empty={counterState === 'empty'}
+      class:normal={counterState === 'normal'}
+      class:warn={counterState === 'warn'}
+      class:danger={counterState === 'danger'}
+      aria-hidden="true"
+    >
+      {counterText}
+    </span>
   </div>
 </div>
 
@@ -192,6 +196,15 @@
     font-family: var(--nt-font-sans);
     font-size: 13px;
     color: var(--danger);
+  }
+  /* the owner layout (2026-12-18): the availability message and the
+   * {n}/24 limit share ONE line below the input — check left, counter
+   * right (the counter is alone on the line while the check is idle) */
+  .limit-line {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: var(--nt-space-2);
   }
   .check {
     min-height: 18px;

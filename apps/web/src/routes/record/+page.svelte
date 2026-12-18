@@ -487,9 +487,10 @@
              order (2026-12-18): title → description (the disclaimer) →
              input + trash IN ONE LINE → the {n}/64 limit right-below the
              input (aria-hidden). ONE input by default, add-another BELOW
-             the list (disabled at 10 rows = the server maxItems), a
-             trash-bin icon button per row, the 64-char client cap. The
-             fieldset groups the rows; the visible label is its legend. -->
+             the list SHARING ITS LINE with the last row's limit (disabled
+             at 10 rows = the server maxItems), a trash-bin icon button
+             per row, the 64-char client cap. The fieldset groups the
+             rows; the visible label is its legend. -->
         <fieldset class="field contacts-field">
           <legend class="label">{contactsLabel}</legend>
           <p class="disclaimer">{contactsDisclaimer}</p>
@@ -521,9 +522,14 @@
                   {#if contactRowErrors[i]}
                     <p class="contact-error" role="alert">{contactRowErrors[i]}</p>
                   {/if}
-                  <span class="contact-counter" aria-hidden="true">
-                    {contactCounter(contact.length)}
-                  </span>
+                  {#if i < contacts.length - 1}
+                    <!-- the owner layout (2026-12-18): the LAST row's
+                         {n}/64 limit rides the add-another line — only
+                         the earlier rows carry their own counter -->
+                    <span class="contact-counter" aria-hidden="true">
+                      {contactCounter(contact.length)}
+                    </span>
+                  {/if}
                 </div>
                 <button
                   type="button"
@@ -546,14 +552,21 @@
               </div>
             {/each}
           </div>
-          <button
-            type="button"
-            class="add-contact"
-            onclick={addContactRow}
-            disabled={!canAddContact}
-          >
-            {contactsAdd}
-          </button>
+          <!-- add-another + the LAST row's {n}/64 limit in ONE line
+               (button left, counter right — the owner layout) -->
+          <div class="add-line">
+            <button
+              type="button"
+              class="add-contact"
+              onclick={addContactRow}
+              disabled={!canAddContact}
+            >
+              {contactsAdd}
+            </button>
+            <span class="contact-counter" aria-hidden="true">
+              {contactCounter(contacts[contacts.length - 1]?.length ?? 0)}
+            </span>
+          </div>
         </fieldset>
         <!-- §13.4.3: the Bio (API field `description` unchanged) — hard
              120-char cap; the owner field order (2026-12-18): title →
@@ -901,8 +914,15 @@
   }
   /* §25.2: add-another — a ghost text button BELOW the list; §7 ring on
    * focus; disabled at 10 rows (the server maxItems) and while submitting. */
+  /* the owner layout (2026-12-18): add-another + the LAST row's {n}/64
+   * limit in ONE line — button left, counter right */
+  .add-line {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: var(--nt-space-2);
+  }
   .add-contact {
-    justify-self: start;
     display: inline-flex;
     align-items: center;
     min-height: 28px;
