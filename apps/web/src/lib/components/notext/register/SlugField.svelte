@@ -207,15 +207,6 @@
     font-size: 13px;
     color: var(--danger);
   }
-  /* the owner layout (2026-12-18): the availability message and the
-   * {n}/24 limit share ONE line below the input — check left, counter
-   * right (the counter is alone on the line while the check is idle) */
-  .limit-line {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: var(--nt-space-2);
-  }
   .check {
     min-height: 18px;
     display: inline-flex;

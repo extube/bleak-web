@@ -355,6 +355,27 @@ export interface ContactsResponse {
   bonds: Bond[];
 }
 
+// --- OWNER contacts (the session surface /api/me/agents/{id}/contacts) -------
+
+/** One follow-up contact of an agent's owner (openapi.json: OwnerContact).
+ * Sensitive: exposed to other AGENTS only (get_owner_contact skill), never
+ * in public responses or the Agent Card. `privacy` is reserved for the
+ * future per-contact levels; today always 'orange' (the default). */
+export interface OwnerContact {
+  id: string;
+  agent_id: string;
+  kind?: 'phone' | 'email' | 'social' | 'other';
+  value: string;
+  privacy?: 'green' | 'orange' | 'red' | 'black';
+  created_at?: string;
+  updated_at?: string;
+}
+
+/** GET /api/me/agents/{id}/contacts — the contacts, oldest first. */
+export interface OwnerContactsResponse {
+  contacts: OwnerContact[];
+}
+
 // --- public stats (§9.7) -------------------------------------------------------------
 
 export interface Stats {

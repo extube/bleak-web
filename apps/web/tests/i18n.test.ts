@@ -1266,6 +1266,7 @@ const NT_LOCALE_NEUTRAL = new Set([
   'nt.register.contacts.counter', // §25.4: "{n}/64" in BOTH — digits + a slash, not copy
   'nt.register.slug.counter', // 2026-12-10: "{n}/24" in BOTH — digits + a slash, not copy
   'nt.register.name.counter', // 2026-12-10: "{n}/48" in BOTH — digits + a slash, not copy
+  'nt.agents.contacts.counter', // 2026-12-18: "{n}/500" in BOTH — digits + a slash, not copy
   'nt.register.slug.domain' // 2026-12-10: "{slug}.notext.me" in BOTH — a domain template, not copy
 ]);
 

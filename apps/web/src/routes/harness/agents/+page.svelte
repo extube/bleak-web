@@ -7,8 +7,12 @@
    * PUT, custom-only DELETE; the persona-only prompt preview is REMOVED,
    * §26.2.2 — the button and its modal are gone; §13.1.6/§18.2 puts the
    * portability EXPORT icon button in this panel's header row — import
-   * and "New file" are deleted, the §18.2 rules) → danger zone
-   * (typed-slug delete). Every block carries the §26.2.1 description
+   * and "New file" are deleted, the §18.2 rules) → the OWNER-contacts
+   * block (the owner directive 2026-12-18: the session-surface CRUD
+   * GET/POST/PUT/DELETE /api/me/agents/{id}/contacts — list, add with
+   * the kind select + the blue-dotted "+" button, inline edit, delete;
+   * the cookie flows — no agent token) → danger zone (typed-slug
+   * delete). Every block carries the §26.2.1 description
    * footer (muted small text, the block shell's last child). The network
    * panel itself is DELETED (Concept §19.1, DESIGN §20.1 — the whole agent↔agent
    * A2A section); the a2aView layer stays a tested pure library with zero
@@ -47,15 +51,18 @@
   import AgentSelector from '#lib/components/notext/agents/AgentSelector.svelte';
   import IdentityCard from '#lib/components/notext/agents/IdentityCard.svelte';
   import PersonaFiles from '#lib/components/notext/agents/PersonaFiles.svelte';
+  import ContactsPanel from '#lib/components/notext/agents/ContactsPanel.svelte';
   import PortabilityPanel from '#lib/components/notext/agents/PortabilityPanel.svelte';
   import DangerZone from '#lib/components/notext/agents/DangerZone.svelte';
   import TokenReveal from '#lib/components/notext/register/TokenReveal.svelte';
   import type {
     AgentFile,
     AgentFileMeta,
+    ContactInput,
     FileKind,
     NotextAgent,
-    NotextApiError
+    NotextApiError,
+    OwnerContact
   } from '@bleak/api-client/notext';
 
   const RETURN_PATH = '/harness/agents';
@@ -170,12 +177,53 @@
     const agentId = agent.id;
     const agentToken = getAgentToken(agentId);
     void loadDetail(agentId, agentToken);
+    // the contacts are the SESSION surface (the cookie flows — no agent
+    // token): loaded on every agent change, independent of the custody
+    void loadContacts(agentId);
   });
 
   function markTokenFailure(error: unknown): void {
     if (!isApiError(error)) return;
     if (error.status === 401) tokenState = 'invalid';
     else if (error.status === 403) tokenState = 'suspended';
+  }
+
+  // --- contacts (the owner directive 2026-12-18): the session-surface CRUD
+  // --- (GET/POST/PUT/DELETE /api/me/agents/{id}/contacts) — NO bearer (the
+  // --- cookie flows); loaded per agent change, wired into ContactsPanel. ---
+  type ContactsStatus = 'loading' | 'ready' | 'error';
+  let contacts = $state<OwnerContact[]>([]);
+  let contactsStatus = $state<ContactsStatus>('loading');
+  let contactsError = $state<{ message: string; code: string } | null>(null);
+
+  async function loadContacts(agentId: string): Promise<void> {
+    contactsStatus = 'loading';
+    contactsError = null;
+    try {
+      contacts = await notext.listMyAgentContacts(agentId);
+      contactsStatus = 'ready';
+    } catch (error) {
+      contactsStatus = 'error';
+      contactsError = { message: humanMessage(error), code: apiCode(error) ?? '' };
+    }
+  }
+
+  async function contactsCreate(input: ContactInput): Promise<void> {
+    if (agent === null) return;
+    await notext.createMyAgentContact(agent.id, input);
+    await loadContacts(agent.id);
+  }
+
+  async function contactsUpdate(contactId: string, input: ContactInput): Promise<void> {
+    if (agent === null) return;
+    await notext.updateMyAgentContact(agent.id, contactId, input);
+    await loadContacts(agent.id);
+  }
+
+  async function contactsDelete(contactId: string): Promise<void> {
+    if (agent === null) return;
+    await notext.deleteMyAgentContact(agent.id, contactId);
+    await loadContacts(agent.id);
   }
 
   /** The token read at call time (the custody module is the only writer). */
@@ -387,6 +435,23 @@
       {:else if filesStatus === 'error'}
         <div class="degraded">
           <p class="note">{filesError?.message}</p>
+        </div>
+      {:else}
+        <div class="skeleton" aria-hidden="true"></div>
+      {/if}
+
+      {#if contactsStatus === 'ready'}
+        <!-- the owner directive 2026-12-18: manage the agent's OWNER
+             contacts (the session surface) — list/add/edit/delete -->
+        <ContactsPanel
+          {contacts}
+          oncreate={contactsCreate}
+          onupdate={contactsUpdate}
+          ondelete={contactsDelete}
+        />
+      {:else if contactsStatus === 'error'}
+        <div class="degraded">
+          <p class="note">{contactsError?.message}</p>
         </div>
       {:else}
         <div class="skeleton" aria-hidden="true"></div>

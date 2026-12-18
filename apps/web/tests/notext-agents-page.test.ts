@@ -37,7 +37,12 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock } = vi.hoi
     cardStatus: 200 as number,
     /** A promise the profiles GET awaits — a controllable in-flight gate. */
     profileGate: null as Promise<void> | null,
-    meAgents: [] as Array<Record<string, unknown>>
+    meAgents: [] as Array<Record<string, unknown>>,
+    /** The OWNER contacts (the session surface) + their statuses. */
+    contacts: [] as Array<Record<string, unknown>>,
+    contactsStatus: 200 as number,
+    contactWriteStatus: 201 as number,
+    nextContactId: 100
   };
   const calls: Array<{ method: string; path: string; body: unknown; auth: string | null }> = [];
   const respond = (status: number, body: unknown): Response =>
@@ -143,6 +148,50 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock } = vi.hoi
     if (path === '/api/me' && method === 'GET') {
       return respond(200, { user: USER_MOCK, agents: state.meAgents });
     }
+    // the OWNER contacts (the session surface — the cookie flows)
+    if (path === '/api/me/agents/a1/contacts' && method === 'GET') {
+      if (state.contactsStatus !== 200) {
+        return respond(state.contactsStatus, {
+          error: { code: 'unauthorized', message: 'contacts-down' }
+        });
+      }
+      return respond(200, { contacts: state.contacts });
+    }
+    if (path === '/api/me/agents/a1/contacts' && method === 'POST') {
+      if (state.contactWriteStatus !== 201) {
+        return respond(state.contactWriteStatus, { error: { code: 'bad_request', message: 'no' } });
+      }
+      state.nextContactId += 1;
+      const created = {
+        id: `c${state.nextContactId}`,
+        agent_id: 'a1',
+        kind: (body as { kind?: string })?.kind ?? 'other',
+        value: (body as { value?: string })?.value ?? ''
+      };
+      state.contacts = [...state.contacts, created];
+      return respond(201, created);
+    }
+    const contactMatch = /^\/api\/me\/agents\/a1\/contacts\/([^/]+)$/.exec(path);
+    if (contactMatch !== null && contactMatch[1] !== undefined) {
+      const contactId = contactMatch[1];
+      if (method === 'PUT') {
+        if (state.contactWriteStatus !== 201) {
+          return respond(state.contactWriteStatus, { error: { code: 'bad_request', message: 'no' } });
+        }
+        const updated = {
+          id: contactId,
+          agent_id: 'a1',
+          kind: (body as { kind?: string })?.kind ?? 'other',
+          value: (body as { value?: string })?.value ?? ''
+        };
+        state.contacts = state.contacts.map((c) => (c.id === contactId ? updated : c));
+        return respond(200, updated);
+      }
+      if (method === 'DELETE') {
+        state.contacts = state.contacts.filter((c) => c.id !== contactId);
+        return new Response(null, { status: 204 });
+      }
+    }
     if (path === '/api/me/agents' && method === 'POST') {
       if (state.registerStatus !== 201) {
         return respond(state.registerStatus, {
@@ -224,6 +273,9 @@ beforeEach(() => {
   state.cardStatus = 200;
   state.meAgents = [AGENT];
   state.profileGate = null;
+  state.contacts = [];
+  state.contactsStatus = 200;
+  state.contactWriteStatus = 201;
   pageMock.url = new URL('http://localhost/harness/agents');
 });
 
@@ -1092,5 +1144,97 @@ describe('pass 11 §25.1 — the domain link re-homed into the head text column'
     expect(body).not.toMatch(/notext\.me/);
     expect(body).not.toMatch(/\.well-known/);
     expect(body).toMatch(/agentCardUrl\(agent\.slug, MODE\)/);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* the OWNER-contacts block (the owner directive 2026-12-18)           */
+/* ------------------------------------------------------------------ */
+
+describe('page — the owner-contacts block (the session surface)', () => {
+  function contactsCalls(): Array<{ method: string; auth: string | null }> {
+    return calls.filter((c) => c.path.includes('/api/me/agents/a1/contacts'));
+  }
+
+  it('the block loads the contacts on mount and renders the row (kind badge + value) + the dotted + button + the desc footer', async () => {
+    state.contacts = [{ id: 'c1', agent_id: 'a1', kind: 'email', value: 'owner@example.com' }];
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText('owner@example.com')).toBeTruthy();
+    });
+    expect(document.querySelector('.kind')?.textContent).toBe(t('nt.agents.contacts.kind.email'));
+    expect(screen.getByRole('button', { name: t('nt.agents.contacts.add') })).toBeTruthy();
+    expect(screen.getByText(t('nt.agents.contacts.desc'))).toBeTruthy();
+    // the SESSION surface: NO Authorization header — the cookie flows
+    for (const c of contactsCalls()) {
+      expect(c.auth).toBeNull();
+    }
+  });
+
+  it('add: type a value → the + button → POST …/contacts (cookie, no bearer) → the list refetches', async () => {
+    render(Page);
+    await waitFor(() => {
+      expect(document.querySelector('.add-row input')).toBeTruthy();
+    });
+    const input = document.querySelector('.add-row input') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: '+1 555 0100' } });
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.agents.contacts.add') }));
+    await waitFor(() => {
+      const post = calls.find(
+        (c) => c.method === 'POST' && c.path === '/api/me/agents/a1/contacts'
+      );
+      expect(post?.auth).toBeNull();
+      expect(post?.body).toEqual({ kind: 'other', value: '+1 555 0100' });
+    });
+    // the refetch brings the created row in
+    await waitFor(() => {
+      expect(screen.getByText('+1 555 0100')).toBeTruthy();
+    });
+  });
+
+  it('edit: pencil → change → Save → PUT …/contacts/{id} (cookie, no bearer) → the refetch shows the new value', async () => {
+    state.contacts = [{ id: 'c1', agent_id: 'a1', kind: 'email', value: 'owner@example.com' }];
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText('owner@example.com')).toBeTruthy();
+    });
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.agents.contacts.edit') }));
+    const editorInput = document.querySelector('.editor input') as HTMLInputElement;
+    await fireEvent.input(editorInput, { target: { value: 'new@example.com' } });
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.agents.contacts.save') }));
+    await waitFor(() => {
+      const put = calls.find(
+        (c) => c.method === 'PUT' && c.path === '/api/me/agents/a1/contacts/c1'
+      );
+      expect(put?.auth).toBeNull();
+      expect(put?.body).toEqual({ kind: 'email', value: 'new@example.com' });
+    });
+    await waitFor(() => {
+      expect(screen.getByText('new@example.com')).toBeTruthy();
+    });
+  });
+
+  it('delete: trash → DELETE …/contacts/{id} (cookie, no bearer, idempotent 204) → the refetch drops the row', async () => {
+    state.contacts = [{ id: 'c1', agent_id: 'a1', kind: 'email', value: 'owner@example.com' }];
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText('owner@example.com')).toBeTruthy();
+    });
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.agents.contacts.remove') }));
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/me/agents/a1/contacts/c1')).toBe(true);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('owner@example.com')).toBeNull();
+      expect(screen.getByText(t('nt.agents.contacts.empty'))).toBeTruthy();
+    });
+  });
+
+  it('a contacts LOAD failure renders the degraded block (the other-block pattern), the rest of the page intact', async () => {
+    state.contactsStatus = 500;
+    render(Page);
+    await waitFor(() => {
+      expect(screen.getByText('contacts-down')).toBeTruthy();
+    });
   });
 });

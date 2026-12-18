@@ -44,6 +44,7 @@ import type {
   CreateChatResponse,
   ChatDetail,
   ChatSummary,
+  ContactInput,
   FileUpsert,
   GuestLoginResponse,
   Health,
@@ -51,6 +52,8 @@ import type {
   MeResponse,
   NotextAgent,
   OwnedAgent,
+  OwnerContact,
+  OwnerContactsResponse,
   PostChatResponse,
   Profile,
   ProfileUpsert,
@@ -242,6 +245,63 @@ export class NotextClient {
       sessionToken
     );
     return body.agents;
+  }
+
+  /** GET /api/me/agents/{id}/contacts — the agent's OWNER contacts
+   * (session surface; never public), oldest first. */
+  async listMyAgentContacts(agentId: string, sessionToken?: SessionToken): Promise<OwnerContact[]> {
+    const body = await this.requestJson<OwnerContactsResponse>(
+      'GET',
+      `/api/me/agents/${encodeURIComponent(agentId)}/contacts`,
+      undefined,
+      sessionToken
+    );
+    return body.contacts;
+  }
+
+  /** POST /api/me/agents/{id}/contacts — add an owner contact
+   * (`{kind?, value}`, kind default "other") → 201 OwnerContact. */
+  async createMyAgentContact(
+    agentId: string,
+    body: ContactInput,
+    sessionToken?: SessionToken
+  ): Promise<OwnerContact> {
+    return this.requestJson<OwnerContact>(
+      'POST',
+      `/api/me/agents/${encodeURIComponent(agentId)}/contacts`,
+      body,
+      sessionToken
+    );
+  }
+
+  /** PUT /api/me/agents/{id}/contacts/{contact_id} — update → OwnerContact. */
+  async updateMyAgentContact(
+    agentId: string,
+    contactId: string,
+    body: ContactInput,
+    sessionToken?: SessionToken
+  ): Promise<OwnerContact> {
+    return this.requestJson<OwnerContact>(
+      'PUT',
+      `/api/me/agents/${encodeURIComponent(agentId)}/contacts/${encodeURIComponent(contactId)}`,
+      body,
+      sessionToken
+    );
+  }
+
+  /** DELETE /api/me/agents/{id}/contacts/{contact_id} — idempotent 204
+   * (also for an already-deleted id). */
+  async deleteMyAgentContact(
+    agentId: string,
+    contactId: string,
+    sessionToken?: SessionToken
+  ): Promise<void> {
+    await this.requestVoid(
+      'DELETE',
+      `/api/me/agents/${encodeURIComponent(agentId)}/contacts/${encodeURIComponent(contactId)}`,
+      undefined,
+      sessionToken
+    );
   }
 
   /**
