@@ -1118,7 +1118,6 @@ export const ru: Record<MessageKey, string> = {
    * заголовок блока правовых ссылок на /login. Три метки документов
    * переиспользуют существующие lp.handle.terms/privacy. --- */
   'lp.handle.cookies': 'Cookie-файлы',
-  'nt.login.legal.title': 'Правовые документы:',
   /* --- task 247 (compliance P0): the consent gate (ConsentGate.svelte).
    * RU strings come from the task-246 owner-directed wording; EN copy in
    * non-ru locales is the pending-translation placeholder (owner

@@ -646,7 +646,6 @@
        reveal). The same three dedicated paths as /login, current locale,
        new tabs. -->
   <footer class="legal">
-    <p class="legal-title">{translate($locale, 'nt.login.legal.title')}</p>
     <div class="legal-row">
       <a
         href={resolve('/docs/[name]/[locale]', { name: 'privacy', locale: $locale })}
@@ -1031,14 +1030,6 @@
     display: grid;
     gap: var(--nt-space-2);
     padding-top: var(--nt-space-2);
-  }
-  .legal-title {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 11px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--text-tertiary);
   }
   .legal-row {
     display: flex;

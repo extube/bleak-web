@@ -155,7 +155,9 @@ describe('wiring: footer + /login links point at the dedicated paths', () => {
     expect(src).toContain("name: 'privacy'");
     expect(src).toContain("name: 'terms'");
     expect(src).toContain("name: 'cookies'");
-    expect(src).toContain('nt.login.legal.title');
+    // the 2026-12-18 owner restyle: the "Legal documents" heading is gone —
+    // the links alone carry the block
+    expect(src).not.toContain('legal-title');
     expect(src).toContain('rel="noopener noreferrer"');
   });
 
@@ -170,10 +172,9 @@ describe('wiring: footer + /login links point at the dedicated paths', () => {
 });
 
 describe('i18n: the new UI keys exist in all 8 dictionaries (parity)', () => {
-  it("'lp.handle.cookies' + 'nt.login.legal.title' present everywhere", () => {
+  it("'lp.handle.cookies' present everywhere ('nt.login.legal.title' removed — the heading was dropped from the footers, 2026-12-18)", () => {
     for (const [code, dict] of Object.entries(DICTS)) {
       expect(dict['lp.handle.cookies'], `dict ${code}`).toBeTruthy();
-      expect(dict['nt.login.legal.title'], `dict ${code}`).toBeTruthy();
     }
   });
 

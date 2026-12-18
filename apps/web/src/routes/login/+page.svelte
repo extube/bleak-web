@@ -322,7 +322,6 @@
          card furniture); the same three dedicated paths as /record,
          current locale, new tabs. -->
     <footer class="legal">
-      <p class="legal-title">{translate($locale, 'nt.login.legal.title')}</p>
       <div class="legal-row">
         <a
           href={resolve('/docs/[name]/[locale]', { name: 'privacy', locale: $locale })}
@@ -492,14 +491,6 @@
     display: grid;
     gap: var(--nt-space-2);
     text-align: center;
-  }
-  .legal-title {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 11px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--text-tertiary);
   }
   .legal-row {
     display: flex;

@@ -1130,7 +1130,6 @@ export const en = {
    * as the pending-translation placeholder (owner directive
    * 2026-12-17: RU + EN only for now). --- */
   'lp.handle.cookies': 'Cookies',
-  'nt.login.legal.title': 'Legal documents',
   /* --- task 247 (compliance P0): the consent gate (ConsentGate.svelte).
    * EN copy as the pending-translation placeholder in non-ru locales
    * (owner directive 2026-12-17: RU + EN only for now). --- */
