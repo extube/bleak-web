@@ -314,36 +314,43 @@
     {:else}
       <GithubSignInButton onclick={start} />
     {/if}
-
-    {#if !checking}
-      <div class="legal">
-        <p class="legal-title">{translate($locale, 'nt.login.legal.title')}</p>
-        <div class="legal-row">
-          <a
-            href={resolve('/docs/[name]/[locale]', { name: 'privacy', locale: $locale })}
-            target="_blank"
-            rel="noopener noreferrer">{translate($locale, 'lp.handle.privacy')}</a
-          >
-          <a
-            href={resolve('/docs/[name]/[locale]', { name: 'terms', locale: $locale })}
-            target="_blank"
-            rel="noopener noreferrer">{translate($locale, 'lp.handle.terms')}</a
-          >
-          <a
-            href={resolve('/docs/[name]/[locale]', { name: 'cookies', locale: $locale })}
-            target="_blank"
-            rel="noopener noreferrer">{translate($locale, 'lp.handle.cookies')}</a
-          >
-        </div>
-      </div>
-    {/if}
   </div>
+
+  {#if !checking}
+    <!-- Owner directive 2026-12-18: the legal documents live at the
+         BOTTOM OF THE PAGE — below the card, page-level footer (not
+         card furniture); the same three dedicated paths as /record,
+         current locale, new tabs. -->
+    <footer class="legal">
+      <p class="legal-title">{translate($locale, 'nt.login.legal.title')}</p>
+      <div class="legal-row">
+        <a
+          href={resolve('/docs/[name]/[locale]', { name: 'privacy', locale: $locale })}
+          target="_blank"
+          rel="noopener noreferrer">{translate($locale, 'lp.handle.privacy')}</a
+        >
+        <a
+          href={resolve('/docs/[name]/[locale]', { name: 'terms', locale: $locale })}
+          target="_blank"
+          rel="noopener noreferrer">{translate($locale, 'lp.handle.terms')}</a
+        >
+        <a
+          href={resolve('/docs/[name]/[locale]', { name: 'cookies', locale: $locale })}
+          target="_blank"
+          rel="noopener noreferrer">{translate($locale, 'lp.handle.cookies')}</a
+        >
+      </div>
+    </footer>
+  {/if}
 </main>
 
 <style>
   .login {
     min-height: 100dvh;
     display: grid;
+    /* rows: the card fills + centers in row 1, the legal footer sits at
+     * the viewport bottom in row 2 (the 2026-12-18 owner restyle) */
+    grid-template-rows: 1fr auto;
     place-items: center;
     padding: var(--nt-space-6);
     background: var(--bg-canvas);
@@ -475,12 +482,16 @@
     outline-offset: 2px;
     box-shadow: var(--nt-focus-ring);
   }
-  /* The legal-links block (task 246): quiet, secondary copy — visible
-   * BEFORE the consent step so the documents are reachable first. */
+  /* The legal-links block (owner directive 2026-12-18, the page-footer
+   * move): quiet, secondary copy at the BOTTOM OF THE PAGE — below the
+   * card, pinned to the viewport bottom by the .login row template. */
   .legal {
+    grid-column: 1;
+    justify-self: center;
+    align-self: end;
     display: grid;
     gap: var(--nt-space-2);
-    padding-top: var(--nt-space-2);
+    text-align: center;
   }
   .legal-title {
     margin: 0;
