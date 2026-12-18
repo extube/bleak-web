@@ -76,7 +76,7 @@ describe('ContactsPanel — the block shell (§26.2.1)', () => {
 });
 
 describe('ContactsPanel — the add round-trip', () => {
-  it('typing a value enables the "+" button; click → POST with the selected kind + trimmed value', async () => {
+  it('typing a value enables the "+" button; click → POST with the AUTO-DETECTED kind + trimmed value', async () => {
     const oncreate = vi.fn().mockResolvedValue(undefined);
     render(ContactsPanel, {
       props: { contacts: [], oncreate, onupdate: vi.fn(), ondelete: vi.fn() }
@@ -89,7 +89,7 @@ describe('ContactsPanel — the add round-trip', () => {
     expect(add.disabled).toBe(false);
     await fireEvent.click(add);
     await waitFor(() => {
-      expect(oncreate).toHaveBeenCalledWith({ kind: 'other', value: '+1 555 0100' });
+      expect(oncreate).toHaveBeenCalledWith({ kind: 'phone', value: '+1 555 0100' });
     });
     // the value input clears after a successful add
     await waitFor(() => {
@@ -97,18 +97,37 @@ describe('ContactsPanel — the add round-trip', () => {
     });
   });
 
-  it('the kind select switches the payload kind (phone)', async () => {
+  it('the kind is AUTO-DETECTED (no choose list): a phone-shaped value → phone; an email → email; a social-host URL → social; else other', async () => {
     const oncreate = vi.fn().mockResolvedValue(undefined);
     render(ContactsPanel, {
       props: { contacts: [], oncreate, onupdate: vi.fn(), ondelete: vi.fn() }
     });
-    const select = document.querySelector('.add-row select') as HTMLSelectElement;
-    await fireEvent.change(select, { target: { value: 'phone' } });
+    // NO kind select anywhere — the owner directive (2026-12-18)
+    expect(document.querySelector('.add-row select')).toBeNull();
+
     const input = document.querySelector('.add-row input') as HTMLInputElement;
     await fireEvent.input(input, { target: { value: '+15550100' } });
     await fireEvent.click(screen.getByRole('button', { name: en['nt.agents.contacts.add'] }));
     await waitFor(() => {
       expect(oncreate).toHaveBeenCalledWith({ kind: 'phone', value: '+15550100' });
+    });
+
+    await fireEvent.input(input, { target: { value: 'owner@example.com' } });
+    await fireEvent.click(screen.getByRole('button', { name: en['nt.agents.contacts.add'] }));
+    await waitFor(() => {
+      expect(oncreate).toHaveBeenCalledWith({ kind: 'email', value: 'owner@example.com' });
+    });
+
+    await fireEvent.input(input, { target: { value: 'https://t.me/ivan' } });
+    await fireEvent.click(screen.getByRole('button', { name: en['nt.agents.contacts.add'] }));
+    await waitFor(() => {
+      expect(oncreate).toHaveBeenCalledWith({ kind: 'social', value: 'https://t.me/ivan' });
+    });
+
+    await fireEvent.input(input, { target: { value: 'Just local agent' } });
+    await fireEvent.click(screen.getByRole('button', { name: en['nt.agents.contacts.add'] }));
+    await waitFor(() => {
+      expect(oncreate).toHaveBeenCalledWith({ kind: 'other', value: 'Just local agent' });
     });
   });
 
@@ -128,7 +147,7 @@ describe('ContactsPanel — the add round-trip', () => {
 });
 
 describe('ContactsPanel — the inline edit', () => {
-  it('pencil → the row becomes the editor (select + input + Save/Cancel); Save → PUT → the editor closes', async () => {
+  it('pencil → the row becomes the editor (input + Save/Cancel); Save → PUT (the kind RE-detected from the value) → the editor closes', async () => {
     const onupdate = vi.fn().mockResolvedValue(undefined);
     render(ContactsPanel, {
       props: { contacts: [CONTACT], oncreate: vi.fn(), onupdate, ondelete: vi.fn() }

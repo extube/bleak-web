@@ -1184,7 +1184,8 @@ describe('page — the owner-contacts block (the session surface)', () => {
         (c) => c.method === 'POST' && c.path === '/api/me/agents/a1/contacts'
       );
       expect(post?.auth).toBeNull();
-      expect(post?.body).toEqual({ kind: 'other', value: '+1 555 0100' });
+      // the kind is AUTO-DETECTED from the value (the §25.2 inference)
+      expect(post?.body).toEqual({ kind: 'phone', value: '+1 555 0100' });
     });
     // the refetch brings the created row in
     await waitFor(() => {
