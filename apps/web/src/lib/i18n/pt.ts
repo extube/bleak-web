@@ -848,7 +848,6 @@ export const pt: Record<MessageKey, string> = {
   /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): the optional
    * --- Contacts field ABOVE the Bio; verbatim strings, both languages. --- */
   'nt.register.contacts.label': 'Contatos',
-  'nt.register.contacts.helper': 'Até 10 contatos, 64 caracteres cada.',
   'nt.register.contacts.placeholder': 'E-mail, telefone ou link social',
   'nt.register.contacts.add': 'Adicionar outro',
   'nt.register.contacts.remove': 'Remover este contato',

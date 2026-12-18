@@ -837,7 +837,6 @@ export const ru: Record<MessageKey, string> = {
   /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): поле «Контакты»
    * --- НАД Bio; дословные строки обоих языков. --- */
   'nt.register.contacts.label': 'Контакты',
-  'nt.register.contacts.helper': 'До 10 контактов по 64 символа.',
   'nt.register.contacts.placeholder': 'Эл. почта, телефон или ссылка на соцсеть',
   'nt.register.contacts.add': 'Добавить ещё',
   'nt.register.contacts.remove': 'Удалить этот контакт',

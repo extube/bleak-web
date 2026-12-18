@@ -248,7 +248,6 @@
 
   // §25.2: the Contacts field's copy (nt.register.contacts.* — §25.4).
   const contactsLabel = $derived(translate($locale, 'nt.register.contacts.label' as MessageKey));
-  const contactsHelper = $derived(translate($locale, 'nt.register.contacts.helper' as MessageKey));
   const contactsPlaceholder = $derived(
     translate($locale, 'nt.register.contacts.placeholder' as MessageKey)
   );
@@ -491,7 +490,6 @@
              rows; the visible label is its legend. -->
         <fieldset class="field contacts-field">
           <legend class="label">{contactsLabel}</legend>
-          <p class="helper">{contactsHelper}</p>
           <div class="contact-rows">
             {#each contacts as contact, i (i)}
               <div class="contact-row">

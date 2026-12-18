@@ -1168,9 +1168,10 @@ describe('UI13 §13.8 — agent detail page (UI13-01) key table', () => {
       );
       expect(en['nt.register.bio.counter']).toBe('{n}/120');
       expect(ru['nt.register.bio.counter']).toBe('{n}/120');
-      // the contacts helper lost the «Необязательно» lead (2026-12-10)
-      expect(en['nt.register.contacts.helper']).toBe('Up to 10 contacts, 64 characters each.');
-      expect(ru['nt.register.contacts.helper']).toBe('До 10 контактов по 64 символа.');
+      // the contacts helper is REMOVED (2026-12-18 owner request) — the
+      // key no longer exists in any dictionary
+      expect(en['nt.register.contacts.helper' as keyof typeof en]).toBeUndefined();
+      expect(ru['nt.register.contacts.helper' as keyof typeof ru]).toBeUndefined();
     });
     it('the 2026-12-10 counters + the live blue domain keys exist in BOTH dictionaries', () => {
       expect(en['nt.register.slug.counter']).toBe('{n}/24');

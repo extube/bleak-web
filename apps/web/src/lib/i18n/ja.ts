@@ -848,7 +848,6 @@ export const ja: Record<MessageKey, string> = {
   /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): the optional
    * --- Contacts field ABOVE the Bio; verbatim strings, both languages. --- */
   'nt.register.contacts.label': '連絡先',
-  'nt.register.contacts.helper': '最大10件、各64文字まで。',
   'nt.register.contacts.placeholder': 'メール、電話、SNSリンク',
   'nt.register.contacts.add': '追加',
   'nt.register.contacts.remove': 'この連絡先を削除',

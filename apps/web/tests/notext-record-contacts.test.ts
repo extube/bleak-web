@@ -186,9 +186,8 @@ describe('§25.2 — default render (pinned structure)', () => {
     expect(
       screen.getByText(en['nt.register.contacts.disclaimer'])
     ).toBeTruthy();
-    // the label + helper render
+    // the label renders (the 2026-12-18 owner restyle: the helper line is gone)
     expect(screen.getByText(CONTACTS_LABEL)).toBeTruthy();
-    expect(screen.getByText(en['nt.register.contacts.helper'])).toBeTruthy();
   });
 
   it('the field precedes Bio in DOM order (Slug → Name → Contacts → Bio)', async () => {
@@ -609,11 +608,6 @@ describe('§25.2 — the draft (registerDraft + contacts)', () => {
 describe('§25.4 — the nt.register.contacts.* key table (BOTH dictionaries, verbatim)', () => {
   const TABLE: Array<[string, string, string]> = [
     ['nt.register.contacts.label', 'Contacts', 'Контакты'],
-    [
-      'nt.register.contacts.helper',
-      'Up to 10 contacts, 64 characters each.',
-      'До 10 контактов по 64 символа.'
-    ],
     ['nt.register.contacts.placeholder', 'Email, phone or social link', 'Эл. почта, телефон или ссылка на соцсеть'],
     ['nt.register.contacts.add', 'Add another', 'Добавить ещё'],
     ['nt.register.contacts.remove', 'Remove this contact', 'Удалить этот контакт'],
@@ -632,15 +626,12 @@ describe('§25.4 — the nt.register.contacts.* key table (BOTH dictionaries, ve
     }
   });
 
-  it('the RU page renders the disclaimer + helper in Russian (both languages visible)', async () => {
+  it('the RU page renders the disclaimer in Russian (both languages visible)', async () => {
     setLocale('ru');
     try {
       render(Page);
       expect(
         screen.getByText(ru['nt.register.contacts.disclaimer' as keyof typeof ru])
-      ).toBeTruthy();
-      expect(
-        screen.getByText(ru['nt.register.contacts.helper' as keyof typeof ru])
       ).toBeTruthy();
       expect(
         screen.getByRole('button', { name: ru['nt.register.contacts.add' as keyof typeof ru] })

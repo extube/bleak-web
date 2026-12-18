@@ -849,7 +849,6 @@ export const zh: Record<MessageKey, string> = {
   /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): the optional
    * --- Contacts field ABOVE the Bio; verbatim strings, both languages. --- */
   'nt.register.contacts.label': '联系方式',
-  'nt.register.contacts.helper': '最多 10 条，每条不超过 64 个字符。',
   'nt.register.contacts.placeholder': '邮箱、电话或社交链接',
   'nt.register.contacts.add': '再添加一条',
   'nt.register.contacts.remove': '删除这条联系方式',

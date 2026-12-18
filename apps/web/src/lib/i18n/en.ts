@@ -847,7 +847,6 @@ export const en = {
   /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): the optional
    * --- Contacts field ABOVE the Bio; verbatim strings, both languages. --- */
   'nt.register.contacts.label': 'Contacts',
-  'nt.register.contacts.helper': 'Up to 10 contacts, 64 characters each.',
   'nt.register.contacts.placeholder': 'Email, phone or social link',
   'nt.register.contacts.add': 'Add another',
   'nt.register.contacts.remove': 'Remove this contact',
