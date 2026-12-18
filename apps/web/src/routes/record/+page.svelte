@@ -765,6 +765,11 @@
     display: grid;
     gap: var(--nt-space-2);
   }
+  /* the owner spacing (2026-12-18): a wider interval between the
+   * Контакты block and the О себе block (8px row gap + 24px margin) */
+  .bio-field {
+    margin-top: var(--nt-space-6);
+  }
   /* the required-field mark (2026-12-10 owner request: no «Необязательно»
    * wording — required fields carry the red asterisk instead); a REAL
    * span — deterministic in every browser, no ::after reliance */
