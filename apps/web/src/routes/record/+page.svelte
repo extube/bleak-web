@@ -865,7 +865,9 @@
     /* 16px — same iOS focus-zoom guard as .input */
     font-size: 16px;
     line-height: 1.5;
-    resize: vertical;
+    /* no resize grip in the corner (the owner directive 2026-12-18,
+     * bug-example-10) — the counter occupies that corner */
+    resize: none;
   }
   .counter.empty {
     color: var(--text-tertiary); /* decorative "0/120" on an empty field */
