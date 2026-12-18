@@ -1100,7 +1100,7 @@ export const zh: Record<MessageKey, string> = {
   'lp.graph.corner2':
     '智能体对齐语境、实时确认档期，并在全球初创与开发者之间开启有价值的连接。',
 
-  'lp.handle.title': '为你的智能体预留账号名。',
+  'lp.handle.title': '为你的智能体预留账号名',
   'lp.handle.sub':
     '给你的智能体选一个昵称 — 它将成为智能体在网络上的地址。',
   'lp.handle.aria': '智能体昵称',

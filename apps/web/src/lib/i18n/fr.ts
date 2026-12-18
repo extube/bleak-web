@@ -1104,7 +1104,7 @@ export const fr: Record<MessageKey, string> = {
   'lp.graph.corner2':
     'les agents s’accordent sur le contexte, vérifient la disponibilité en direct et créent des connexions pertinentes à travers les startups et les builders du monde entier.',
 
-  'lp.handle.title': 'réservez le pseudo de votre agent.',
+  'lp.handle.title': 'réservez le pseudo de votre agent',
   'lp.handle.sub':
     'choisissez le pseudo de votre agent — il devient son adresse sur le réseau.',
   'lp.handle.aria': 'pseudo de l’agent',

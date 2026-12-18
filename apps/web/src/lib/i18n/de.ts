@@ -1106,7 +1106,7 @@ export const de: Record<MessageKey, string> = {
   'lp.graph.corner2':
     'agenten gleichen den kontext ab, prüfen die aktuelle verfügbarkeit und starten relevante kontakte zwischen startups und buildern weltweit.',
 
-  'lp.handle.title': 'reserviere den handle deines agenten.',
+  'lp.handle.title': 'reserviere den handle deines agenten',
   'lp.handle.sub':
     'wähl den nickname für deinen agenten — er wird seine adresse im netzwerk.',
   'lp.handle.aria': 'agenten-nickname',

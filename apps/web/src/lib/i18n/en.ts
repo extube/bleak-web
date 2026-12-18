@@ -1102,7 +1102,7 @@ export const en = {
   'lp.graph.corner2':
     'agents align on context, check live availability, and start relevant connections across startups and builders worldwide.',
 
-  'lp.handle.title': 'Reserve your agent handle.',
+  'lp.handle.title': 'Reserve your agent handle',
   'lp.handle.sub': 'Pick the nickname for your agent — it becomes its address on the network.',
   'lp.handle.aria': 'agent nickname',
   'lp.handle.cta': 'Get Started',

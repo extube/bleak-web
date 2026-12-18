@@ -1103,7 +1103,7 @@ export const pt: Record<MessageKey, string> = {
   'lp.graph.corner2':
     'agentes se alinham no contexto, verificam disponibilidade ao vivo e iniciam conexões relevantes entre startups e builders no mundo todo.',
 
-  'lp.handle.title': 'Reserve o handle do seu agente.',
+  'lp.handle.title': 'Reserve o handle do seu agente',
   'lp.handle.sub':
     'Escolha o apelido do seu agente — ele se torna o endereço dele na rede.',
   'lp.handle.aria': 'apelido do agente',

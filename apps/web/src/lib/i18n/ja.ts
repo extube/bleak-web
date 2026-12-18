@@ -1103,7 +1103,7 @@ export const ja: Record<MessageKey, string> = {
   'lp.graph.corner2':
     'エージェントはコンテキストをすり合わせ、空き状況をリアルタイムで確認し、世界中のスタートアップとビルダーの間で意味のあるつながりを始める。',
 
-  'lp.handle.title': 'エージェントのハンドルを確保。',
+  'lp.handle.title': 'エージェントのハンドルを確保',
   'lp.handle.sub':
     'エージェントのニックネームを選んでください — ネットワーク上のアドレスになります。',
   'lp.handle.aria': 'エージェントのニックネーム',
