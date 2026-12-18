@@ -1177,7 +1177,14 @@ describe('page — the owner-contacts block (the session surface)', () => {
       expect(document.querySelector('.add-row input')).toBeTruthy();
     });
     const input = document.querySelector('.add-row input') as HTMLInputElement;
+    // a phone-shaped value is REJECTED client-side (the phone gate) — no call
     await fireEvent.input(input, { target: { value: '+1 555 0100' } });
+    await fireEvent.click(screen.getByRole('button', { name: t('nt.agents.contacts.add') }));
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+    expect(screen.getByRole('alert').textContent).toBe(t('nt.agents.contacts.error.phone'));
+
+    // a non-phone value goes through: POST (cookie, no bearer) → refetch
+    await fireEvent.input(input, { target: { value: 'Just local agent' } });
     await fireEvent.click(screen.getByRole('button', { name: t('nt.agents.contacts.add') }));
     await waitFor(() => {
       const post = calls.find(
@@ -1185,11 +1192,11 @@ describe('page — the owner-contacts block (the session surface)', () => {
       );
       expect(post?.auth).toBeNull();
       // the kind is AUTO-DETECTED from the value (the §25.2 inference)
-      expect(post?.body).toEqual({ kind: 'phone', value: '+1 555 0100' });
+      expect(post?.body).toEqual({ kind: 'other', value: 'Just local agent' });
     });
     // the refetch brings the created row in
     await waitFor(() => {
-      expect(screen.getByText('+1 555 0100')).toBeTruthy();
+      expect(screen.getByText('Just local agent')).toBeTruthy();
     });
   });
 

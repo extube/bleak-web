@@ -52,9 +52,10 @@ export type ContactKind = 'phone' | 'email' | 'social' | 'other';
  * button's hard client cap (it disables at 10 rows). */
 export const CONTACT_MAX_ITEMS = 10;
 
-/** §25.2 (pinned): the client-side row cap — intentionally stricter than the
- * server's 500; disclosed in the helper line. */
-export const CONTACT_MAX_CHARS = 64;
+/** §25.2 (pinned): the client-side row cap — aligned with the server's 48
+ * (the owner directive 2026-12-18: tightened from 64; phone-shaped values
+ * are REJECTED — see the submit gate in the /record page). */
+export const CONTACT_MAX_CHARS = 48;
 
 /**
  * §25.2 (pinned): the known-social host suffixes. The host of a URL-shaped

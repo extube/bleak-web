@@ -34,8 +34,10 @@
    * normalize before any `.length` read (bug 2026-12-18, the 500 page). */
   const contacts = $derived(contactsProp ?? []);
 
-  /** The server cap for a contact value (openapi.json: maxLength 500). */
-  const VALUE_MAX_CHARS = 500;
+  /** The server cap for a contact value — the owner directive
+   * 2026-12-18: tightened to 48, and PHONE-shaped values are rejected
+   * client-side (the server 400s them too). */
+  const VALUE_MAX_CHARS = 48;
 
   type Kind = 'phone' | 'email' | 'social' | 'other';
   // --- i18n ------------------------------------------------------------------
@@ -53,16 +55,33 @@
       keys.map((kind) => [kind, translate($locale, `nt.agents.contacts.kind.${kind}` as MessageKey)])
     ) as Record<Kind, string>;
   });
+  /** The phone rejection (the owner directive 2026-12-18): a phone-shaped
+   * value is refused BEFORE the API call — the server 400s it too. */
+  const phoneError = $derived(
+    translate($locale, 'nt.agents.contacts.error.phone' as MessageKey)
+  );
   /** The generic hub-failure copy (a mapped 400 falls to this too — the
    * server's invalid-contact 400 carries no row-local field names). */
   const errorCopy = $derived(translate($locale, 'nt.common.error.generic' as MessageKey));
+  /** The row/add error copy: the phone gate gets its OWN verbatim copy;
+   * every other failure is the generic hub text. */
+  const addErrorCopy = $derived.by(() => {
+    if (addError && inferContactKind(addValue.trim()) === 'phone') return phoneError;
+    return errorCopy;
+  });
+  const rowErrorCopy = $derived.by(() => {
+    if (rowError && editingId !== null && inferContactKind(editValue.trim()) === 'phone') {
+      return phoneError;
+    }
+    return errorCopy;
+  });
   const placeholder = $derived(translate($locale, 'nt.agents.contacts.placeholder' as MessageKey));
 
-  // --- the in-input {n}/500 counter (the /record pattern) ----------------------
+  // --- the in-input {n}/48 counter (the /record pattern) ----------------------
   function counterState(length: number): 'empty' | 'normal' | 'warn' | 'danger' {
     if (length <= 0) return 'empty';
     if (length >= VALUE_MAX_CHARS) return 'danger';
-    if (VALUE_MAX_CHARS - length <= 50) return 'warn';
+    if (VALUE_MAX_CHARS - length <= 5) return 'warn';
     return 'normal';
   }
   function counterText(length: number): string {
@@ -82,11 +101,17 @@
 
   async function submitAdd(): Promise<void> {
     if (!canAdd) return;
+    const value = addValue.trim();
+    // the phone gate (the owner directive): detect BEFORE the API call
+    if (inferContactKind(value) === 'phone') {
+      addError = true;
+      return;
+    }
     adding = true;
     addError = false;
     try {
       // the kind is AUTO-DETECTED (the §25.2 pinned inference — no choose list)
-      await oncreate({ kind: inferContactKind(addValue.trim()), value: addValue.trim() });
+      await oncreate({ kind: inferContactKind(value), value });
       addValue = '';
     } catch {
       addError = true;
@@ -117,11 +142,17 @@
 
   async function submitEdit(): Promise<void> {
     if (editingId === null || !canSave) return;
+    const value = editValue.trim();
+    // the phone gate (the owner directive): detect BEFORE the API call
+    if (inferContactKind(value) === 'phone') {
+      rowError = true;
+      return;
+    }
     savingId = editingId;
     rowError = false;
     try {
       // the kind is AUTO-DETECTED (the §25.2 pinned inference — no choose list)
-      await onupdate(editingId, { kind: inferContactKind(editValue.trim()), value: editValue.trim() });
+      await onupdate(editingId, { kind: inferContactKind(value), value });
       cancelEdit();
     } catch {
       rowError = true;
@@ -205,7 +236,7 @@
                 </button>
               </div>
               {#if rowError}
-                <p class="row-error" role="alert">{errorCopy}</p>
+                <p class="row-error" role="alert">{rowErrorCopy}</p>
               {/if}
             </div>
           {:else}
@@ -294,7 +325,7 @@
     <span class="plus" aria-hidden="true">+</span>
   </button>
   {#if addError}
-    <p class="row-error" role="alert">{errorCopy}</p>
+    <p class="row-error" role="alert">{addErrorCopy}</p>
   {/if}
 
   <!-- UI26-02 (§26.2.1): the block-description footer — the block shell's

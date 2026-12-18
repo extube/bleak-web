@@ -87,6 +87,7 @@
     FILE_SLOTS,
     areFilesComplete,
     bioCounterState,
+    contactRows,
     isSlugShapeValid,
     mapContactRowError,
     mapRegisterError,
@@ -343,6 +344,18 @@
       return;
     }
     filesRequiredShown = false;
+    // the phone gate (the owner directive 2026-12-18): a phone-shaped
+    // row is REJECTED with the inline row error — NO API call, the same
+    // contactRowErrors mechanism the server 400 uses
+    const phoneRows = contactRows(contacts).filter((row) => row.kind === 'phone');
+    if (phoneRows.length > 0) {
+      contactRowErrors = contacts.map((_, i) =>
+        phoneRows.some((row) => row.uiIndex === i)
+          ? translate($locale, 'nt.register.contacts.error.phone' as MessageKey)
+          : null
+      );
+      return;
+    }
     submitting = true;
     submitError = null;
     contactRowErrors = contacts.map(() => null); // §25.2: a fresh attempt

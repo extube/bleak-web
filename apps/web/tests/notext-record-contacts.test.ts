@@ -278,15 +278,25 @@ describe('§25.2 — the payload', () => {
     fireEvent.input(rowInput(1), { target: { value: '   ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add another' }));
     await tick();
-    fireEvent.input(rowInput(2), { target: { value: '+7 999 123-45-67' } });
+    fireEvent.input(rowInput(2), { target: { value: 'just a note' } });
     fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
     await waitFor(() => {
       expect(screen.getByText('a2h_fresh_token_123')).toBeTruthy();
     });
     expect(registerCall()?.body.contacts).toEqual([
       { kind: 'social', value: 'https://t.me/user' },
-      { kind: 'phone', value: '+7 999 123-45-67' }
+      { kind: 'other', value: 'just a note' }
     ]);
+  });
+
+  it('a PHONE row is REJECTED at submit (the owner directive 2026-12-18): the inline row error, NO API call', async () => {
+    await renderReadyToSubmit();
+    fireEvent.input(rowInput(0), { target: { value: '+7 999 123-45-67' } });
+    fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
+    await waitFor(() => {
+      expect(screen.getByText(en['nt.register.contacts.error.phone'])).toBeTruthy();
+    });
+    expect(registerCall()).toBeUndefined(); // the registration never started
   });
 });
 
@@ -344,17 +354,17 @@ describe('§25.2 — the 64-char client cap + the per-row counter', () => {
     }
   });
 
-  it('a 65-char paste truncates to 64; the counter shows {n}/64', async () => {
+  it('a 49-char paste truncates to 48; the counter shows {n}/48', async () => {
     render(Page);
-    const long = 'x'.repeat(65);
+    const long = 'x'.repeat(49);
     fireEvent.input(rowInput(0), { target: { value: long } });
     await tick();
-    expect(rowInput(0).value).toBe('x'.repeat(64));
-    expect(document.querySelector('.contact-counter')?.textContent?.trim()).toBe('64/64');
+    expect(rowInput(0).value).toBe('x'.repeat(48));
+    expect(document.querySelector('.contact-counter')?.textContent?.trim()).toBe('48/48');
     // typing updates the counter live
     fireEvent.input(rowInput(0), { target: { value: 'a@b.c' } });
     await tick();
-    expect(document.querySelector('.contact-counter')?.textContent?.trim()).toBe('5/64');
+    expect(document.querySelector('.contact-counter')?.textContent?.trim()).toBe('5/48');
   });
 });
 
@@ -611,7 +621,7 @@ describe('§25.4 — the nt.register.contacts.* key table (BOTH dictionaries, ve
     ['nt.register.contacts.placeholder', 'Email, phone or social link', 'Эл. почта, телефон или ссылка на соцсеть'],
     ['nt.register.contacts.add', 'Add another', 'Добавить ещё'],
     ['nt.register.contacts.remove', 'Remove this contact', 'Удалить этот контакт'],
-    ['nt.register.contacts.counter', '{n}/64', '{n}/64'],
+    ['nt.register.contacts.counter', '{n}/48', '{n}/48'],
     [
       'nt.register.contacts.disclaimer',
       'These contacts may be shared with other agents. Beware of scammers: provide only public data.',

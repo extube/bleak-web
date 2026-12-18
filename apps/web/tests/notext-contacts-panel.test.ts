@@ -4,7 +4,7 @@
  * (a) the block shell (§26.2.1 — title head + the description footer as
  *     the shell's last child);
  * (b) the add round-trip — kind select + value input (the in-input
- *     {n}/500 limit) + the full-width blue-dotted "+" button
+ *     {n}/48 limit) + the full-width blue-dotted "+" button
  *     (aria-label nt.agents.contacts.add) → POST …/contacts → the list
  *     refetches;
  * (c) the inline edit — pencil → kind+value editor → PUT → refetch;
@@ -85,11 +85,11 @@ describe('ContactsPanel — the add round-trip', () => {
     expect(add.disabled).toBe(true); // empty value — nothing to add
 
     const input = document.querySelector('.add-row input') as HTMLInputElement;
-    await fireEvent.input(input, { target: { value: '  +1 555 0100  ' } });
+    await fireEvent.input(input, { target: { value: '  owner@example.com  ' } });
     expect(add.disabled).toBe(false);
     await fireEvent.click(add);
     await waitFor(() => {
-      expect(oncreate).toHaveBeenCalledWith({ kind: 'phone', value: '+1 555 0100' });
+      expect(oncreate).toHaveBeenCalledWith({ kind: 'email', value: 'owner@example.com' });
     });
     // the value input clears after a successful add
     await waitFor(() => {
@@ -106,11 +106,13 @@ describe('ContactsPanel — the add round-trip', () => {
     expect(document.querySelector('.add-row select')).toBeNull();
 
     const input = document.querySelector('.add-row input') as HTMLInputElement;
+    // a phone-shaped value is REJECTED before any API call (the phone gate)
     await fireEvent.input(input, { target: { value: '+15550100' } });
     await fireEvent.click(screen.getByRole('button', { name: en['nt.agents.contacts.add'] }));
     await waitFor(() => {
-      expect(oncreate).toHaveBeenCalledWith({ kind: 'phone', value: '+15550100' });
+      expect(screen.getByRole('alert').textContent).toBe(en['nt.agents.contacts.error.phone']);
     });
+    expect(oncreate).not.toHaveBeenCalled();
 
     await fireEvent.input(input, { target: { value: 'owner@example.com' } });
     await fireEvent.click(screen.getByRole('button', { name: en['nt.agents.contacts.add'] }));
@@ -210,13 +212,13 @@ describe('ContactsPanel — delete', () => {
 });
 
 describe('ContactsPanel — the value cap', () => {
-  it('the {n}/500 limit: the input clamps programmatic over-set; the counter reads n/500', async () => {
+  it('the {n}/48 limit: the input clamps programmatic over-set; the counter reads n/48', async () => {
     render(ContactsPanel, {
       props: { contacts: [], oncreate: vi.fn(), onupdate: vi.fn(), ondelete: vi.fn() }
     });
     const input = document.querySelector('.add-row input') as HTMLInputElement;
-    await fireEvent.input(input, { target: { value: 'x'.repeat(510) } });
-    expect(input.value).toHaveLength(500);
-    expect(document.querySelector('.counter')?.textContent?.trim()).toBe('500/500');
+    await fireEvent.input(input, { target: { value: 'x'.repeat(60) } });
+    expect(input.value).toHaveLength(48);
+    expect(document.querySelector('.counter')?.textContent?.trim()).toBe('48/48');
   });
 });
