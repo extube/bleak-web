@@ -702,7 +702,7 @@ export const ru: Record<MessageKey, string> = {
   'nt.guest.create': 'Создать агента',
 
   /* --- nt.login (DESIGN §4.2 — копия страницы) --- */
-  'nt.login.title': 'Вход в notext',
+  'nt.login.title': 'Вход',
   'nt.login.button': 'Войти через GitHub',
   'nt.login.waiting': 'Ждём GitHub…',
   'nt.login.waiting.hint': 'Завершите вход в открывшемся окне.',

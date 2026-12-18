@@ -704,11 +704,13 @@ describe('component smoke (TZ §8.3 e)', () => {
     expect(put?.auth).toBe(`Bearer ${ISSUED_TOKEN}`);
     expect(state.tokenAtPut).toBe(JSON.stringify({ token: ISSUED_TOKEN, id: null })); // the §26.3 pair, saved BEFORE the uploads
     // the single forward CTA resolves to the dialog (the settings CTA is
-    // removed per §13.5.4)
-    expect(screen.getAllByRole('link')).toHaveLength(1);
+    // removed per §13.5.4) — plus the PAGE-FOOTER legal links (the
+    // 2026-12-18 owner restyle: the footer renders in EVERY state,
+    // the reveal included — the three docs links ride below it)
     expect(screen.getByRole('link', { name: en['nt.reveal.cta.dialog'] }).getAttribute('href')).toBe(
       '/harness'
     );
+    expect(screen.getAllByRole('link')).toHaveLength(4);
   });
 
   it('the page: no agent yet → no ownership notice; an owned agent → the agent_limit notice above the form', async () => {

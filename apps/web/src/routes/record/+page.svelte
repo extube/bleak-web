@@ -635,34 +635,36 @@
           {submitLabel}
         </button>
       {/if}
-
-      <!-- Owner directive 2026-12-18: the legal documents are reachable
-           on the create-agent page in EVERY state (before the sign-in,
-           beside the consent gate, and for consented users) — the same
-           three dedicated paths as /login, current locale, new tabs. -->
-      <div class="legal">
-        <p class="legal-title">{translate($locale, 'nt.login.legal.title')}</p>
-        <div class="legal-row">
-          <a
-            href={resolve('/docs/[name]/[locale]', { name: 'privacy', locale: $locale })}
-            target="_blank"
-            rel="noopener noreferrer">{translate($locale, 'lp.handle.privacy')}</a
-          >
-          <a
-            href={resolve('/docs/[name]/[locale]', { name: 'terms', locale: $locale })}
-            target="_blank"
-            rel="noopener noreferrer">{translate($locale, 'lp.handle.terms')}</a
-          >
-          <a
-            href={resolve('/docs/[name]/[locale]', { name: 'cookies', locale: $locale })}
-            target="_blank"
-            rel="noopener noreferrer">{translate($locale, 'lp.handle.cookies')}</a
-          >
-        </div>
-      </div>
     </form>
   </section>
   {/if}
+
+  <!-- Owner directive 2026-12-18 (amended 2026-12-18, owner restyle): the
+       legal documents live in the PAGE FOOTER — below the form/reveal,
+       outside the card, rendered in EVERY state (before the sign-in,
+       beside the consent gate, for consented users, and after the token
+       reveal). The same three dedicated paths as /login, current locale,
+       new tabs. -->
+  <footer class="legal">
+    <p class="legal-title">{translate($locale, 'nt.login.legal.title')}</p>
+    <div class="legal-row">
+      <a
+        href={resolve('/docs/[name]/[locale]', { name: 'privacy', locale: $locale })}
+        target="_blank"
+        rel="noopener noreferrer">{translate($locale, 'lp.handle.privacy')}</a
+      >
+      <a
+        href={resolve('/docs/[name]/[locale]', { name: 'terms', locale: $locale })}
+        target="_blank"
+        rel="noopener noreferrer">{translate($locale, 'lp.handle.terms')}</a
+      >
+      <a
+        href={resolve('/docs/[name]/[locale]', { name: 'cookies', locale: $locale })}
+        target="_blank"
+        rel="noopener noreferrer">{translate($locale, 'lp.handle.cookies')}</a
+      >
+    </div>
+  </footer>
 </div>
 
 <style>
@@ -720,7 +722,6 @@
     gap: var(--nt-space-2);
     padding: var(--nt-space-4);
     background: var(--bg-surface);
-    border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-card);
   }
   .owned-note {
@@ -740,7 +741,6 @@
     gap: var(--nt-space-4);
     padding: var(--nt-space-5);
     background: var(--bg-surface);
-    border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-card);
   }
   .meta,
@@ -778,7 +778,7 @@
   .input {
     height: var(--nt-control-h);
     background: var(--bg-overlay);
-    border: 1px solid var(--border-default);
+    border: none;
     border-radius: var(--nt-radius-input);
     padding: 0 var(--nt-space-3);
     color: var(--text-primary);
@@ -911,7 +911,7 @@
     align-items: center;
     min-height: 28px;
     background: transparent;
-    border: 1px solid var(--border-default);
+    border: none;
     border-radius: var(--nt-radius-input);
     padding: 0 var(--nt-space-3);
     color: var(--accent-blue);
@@ -1010,7 +1010,6 @@
   .partial {
     padding: var(--nt-space-3) var(--nt-space-4);
     background: var(--bg-surface);
-    border: 1px solid var(--warning);
     border-radius: var(--nt-radius-card);
     font-family: var(--nt-font-sans);
     font-size: 14px;
@@ -1024,13 +1023,14 @@
   }
 
   /* The legal-links block (owner directive 2026-12-18): quiet secondary
-   * copy under the action slot — the three documents reachable in every
-   * state of the page. */
+   * copy in the PAGE FOOTER — the three documents reachable in every
+   * state of the page; a quiet gap above, no divider (the 2026-12-18
+   * borderless restyle). */
   .legal {
+    margin-top: var(--nt-space-6);
     display: grid;
     gap: var(--nt-space-2);
-    padding-top: var(--nt-space-3);
-    border-top: 1px solid var(--border-default);
+    padding-top: var(--nt-space-2);
   }
   .legal-title {
     margin: 0;
