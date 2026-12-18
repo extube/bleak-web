@@ -485,12 +485,12 @@
         <!-- §25.2 (owner §28.1): the Contacts field — OPTIONAL, NEVER gating
              (not in canSubmit, not in the files check); the owner field
              order (2026-12-18): title → description (the disclaimer) →
-             input + trash IN ONE LINE → the {n}/64 limit right-below the
-             input (aria-hidden). ONE input by default, add-another BELOW
-             the list SHARING ITS LINE with the last row's limit (disabled
-             at 10 rows = the server maxItems), a trash-bin icon button
-             per row, the 64-char client cap. The fieldset groups the
-             rows; the visible label is its legend. -->
+             input + trash IN ONE LINE, the {n}/64 limit INSIDE the input
+             at its far-right edge (aria-hidden, decorative). ONE input by
+             default, the add-another link BELOW the list (disabled at 10
+             rows = the server maxItems), a trash-bin icon button per row,
+             the 64-char client cap. The fieldset groups the rows; the
+             visible label is its legend. -->
         <fieldset class="field contacts-field">
           <legend class="label">{contactsLabel}</legend>
           <p class="disclaimer">{contactsDisclaimer}</p>
@@ -522,14 +522,11 @@
                   {#if contactRowErrors[i]}
                     <p class="contact-error" role="alert">{contactRowErrors[i]}</p>
                   {/if}
-                  {#if i < contacts.length - 1}
-                    <!-- the owner layout (2026-12-18): the LAST row's
-                         {n}/64 limit rides the add-another line — only
-                         the earlier rows carry their own counter -->
-                    <span class="contact-counter" aria-hidden="true">
-                      {contactCounter(contact.length)}
-                    </span>
-                  {/if}
+                  <!-- the owner layout (2026-12-18): the {n}/64 limit
+                       lives INSIDE the input, far right (decorative) -->
+                  <span class="contact-counter" aria-hidden="true">
+                    {contactCounter(contact.length)}
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -552,8 +549,6 @@
               </div>
             {/each}
           </div>
-          <!-- add-another + the LAST row's {n}/64 limit in ONE line
-               (button left, counter right — the owner layout) -->
           <div class="add-line">
             <button
               type="button"
@@ -563,9 +558,6 @@
             >
               {contactsAdd}
             </button>
-            <span class="contact-counter" aria-hidden="true">
-              {contactCounter(contacts[contacts.length - 1]?.length ?? 0)}
-            </span>
           </div>
         </fieldset>
         <!-- §13.4.3: the Bio (API field `description` unchanged) — hard
@@ -864,16 +856,24 @@
     align-items: start;
     gap: var(--nt-space-2);
   }
+  /* the owner layout (2026-12-18): the counter lives INSIDE the input,
+   * far right — the .contact-main is the positioning context and the
+   * input reserves trailing space so text never runs under the counter */
   .contact-main {
+    position: relative;
     display: grid;
     gap: var(--nt-space-1);
     min-width: 0;
   }
-  /* §25.2: the per-row {n}/64 counter — aria-hidden, the bio-counter
-   * pattern's 12px text-secondary look, inline next to the row (the row's
-   * trash button owns the right edge). */
+  .contact-main .input {
+    padding-right: 48px;
+  }
   .contact-counter {
-    justify-self: end;
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    pointer-events: none;
     font-family: var(--nt-font-sans);
     font-size: 12px;
     line-height: 1.4;
@@ -920,11 +920,10 @@
     opacity: 0.6;
     cursor: default;
   }
-  /* §25.2: add-another — a ghost text button BELOW the list; §7 ring on
-   * focus; disabled at 10 rows (the server maxItems) and while submitting. */
-  /* the owner layout (2026-12-18): add-another + the LAST row's {n}/64
-   * limit in ONE line — link-styled button, NO left margin (its text
-   * aligns with the input's text edge) */
+  /* §25.2: add-another — a link-styled button BELOW the list; §7 ring on
+   * focus; disabled at 10 rows (the server maxItems) and while submitting.
+   * The owner layout (2026-12-18): NO left margin (its text aligns with
+   * the input's text edge); the counter moved INSIDE the inputs. */
   .add-line {
     display: grid;
     grid-template-columns: 1fr auto;
