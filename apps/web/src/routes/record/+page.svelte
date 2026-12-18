@@ -750,7 +750,14 @@
     background: var(--bg-surface);
     border-radius: var(--nt-radius-card);
   }
-  .meta,
+  .meta {
+    display: grid;
+    /* the owner spacing rule (2026-12-18, bug-example-9): the interval
+     * between a block's LAST object and the next block's title is EQUAL
+     * for every block — the form column's 16px rhythm (the .card grid
+     * gap), applied inside .meta too; intra-field spacing stays 8px */
+    gap: var(--nt-space-4);
+  }
   .files {
     display: grid;
     gap: var(--nt-space-2);
@@ -759,12 +766,9 @@
     display: grid;
     gap: var(--nt-space-2);
   }
-  /* the owner spacing (2026-12-18): a wider interval between the
-   * Контакты block and the О себе block (8px row gap + 24px margin);
-   * the field is also the positioning context for the in-corner limit */
+  /* the field is the positioning context for the in-corner О себе limit */
   .bio-field {
     position: relative;
-    margin-top: var(--nt-space-6);
   }
   /* the required-field mark (2026-12-10 owner request: no «Необязательно»
    * wording — required fields carry the red asterisk instead); a REAL
