@@ -82,39 +82,24 @@
     >{labelText}<span class="req" aria-hidden="true">*</span></label
   >
   <!-- the owner field order (2026-12-18): title → description (the
-       helper + the live blue domain) → input → the {n}/24 limit
-       right-below (aria-hidden) -->
+       helper + the live blue domain) → input with the {n}/24 limit
+       INSIDE at its far-right edge (aria-hidden) → the check line -->
   <p class="helper" id="nt-register-slug-helper">
     {helperText}<span class="domain">{domainText}</span>
   </p>
-  <input
-    id="nt-register-slug"
-    class="input"
-    type="text"
-    autocomplete="off"
-    spellcheck="false"
-    maxlength={SLUG_MAX_CHARS}
-    value={value}
-    oninput={handleInput}
-    {disabled}
-    aria-describedby="nt-register-slug-helper nt-register-slug-check"
-  />
-  {#if shapeInvalid}
-    <p class="shape-error">{shapeError}</p>
-  {/if}
-  <!-- the owner layout (2026-12-18): the availability message and the
-       {n}/24 limit share ONE line — check left, counter right -->
-  <div class="limit-line">
-    <div class="check" id="nt-register-slug-check" aria-live="polite">
-      {#if $checkState.kind === 'checking'}
-        <span class="spinner" aria-hidden="true"></span>
-        <span class="checking">{checkingLabel}</span>
-      {:else if $checkState.kind === 'available'}
-        <span class="state available">✓ {availableText}</span>
-      {:else if $checkState.kind === 'taken'}
-        <span class="state taken">✗ {takenText}</span>
-      {/if}
-    </div>
+  <div class="control">
+    <input
+      id="nt-register-slug"
+      class="input"
+      type="text"
+      autocomplete="off"
+      spellcheck="false"
+      maxlength={SLUG_MAX_CHARS}
+      value={value}
+      oninput={handleInput}
+      {disabled}
+      aria-describedby="nt-register-slug-helper nt-register-slug-check"
+    />
     <span
       class="counter"
       class:empty={counterState === 'empty'}
@@ -125,6 +110,19 @@
     >
       {counterText}
     </span>
+  </div>
+  {#if shapeInvalid}
+    <p class="shape-error">{shapeError}</p>
+  {/if}
+  <div class="check" id="nt-register-slug-check" aria-live="polite">
+    {#if $checkState.kind === 'checking'}
+      <span class="spinner" aria-hidden="true"></span>
+      <span class="checking">{checkingLabel}</span>
+    {:else if $checkState.kind === 'available'}
+      <span class="state available">✓ {availableText}</span>
+    {:else if $checkState.kind === 'taken'}
+      <span class="state taken">✗ {takenText}</span>
+    {/if}
   </div>
 </div>
 
@@ -142,10 +140,18 @@
   .domain {
     color: var(--accent-blue); /* the live domain is highlighted blue */
   }
-  /* the owner field order (2026-12-18): the limit is its own
-   * right-aligned line BELOW the input (aria-hidden) */
+  /* the owner layout (2026-12-18): the {n}/24 limit lives INSIDE the
+   * input at its far-right edge (aria-hidden; the .control is the
+   * positioning context, the input reserves trailing space) */
+  .control {
+    position: relative;
+  }
   .counter {
-    justify-self: end;
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    pointer-events: none;
     font-family: var(--nt-font-sans);
     font-size: 12px;
     line-height: 1.4;
@@ -167,11 +173,14 @@
     color: var(--text-primary);
   }
   .input {
+    width: 100%;
     height: var(--nt-control-h);
     background: var(--bg-overlay);
     border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-input);
     padding: 0 var(--nt-space-3);
+    /* reserve the trailing space for the in-input limit */
+    padding-right: 48px;
     color: var(--text-primary);
     font-family: var(--nt-font-mono);
     /* 16px: iOS Safari auto-zooms the viewport on focus when an input
@@ -187,7 +196,6 @@
     opacity: 0.6;
   }
   .helper {
-    position: relative; /* the counter anchors to the helper line */
     margin: 0;
     font-family: var(--nt-font-sans);
     font-size: 13px;

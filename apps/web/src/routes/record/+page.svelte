@@ -456,31 +456,33 @@
             }<span class="req" aria-hidden="true">*</span>
           </label>
           <!-- the owner field order (2026-12-18): title → description →
-               input → limit right-below (the counter is its own
-               right-aligned line under the control, aria-hidden) -->
+               input with the {n}/48 limit INSIDE at its far-right edge
+               (aria-hidden, decorative) -->
           <p class="helper" id="nt-register-name-helper">
             {translate($locale, 'nt.register.name.helper' as MessageKey)}
           </p>
-          <input
-            id="nt-register-name"
-            class="input"
-            type="text"
-            autocomplete="off"
-            maxlength={NAME_MAX_CHARS}
-            bind:value={displayName}
-            disabled={submitting}
-            aria-describedby="nt-register-name-helper"
-          />
-          <span
-            class="counter"
-            class:empty={nameCounterState === 'empty'}
-            class:normal={nameCounterState === 'normal'}
-            class:warn={nameCounterState === 'warn'}
-            class:danger={nameCounterState === 'danger'}
-            aria-hidden="true"
-          >
-            {nameCounterText}
-          </span>
+          <div class="control">
+            <input
+              id="nt-register-name"
+              class="input"
+              type="text"
+              autocomplete="off"
+              maxlength={NAME_MAX_CHARS}
+              bind:value={displayName}
+              disabled={submitting}
+              aria-describedby="nt-register-name-helper"
+            />
+            <span
+              class="counter"
+              class:empty={nameCounterState === 'empty'}
+              class:normal={nameCounterState === 'normal'}
+              class:warn={nameCounterState === 'warn'}
+              class:danger={nameCounterState === 'danger'}
+              aria-hidden="true"
+            >
+              {nameCounterText}
+            </span>
+          </div>
         </div>
         <!-- §25.2 (owner §28.1): the Contacts field — OPTIONAL, NEVER gating
              (not in canSubmit, not in the files check); the owner field
@@ -561,9 +563,9 @@
           </div>
         </fieldset>
         <!-- §13.4.3: the Bio (API field `description` unchanged) — hard
-             120-char cap; the owner field order (2026-12-18): title →
-             description (the helper) → textarea → the {n}/120 limit
-             right-below (aria-hidden; the helper carries the limit for AT). -->
+             120-char cap; the owner layout (2026-12-18): the {n}/120
+             limit lives INSIDE the textarea at its right-bottom corner
+             (aria-hidden; the helper carries the limit for AT). -->
         <div class="field bio-field">
           <label class="label" for="nt-register-description">
             {translate($locale, 'nt.register.description.label' as MessageKey)}
@@ -758,8 +760,10 @@
     gap: var(--nt-space-2);
   }
   /* the owner spacing (2026-12-18): a wider interval between the
-   * Контакты block and the О себе block (8px row gap + 24px margin) */
+   * Контакты block and the О себе block (8px row gap + 24px margin);
+   * the field is also the positioning context for the in-corner limit */
   .bio-field {
+    position: relative;
     margin-top: var(--nt-space-6);
   }
   /* the required-field mark (2026-12-10 owner request: no «Необязательно»
@@ -793,6 +797,46 @@
      * 16px takes focus — the owner fix (2026-12-18) */
     font-size: 16px;
   }
+  /* the owner layout (2026-12-18): the {n}/NN limit lives INSIDE the
+   * control at its far-right edge (aria-hidden) — the .control wrapper
+   * is the positioning context and the input reserves trailing space */
+  .control {
+    position: relative;
+    min-width: 0;
+  }
+  .control .input {
+    width: 100%;
+    padding-right: 48px;
+  }
+  .counter {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    pointer-events: none;
+    font-family: var(--nt-font-sans);
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-secondary); /* normal state (the default) */
+  }
+  /* the О себе variant: the limit sits at the textarea's RIGHT-BOTTOM
+   * corner (8px inset) — the textarea reserves the bottom line */
+  .bio-field .counter {
+    top: auto;
+    right: 8px;
+    bottom: 6px;
+    transform: none;
+  }
+  .area {
+    height: auto;
+    padding: var(--nt-space-2) var(--nt-space-3);
+    padding-bottom: 28px;
+    font-family: var(--nt-font-sans);
+    /* 16px — same iOS focus-zoom guard as .input */
+    font-size: 16px;
+    line-height: 1.5;
+    resize: vertical;
+  }
   .input:focus-visible {
     outline: 2px solid var(--accent-blue);
     outline-offset: 1px;
@@ -810,16 +854,6 @@
     font-size: 16px;
     line-height: 1.5;
     resize: vertical;
-  }
-  /* the owner field order (2026-12-18): the limit counter is its own
-   * right-aligned line BELOW the control (aria-hidden; the field grid
-   * places it last) */
-  .counter {
-    justify-self: end;
-    font-family: var(--nt-font-sans);
-    font-size: 12px;
-    line-height: 1.4;
-    color: var(--text-secondary); /* normal state (the default) */
   }
   .counter.empty {
     color: var(--text-tertiary); /* decorative "0/120" on an empty field */
