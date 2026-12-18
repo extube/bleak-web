@@ -849,16 +849,6 @@
     bottom: 6px;
     transform: none;
   }
-  .area {
-    height: auto;
-    padding: var(--nt-space-2) var(--nt-space-3);
-    padding-bottom: 28px;
-    font-family: var(--nt-font-sans);
-    /* 16px — same iOS focus-zoom guard as .input */
-    font-size: 16px;
-    line-height: 1.5;
-    resize: vertical;
-  }
   .input:focus-visible {
     outline: 2px solid var(--accent-blue);
     outline-offset: 1px;
