@@ -792,7 +792,9 @@
     padding: 0 var(--nt-space-3);
     color: var(--text-primary);
     font-family: var(--nt-font-sans);
-    font-size: 14px;
+    /* 16px+: iOS Safari auto-zooms the viewport when an input under
+     * 16px takes focus — the owner fix (2026-12-18) */
+    font-size: 16px;
   }
   .input:focus-visible {
     outline: 2px solid var(--accent-blue);
@@ -807,7 +809,8 @@
     height: auto;
     padding: var(--nt-space-2) var(--nt-space-3);
     font-family: var(--nt-font-sans);
-    font-size: 14px;
+    /* 16px — same iOS focus-zoom guard as .input */
+    font-size: 16px;
     line-height: 1.5;
     resize: vertical;
   }
@@ -915,7 +918,8 @@
   /* §25.2: add-another — a ghost text button BELOW the list; §7 ring on
    * focus; disabled at 10 rows (the server maxItems) and while submitting. */
   /* the owner layout (2026-12-18): add-another + the LAST row's {n}/64
-   * limit in ONE line — button left, counter right */
+   * limit in ONE line — link-styled button, NO left margin (its text
+   * aligns with the input's text edge) */
   .add-line {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -926,18 +930,19 @@
     display: inline-flex;
     align-items: center;
     min-height: 28px;
+    padding: 0;
     background: transparent;
     border: none;
-    border-radius: var(--nt-radius-input);
-    padding: 0 var(--nt-space-3);
     color: var(--accent-blue);
     font-family: var(--nt-font-sans);
     font-size: 13px;
     font-weight: 500;
     cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .add-contact:hover:not(:disabled) {
-    background: var(--bg-overlay);
+    color: color-mix(in srgb, var(--accent-blue) 80%, var(--text-primary));
   }
   .add-contact:focus-visible {
     outline: 2px solid var(--accent-blue);

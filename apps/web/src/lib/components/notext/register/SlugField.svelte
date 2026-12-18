@@ -174,7 +174,9 @@
     padding: 0 var(--nt-space-3);
     color: var(--text-primary);
     font-family: var(--nt-font-mono);
-    font-size: 14px;
+    /* 16px: iOS Safari auto-zooms the viewport on focus when an input
+     * renders under 16px — the owner fix (2026-12-18) */
+    font-size: 16px;
   }
   .input:focus-visible {
     outline: 2px solid var(--accent-blue);
