@@ -383,7 +383,7 @@ describe('the Log out button (§13.2.4)', () => {
     ).toBeTruthy();
   });
 
-  it('click → POST /api/auth/logout + ALL local state cleared + navigate /login (no confirm)', async () => {
+  it('click → POST /api/auth/logout + ALL local state cleared + navigate / (the landing, no confirm)', async () => {
     chats.set([{ id: 'c1', title: 'Session', agent_id: 'a1' } as never]); // local state to clear
     render(Page);
     const logout = await waitFor(() =>
@@ -398,8 +398,8 @@ describe('the Log out button (§13.2.4)', () => {
       // inside logoutSession — the owning module)…
       expect(get(session)).toBeNull();
       expect(get(chats)).toEqual([]);
-      // …and the user lands on /login — NO confirm dialog was involved
-      expect(gotoMock).toHaveBeenCalledWith('/login');
+      // …and the user lands on / (the landing) — NO confirm dialog was involved
+      expect(gotoMock).toHaveBeenCalledWith('/');
     });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -415,7 +415,7 @@ describe('the Log out button (§13.2.4)', () => {
     await waitFor(() => {
       expect(get(session)).toBeNull();
       expect(get(chats)).toEqual([]);
-      expect(gotoMock).toHaveBeenCalledWith('/login');
+      expect(gotoMock).toHaveBeenCalledWith('/');
     });
   });
 });

@@ -316,7 +316,7 @@
     await logoutSession();
     clearChats();
     loadedAgentId = null;
-    void goto(resolve('/login'));
+    void goto(resolve('/'));
   }
 </script>
 

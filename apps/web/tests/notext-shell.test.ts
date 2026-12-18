@@ -356,7 +356,7 @@ describe('the saved-sessions list (agent token, agent surface)', () => {
 });
 
 describe('the user chip logout', () => {
-  it('POST /api/auth/logout + clears notext.session + notext.activeAgent → /login', async () => {
+  it('POST /api/auth/logout + clears notext.session + notext.activeAgent → / (the landing, the 2026-12-18 owner directive)', async () => {
     saveAgentToken('a1', 'a2h_testtoken1234');
     setActiveAgent('a1');
     renderShell();
@@ -370,7 +370,7 @@ describe('the user chip logout', () => {
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'POST' && c.path === '/api/auth/logout')).toBe(true);
       expect(get(activeAgent)).toBeNull();
-      expect(gotoMock).toHaveBeenCalledWith('/login');
+      expect(gotoMock).toHaveBeenCalledWith('/');
     });
     await tick();
     expect(localStorage.getItem('notext.session')).toBeNull();
@@ -610,7 +610,7 @@ describe('the mobile off-canvas drawer (<768px, §14.2.3 + §14.2.4)', () => {
     fireEvent.click(within(chipZone).getByRole('button', { name: en['nt.shell.user.logout'] }));
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'POST' && c.path === '/api/auth/logout')).toBe(true);
-      expect(gotoMock).toHaveBeenCalledWith('/login');
+      expect(gotoMock).toHaveBeenCalledWith('/');
     });
   });
 

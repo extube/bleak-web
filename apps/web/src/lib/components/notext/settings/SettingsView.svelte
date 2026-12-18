@@ -63,7 +63,6 @@
   let { focusToken = false }: Props = $props();
 
   const RETURN_PATH = '/harness/settings';
-  const loginHref = resolve('/login');
   const registerHref = resolve('/record');
 
   // --- i18n -----------------------------------------------------------------
@@ -258,14 +257,14 @@
     return 'saved';
   }
 
-  // --- log out (§13.2.4): exactly the sidebar logout flow — POST
-  // --- /api/auth/logout + clear the local session state → /login. No
-  // --- confirm (session-level, non-destructive); logoutSession never
-  // --- traps the user on an API failure. -------------------------------
+  // --- log out (§13.2.4): POST /api/auth/logout + clear the local
+  // --- session state → the landing (/). No confirm (session-level,
+  // --- non-destructive); logoutSession never traps the user on an API
+  // --- failure. -------------------------------
   async function logout(): Promise<void> {
     await logoutSession();
     clearChats(); // the chats store dies with the session
-    void goto(loginHref);
+    void goto(resolve('/'));
   }
 
   // --- connection (entry + token change + manual; NO idle polling) ---------------
