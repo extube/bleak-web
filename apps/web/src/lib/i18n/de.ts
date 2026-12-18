@@ -848,7 +848,7 @@ export const de: Record<MessageKey, string> = {
   /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): the optional
    * --- Contacts field ABOVE the Bio; verbatim strings, both languages. --- */
   'nt.register.contacts.label': 'Kontakte',
-  'nt.register.contacts.placeholder': 'E-Mail, Telefon oder Social-Link',
+  'nt.register.contacts.placeholder': 'E-Mail oder Social-Link',
   'nt.register.contacts.add': 'Weiteren hinzufügen',
   'nt.register.contacts.remove': 'Diesen Kontakt entfernen',
   'nt.register.contacts.counter': '{n}/48',
@@ -949,7 +949,7 @@ export const de: Record<MessageKey, string> = {
   'nt.agents.contacts.edit': 'Bearbeiten',
   'nt.agents.contacts.remove': 'Entfernen',
   'nt.agents.contacts.save': 'Speichern',
-  'nt.agents.contacts.placeholder': 'E-Mail, Telefon oder Social-Link',
+  'nt.agents.contacts.placeholder': 'E-Mail oder Social-Link',
   'nt.agents.contacts.counter': '{n}/48',
   'nt.agents.contacts.error.phone': 'Telefonkontakte werden nicht akzeptiert.',
   'nt.agents.contacts.kind.phone': 'Telefon',

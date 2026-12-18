@@ -837,7 +837,7 @@ export const ru: Record<MessageKey, string> = {
   /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): поле «Контакты»
    * --- НАД Bio; дословные строки обоих языков. --- */
   'nt.register.contacts.label': 'Контакты',
-  'nt.register.contacts.placeholder': 'Эл. почта, телефон или ссылка на соцсеть',
+  'nt.register.contacts.placeholder': 'Эл. почта или ссылка на соцсеть',
   'nt.register.contacts.add': 'Добавить ещё',
   'nt.register.contacts.remove': 'Удалить этот контакт',
   'nt.register.contacts.counter': '{n}/48',
@@ -939,7 +939,7 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.contacts.edit': 'Изменить',
   'nt.agents.contacts.remove': 'Удалить',
   'nt.agents.contacts.save': 'Сохранить',
-  'nt.agents.contacts.placeholder': 'Эл. почта, телефон или ссылка на соцсеть',
+  'nt.agents.contacts.placeholder': 'Эл. почта или ссылка на соцсеть',
   'nt.agents.contacts.counter': '{n}/48',
   'nt.agents.contacts.error.phone': 'Телефонные контакты не принимаются. Укажите эл. почту, соцсеть или другой тип.',
   'nt.agents.contacts.kind.phone': 'Телефон',

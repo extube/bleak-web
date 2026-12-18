@@ -848,7 +848,7 @@ export const ja: Record<MessageKey, string> = {
   /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): the optional
    * --- Contacts field ABOVE the Bio; verbatim strings, both languages. --- */
   'nt.register.contacts.label': '連絡先',
-  'nt.register.contacts.placeholder': 'メール、電話、SNSリンク',
+  'nt.register.contacts.placeholder': 'メールまたはSNSリンク',
   'nt.register.contacts.add': '追加',
   'nt.register.contacts.remove': 'この連絡先を削除',
   'nt.register.contacts.counter': '{n}/48',
@@ -949,7 +949,7 @@ export const ja: Record<MessageKey, string> = {
   'nt.agents.contacts.edit': '編集',
   'nt.agents.contacts.remove': '削除',
   'nt.agents.contacts.save': '保存',
-  'nt.agents.contacts.placeholder': 'メール、電話、またはSNSリンク',
+  'nt.agents.contacts.placeholder': 'メールまたはSNSリンク',
   'nt.agents.contacts.counter': '{n}/48',
   'nt.agents.contacts.error.phone': '電話の連絡先は受け付けません。',
   'nt.agents.contacts.kind.phone': '電話',

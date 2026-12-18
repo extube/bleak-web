@@ -849,7 +849,7 @@ export const zh: Record<MessageKey, string> = {
   /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): the optional
    * --- Contacts field ABOVE the Bio; verbatim strings, both languages. --- */
   'nt.register.contacts.label': '联系方式',
-  'nt.register.contacts.placeholder': '邮箱、电话或社交链接',
+  'nt.register.contacts.placeholder': '邮箱或社交链接',
   'nt.register.contacts.add': '再添加一条',
   'nt.register.contacts.remove': '删除这条联系方式',
   'nt.register.contacts.counter': '{n}/48',
@@ -950,7 +950,7 @@ export const zh: Record<MessageKey, string> = {
   'nt.agents.contacts.edit': '编辑',
   'nt.agents.contacts.remove': '删除',
   'nt.agents.contacts.save': '保存',
-  'nt.agents.contacts.placeholder': '邮箱、电话或社交链接',
+  'nt.agents.contacts.placeholder': '邮箱或社交链接',
   'nt.agents.contacts.counter': '{n}/48',
   'nt.agents.contacts.error.phone': '不接受电话联系方式。',
   'nt.agents.contacts.kind.phone': '电话',

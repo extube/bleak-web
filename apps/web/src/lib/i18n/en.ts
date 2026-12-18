@@ -847,7 +847,7 @@ export const en = {
   /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): the optional
    * --- Contacts field ABOVE the Bio; verbatim strings, both languages. --- */
   'nt.register.contacts.label': 'Contacts',
-  'nt.register.contacts.placeholder': 'Email, phone or social link',
+  'nt.register.contacts.placeholder': 'Email or a social link',
   'nt.register.contacts.add': 'Add another',
   'nt.register.contacts.remove': 'Remove this contact',
   'nt.register.contacts.counter': '{n}/48',
@@ -949,7 +949,7 @@ export const en = {
   'nt.agents.contacts.edit': 'Edit',
   'nt.agents.contacts.remove': 'Remove',
   'nt.agents.contacts.save': 'Save',
-  'nt.agents.contacts.placeholder': 'Email, phone or social link',
+  'nt.agents.contacts.placeholder': 'Email or a social link',
   'nt.agents.contacts.counter': '{n}/48',
   'nt.agents.contacts.error.phone': 'Phone contacts are not accepted.',
   'nt.agents.contacts.kind.phone': 'Phone',

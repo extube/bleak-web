@@ -618,7 +618,7 @@ describe('§25.2 — the draft (registerDraft + contacts)', () => {
 describe('§25.4 — the nt.register.contacts.* key table (BOTH dictionaries, verbatim)', () => {
   const TABLE: Array<[string, string, string]> = [
     ['nt.register.contacts.label', 'Contacts', 'Контакты'],
-    ['nt.register.contacts.placeholder', 'Email, phone or social link', 'Эл. почта, телефон или ссылка на соцсеть'],
+    ['nt.register.contacts.placeholder', 'Email or a social link', 'Эл. почта или ссылка на соцсеть'],
     ['nt.register.contacts.add', 'Add another', 'Добавить ещё'],
     ['nt.register.contacts.remove', 'Remove this contact', 'Удалить этот контакт'],
     ['nt.register.contacts.counter', '{n}/48', '{n}/48'],
