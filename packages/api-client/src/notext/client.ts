@@ -248,7 +248,9 @@ export class NotextClient {
   }
 
   /** GET /api/me/agents/{id}/contacts — the agent's OWNER contacts
-   * (session surface; never public), oldest first. */
+   * (session surface; never public), oldest first. `?? []`: the hub
+   * marshals an EMPTY list as `null` (the Go nil slice) — normalized
+   * here so every consumer gets a real array (bug 2026-12-18). */
   async listMyAgentContacts(agentId: string, sessionToken?: SessionToken): Promise<OwnerContact[]> {
     const body = await this.requestJson<OwnerContactsResponse>(
       'GET',
@@ -256,7 +258,7 @@ export class NotextClient {
       undefined,
       sessionToken
     );
-    return body.contacts;
+    return body.contacts ?? [];
   }
 
   /** POST /api/me/agents/{id}/contacts — add an owner contact

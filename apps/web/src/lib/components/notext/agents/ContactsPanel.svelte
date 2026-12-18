@@ -9,8 +9,13 @@
    * the page. Visual language: the /record contacts field — the in-input
    * {n}/500 limit far right, the trash ghost per row, the full-width
    * blue-dotted "+" add button, the 16px inputs (the iOS focus-zoom guard).
-   */
+   * The KIND is AUTO-DETECTED (the owner directive 2026-12-18, "without a
+   * choose list"): the §25.2 pinned inferContactKind table (email / phone /
+   * social-host URL / other) decides on submit — the same one source of
+   * truth the registration uses; the row badge shows the server's stored
+   * kind. */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
+  import { inferContactKind } from '#lib/notext/registration';
   import type { ContactInput, OwnerContact } from '@bleak/api-client/notext';
 
   interface Props {
@@ -23,14 +28,16 @@
     ondelete: (contactId: string) => Promise<void>;
   }
 
-  let { contacts, oncreate, onupdate, ondelete }: Props = $props();
+  let { contacts: contactsProp, oncreate, onupdate, ondelete }: Props = $props();
+
+  /** `?? []`: the hub marshals an EMPTY list as `null` (the Go nil slice) —
+   * normalize before any `.length` read (bug 2026-12-18, the 500 page). */
+  const contacts = $derived(contactsProp ?? []);
 
   /** The server cap for a contact value (openapi.json: maxLength 500). */
   const VALUE_MAX_CHARS = 500;
 
-  const KINDS = ['phone', 'email', 'social', 'other'] as const;
-  type Kind = (typeof KINDS)[number];
-
+  type Kind = 'phone' | 'email' | 'social' | 'other';
   // --- i18n ------------------------------------------------------------------
   const title = $derived(translate($locale, 'nt.agents.contacts.title' as MessageKey));
   const desc = $derived(translate($locale, 'nt.agents.contacts.desc' as MessageKey));
@@ -63,7 +70,6 @@
   }
 
   // --- add state ----------------------------------------------------------------
-  let addKind = $state<Kind>('other');
   let addValue = $state('');
   let adding = $state(false);
   let addError = $state(false);
@@ -79,9 +85,9 @@
     adding = true;
     addError = false;
     try {
-      await oncreate({ kind: addKind, value: addValue.trim() });
+      // the kind is AUTO-DETECTED (the §25.2 pinned inference — no choose list)
+      await oncreate({ kind: inferContactKind(addValue.trim()), value: addValue.trim() });
       addValue = '';
-      addKind = 'other';
     } catch {
       addError = true;
     } finally {
@@ -91,14 +97,12 @@
 
   // --- edit state -----------------------------------------------------------------
   let editingId = $state<string | null>(null);
-  let editKind = $state<Kind>('other');
   let editValue = $state('');
   let savingId = $state<string | null>(null);
   let rowError = $state(false);
 
   function startEdit(contact: OwnerContact): void {
     editingId = contact.id;
-    editKind = (contact.kind ?? 'other') as Kind;
     editValue = contact.value;
     rowError = false;
   }
@@ -116,7 +120,8 @@
     savingId = editingId;
     rowError = false;
     try {
-      await onupdate(editingId, { kind: editKind, value: editValue.trim() });
+      // the kind is AUTO-DETECTED (the §25.2 pinned inference — no choose list)
+      await onupdate(editingId, { kind: inferContactKind(editValue.trim()), value: editValue.trim() });
       cancelEdit();
     } catch {
       rowError = true;
@@ -154,18 +159,9 @@
       {#each contacts as contact (contact.id)}
         <li class="row">
           {#if editingId === contact.id}
-            <!-- the inline editor: kind select + value input + save/cancel -->
+            <!-- the inline editor: the value input + save/cancel — the
+                 kind is AUTO-DETECTED on save (no choose list) -->
             <div class="editor">
-              <select
-                class="select"
-                bind:value={editKind}
-                aria-label={title}
-                disabled={savingId !== null}
-              >
-                {#each KINDS as kind (kind)}
-                  <option value={kind}>{kindLabels[kind]}</option>
-                {/each}
-              </select>
               <div class="control">
                 <input
                   class="input"
@@ -259,14 +255,9 @@
     </ul>
   {/if}
 
-  <!-- the add row: kind select + value input (the in-input {n}/500 limit)
-       + the full-width blue-dotted "+" button (the /record pattern) -->
+  <!-- the add row: the value input with the in-input {n}/500 limit —
+       the kind is AUTO-DETECTED on submit (no choose list) -->
   <div class="add-row">
-    <select class="select" bind:value={addKind} aria-label={title} disabled={adding}>
-      {#each KINDS as kind (kind)}
-        <option value={kind}>{kindLabels[kind]}</option>
-      {/each}
-    </select>
     <div class="control">
       <input
         class="input"
@@ -407,7 +398,6 @@
   .editor,
   .add-row {
     display: grid;
-    grid-template-columns: auto 1fr;
     align-items: center;
     gap: var(--nt-space-2);
   }
@@ -418,22 +408,6 @@
     grid-column: 1 / -1;
     display: flex;
     gap: var(--nt-space-2);
-  }
-  .select {
-    height: var(--nt-control-h);
-    background: var(--bg-overlay);
-    border: none;
-    border-radius: var(--nt-radius-input);
-    padding: 0 var(--nt-space-3);
-    color: var(--text-primary);
-    font-family: var(--nt-font-sans);
-    /* 16px: the iOS focus-zoom guard (the owner fix, 2026-12-18) */
-    font-size: 16px;
-  }
-  .select:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: 1px;
-    box-shadow: var(--nt-focus-ring);
   }
   .control {
     position: relative;

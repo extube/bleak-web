@@ -200,7 +200,9 @@
     contactsStatus = 'loading';
     contactsError = null;
     try {
-      contacts = await notext.listMyAgentContacts(agentId);
+      // ?? []: the hub marshals an EMPTY contact list as `null` (the Go nil
+      // slice) — normalize before the store (bug 2026-12-18, the 500 page)
+      contacts = (await notext.listMyAgentContacts(agentId)) ?? [];
       contactsStatus = 'ready';
     } catch (error) {
       contactsStatus = 'error';
