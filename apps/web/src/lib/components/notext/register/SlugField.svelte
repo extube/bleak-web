@@ -81,6 +81,12 @@
   <label class="label" for="nt-register-slug"
     >{labelText}<span class="req" aria-hidden="true">*</span></label
   >
+  <!-- the owner field order (2026-12-18): title → description (the
+       helper + the live blue domain) → input → the {n}/24 limit
+       right-below (aria-hidden) -->
+  <p class="helper" id="nt-register-slug-helper">
+    {helperText}<span class="domain">{domainText}</span>
+  </p>
   <input
     id="nt-register-slug"
     class="input"
@@ -93,21 +99,16 @@
     {disabled}
     aria-describedby="nt-register-slug-helper nt-register-slug-check"
   />
-  <!-- the counter rides the helper line's right edge (the §13.4.3 bio
-       pattern: helper bottom-left, {n}/24 bottom-right, aria-hidden) -->
-  <p class="helper" id="nt-register-slug-helper">
-    {helperText}<span class="domain">{domainText}</span>
-    <span
-      class="counter"
-      class:empty={counterState === 'empty'}
-      class:normal={counterState === 'normal'}
-      class:warn={counterState === 'warn'}
-      class:danger={counterState === 'danger'}
-      aria-hidden="true"
-    >
-      {counterText}
-    </span>
-  </p>
+  <span
+    class="counter"
+    class:empty={counterState === 'empty'}
+    class:normal={counterState === 'normal'}
+    class:warn={counterState === 'warn'}
+    class:danger={counterState === 'danger'}
+    aria-hidden="true"
+  >
+    {counterText}
+  </span>
   {#if shapeInvalid}
     <p class="shape-error">{shapeError}</p>
   {/if}
@@ -125,7 +126,6 @@
 
 <style>
   .field {
-    position: relative; /* the bottom-right counter anchors here */
     display: grid;
     gap: var(--nt-space-2);
   }
@@ -138,10 +138,10 @@
   .domain {
     color: var(--accent-blue); /* the live domain is highlighted blue */
   }
+  /* the owner field order (2026-12-18): the limit is its own
+   * right-aligned line BELOW the input (aria-hidden) */
   .counter {
-    position: absolute;
-    right: 0;
-    top: 0; /* the helper line's right edge (the bio-counter pattern) */
+    justify-self: end;
     font-family: var(--nt-font-sans);
     font-size: 12px;
     line-height: 1.4;

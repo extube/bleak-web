@@ -455,6 +455,12 @@
             {translate($locale, 'nt.register.name.label' as MessageKey)
             }<span class="req" aria-hidden="true">*</span>
           </label>
+          <!-- the owner field order (2026-12-18): title → description →
+               input → limit right-below (the counter is its own
+               right-aligned line under the control, aria-hidden) -->
+          <p class="helper" id="nt-register-name-helper">
+            {translate($locale, 'nt.register.name.helper' as MessageKey)}
+          </p>
           <input
             id="nt-register-name"
             class="input"
@@ -465,31 +471,28 @@
             disabled={submitting}
             aria-describedby="nt-register-name-helper"
           />
-          <!-- the counter rides the helper line's right edge (the
-               §13.4.3 bio pattern: helper bottom-left, {n}/48 right) -->
-          <p class="helper" id="nt-register-name-helper">
-            {translate($locale, 'nt.register.name.helper' as MessageKey)}
-            <span
-              class="counter"
-              class:empty={nameCounterState === 'empty'}
-              class:normal={nameCounterState === 'normal'}
-              class:warn={nameCounterState === 'warn'}
-              class:danger={nameCounterState === 'danger'}
-              aria-hidden="true"
-            >
-              {nameCounterText}
-            </span>
-          </p>
+          <span
+            class="counter"
+            class:empty={nameCounterState === 'empty'}
+            class:normal={nameCounterState === 'normal'}
+            class:warn={nameCounterState === 'warn'}
+            class:danger={nameCounterState === 'danger'}
+            aria-hidden="true"
+          >
+            {nameCounterText}
+          </span>
         </div>
         <!-- §25.2 (owner §28.1): the Contacts field — OPTIONAL, NEVER gating
-             (not in canSubmit, not in the files check); ONE input by
-             default, add-another BELOW the list (disabled at 10 rows = the
-             server maxItems), a trash-bin icon button per row, the 64-char
-             client cap with the per-row aria-hidden counter, and the
-             verbatim disclaimer below (no glyph). The fieldset groups the
-             rows; the visible label is its legend. -->
+             (not in canSubmit, not in the files check); the owner field
+             order (2026-12-18): title → description (the disclaimer) →
+             input + trash IN ONE LINE → the {n}/64 limit right-below the
+             input (aria-hidden). ONE input by default, add-another BELOW
+             the list (disabled at 10 rows = the server maxItems), a
+             trash-bin icon button per row, the 64-char client cap. The
+             fieldset groups the rows; the visible label is its legend. -->
         <fieldset class="field contacts-field">
           <legend class="label">{contactsLabel}</legend>
+          <p class="disclaimer">{contactsDisclaimer}</p>
           <div class="contact-rows">
             {#each contacts as contact, i (i)}
               <div class="contact-row">
@@ -518,10 +521,10 @@
                   {#if contactRowErrors[i]}
                     <p class="contact-error" role="alert">{contactRowErrors[i]}</p>
                   {/if}
+                  <span class="contact-counter" aria-hidden="true">
+                    {contactCounter(contact.length)}
+                  </span>
                 </div>
-                <span class="contact-counter" aria-hidden="true">
-                  {contactCounter(contact.length)}
-                </span>
                 <button
                   type="button"
                   class="contact-remove"
@@ -551,15 +554,16 @@
           >
             {contactsAdd}
           </button>
-          <p class="disclaimer">{contactsDisclaimer}</p>
         </fieldset>
         <!-- §13.4.3: the Bio (API field `description` unchanged) — hard
-             120-char cap + the live aria-hidden counter at the field's
-             bottom-right corner; the helper line carries the limit for AT. -->
+             120-char cap; the owner field order (2026-12-18): title →
+             description (the helper) → textarea → the {n}/120 limit
+             right-below (aria-hidden; the helper carries the limit for AT). -->
         <div class="field bio-field">
           <label class="label" for="nt-register-description">
             {translate($locale, 'nt.register.description.label' as MessageKey)}
           </label>
+          <p class="helper" id="nt-register-bio-helper">{bioHelper}</p>
           <textarea
             id="nt-register-description"
             class="input area"
@@ -569,7 +573,6 @@
             disabled={submitting}
             aria-describedby="nt-register-bio-helper"
           ></textarea>
-          <p class="helper" id="nt-register-bio-helper">{bioHelper}</p>
           <span
             class="counter"
             class:empty={counterState === 'empty'}
@@ -755,10 +758,6 @@
   .req {
     color: var(--danger);
   }
-  /* the name field's helper anchors its {n}/48 counter (the bio pattern) */
-  .field.name-field .helper {
-    position: relative;
-  }
   .label {
     font-family: var(--nt-font-sans);
     font-size: 14px;
@@ -799,17 +798,11 @@
     line-height: 1.5;
     resize: vertical;
   }
-  /* §13.4.3: the bio field is the positioning context for the live
-    * counter — absolutely placed at the field's bottom-right (8px inset,
-    * 12px sans); the counter is decorative (aria-hidden; the helper line
-    * carries the limit for AT). */
-  .bio-field {
-    position: relative;
-  }
+  /* the owner field order (2026-12-18): the limit counter is its own
+   * right-aligned line BELOW the control (aria-hidden; the field grid
+   * places it last) */
   .counter {
-    position: absolute;
-    right: 8px;
-    bottom: 8px;
+    justify-self: end;
     font-family: var(--nt-font-sans);
     font-size: 12px;
     line-height: 1.4;
@@ -840,10 +833,14 @@
     display: grid;
     gap: var(--nt-space-2);
   }
+  /* the owner field order (2026-12-18): input + trash IN ONE LINE —
+   * the trash top-aligned to the 40px input (28px button + 6px offset
+   * = the input's vertical center); the {n}/64 counter sits BELOW the
+   * input, right-aligned (inside .contact-main) */
   .contact-row {
     display: grid;
-    grid-template-columns: 1fr auto auto;
-    align-items: center;
+    grid-template-columns: 1fr auto;
+    align-items: start;
     gap: var(--nt-space-2);
   }
   .contact-main {
@@ -855,7 +852,7 @@
    * pattern's 12px text-secondary look, inline next to the row (the row's
    * trash button owns the right edge). */
   .contact-counter {
-    flex: none;
+    justify-self: end;
     font-family: var(--nt-font-sans);
     font-size: 12px;
     line-height: 1.4;
@@ -880,6 +877,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    /* top-aligned row: 6px centers the 28px button on the 40px input */
+    margin-top: 6px;
     padding: 0;
     background: transparent;
     border: none;
