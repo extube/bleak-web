@@ -2328,5 +2328,7 @@ Owner statements (this session, root relayed into the record):
   (owner authorization) on `feat/c86304a6-consent-record`: migration 0007,
   consent persistence (GitHub state / dev-login / guest body),
   POST /api/me/consent, DELETE /api/me {confirm} (full DeleteAgent cascade),
-  GET /api/me/export, swagger. go test + go vet green. **NOT landed into
-  notext-node's dev — awaiting the owner's approval** (its own AGENTS.md).
+  GET /api/me/export, swagger. go test + go vet green. Owner approved the landing ('лей',
+  2026-12-18): squash-landed into notext-node's `dev` (`b139880`),
+  branches deleted, tasks 248/249 closed. **The compliance P0 batch
+  (246-249) is COMPLETE end-to-end.**
