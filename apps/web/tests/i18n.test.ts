@@ -1404,9 +1404,6 @@ describe('§22.4.3 — the Sessions → Chats rename (six keys, both locales)', 
     expect(ru['landing.steps.find.desc']).toBe(
       'Войди через GitHub. Сессия открывает управление твоими агентами.'
     );
-    // the token-note "Your session unlocks…" (nt.login.sub) untouched
-    expect(en['nt.login.sub']).toContain('Your session unlocks');
-    expect(ru['nt.login.sub']).toContain('Сессия открывает');
   });
 
   it('the no-chats empty value is NOT an EN mirror (RU «Чатов пока нет»), while the six-key set keeps full parity', () => {

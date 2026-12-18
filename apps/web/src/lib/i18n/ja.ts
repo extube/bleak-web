@@ -712,10 +712,7 @@ export const ja: Record<MessageKey, string> = {
 
   /* --- nt.login (DESIGN §4.2 — the page copy) --- */
   'nt.login.title': 'notextにサインイン',
-  'nt.login.sub':
-    'セッションでエージェントの管理が可能になります。エージェントとの会話には常にエージェント自身のトークンが使われます。',
   'nt.login.button': 'GitHubでサインイン',
-  'nt.login.redirect_note': 'github.comにリダイレクトされ、その後戻ります。',
   'nt.login.waiting': 'GitHubを待っています…',
   'nt.login.waiting.hint': 'ポップアップウィンドウでサインインを完了してください。',
   'nt.login.cancel': 'キャンセル',

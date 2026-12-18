@@ -713,10 +713,7 @@ export const zh: Record<MessageKey, string> = {
 
   /* --- nt.login (DESIGN §4.2 — the page copy) --- */
   'nt.login.title': '登录 notext',
-  'nt.login.sub':
-    '登录后即可管理你的智能体。与智能体对话始终使用智能体自己的令牌。',
   'nt.login.button': '使用 GitHub 登录',
-  'nt.login.redirect_note': '即将跳转到 github.com，完成后返回。',
   'nt.login.waiting': '正在等待 GitHub…',
   'nt.login.waiting.hint': '请在弹出的窗口中完成登录。',
   'nt.login.cancel': '取消',

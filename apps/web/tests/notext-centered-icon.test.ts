@@ -222,10 +222,10 @@ describe('§23.5 — the Sessions in-app icon is the favicon\u2019s pixel agent 
     }
   });
 
-  it('NOT occurrences (stays): /login keeps its GradientLogo and the empty-state keeps its default agent.png figure', () => {
-    // /login is outside the Sessions UI — the GradientLogo logo is untouched
-    expect(source('src/routes/login/+page.svelte')).toMatch(/<GradientLogo size=\{32\} \/>/);
-    // the GradientLogo component file itself stays (used by /login)
+  it('NOT occurrences (stays): /login no longer renders the GradientLogo (2026-12-18 restyle — borderless, no icon) and the empty-state keeps its default agent.png figure', () => {
+    // /login: the logo import AND usage are gone (the owner restyle)
+    expect(source('src/routes/login/+page.svelte')).not.toMatch(/GradientLogo/);
+    // the GradientLogo component file itself stays in the kit (pinned by the kit suite)
     expect(source('src/lib/components/notext/kit/GradientLogo.svelte')).toMatch(/GradientLogo/);
     // the empty-state's default figure is agent.png (the 2026-12-10 swap)
     expect(source('src/lib/components/notext/sessions/ChatEmptyState.svelte')).toMatch(

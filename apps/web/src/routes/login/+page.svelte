@@ -1,14 +1,14 @@
 <script lang="ts">
   /**
-   * /login (DESIGN §4.2, TZ §8.1): one card, one GitHub-blue button — the
-   * antithesis of a form page. Runs the popup+poll state machine
-   * (#lib/notext/login) and honors the validated `?next=` return path.
-   * States: idle → waiting → done | error(reason), plus the popup-blocked
-   * branch and the already-authed immediate redirect (the card never
-   * renders twice). The green register action lives on the harness — this
-   * button is ALWAYS GitHub-blue (the mark is inline SVG, TZ §8.1); the
-   * idle button is the extracted kit component (DESIGN §18.6a — /record
-   * renders the same construction).
+   * /login (DESIGN §4.2, TZ §8.1): one borderless card, one GitHub-blue
+   * button — the antithesis of a form page. Runs the popup+poll state
+   * machine (#lib/notext/login) and honors the validated `?next=` return
+   * path. States: idle → waiting → done | error(reason), plus the
+   * popup-blocked branch and the already-authed immediate redirect (the
+   * card never renders twice). The green register action lives on the
+   * harness — this button is ALWAYS GitHub-blue (the mark is inline SVG,
+   * TZ §8.1); the idle button is the extracted kit component (DESIGN
+   * §18.6a — /record renders the same construction).
    *
    * §12.p→2026-12-03: in DEV mode (PUBLIC_NODE_ENV=DEV) the button opens
    * the IN-APP simulated GitHub authorize screen (#lib/notext/devLogin —
@@ -24,7 +24,6 @@
   import { resolve } from '$app/paths';
   import { get } from 'svelte/store';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
-  import GradientLogo from '#lib/components/notext/kit/GradientLogo.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
   import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
   import { notext } from '#lib/notext/api';
@@ -254,8 +253,6 @@
   });
 
   const title = $derived(translate($locale, 'nt.login.title'));
-  const sub = $derived(translate($locale, 'nt.login.sub'));
-  const redirectNote = $derived(translate($locale, 'nt.login.redirect_note'));
   const waitingLabel = $derived(translate($locale, 'nt.login.waiting'));
   const waitingHint = $derived(translate($locale, 'nt.login.waiting.hint'));
   const cancelLabel = $derived(translate($locale, 'nt.login.cancel'));
@@ -268,8 +265,7 @@
   });
   /** The dev-consent failure copy (the generic card — the dev login is
    * refused by the hub when the flag is off / rate-limited / bad login). */
-  const devErrorCopy = $derived(translate($locale, LOGIN_ERROR_COPY.network as MessageKey));
-  // Waiting AND done render the busy area — done is momentary (the
+  const devErrorCopy = $derived(translate($locale, LOGIN_ERROR_COPY.network as MessageKey));  // Waiting AND done render the busy area — done is momentary (the
   // redirect fires), the button never flashes back.
   const busy = $derived($st.kind === 'waiting' || $st.kind === 'done' || devWorking);
 </script>
@@ -280,9 +276,7 @@
 
 <main class="login">
   <div class="card">
-    <GradientLogo size={32} />
     <h1>{title}</h1>
-    <p class="sub">{sub}</p>
 
     {#if checking}
       <!-- the already-authed check is in flight — nothing interactive yet -->
@@ -319,7 +313,6 @@
       <ConsentGate onaccept={() => (consentGiven = true)} />
     {:else}
       <GithubSignInButton onclick={start} />
-      <p class="note">{redirectNote}</p>
     {/if}
 
     {#if !checking}
@@ -361,8 +354,6 @@
     display: grid;
     gap: var(--nt-space-4);
     padding: var(--nt-space-6);
-    border: 1px solid var(--border-default);
-    border-radius: var(--nt-radius-panel);
     justify-items: center;
     text-align: center;
   }
@@ -371,13 +362,6 @@
     font-family: var(--nt-font-sans);
     font-size: 20px;
     color: var(--text-primary);
-  }
-  .sub {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-    color: var(--text-secondary);
-    line-height: 1.6;
   }
   /* GitHub-blue filled (DESIGN §2.4 — the green fill is reserved for
    * registration, never the sign-in action). */
@@ -441,7 +425,7 @@
     min-height: var(--nt-control-h);
     padding: 0 var(--nt-space-5);
     background: transparent;
-    border: 1px solid var(--border-default);
+    border: none;
     border-radius: var(--nt-radius-input);
     color: var(--text-secondary);
     font-family: var(--nt-font-sans);
@@ -475,7 +459,7 @@
     min-height: var(--nt-control-h);
     padding: 0 var(--nt-space-5);
     background: var(--bg-overlay);
-    border: 1px solid var(--border-default);
+    border: none;
     border-radius: var(--nt-radius-input);
     color: var(--text-primary);
     font-family: var(--nt-font-sans);
@@ -491,20 +475,12 @@
     outline-offset: 2px;
     box-shadow: var(--nt-focus-ring);
   }
-  .note {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 12px;
-    color: var(--text-tertiary);
-  }
-
   /* The legal-links block (task 246): quiet, secondary copy — visible
    * BEFORE the consent step so the documents are reachable first. */
   .legal {
     display: grid;
     gap: var(--nt-space-2);
     padding-top: var(--nt-space-2);
-    border-top: 1px solid var(--border-default);
   }
   .legal-title {
     margin: 0;

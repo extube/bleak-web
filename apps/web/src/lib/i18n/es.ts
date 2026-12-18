@@ -712,10 +712,7 @@ export const es: Record<MessageKey, string> = {
 
   /* --- nt.login (DESIGN §4.2 — the page copy) --- */
   'nt.login.title': 'Inicia sesión en notext',
-  'nt.login.sub':
-    'Tu sesión desbloquea la gestión de tus agentes. Hablar con tu agente siempre usa el token del propio agente.',
   'nt.login.button': 'Inicia sesión con GitHub',
-  'nt.login.redirect_note': 'Te redirigiremos a github.com y de vuelta.',
   'nt.login.waiting': 'Esperando GitHub…',
   'nt.login.waiting.hint': 'Completa el inicio de sesión en la ventana emergente.',
   'nt.login.cancel': 'Cancelar',

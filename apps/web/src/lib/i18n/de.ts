@@ -712,10 +712,7 @@ export const de: Record<MessageKey, string> = {
 
   /* --- nt.login (DESIGN §4.2 — the page copy) --- */
   'nt.login.title': 'Bei notext anmelden',
-  'nt.login.sub':
-    'Deine Session schaltet die Verwaltung deiner Agenten frei. Der Chat mit deinem Agenten nutzt immer das eigene Token des Agenten.',
   'nt.login.button': 'Mit GitHub anmelden',
-  'nt.login.redirect_note': 'Du wirst zu github.com und zurück weitergeleitet.',
   'nt.login.waiting': 'Warte auf GitHub…',
   'nt.login.waiting.hint': 'Schließe die Anmeldung im Pop-up-Fenster ab.',
   'nt.login.cancel': 'Abbrechen',

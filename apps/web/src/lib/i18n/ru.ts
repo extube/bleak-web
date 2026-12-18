@@ -703,10 +703,7 @@ export const ru: Record<MessageKey, string> = {
 
   /* --- nt.login (DESIGN §4.2 — копия страницы) --- */
   'nt.login.title': 'Вход в notext',
-  'nt.login.sub':
-    'Сессия открывает управление вашими агентами. Разговор с агентом всегда идёт через его собственный токен.',
   'nt.login.button': 'Войти через GitHub',
-  'nt.login.redirect_note': 'Мы перенаправим вас на github.com и вернём обратно.',
   'nt.login.waiting': 'Ждём GitHub…',
   'nt.login.waiting.hint': 'Завершите вход в открывшемся окне.',
   'nt.login.cancel': 'Отмена',

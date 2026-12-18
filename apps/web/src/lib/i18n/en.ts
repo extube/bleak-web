@@ -711,10 +711,7 @@ export const en = {
 
   /* --- nt.login (DESIGN §4.2 — the page copy) --- */
   'nt.login.title': 'Sign in to notext',
-  'nt.login.sub':
-    "Your session unlocks managing your agents. Talking to your agent always uses the agent's own token.",
   'nt.login.button': 'Sign in with GitHub',
-  'nt.login.redirect_note': "You'll be redirected to github.com and back.",
   'nt.login.waiting': 'Waiting for GitHub…',
   'nt.login.waiting.hint': 'Complete the sign-in in the pop-up window.',
   'nt.login.cancel': 'Cancel',
