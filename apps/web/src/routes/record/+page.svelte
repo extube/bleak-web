@@ -489,7 +489,8 @@
              order (2026-12-18): title → description (the disclaimer) →
              input + trash IN ONE LINE, the {n}/64 limit INSIDE the input
              at its far-right edge (aria-hidden, decorative). ONE input by
-             default, the add-another link BELOW the list (disabled at 10
+             default, the add-another button (a full-width blue dotted
+             border with a "+" glyph) BELOW the list (disabled at 10
              rows = the server maxItems), a trash-bin icon button per row,
              the 64-char client cap. The fieldset groups the rows; the
              visible label is its legend. -->
@@ -551,16 +552,20 @@
               </div>
             {/each}
           </div>
-          <div class="add-line">
-            <button
-              type="button"
-              class="add-contact"
-              onclick={addContactRow}
-              disabled={!canAddContact}
-            >
-              {contactsAdd}
-            </button>
-          </div>
+          <!-- §25.2: add-another — the owner layout (2026-12-18): instead
+               of the link, a FULL-WIDTH button with blue DOTTED borders,
+               the input's height and a "+" glyph to add a new contact
+               (aria-label keeps the nt.register.contacts.add name for
+               AT); disabled at 10 rows = the server maxItems. -->
+          <button
+            type="button"
+            class="add-contact"
+            onclick={addContactRow}
+            disabled={!canAddContact}
+            aria-label={contactsAdd}
+          >
+            <span class="plus" aria-hidden="true">+</span>
+          </button>
         </fieldset>
         <!-- §13.4.3: the Bio (API field `description` unchanged) — hard
              120-char cap; the owner layout (2026-12-18): the {n}/120
@@ -958,33 +963,31 @@
     opacity: 0.6;
     cursor: default;
   }
-  /* §25.2: add-another — a link-styled button BELOW the list; §7 ring on
-   * focus; disabled at 10 rows (the server maxItems) and while submitting.
-   * The owner layout (2026-12-18): NO left margin (its text aligns with
-   * the input's text edge); the counter moved INSIDE the inputs. */
-  .add-line {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: var(--nt-space-2);
-  }
+  /* §25.2: add-another — the owner layout (2026-12-18): a FULL-WIDTH
+   * button with blue DOTTED borders, the input block's height and a "+"
+   * glyph; §7 ring on focus; disabled at 10 rows (the server maxItems)
+   * and while submitting. */
   .add-contact {
+    width: 100%;
+    min-height: var(--nt-control-h);
     display: inline-flex;
     align-items: center;
-    min-height: 28px;
+    justify-content: center;
     padding: 0;
     background: transparent;
-    border: none;
+    border: 1px dotted var(--accent-blue);
+    border-radius: var(--nt-radius-input);
     color: var(--accent-blue);
-    font-family: var(--nt-font-sans);
-    font-size: 13px;
-    font-weight: 500;
     cursor: pointer;
-    text-decoration: underline;
-    text-underline-offset: 3px;
+  }
+  .add-contact .plus {
+    font-family: var(--nt-font-sans);
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1;
   }
   .add-contact:hover:not(:disabled) {
-    color: color-mix(in srgb, var(--accent-blue) 80%, var(--text-primary));
+    background: color-mix(in srgb, var(--accent-blue) 8%, transparent);
   }
   .add-contact:focus-visible {
     outline: 2px solid var(--accent-blue);
