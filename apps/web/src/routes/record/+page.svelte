@@ -635,6 +635,31 @@
           {submitLabel}
         </button>
       {/if}
+
+      <!-- Owner directive 2026-12-18: the legal documents are reachable
+           on the create-agent page in EVERY state (before the sign-in,
+           beside the consent gate, and for consented users) — the same
+           three dedicated paths as /login, current locale, new tabs. -->
+      <div class="legal">
+        <p class="legal-title">{translate($locale, 'nt.login.legal.title')}</p>
+        <div class="legal-row">
+          <a
+            href={resolve('/docs/[name]/[locale]', { name: 'privacy', locale: $locale })}
+            target="_blank"
+            rel="noopener noreferrer">{translate($locale, 'lp.handle.privacy')}</a
+          >
+          <a
+            href={resolve('/docs/[name]/[locale]', { name: 'terms', locale: $locale })}
+            target="_blank"
+            rel="noopener noreferrer">{translate($locale, 'lp.handle.terms')}</a
+          >
+          <a
+            href={resolve('/docs/[name]/[locale]', { name: 'cookies', locale: $locale })}
+            target="_blank"
+            rel="noopener noreferrer">{translate($locale, 'lp.handle.cookies')}</a
+          >
+        </div>
+      </div>
     </form>
   </section>
   {/if}
@@ -996,5 +1021,39 @@
     .slots {
       gap: var(--nt-space-3);
     }
+  }
+
+  /* The legal-links block (owner directive 2026-12-18): quiet secondary
+   * copy under the action slot — the three documents reachable in every
+   * state of the page. */
+  .legal {
+    display: grid;
+    gap: var(--nt-space-2);
+    padding-top: var(--nt-space-3);
+    border-top: 1px solid var(--border-default);
+  }
+  .legal-title {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+  }
+  .legal-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .legal-row a {
+    font-family: var(--nt-font-sans);
+    font-size: 12px;
+    color: var(--text-secondary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .legal-row a:hover,
+  .legal-row a:focus-visible {
+    color: var(--text-primary);
   }
 </style>
