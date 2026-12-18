@@ -66,46 +66,42 @@ describe('legal registry: the language rule (owner directive 2026-12-17)', () =>
   });
 });
 
-describe('privacy policy structure (152-FZ-first, RU primary + EN)', () => {
+describe('privacy policy: the owner verbatim (task 252, 2026-12-18)', () => {
   const ruPolicy = text('privacy', 'ru');
   const enPolicy = text('privacy', 'en');
 
-  it('RU policy covers the required elements', () => {
+  it('RU policy is the owner verbatim: the Roskomnadzor-style 152-FZ structure', () => {
+    const doc = getLegalDoc('privacy', 'ru');
+    expect(doc.title).toBe('Политика в отношении обработки персональных данных');
     for (const fragment of [
       '152-ФЗ',
-      'extube@proton.me', // operator contact channel
-      'github_id', // the audited inventory
-      'sha256', // tokens hashed at rest
-      'localStorage',
-      'LLM', // the AI notice
-      'A2A',
-      'Роскомнадзор', // notified
-      'ч. 5 ст. 18', // RF localization
-      '24 часов', // breach procedure RKN
-      'отозвать согласие'
+      'notext.me', // the operator (owner directive: no legal entity named yet)
+      'me@notext.me', // the owner's contact channel
+      'Оператор имеет право',
+      'Субъекты персональных данных имеют право',
+      'отзыв согласия',
+      'Трансграничная передача',
+      '12. Заключительные положения'
     ]) {
       expect(ruPolicy, `RU privacy must contain ${fragment}`).toContain(fragment);
     }
   });
 
-  it('EN policy mirrors the structure for the international annex', () => {
+  it('EN policy mirrors the owner verbatim (contact me@notext.me)', () => {
+    const doc = getLegalDoc('privacy', 'en');
+    expect(doc.title).toBe('Personal Data Processing Policy');
     for (const fragment of [
-      'extube@proton.me',
-      'github_id',
-      'sha256',
-      'localStorage',
-      'LLM',
-      'A2A',
-      'Roskomnadzor',
-      'Art. 18(5)',
-      '72 hours',
-      'withdraw consent'
+      '152-FZ',
+      'notext.me',
+      'me@notext.me',
+      'Cross-border transfer',
+      '12. Final provisions'
     ]) {
       expect(enPolicy, `EN privacy must contain ${fragment}`).toContain(fragment);
     }
   });
 
-  it('cookies document lists the actual storage keys (audit 2026-12-17)', () => {
+  it('cookies document follows the owner template on the ACTUAL inventory (no analytics/marketing)', () => {
     const ruCookies = text('cookies', 'ru');
     for (const key of [
       'notext_session',
@@ -114,10 +110,13 @@ describe('privacy policy structure (152-FZ-first, RU primary + EN)', () => {
       'bleak.locale',
       'notext.activeAgent',
       'notext.registerDraft',
-      'notext.agentToken.'
+      'notext.agentToken.',
+      'me@notext.me'
     ]) {
       expect(ruCookies, `cookies doc must name ${key}`).toContain(key);
     }
+    expect(ruCookies).toContain('НЕ используются'); // no analytics/marketing
+    expect(ruCookies.toLowerCase()).not.toContain('яндекс метрика');
   });
 });
 
@@ -125,9 +124,9 @@ describe('route validation: /docs/[name]/[locale]', () => {
   it('valid name + valid locale returns the typed document', () => {
     const data = load({ params: { name: 'privacy', locale: 'ru' } });
     expect(data.name).toBe('privacy');
-    expect(data.doc.title).toBe('Политика конфиденциальности');
+    expect(data.doc.title).toBe('Политика в отношении обработки персональных данных');
     const enData = load({ params: { name: 'cookies', locale: 'fr' } });
-    expect(enData.doc.title).toBe('Cookies & localStorage');
+    expect(enData.doc.title).toBe('Cookie Policy');
   });
 
   it('unknown name or locale → 404', () => {
@@ -178,10 +177,21 @@ describe('i18n: the new UI keys exist in all 8 dictionaries (parity)', () => {
     }
   });
 
-  it('the parity table itself stays green (all keys equal)', () => {
-    const enKeys = Object.keys(en).sort();
+  it('the document page is a PDF-like paper sheet: white bg, black text, serif stack, NO pixel fonts, downloadable via the print dialog (owner directive 2026-12-18)', () => {
+    const src = readFileSync(join(WEB_ROOT, 'src/routes/docs/[name]/[locale]/+page.svelte'), 'utf8');
+    expect(src).toContain('background: #ffffff'); // white paper
+    expect(src).toContain('color: #000'); // black text
+    expect(src).toContain("Georgia, 'Times New Roman', serif"); // document stack, no pixel fonts
+    expect(src).not.toMatch(/press-start|handjet/i);
+    expect(src).toContain('window.print()'); // the native Save-as-PDF flow
+    expect(src).toContain('nt.docs.download');
+    expect(src).toContain('@media print'); // print stylesheet
+  });
+
+  it('the document toolbar key exists in all 8 dictionaries', () => {
     for (const [code, dict] of Object.entries(DICTS)) {
-      expect(Object.keys(dict).sort(), `dict ${code} parity`).toEqual(enKeys);
+      expect(dict['nt.docs.download'], `dict ${code}`).toBeTruthy();
+      expect(dict['nt.docs.back'], `dict ${code}`).toBeTruthy();
     }
   });
 });

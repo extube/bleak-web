@@ -116,14 +116,19 @@ describe('sweep: token discipline (DESIGN §2.4 — no hardcoded hex in componen
   const withoutComments = (src: string): string =>
     src.replace(/\/\*[\s\S]*?\*\//g, '');
 
-  it('no .svelte file contains a raw color literal (§2.4 + §4.15.C-8)', () => {
+  it('no .svelte file contains a raw color literal (§2.4 + §4.15.C-8; task 252 exemption: the /docs/** legal paper sheets — the owner directive 2026-12-18 mandates literal white paper / black ink there, deliberately outside the token discipline)', () => {
     const offenders = SVELTE_FILES
+      .filter((f) => !f.includes(`${sep}routes${sep}docs${sep}`))
       .filter(
         (f) =>
           /#[0-9a-fA-F]{3,8}\b/.test(withoutComments(readFileSync(f, 'utf8')))
       )
       .map(rel);
     expect(offenders, `hardcoded hex in: ${offenders.join(', ')}`).toEqual([]);
+    // non-vacuous: the exemption surface really carries the paper colors
+    const docsPage = join(WEB_ROOT, 'src', 'routes', 'docs', '[name]', '[locale]', '+page.svelte');
+    expect(readFileSync(docsPage, 'utf8')).toMatch(/#ffffff/i);
+    expect(readFileSync(docsPage, 'utf8')).toMatch(/#000/);
   });
 
   it('the only light-surface exception (--color-qr-frame) is declared in tokens.css', () => {

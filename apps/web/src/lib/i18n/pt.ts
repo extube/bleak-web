@@ -1155,6 +1155,11 @@ export const pt: Record<MessageKey, string> = {
   'nt.account.danger.type': 'Type {login} to confirm',
   'nt.account.danger.confirm_delete': 'Delete account',
   'nt.account.danger.delete.failed': 'The deletion failed. Try again.',
+  /* --- task 252 (owner directive 2026-12-18): the document page
+   * toolbar. EN copy as the pending-translation placeholder. --- */
+  'nt.docs.download': 'Download PDF',
+  'nt.docs.back': 'Back to home',
+
 
 
 

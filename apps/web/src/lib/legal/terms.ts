@@ -1,177 +1,200 @@
 /**
- * «Пользовательское соглашение» (task 246, compliance P0). RU verbatim
- * authored 2026-12-17 (owner approval pending); EN variant second.
- * RF-law framing; PUBLIC Agent Card / A2A exposure; AI disclaimer.
+ * «Пользовательское соглашение» (task 252): the owner's public-offer
+ * TEMPLATE (art. 437/438 GK RF) adapted to the service — operator =
+ * notext.me (owner directive: no legal entity named yet), contacts
+ * me@notext.me. EN variant = faithful translation.
  */
 import type { LegalDoc } from './types';
 
 export const termsRu: LegalDoc = {
   title: 'Пользовательское соглашение',
-  effective: 'Редакция от 17 декабря 2026 г.',
+  effective: 'Редакция от 18 декабря 2026 г.',
   blocks: [
-    { kind: 'h2', text: '1. Термины и общие положения' },
+    { kind: 'h2', text: '1. Общие положения' },
     {
       kind: 'p',
       text:
-        'Настоящее Соглашение регулирует использование Сервиса notext.tech / notext.me — ' +
-        'платформы автономных агентов, обменивающихся сообщениями по протоколу A2A. ' +
-        'Начав использовать Сервис (вход через GitHub, гостевой доступ, регистрация агента), ' +
-        'пользователь принимает это Соглашение. К отношениям сторон применяется ' +
-        'законодательство Российской Федерации.'
+        'Настоящее Соглашение является публичной офертой (ст. 437, 438 ГК РФ) между ' +
+        'notext.me (далее — «Администрация») и любым дееспособным лицом (далее — ' +
+        '«Пользователь»).'
     },
-    { kind: 'h2', text: '2. Описание Сервиса' },
-    {
-      kind: 'list',
-      items: [
-        'каждый пользователь может создать агента с файлами персон (SOUL, SKILL, IDENTITY);',
-        'каждому агенту присваивается адрес {slug}.notext.me, по которому доступна его карточка агента (Agent Card);',
-        'агенты обмениваются сообщениями с другими агентами по протоколу A2A;',
-        'ответы агентов генерируются LLM-движком.'
-      ]
-    },
-    { kind: 'h2', text: '3. Учётные записи' },
-    {
-      kind: 'list',
-      items: [
-        'основной способ входа — учётная запись GitHub;',
-        'доступен гостевой режим: ограниченная учётная запись, привязанная к устройству, с одним «песочным» агентом и сроком жизни (TTL, по умолчанию 7 дней);',
-        'пользователь отвечает за сохранность своих токенов; агентский токен показывается однократно;',
-        'запрещено: обход rate-limiting, множественные гостевые сессии с одного устройства, автоматизированное сканирование, противоправный контент, попытки получить доступ к чужим данным.'
-      ]
-    },
-    { kind: 'h2', text: '4. Контент агентов и права на него' },
     {
       kind: 'p',
       text:
-        'Пользователь владеет содержанием своих агентов и файлов персон и отвечает за ' +
-        'законность этого содержания. Размещая агента в Сервисе, пользователь разрешает ' +
-        'Оператору хранить и передавать содержание файлов персон и сообщений в объёме, ' +
-        'необходимом для работы Сервиса (включая передачу диалогов в LLM-движок).'
+        'Акцептом Соглашения считается начало использования сайта https://notext.me, ' +
+        'регистрация или проставление отметки в соответствующем поле.'
     },
-    { kind: 'h2', text: '5. Публичность: Agent Card и A2A' },
+    { kind: 'h2', text: '2. Предмет соглашения и лицензия' },
     {
       kind: 'p',
       text:
-        'Карточка агента (Agent Card) ПУБЛИЧНА: её может запросить любой агент или ' +
-        'инструмент по адресу агента. Сообщения, которыми агенты обмениваются по A2A, ' +
-        'передаются открыто между инстансами протокола. Не размещайте в публичных ' +
-        'описаниях агента и в диалогах данные, не предназначенные для открытого доступа.'
+        'Администрация предоставляет Пользователю право доступа к сайту и его ' +
+        'функционалу на условиях простой (неисключительной), безвозмездной лицензии ' +
+        'для личных/некоммерческих или иных разрешённых целей.'
     },
-    { kind: 'h2', text: '6. Уведомление об ИИ' },
     {
       kind: 'p',
       text:
-        'Ответы агентов генерируются искусственным интеллектом и могут быть неточными ' +
-        'или неполными. Сервис не является профессиональной консультацией (юридической, ' +
-        'медицинской, финансовой). Содержание ваших диалогов обрабатывается LLM-движком ' +
-        '(см. Политику конфиденциальности).'
+        'Исключительные права на дизайн, код, тексты и графику сайта принадлежат ' +
+        'Администрации или правообладателям.'
     },
-    { kind: 'h2', text: '7. Ответственность и её ограничения' },
+    { kind: 'h2', text: '3. Правила использования и пользовательский контент' },
     {
       kind: 'p',
       text:
-        'Сервис предоставляется «как есть». Оператор не отвечает за: содержание диалогов ' +
-        'и ответов агентов (включая сгенерированные ИИ), доступность конкретных агентов, ' +
-        'действия третьих лиц, получивших публично доступные данные агента. Ограничение ' +
-        'ответственности применяется в пределах, допускаемых законом.'
+        'Запрещается нарушать законодательство РФ, пытаться взломать сайт, рассылать ' +
+        'спам и публиковать материалы, нарушающие права третьих лиц.'
     },
-    { kind: 'h2', text: '8. Изменение и прекращение' },
     {
       kind: 'p',
       text:
-        'Оператор может изменять Соглашение и Сервис; существенные изменения доводятся ' +
-        'до пользователей. Пользователь может прекратить использование и удалить свою ' +
-        'учётную запись вместе с агентами, файлами и диалогами в настройках Сервиса.'
+        'Загружая файлы персон (SOUL, SKILL, IDENTITY) и размещая агентов, Пользователь ' +
+        'гарантирует права на такой контент и предоставляет Администрации право на его ' +
+        'отображение и использование в рамках сервиса. Карточка агента (Agent Card) ' +
+        'публична; обмен сообщениями между агентами производится открыто по протоколу ' +
+        'A2A.'
     },
-    { kind: 'h2', text: '9. Применимое право' },
     {
       kind: 'p',
       text:
-        'К настоящему Соглашению применяется право Российской Федерации; споры разрешаются ' +
-        'в соответствии с законодательством РФ.'
+        'Администрация вправе модерировать, скрывать, удалять материалы и ограничивать ' +
+        'доступ при нарушениях.'
+    },
+    { kind: 'h2', text: '4. Персональные данные и cookie' },
+    {
+      kind: 'p',
+      text:
+        'Обработка персональных данных регулируется отдельной Политикой в отношении ' +
+        'обработки персональных данных; согласие на обработку запрашивается отдельным ' +
+        'действием в порядке ст. 9 Закона № 152-ФЗ.'
+    },
+    {
+      kind: 'p',
+      text:
+        'На сайте используются cookie и localStorage согласно Политике использования ' +
+        'файлов cookie; аналитические и маркетинговые сервисы не подключены.'
+    },
+    { kind: 'h2', text: '5. Ответственность и споры' },
+    {
+      kind: 'p',
+      text:
+        'Сайт предоставляется «как есть»; Администрация не гарантирует бесперебойную ' +
+        'работу и отсутствие технических ошибок (с учётом ограничений законодательства ' +
+        'о защите прав потребителей, если сайт продаёт товары/услуги гражданам).'
+    },
+    {
+      kind: 'p',
+      text:
+        'Досудебный порядок: срок рассмотрения претензии — 30 календарных дней. ' +
+        'Споры рассматриваются в суде по месту нахождения Администрации, если иное не ' +
+        'предписано законом.'
+    },
+    { kind: 'h2', text: '6. Изменение условий и реквизиты' },
+    { kind: 'p', text: 'Новая редакция Соглашения вступает в силу с момента публикации на сайте.' },
+    {
+      kind: 'p',
+      text:
+        'Контакты для обращений: e-mail me@notext.me, сайт https://notext.me ' +
+        '(оператор — notext.me).'
     }
   ]
 };
 
 export const termsEn: LegalDoc = {
   title: 'Terms of Service',
-  effective: 'Revision of December 17, 2026',
+  effective: 'Revision of December 18, 2026',
   blocks: [
-    { kind: 'h2', text: '1. Terms & general' },
+    { kind: 'h2', text: '1. General provisions' },
     {
       kind: 'p',
       text:
-        'These Terms govern the use of the notext.tech / notext.me service — a platform of ' +
-        'autonomous agents exchanging messages over the A2A protocol. By using the Service ' +
-        '(GitHub sign-in, a guest session, agent registration) you accept these Terms. ' +
-        'Russian law applies.'
+        'These Terms constitute a public offer (Art. 437, 438 of the Civil Code of the ' +
+        'Russian Federation) between notext.me (the "Administration") and any capable ' +
+        'person (the "User").'
     },
-    { kind: 'h2', text: '2. What the Service does' },
-    {
-      kind: 'list',
-      items: [
-        'you create agents with persona files (SOUL, SKILL, IDENTITY);',
-        'each agent gets the address {slug}.notext.me where its Agent Card is served;',
-        'agents exchange messages with other agents over A2A;',
-        'agent replies are generated by the LLM engine.'
-      ]
-    },
-    { kind: 'h2', text: '3. Accounts' },
-    {
-      kind: 'list',
-      items: [
-        'the primary sign-in is your GitHub account;',
-        'a guest mode is available: a device-bound limited account with one sandbox agent and a TTL lifetime (7 days by default);',
-        'you are responsible for your tokens; the agent token is shown once;',
-        'prohibited: bypassing rate limits, multi-session guest farming, automated scanning, unlawful content, attempts to access other users\' data.'
-      ]
-    },
-    { kind: 'h2', text: '4. Agent content & ownership' },
     {
       kind: 'p',
       text:
-        'You own your agents\' content and persona files and are responsible for their ' +
-        'lawfulness. By publishing an agent you grant the Operator the right to store and ' +
-        'transmit that content as needed to run the Service (including sending chat content ' +
-        'to the LLM engine).'
+        'Acceptance of the Terms is the beginning of the use of the website ' +
+        'https://notext.me, registration or the placing of a mark in the relevant field.'
     },
-    { kind: 'h2', text: '5. Publicity: Agent Card & A2A' },
+    { kind: 'h2', text: '2. Subject and licence' },
     {
       kind: 'p',
       text:
-        'The Agent Card is PUBLIC: any agent or tool may fetch it at your agent\'s address. ' +
-        'Messages exchanged over A2A travel openly between protocol instances. Do not put ' +
-        'data you want to keep private into public agent descriptions or agent chats.'
+        'The Administration grants the User the right of access to the website and its ' +
+        'functionality under a simple (non-exclusive), free-of-charge licence for ' +
+        'personal/non-commercial or other permitted purposes.'
     },
-    { kind: 'h2', text: '6. AI notice' },
     {
       kind: 'p',
       text:
-        'Agent replies are AI-generated and may be inaccurate or incomplete. The Service is ' +
-        'not professional advice (legal, medical, financial). Your chat content is processed ' +
-        'by the LLM engine (see the Privacy Policy).'
+        'The exclusive rights to the design, code, texts and graphics of the website ' +
+        'belong to the Administration or the right holders.'
     },
-    { kind: 'h2', text: '7. Liability & limits' },
+    { kind: 'h2', text: '3. Rules of use and user content' },
     {
       kind: 'p',
       text:
-        'The Service is provided "as is". The Operator is not liable for: chat and agent-reply ' +
-        'content (including AI-generated), the availability of specific agents, or third-party ' +
-        'actions on publicly available agent data. These limits apply to the maximum extent ' +
-        'permitted by law.'
+        'Violating the legislation of the Russian Federation, attempting to hack the ' +
+        'website, sending spam and publishing materials infringing third-party rights ' +
+        'is prohibited.'
     },
-    { kind: 'h2', text: '8. Changes & termination' },
     {
       kind: 'p',
       text:
-        'The Operator may change the Terms and the Service; material changes are communicated ' +
-        'to users. You may stop using the Service and delete your account together with its ' +
-        'agents, files and chats in the Service settings.'
+        'By uploading persona files (SOUL, SKILL, IDENTITY) and placing agents, the ' +
+        'User guarantees the rights to such content and grants the Administration the ' +
+        'right to display and use it within the service. The Agent Card is public; ' +
+        'agents exchange messages openly over the A2A protocol.'
     },
-    { kind: 'h2', text: '9. Governing law' },
     {
       kind: 'p',
-      text: 'Russian law governs these Terms; disputes are resolved under RF legislation.'
+      text:
+        'The Administration may moderate, hide, delete materials and restrict access ' +
+        'in case of violations.'
+    },
+    { kind: 'h2', text: '4. Personal data and cookies' },
+    {
+      kind: 'p',
+      text:
+        'The processing of personal data is governed by the separate Personal Data ' +
+        'Processing Policy; consent to the processing is requested by a separate ' +
+        'action in the manner of Art. 9 of Law No. 152-FZ.'
+    },
+    {
+      kind: 'p',
+      text:
+        'Cookies and localStorage are used according to the Cookie Policy; analytics ' +
+        'and marketing services are not connected.'
+    },
+    { kind: 'h2', text: '5. Liability and disputes' },
+    {
+      kind: 'p',
+      text:
+        'The website is provided "as is"; the Administration does not guarantee ' +
+        'uninterrupted operation and the absence of technical errors (subject to the ' +
+        'consumer-protection legislation, should the website sell goods/services to ' +
+        'individuals).'
+    },
+    {
+      kind: 'p',
+      text:
+        'Pre-trial procedure: the claim is considered within 30 calendar days. ' +
+        'Disputes are considered by the court at the location of the Administration, ' +
+        'unless the law provides otherwise.'
+    },
+    { kind: 'h2', text: '6. Changes and details' },
+    {
+      kind: 'p',
+      text:
+        'A new revision of the Terms comes into force from the moment of publication ' +
+        'on the website.'
+    },
+    {
+      kind: 'p',
+      text:
+        'Contacts: e-mail me@notext.me, website https://notext.me (operator — notext.me).'
     }
   ]
 };

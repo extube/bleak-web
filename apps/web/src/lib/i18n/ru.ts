@@ -1149,6 +1149,13 @@ export const ru: Record<MessageKey, string> = {
   'nt.account.danger.type': 'Введите {login} для подтверждения',
   'nt.account.danger.confirm_delete': 'Удалить аккаунт',
   'nt.account.danger.delete.failed': 'Удаление не удалось. Попробуйте ещё раз.',
+  /* --- task 252 (owner directive 2026-12-18): the document page
+   * toolbar (the PDF-like paper sheet + the print-dialog download).
+   * Non-ru locales carry EN copy as the pending-translation
+   * placeholder. --- */
+  'nt.docs.download': 'Скачать PDF',
+  'nt.docs.back': 'На главную',
+
 
 
 
