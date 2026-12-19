@@ -295,7 +295,7 @@ describe('agent surface (a2h_ bearer required)', () => {
           });
         }
         if (body.method === 'tasks/list') {
-          return ok({ jsonrpc: '2.0', id: body.id, result: { tasks: [{ id: 't1', contextId: 'cx1', status: { state: 'completed' } }], nextCursor: null } });
+          return ok({ jsonrpc: '2.0', id: body.id, result: { tasks: [{ id: 't1', contextId: 'cx1', skillId: 'ask', status: { state: 'completed' } }], nextCursor: null } });
         }
         if (body.method === 'tasks/get') {
           return ok({
@@ -330,6 +330,8 @@ describe('agent surface (a2h_ bearer required)', () => {
     // the history surface
     const list = await c.listAskTasks('ada', 'a2h_tok');
     expect(list.tasks).toHaveLength(1);
+    // the tenant-side provenance rides the wire (2026-12-19 phantom-dialogue fix)
+    expect(list.tasks[0]?.skillId).toBe('ask');
     const detail = await c.getAskTask('ada', 'a2h_tok', 't1');
     expect(detail.history?.[0]?.role).toBe('user');
   });

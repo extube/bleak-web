@@ -463,10 +463,16 @@ export interface A2aArtifact {
   parts?: A2aPart[];
 }
 
-/** The A2A task object (message/send, tasks/get). */
+/** The A2A task object (message/send, tasks/get).
+ * `skillId` is the tenant-side provenance ('ask' / 'about' / 'get_bonds'
+ * / …, absent for plain persona messages) — the harness filters its
+ * dialogue list to the private ask skill, since EVERY inbound skill call
+ * from other agents is a task too and would otherwise surface as a
+ * phantom dialogue. */
 export interface A2aTask {
   id: string;
   contextId: string;
+  skillId?: string;
   status: A2aTaskStatus;
   artifacts?: A2aArtifact[];
   history?: A2aMessage[];

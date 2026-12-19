@@ -138,9 +138,14 @@ export async function loadSessions(
     }
     if (currentSlug !== agent.slug) return; // the agent switched mid-flight
     // Group by contextId — rows are newest-first, so the FIRST row of a
-    // context is its newest task (the row's handle + stamp).
+    // context is its newest task (the row's handle + stamp). ASK-ONLY:
+    // every inbound skill call from another agent (about / get_bonds /
+    // get_contacts) is a task too — without the skillId filter the
+    // machine traffic would surface as phantom dialogues that keep
+    // re-appearing on every poll (the 2026-12-19 owner bug report).
     const byContext = new Map<string, AskSessionSummary>();
     for (const task of rows) {
+      if (task.skillId !== 'ask') continue;
       const contextId = task.contextId;
       if (contextId === undefined || contextId === '') continue;
       const existing = byContext.get(contextId);

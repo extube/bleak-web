@@ -24,7 +24,7 @@ const { state, calls, fetchFake, pageMock, gotoMock } = vi.hoisted(() => {
       user: { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' },
       agents: [] as Array<{ id: string; slug: string; name?: string }>
     },
-    tasks: [] as Array<{ id: string; contextId: string; status: { state: string; timestamp: string } }>,
+    tasks: [] as Array<{ id: string; contextId: string; skillId?: string; status: { state: string; timestamp: string } }>,
     taskHistory: {} as Record<string, Array<{ role: string; parts: Array<{ kind: string; text: string }> }>>,
     healthStatus: 200 as number
   };
@@ -304,7 +304,7 @@ describe('the sidebar (desktop ≥768px)', () => {
     saveAgentToken('a1', 'a2h_testtoken1234');
     setActiveAgent('a1');
     state.tasks = [
-      { id: 't1', contextId: 'c1', status: { state: 'completed', timestamp: '2026-12-02T12:00:00Z' } }
+      { id: 't1', contextId: 'c1', skillId: 'ask', status: { state: 'completed', timestamp: '2026-12-02T12:00:00Z' } }
     ];
     state.taskHistory = {
       t1: [{ role: 'user', parts: [{ kind: 'text', text: 'First' }] }]
@@ -332,8 +332,8 @@ describe('the saved-sessions list (agent token, agent surface)', () => {
     // newest task of each context carries the title (the user question)
     // + the preview (the agent reply) via tasks/get (historyLength 2).
     state.tasks = [
-      { id: 't1', contextId: 'c1', status: { state: 'completed', timestamp: '2026-12-02T12:00:00Z' } },
-      { id: 't2', contextId: 'c2', status: { state: 'completed', timestamp: '2026-12-01T09:00:00Z' } }
+      { id: 't1', contextId: 'c1', skillId: 'ask', status: { state: 'completed', timestamp: '2026-12-02T12:00:00Z' } },
+      { id: 't2', contextId: 'c2', skillId: 'ask', status: { state: 'completed', timestamp: '2026-12-01T09:00:00Z' } }
     ];
     state.taskHistory = {
       t1: [
@@ -356,6 +356,27 @@ describe('the saved-sessions list (agent token, agent surface)', () => {
       expect(rows[0]?.textContent).toContain('First');
       expect(rows[1]?.textContent).toContain('Older');
       expect(rows[0]?.textContent).toContain('first last');
+    });
+  });
+
+  it('the phantom-dialogue guard (2026-12-19 owner bug): tasks/list rows of OTHER skills (about/get_bonds/get_contacts from the A2A machine traffic, contact_agent conversations) never surface as dialogues — the list groups ask-skill tasks only', async () => {
+    state.tasks = [
+      ...state.tasks,
+      // an inbound skill call from another agent on a FRESH context
+      { id: 't3', contextId: 'cx-machine-1', skillId: 'about', status: { state: 'completed', timestamp: '2026-12-02T13:00:00Z' } },
+      // an agent-to-agent contact_agent conversation context
+      { id: 't4', contextId: 'cx-machine-2', skillId: 'contact_agent', status: { state: 'completed', timestamp: '2026-12-02T14:00:00Z' } },
+      // a mirrored skill task SHARING an ask context (provenance record)
+      { id: 't5', contextId: 'c1', skillId: 'get_contacts', status: { state: 'completed', timestamp: '2026-12-02T15:00:00Z' } }
+    ];
+    renderShell();
+    await waitFor(() => {
+      const rows = document.querySelectorAll('.list .row');
+      // exactly the two ask dialogues — the machine contexts are gone,
+      // and the mirrored row did not duplicate the c1 dialogue
+      expect(rows).toHaveLength(2);
+      expect(rows[0]?.textContent).toContain('First');
+      expect(rows[1]?.textContent).toContain('Older');
     });
   });
 
