@@ -12,7 +12,7 @@ runs recorded here, per the verification-only constraint of the card.
 Method legend: **S** = source inspection / one-shot grep in this sweep,
 **T** = merged automated test (file — title), **R** = targeted spot-run
 executed first-hand in this session, **B** = read-only check against the
-bleak-node contract (`/mount/bleak-node`, not edited).
+legacy backend's contract (not edited).
 
 ---
 
@@ -96,13 +96,13 @@ No test was added or modified by this sweep.
 | --- | --- | --- |
 | ACTIVE → a loading-style glyph on every card | PASS S/T/R | `ChatCard.svelte:104-112` — `.status` span with `PixelIcon status-active`; `lib/components/icons/registry.ts:162-168` — `status-active` = three dots ("the in-progress/typing rhythm, ink pairing via currentColor"); `chatStatus(chat)` defaults to `'active'` (`view.ts:150-152`) so EVERY card renders the loading glyph today; `chats-page.test.ts:223-234` — `.status.active` + svg present, status wording in the accessible name (`chats.card.aria` with `{status}`) |
 | FINISHED → the red reminder-style mark (derivation-slot intact) | PASS S/T/R | `registry.ts:169-174` — `status-finished` = bold «!»; `ChatCard.svelte:199-208` — `.status.finished { color: var(--color-danger) }`; the `status?: ChatStatus` presentation-level prop (`ChatCard.svelte:53-54,67`) slots the finished state in without structural change; `chats-page.test.ts:349-387` — both states pinned directly on ChatCard |
-| The finished-signal GAP is real — bleak-node contract check (first-hand, this sweep) | PASS B | `swagger.json:2032-2062` (`model.Chat`) and `:2249-2285` (`server.ChatResponse`) carry ONLY: `address`, `room`, `scenario`, `language`, `phase` (example "networking"), `phase_started_at`, `created_at` (+`participants` on the response) — **no lifecycle field** (no `finished_at`/`state`/`status`); `internal/db/chat.go` — the `chats` table columns are exactly `(address, room, scenario, language, phase, phase_started_at, created_at)` (`:23,60-62,112`); `phase` is the free agent-work theme string (`SetChatPhase` doc-comment `:190-197` — "«», networking, debate…"), a kickoff RESETS it (`ChatKickoff` `:358-361` sets `phase = ''`), and history-clear/kickoff leave the chat row in place (`ClearChatMessages :310-325` — "the chat, its participants and its events stay untouched"). The gap the tz4-19 worker recorded is confirmed verbatim by the contract |
+| The finished-signal GAP is real — legacy-backend contract check (first-hand, this sweep) | PASS B | `swagger.json:2032-2062` (`model.Chat`) and `:2249-2285` (`server.ChatResponse`) carry ONLY: `address`, `room`, `scenario`, `language`, `phase` (example "networking"), `phase_started_at`, `created_at` (+`participants` on the response) — **no lifecycle field** (no `finished_at`/`state`/`status`); `internal/db/chat.go` — the `chats` table columns are exactly `(address, room, scenario, language, phase, phase_started_at, created_at)` (`:23,60-62,112`); `phase` is the free agent-work theme string (`SetChatPhase` doc-comment `:190-197` — "«», networking, debate…"), a kickoff RESETS it (`ChatKickoff` `:358-361` sets `phase = ''`), and history-clear/kickoff leave the chat row in place (`ClearChatMessages :310-325` — "the chat, its participants and its events stay untouched"). The gap the tz4-19 worker recorded is confirmed verbatim by the contract |
 | The derivation-slot note | PASS S | `view.ts:134-148` — the doc-comment records the gap AND the slot: "the signature already takes the full Chat so the switch stays local to this function" once the backend grows `finished_at`/`state` |
 
 **Backend-TODO ledger entry (ready to hand to the concept agent):**
 
 > **Chat lifecycle signal for the chat-list status icon (Concept §10.1.7).**
-> bleak-node exposes no chat lifecycle state: `model.Chat` /
+> the legacy backend exposes no chat lifecycle state: `model.Chat` /
 > `server.ChatResponse` (swagger.json definitions `model.Chat`,
 > `server.ChatResponse`) carry only `address`, `room`, `scenario`,
 > `language`, `phase` (a free agent-work theme string — «networking»,
@@ -150,7 +150,7 @@ No full `make test` by this sweep — the process runs the delta-wave CI on
 **Verdict: items 1–8 — 8/8 PASS, 0 FAIL.** The §10.1.7 backend gap is
 **not** a delivery failure — the deliverable part (active loading glyph on
 every card + the finished slot) is complete, and the missing lifecycle
-signal is a bleak-node contract fact, recorded above as the backend-TODO
+signal is a legacy-backend contract fact, recorded above as the backend-TODO
 ledger entry. No product defect found; no fix-up performed
 (verification-only constraint).
 

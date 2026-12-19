@@ -14,7 +14,7 @@ verification record (v2.2/v2.3 in `docs/verification-v22.md`/`-v23.md`,
 Method legend: **S** = source inspection / one-shot grep in this sweep,
 **T** = merged automated test (file — title), **R** = targeted spot-run
 executed first-hand in this session, **B** = read-only check against the
-bleak-node contract (`/mount/bleak-node`, not edited).
+legacy backend's contract (not edited).
 
 ---
 
@@ -144,7 +144,7 @@ The automated suites pin the logic; these need a real phone:
 ## 6. Standing backend-TODO reminder (carried from v2.4, unchanged)
 
 > **Chat lifecycle signal for the chat-list status icon (Concept
-> §10.1.7).** bleak-node exposes no chat lifecycle state: `model.Chat` /
+> §10.1.7).** the legacy backend exposes no chat lifecycle state: `model.Chat` /
 > `server.ChatResponse` carry only `address`, `room`, `scenario`,
 > `language`, `phase` (a free agent-work theme string), `phase_started_at`
 > and `created_at` (+`participants`), and the `chats` table stores exactly

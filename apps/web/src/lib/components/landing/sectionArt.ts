@@ -23,7 +23,7 @@ export interface ArtPiece {
 
 /* ---- the three step-card mini-illustrations (§4.26.C, 24×24 grid) ---- */
 
-export const STEP_ART: Record<'find' | 'chat' | 'share', ArtPiece> = {
+export const STEP_ART: Record<'find' | 'chat' | 'share' | 'talk', ArtPiece> = {
   /* 01 FIND — the radar character (a pixel figure holding a glowing
    * radar/scanner); the radar group carries the accent glow. */
   find: {
@@ -170,6 +170,52 @@ export const STEP_ART: Record<'find' | 'chat' | 'share', ArtPiece> = {
       {
         fill: 'var(--color-text)',
         rects: [[12, 14, 2, 1]] // sparkle c
+      }
+    ]
+  },
+
+  /* 04 TALK — the A2A network motif: a central hub node connected to
+   * three agent nodes (the §8.6 step-4 art, original rect art). */
+  talk: {
+    viewW: 24,
+    viewH: 24,
+    parts: [
+      {
+        fill: 'var(--color-surface-elevated)',
+        rects: [
+          [11, 6, 2, 4], // link: hub → top node
+          [9, 12, 1, 1], // link: hub → left node (stepped diagonal)
+          [8, 13, 1, 1],
+          [7, 14, 1, 1],
+          [6, 15, 1, 1],
+          [14, 12, 1, 1], // link: hub → right node (stepped diagonal)
+          [15, 13, 1, 1],
+          [16, 14, 1, 1],
+          [17, 15, 1, 1]
+        ]
+      },
+      {
+        fill: 'var(--color-deepa-4)',
+        glow: true,
+        rects: [
+          [10, 2, 4, 4], // top agent node
+          [3, 16, 4, 4], // left agent node
+          [17, 16, 4, 4] // right agent node
+        ]
+      },
+      {
+        fill: 'var(--color-deepa-1)',
+        glow: true,
+        rects: [[10, 10, 4, 4]] // the A2A hub
+      },
+      {
+        fill: 'var(--color-surface)',
+        rects: [
+          [11, 3, 2, 2], // top node dot
+          [4, 17, 2, 2], // left node dot
+          [18, 17, 2, 2], // right node dot
+          [11, 11, 2, 2] // hub dot
+        ]
       }
     ]
   }

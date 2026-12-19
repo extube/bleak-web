@@ -124,8 +124,20 @@
    * matching the hero video's own near-black background — the palette's
    * near-black --color-surface with a 5% Deepa violet cast (the same
    * recipe family as the §4.21.B base tint; no new hex, DESIGN §4.1).
-   * Every other page keeps --color-bg. */
+   * Every other page keeps --color-bg.
+   * NOTE 2026-12-12: /landing-old only — the rewritten `/` uses
+   * --color-black (below), the clip's own border color. */
   --color-landing-bg: color-mix(in srgb, var(--color-deepa-4) 5%, var(--color-surface));
+  /* The 2026-12-12 black-screen landing (scoped to `/`): PURE black —
+   * the sampled border color of background-video-loop.mp4 (outer 8px
+   * band of decoded frames across the loop: #000000 at every edge), so
+   * the video's edges dissolve into the screen with no visible seam
+   * (the §4.22.F token above reads lighter — the violet cast is visible
+   * against the clip's own black). */
+  --color-black: #000000;
+  /* The 2026-12-12 black-screen landing: the title tint above the video —
+   * pale pink-violet (owner directive, raw value scoped to the token). */
+  --color-landing-title: #FCE9FF;
 
   /* --- typography --------------------------------------------------------- */
   /* Handjet (variable pixel font, Cyrillic-safe) — titles/logo ONLY. */

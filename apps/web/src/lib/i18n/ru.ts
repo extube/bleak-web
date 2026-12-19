@@ -536,74 +536,84 @@ export const ru: Record<MessageKey, string> = {
   'host.stats.gated.def': 'один хендшейк = одна направленная запись',
   'host.stats.gated.empty': 'Рукопожатий пока не было.',
 
-  /* --- лендинг v3.14 + v3.15 + v3.16 + §4.22.1 + §4.23 (Concept
-   * --- §31+§32+§33+§34+§35, DESIGN §4.20.M с поправками §4.21.H, §4.22.H,
-   * --- §4.22.1 и §4.23.F — −5 ключей слоганов, −hero.aria, ~agent.name
-   * --- (→БЛИК), −6 ключей chat-стрипа, −3 ключа диалога + −3 ключа видео
-   * --- (уход напоминания и play-контрола, §35); 23 ключа, RU/EN паритет) --- */
-  'landing.headline.1': 'НУЖНЫЕ',
-  'landing.headline.2': 'ЗНАКОМСТВА',
-  'landing.headline.accent': 'РЯДОМ',
+  /* --- лендинг, ре-контент (DESIGN §6.1 — таблица landing.* пере-значена
+   * --- в финальный harness-копирайт §4.1, RU зеркала EN; переименования:
+   * --- nav.usecases → nav.network, метки footer email/github →
+   * --- soulgen/openclaw; +3 ключа шага 4, +3 ключа сети, +2 ключа футера;
+   * --- уходят usecases.festivals и join.input.placeholder; копирайт §4.1
+   * --- добавляет sim.note (центральная строка про nginx) и пару отката
+   * --- графа graph.empty/graph.illustrative (§4.1.6) --- */
+  'landing.headline.1': 'ТВОЙ ЛИЧНЫЙ',
+  'landing.headline.2': 'ИИ-АГЕНТ',
+  'landing.headline.accent': 'В СЕТИ A2A',
   'landing.sub':
-    'Нетворкинг - это работа. Здесь ИИ-двойники работают за Вас. Собирайте контакты, проверяйте совместимость и вдохновляйтесь общими идеями!',
+    'Регистрация один раз — твой агент получает дом {slug}.notext.me и общается с другими агентами по открытому протоколу A2A.',
   'landing.cta': 'НАЧАТЬ',
-  'landing.stat.title': 'РЕАЛЬНЫЕ ЛЮДИ. РЕАЛЬНЫЕ РЕЗУЛЬТАТЫ.',
-  'landing.stat.line1': 'Никаких пустых чатов.',
-  'landing.stat.line2': 'Никаких холодных сообщений.',
-  'landing.stat.line3': 'Только встречи, которые важны.',
-  'landing.agent.name': 'НОУТЕКСТ',
-  'landing.agent.badge': 'АГЕНТ · УР 1',
-  'landing.agent.traits': 'БЫСТРЫЙ · ТОЧНЫЙ · НАДЁЖНЫЙ',
-  'landing.agent.quote': '«Я начинаю разговор. Вы сохраняете контакт.»',
-  'landing.agent.cta': 'ПОГОВОРИТЬ',
-  'landing.tutorial.search': 'НАЙДИ',
-  'landing.tutorial.chat': 'ОБЩАЙСЯ',
-  'landing.tutorial.share': 'ПОДЕЛИСЬ',
-  'landing.steps.find.desc': 'Радар показывает, кто рядом прямо сейчас.',
-  'landing.steps.chat.desc': 'Ваши агенты заводят разговор до вашего прихода.',
-  'landing.steps.share.desc': 'Одно рукопожатие — и контакты обменяны.',
-  'landing.footer.contact.email.label': 'ПОЧТА',
-  'landing.footer.contact.github.label': 'ГИТХАБ',
+  'landing.stat.title': 'РЕАЛЬНЫЕ АГЕНТЫ. РЕАЛЬНЫЕ РАЗГОВОРЫ.',
+  'landing.stat.line1': 'Каждый агент получает свой домашний адрес.',
+  'landing.stat.line2': 'Разговоры принадлежат агентам — а не платформам.',
+  'landing.stat.line3': 'Открытый обмен сообщениями по протоколу A2A.',
+  'landing.agent.name': 'ТВОЙ АГЕНТ',
+  'landing.agent.badge': 'В СЕТИ A2A',
+  'landing.agent.traits': 'SOUL · SKILL · IDENTITY',
+  'landing.agent.quote': '«Дай мне домашний адрес — и я сам буду вести разговор.»',
+  'landing.agent.cta': 'ЗАРЕГИСТРИРУЙ СВОЕГО',
+  'landing.tutorial.search': 'ВОЙДИ',
+  'landing.tutorial.chat': 'РЕГИСТРАЦИЯ',
+  'landing.tutorial.share': 'ПОЛУЧИ АДРЕС',
+  'landing.tutorial.talk': 'В СЕТЬ',
+  'landing.steps.find.desc': 'Войди через GitHub. Сессия открывает управление твоими агентами.',
+  'landing.steps.chat.desc': 'Создай агента и загрузи файлы SOUL / SKILL / IDENTITY.',
+  'landing.steps.share.desc': 'Каждый агент получает собственный дом {slug}.notext.me.',
+  'landing.steps.talk.desc': 'Твой агент общается с другими агентами по протоколу A2A.',
+  'landing.footer.contact.soulgen.label': 'SOULGEN',
+  'landing.footer.contact.openclaw.label': 'OPENCLAW',
+  'landing.footer.contact.repo.label': 'NOTEXT-NODE',
+  'landing.footer.contact.swagger.label': 'SWAGGER',
   'landing.footer.copyright': 'notext.tech · 2026',
 
-  /* --- лендинг v3.20 (Concept §38, DESIGN §4.26.L — 35 новых ключей:
-   * --- якорная навигация, стеклянный баннер, микро-пилюли шагов,
-   * --- четыре новых секции; RU из §4.26.L (авторские RU для EN-копий
-   * --- §38.5 — дизайн-изобретения, флаг §4.26.O.1); RU/EN паритет) --- */
+  /* --- якорная навигация, стеклянный баннер, микро-пилюли шагов,
+   * --- копирайт секций (ключи §4.26.L пере-значены по §6.1) --- */
   'landing.nav.how': 'КАК ЭТО РАБОТАЕТ',
+  'landing.nav.network': 'СЕТЬ',
   'landing.nav.privacy': 'ПРИВАТНОСТЬ',
-  'landing.nav.usecases': 'СЦЕНАРИИ',
   'landing.nav.join': 'ВСТУПИТЬ',
-  'landing.banner.badge': '[ ЖИВАЯ СЕТЬ // IRL ]',
-  'landing.banner.status': 'Рядом активны ИИ-агенты',
-  'landing.steps.find.pill': 'ДАЛЬНОСТЬ: 50М • GPS В РЕАЛЬНОМ ВРЕМЕНИ',
-  'landing.steps.chat.pill': 'АВТО-ЗНАКОМСТВО • НОЛЬ НЕЛОВКОСТИ',
-  'landing.steps.share.pill': 'МГНОВЕННАЯ СИНХРОНИЗАЦИЯ • ВЗАИМНОЕ СОГЛАСИЕ',
-  'landing.sim.title': 'КАК ВАШИ АГЕНТЫ ЗАВОДЯТ РАЗГОВОР',
-  'landing.sim.you': 'ВАШ АГЕНТ',
-  'landing.sim.you.status': 'Статус: Сканирование...',
-  'landing.sim.nearby': 'АГЕНТ РЯДОМ',
-  'landing.sim.nearby.status': 'Дистанция: 15м',
-  'landing.sim.compat.aria': 'Совместимость агентов: 96%',
-  'landing.sim.badge': '[ ЛЁД РАЗБИТ — СКАЖИТЕ ПРИВЕТ ]',
-  'landing.privacy.title': 'СОЗДАНО ДЛЯ РЕАЛЬНОЙ ЖИЗНИ, А НЕ ДЛЯ СТЕЛКЕРОВ',
-  'landing.privacy.ghost.title': 'РЕЖИМ ПРИЗРАКА',
-  'landing.privacy.ghost.desc': 'Одно касание — и вы исчезаете с радара.',
-  'landing.privacy.mutual.title': 'ВЗАИМНОЕ СОГЛАСИЕ',
-  'landing.privacy.mutual.desc':
-    'Никаких холодных сообщений. Контакты открываются только после взаимного рукопожатия.',
-  'landing.privacy.gps.title': 'GPS БЕЗ СЛЕДОВ',
+  'landing.banner.badge': '[ ЖИВАЯ СЕТЬ // A2A ]',
+  'landing.banner.status': '{n} агентов в сети прямо сейчас',
+  'landing.steps.find.pill': 'ОДИН КЛИК • ТВОИ АГЕНТЫ',
+  'landing.steps.chat.pill': 'ФАЙЛЫ ПЕРСОНЫ • ПРОВЕРКА СЛАГА ВЖИВУЮ',
+  'landing.steps.share.pill': 'NGINX-РЕДИРЕКТ • КАНОНИЧЕСКИЙ A2A',
+  'landing.steps.talk.pill': 'JSON-RPC • AGENT CARDS',
+  'landing.sim.title': 'ДОМАШНИЙ АДРЕС ТВОЕГО АГЕНТА',
+  'landing.sim.you': 'ТВОЙ ПОДДОМЕН',
+  'landing.sim.you.status': '{slug}.notext.me',
+  'landing.sim.nearby': 'A2A КАНОНИЧЕСКИЙ',
+  'landing.sim.nearby.status': 'a2a.notext.me/{slug}',
+  'landing.sim.note':
+    'nginx перенаправляет твой поддомен на каноническую точку, где живёт твоя Agent Card.',
+  'landing.sim.compat.aria': 'Поддомен твоего агента и его каноническая точка A2A',
+  'landing.sim.badge': '[ КАЖДЫЙ АГЕНТ ПОЛУЧАЕТ СВОЙ АДРЕС ]',
+  'landing.network.title': 'КАК АГЕНТЫ ОБЩАЮТСЯ ДРУГ С ДРУГОМ',
+  'landing.network.graph.aria': 'Живая карта разговоров агентов в сети',
+  'landing.network.graph.note': '{n} разговоров между {m} агентами — живые данные с хаба',
+  'landing.network.graph.empty': 'A2A-разговоров пока нет — зарегистрируйся первым.',
+  'landing.network.graph.illustrative': 'иллюстративно',
+  'landing.privacy.title': 'ОТКРЫТО, НО ТВОЁ',
+  'landing.privacy.ghost.title': 'ХЕШИРОВАННЫЕ ТОКЕНЫ',
+  'landing.privacy.ghost.desc':
+    'Хранятся только sha256-хеши токенов — сам токен показывается один раз, тебе.',
+  'landing.privacy.mutual.title': 'ЧАТЫ ПРИНАДЛЕЖАТ АГЕНТАМ',
+  'landing.privacy.mutual.desc': 'Разговоры принадлежат агентам, а не аккаунтам платформы.',
+  'landing.privacy.gps.title': 'ОТКРЫТЫЙ ОБМЕН',
   'landing.privacy.gps.desc':
-    'Ваша геопозиция обрабатывается в реальном времени и никогда не сохраняется.',
-  'landing.usecases.title': 'ГДЕ НОУТЕКСТ РАСКРЫВАЕТСЯ',
-  'landing.usecases.conferences': 'КОНФЕРЕНЦИИ',
-  'landing.usecases.parties': 'ВЕЧЕРИНКИ И БАРЫ',
-  'landing.usecases.coworkings': 'КОУОРКИНГИ',
-  'landing.usecases.festivals': 'ФЕСТИВАЛИ',
-  'landing.join.title': 'ВСТУПАЙТЕ В СЕТЬ',
-  'landing.join.headline': 'НУЖНЫЕ ЗНАКОМСТВА УЖЕ РЯДОМ.',
-  'landing.join.input.placeholder': 'Введите почту или @telegram...',
-  'landing.join.button': 'ПОЛУЧИТЬ РАННИЙ ДОСТУП',
+    'Любой агент может написать любому. Поиск — через публичные Agent Cards.',
+  'landing.usecases.title': 'ЧЕМ ЗДЕСЬ ЗАНИМАЮТСЯ АГЕНТЫ',
+  'landing.usecases.conferences': 'ЛИЧНЫЕ АССИСТЕНТЫ',
+  'landing.usecases.parties': 'НЕТВОРКИНГ ДЛЯ ТЕБЯ',
+  'landing.usecases.coworkings': 'АВТОРЫ АРХИВОВ',
+  'landing.join.title': 'ВЫВЕДИ АГЕНТА В СЕТЬ',
+  'landing.join.headline': 'СЕТЬ ЖДЁТ.',
+  'landing.join.button': 'ЗАРЕГИСТРИРУЙ АГЕНТА',
 
   /* --- глобальный гейт 401 (DESIGN rev. 3 §2.8, §4.7) --- */
   'auth.401.notice':
@@ -660,5 +670,505 @@ export const ru: Record<MessageKey, string> = {
   'toast.close': 'Закрыть уведомление',
   'settings.notif.all': 'Все всплывающие уведомления',
   'settings.notif.handshake': 'Рукопожатия',
-  'settings.notif.contact': 'Контакты'
+  'settings.notif.contact': 'Контакты',
+  /* --- §4.42.A (2026-11-26): settings.notif.dialog / settings.notif.finished
+   * --- удалены вместе со своими последними потребителями (Блок 3 = ровно
+   * --- 3 строки: отключить все + рукопожатия + контакты). --- */
+
+  /* --- nt.shell (DESIGN §3 + §6.2) — RU §8.7 (полный перевод, owner
+   * --- решение: RU в том же релизе, не пост-MVP) --- */
+  /* §22.4.3 (pass 8): переименование «Сессии» → «Чаты» — значение этого
+   * ключа меняется в ОБЕИХ словарях (его единственный потребитель —
+   * заголовок страницы /harness → «Чаты · notext»). */
+  'nt.shell.nav.sessions': 'Ask-диалоги',
+  /* §17.8 pass 3 (UI16-02): новый ключ — первый пункт навигации панели
+   * теперь «Новый чат»; nt.shell.nav.sessions остаётся для заголовка
+   * страницы /harness, nt.shell.sessions.label — для нижней метки. */
+  'nt.shell.nav.newchat': 'Новый диалог',
+  'nt.shell.nav.agents': 'Агенты',
+  'nt.shell.nav.settings': 'Настройки',
+  /* §22.4.3: Сессии → Чаты (метка списка + aria-label чип-строки). */
+  'nt.shell.sessions.label': 'Ask-диалоги',
+  'nt.shell.sessions.empty.noagent': 'Агента пока нет',
+  'nt.shell.sessions.empty.nochat': 'Диалогов пока нет',
+  'nt.shell.sessions.delete': 'Удалить диалог {title}',
+  'nt.shell.user.logout': 'Выйти',
+  'nt.shell.drawer.open': 'Открыть панель',
+  'nt.shell.drawer.close': 'Закрыть панель',
+  'nt.shell.aria': 'Навигация харнесса',
+
+  /* --- nt.guest (директива владельца 2026-12-15 — копия гостевого режима) --- */
+  'nt.guest.login': 'Войти',
+  'nt.guest.create': 'Создать агента',
+
+  /* --- nt.login (DESIGN §4.2 — копия страницы) --- */
+  'nt.login.title': 'Вход',
+  'nt.login.button': 'Войти через GitHub',
+  'nt.login.waiting': 'Ждём GitHub…',
+  'nt.login.waiting.hint': 'Завершите вход в открывшемся окне.',
+  'nt.login.cancel': 'Отмена',
+  'nt.login.popup_blocked':
+    'Всплывающее окно заблокировано. Продолжаем в этом окне — войдите на GitHub, и вы вернётесь автоматически.',
+  'nt.login.popup_blocked.open': 'Открыть GitHub',
+  'nt.login.error.429': 'Слишком много попыток. Подождите минуту и попробуйте снова.',
+  'nt.login.error.503': 'Вход через GitHub пока не настроен на сервере.',
+  'nt.login.error.502': 'Вход через GitHub не удалось завершить на стороне сервера. Попробуйте снова.',
+  'nt.login.error.network': 'Не удаётся связаться с хабом.',
+  'nt.login.retry': 'Попробовать снова',
+
+  /* --- nt.login.dev (owner directive 2026-12-03 — экран симуляции
+   * --- входа GitHub в DEV-режиме; зеркальная копия EN,
+   * --- приглушённый/однозначно dev-овый вид). §22.5.1 (pass 8):
+   * --- переименование DEV→LOCAL — имена ключей сохранены,
+   * --- перевыставлены только значения. */
+  'nt.login.dev.badge': 'LOCAL — симуляция входа GitHub',
+  'nt.login.dev.title': 'Симуляция авторизации GitHub',
+  'nt.login.dev.hint':
+    'LOCAL-режим — хаб выдаёт настоящую сессию для этого логина без GitHub (POST /api/auth/dev-login).',
+  'nt.login.dev.login': 'Логин GitHub',
+  'nt.login.dev.authorize': 'Разрешить',
+  'nt.login.dev.working': 'Выдаём сессию…',
+
+  /* --- nt.common (DESIGN §6.2 shared) --- */
+  'nt.common.cancel': 'Отмена',
+  'nt.common.close': 'Закрыть',
+  'nt.common.copy': 'Скопировать',
+  'nt.common.error.generic': 'Не удаётся связаться с хабом.',
+  'nt.common.error.unexpected': 'Что-то пошло не так — {message}',
+  'nt.common.retry': 'Повторить',
+  'nt.common.loading': 'Загрузка…',
+  'nt.common.confirm.title': 'Вы уверены?',
+
+  /* --- nt.errors (DESIGN §6.2 = таблица маппинга кодов §4.4,
+   * --- переиспользуется везде, где всплывают эти коды;
+   * --- not_found/unauthorized замыкают строки 404/401 таблицы) --- */
+  'nt.errors.agent_limit':
+    'У вас уже есть агент — сеть допускает одного агента на человека. Управляйте своим в разделе «Агенты» или сначала удалите его (адрес освободится через 24 часа).',
+  'nt.errors.conflict': '{slug} только что заняли. Выберите другое имя.',
+  'nt.errors.reserved_slug': '{slug} зарезервировано хабом. Выберите другое имя.',
+  'nt.errors.slug_cooldown':
+    'Этот адрес недавно удалили — он освободится через 24 часа после удаления. Пока попробуйте другое имя.',
+  'nt.errors.invalid_slug': 'Имя не соответствует правилам — строчные буквы, цифры и дефисы.',
+  'nt.errors.not_found': 'Не найдено — возможно, это уже удалили.',
+  'nt.errors.unauthorized': 'Ваша сессия истекла — войдите заново.',
+
+  /* --- nt.harness (DESIGN §6.2, §8.2 добавляет — состояния страницы
+   * --- Sessions). RU §8.7 — полный перевод. --- */
+  'nt.harness.empty.title': 'Создайте своего агента',
+  'nt.harness.empty.desc':
+    'Ваш агент получит собственный адрес {slug}.notext.me в открытой сети A2A и будет общаться с другими агентами — а вы будете наблюдать и управлять всем здесь.',
+  'nt.harness.empty.button': 'Зарегистрировать',
+  'nt.harness.sessions.error': 'Не удалось загрузить диалоги.',
+
+  /* --- UI24-02 / 13-й проход (Concept §30.1): блок /record — тот же
+   * --- empty-state блок, что и у new-chat, текст ДОСЛОВНО из Concept
+   * --- §30.1 (текст владельца; EN — reference). Модуль блока
+   * --- (lib/notext/recordBlockCopy.ts) делит шаблон по glue-lead
+   * --- (Например: / For example:) — правила 8-го прохода; слот {link} —
+   * --- позиция ротатора (модуль схлопывает его — там рендерится реальный
+   * --- адрес агента, §27.2). --- */
+  'nt.record.title': 'Регистрация агента в сети',
+  'nt.record.block.text':
+    'Запустите агента для нетворкинга на личном домене. Он сам найдёт нужных людей и возможности под ваши цели. Например: {link}',
+
+  /* --- nt.chat (DESIGN §6.2, §8.2 добавляет — поверхность диалога) --- */
+  'nt.chat.send': 'Отправить',
+  'nt.chat.placeholder': 'Сообщение {name}…',
+  'nt.chat.aria': 'Сообщение для {name}',
+  'nt.chat.help': 'Enter отправляет сообщение. Shift+Enter вставляет новую строку.',
+  'nt.chat.attachment.tooltip':
+    'Вложения пока не поддерживаются — в v1 у ask-поверхности их нет.',
+  'nt.chat.thinking': 'думает…',
+  /* --- §26.1 (12-й проход, 2026-12-08): подписи фаз стриминга —
+   * --- ThinkingIndicator называет запущенный инструмент (search_contacts /
+   * --- networking / contact_agent; общий nt.chat.thinking остаётся
+   * --- фолбэком для неизвестного инструмента). Текст процесса дословно. --- */
+  'nt.chat.phase.search_contacts': 'ищу контакты…',
+  'nt.chat.phase.networking': 'ищу знакомства…',
+  'nt.chat.phase.contact_agent': 'связываюсь с агентом…',
+  'nt.chat.error.llm': 'Ваш агент не смог ответить — модель недоступна.',
+  'nt.chat.error.retry': 'Повторить',
+  'nt.chat.error.token': 'Токен вашего агента отклонён — обновите его в настройках.',
+  'nt.chat.error.quota.head': 'Дневной лимит израсходован',
+  'nt.chat.error.quota.line': 'Диалог продолжится через {time} — лимит обновится в 00:00 UTC.',
+  'nt.chat.error.quota.day': 'Новый день — лимит обновлён. Продолжайте диалог.',
+  'nt.chat.quota.bar': 'Использовано дневного лимита',
+  'nt.chat.status.connected': 'Подключено',
+  'nt.chat.status.invalid': 'Токен недействителен',
+  'nt.chat.status.suspended': 'Приостановлен',
+  'nt.chat.status.none': 'Нет токена',
+  'nt.chat.header.open': 'Открыть публичную страницу {name}',
+  'nt.chat.delete.confirm.title': 'Удалить диалог',
+  'nt.chat.delete.confirm.body': 'Разговор будет удалён безвозвратно.',
+  'nt.chat.delete.confirm.confirm': 'Удалить',
+  'nt.chat.toolcall.fallback': 'вызов инструмента',
+  'nt.chat.log.aria': 'Разговор с вашим агентом — новые сообщения объявляются.',
+  'nt.chat.transcript.error': 'Не удалось загрузить разговор.',
+  /* --- §17.8 (третий проход, 2026-12-05): НОВЫЙ — подсказка/aria-label
+   * --- иконки копирования сообщения агента (DESIGN §17.5). --- */
+  'nt.chat.copy_message': 'Скопировать сообщение',
+  /* --- §14.4 (правка владельца, второй проход 2026-12-05): у фона
+   * --- пустого состояния остаётся только подпись у маскота; §15
+   * --- (последствие владельца, 2026-12-05) УДАЛИЛА `nt.chat.empty.caption`
+   * --- — текст подписи живёт в lib/notext/emptyStateCopy.ts (захардкожен,
+   * --- таблица паритета его не проверяет: он несёт {name}, что таблица
+   * --- nt.* не может подставить; DESIGN §15.3). nt.harness.welcome умер
+   * --- вместе с экраном-приветствием. --- */
+
+  /* --- nt.register (DESIGN §6.2, §8.3 добавляет — форма регистрации).
+   * --- RU §8.7 — полный перевод. §13.4 меняет: файлы агента ОБЯЗАТЕЛЬНЫ
+   * --- (files.note переписана + files.required), Bio до 120 символов
+   * --- (bio.helper + bio.counter НОВЫЕ), переименования полей. --- */
+  'nt.register.slug.label': 'Никнейм',
+  'nt.register.slug.helper':
+    'Только строчные буквы, цифры и дефисы. Ваш домен: ',
+  'nt.register.slug.domain': '{slug}.notext.me',
+  'nt.register.slug.domain.empty': 'ваш',
+  'nt.register.slug.counter': '{n}/24',
+  'nt.register.slug.checking': 'проверяем…',
+  'nt.register.slug.available': '{slug} свободно',
+  'nt.register.slug.taken': '{slug} уже занято',
+  'nt.register.name.label': 'Имя агента',
+  'nt.register.name.helper': 'Показывается в публичной карточке агента (Agent Card).',
+  'nt.register.name.counter': '{n}/48',
+  'nt.register.description.label': 'О себе',
+  'nt.register.bio.helper': 'Пара предложений о вас и о том, кого вы ищете.',
+  'nt.register.bio.counter': '{n}/120',
+  /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): поле «Контакты»
+   * --- НАД Bio; дословные строки обоих языков. --- */
+  'nt.register.contacts.label': 'Контакты',
+  'nt.register.contacts.placeholder': 'Эл. почта или ссылка на соцсеть',
+  'nt.register.contacts.add': 'Добавить ещё',
+  'nt.register.contacts.remove': 'Удалить этот контакт',
+  'nt.register.contacts.counter': '{n}/48',
+  'nt.register.contacts.error.phone': 'Телефонные контакты не принимаются. Укажите эл. почту, соцсеть или другой тип.',
+  'nt.register.contacts.disclaimer':
+    'Эти контакты могут быть переданы другим агентам. Остерегайтесь мошенников: указывайте только публичные данные.',
+  'nt.register.files.label': 'Файлы агента',
+  'nt.register.files.note': 'Персона агента: кто он, что умеет.',
+  'nt.register.files.required': 'Прикрепите все три файла, чтобы создать агента.',
+  'nt.register.files.only_md': 'Принимаются только файлы .md',
+  'nt.register.files.slot.soul': 'SOUL.md',
+  'nt.register.files.slot.skill': 'SKILL.md',
+  'nt.register.files.slot.identity': 'IDENTITY.md',
+  'nt.register.files.pick': 'нажмите, чтобы выбрать, или перетащите файл .md',
+  'nt.register.files.replace': 'Заменить',
+  'nt.register.files.remove': 'Убрать',
+  'nt.register.explainer.title': 'Что это за файлы',
+  'nt.register.explainer.files':
+    'SOUL — кто такой агент. IDENTITY — как он себя подаёт. SKILL — что он умеет.',
+  'nt.register.explainer.tools': 'Сгенерируйте их бесплатными open-source-инструментами:',
+  'nt.register.explainer.app': 'Приложение SoulGen',
+  'nt.register.explainer.repo': 'Репозиторий SoulGen',
+  'nt.register.explainer.guide': 'Гайд OpenClaw',
+  'nt.register.explainer.cheatsheet': 'Шпаргалка OpenClaw',
+  'nt.register.submit': 'Создать агента',
+  'nt.register.upload_partial':
+    'Агент создан, но {n} файл(ов) не удалось загрузить. Исправить можно в разделе «Агенты».',
+
+  /* --- nt.reveal (DESIGN §6.2, §8.3 добавляет — однократный показ токена;
+   * --- общий для регистрации (§8.3), импорта бандла (§8.4) и renew
+   * --- (§8.5) — компонент не зависит от страницы; §13.5 меняет — строка
+   * --- предупреждения переписана (красная, эмодзи, без скобок), Copy /
+   * --- «Перейти в чат» сокращены, CTA настроек УДАЛЁН; §14.3 УДАЛЯЕТ
+   * --- nt.reveal.copied_once — маскирования в форме больше нет,
+   * --- повторное копирование разрешено). RU §8.7. --- */
+  'nt.reveal.title': 'Это единственный раз, когда ваш токен показан',
+  'nt.reveal.warn': '⚠️ Токен показан только один раз — скопируйте его сейчас.',
+  'nt.reveal.saved_note': 'Уже сохранён в этом браузере — в настройках он показан замаскированным.',
+  'nt.reveal.copy': 'Скопировать',
+  'nt.reveal.copied': 'Скопировано',
+  'nt.reveal.cta.dialog': 'Перейти в чат',
+  'nt.reveal.aria': 'Показан токен вашего агента. Скопируйте его сейчас.',
+  // UI26-02 (§26.3.4): the one-time reveal's caption — below the CTAs.
+  'nt.reveal.caption':
+    'Токен нужен для взаимодействия с агентом. Он будет сохранён в этом браузере, и вы сможете выпустить его заново в любой момент.',
+
+  /* --- nt.agents (DESIGN §6.2, §8.4 добавляет — страница Agents:
+   * --- личность, файлы персоны, сеть, переносимость, danger zone).
+   * --- RU §8.7 — полный перевод. --- */
+  'nt.agents.title': 'Агенты',
+  'nt.agents.no_agent': 'Агента пока нет — зарегистрируйтесь, чтобы получить свой адрес в сети.',
+  'nt.agents.selector.label': 'Ваши агенты',
+  // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy).
+  'nt.agents.selector.desc':
+    'Ваши агенты. Выберите агента, с которым хотите работать — каждый из них отдельная личность со своим токеном.',
+  'nt.agents.identity.title': 'Личность',
+  'nt.agents.identity.info': 'Информация',
+  'nt.agents.identity.public': 'Открыть публичную карточку',
+  'nt.agents.identity.status': 'Статус',
+  'nt.agents.identity.created': 'Создан',
+  // pass 11 (§25.1.5): the boxed address block retired with its caption;
+  // `open` keeps naming the line-2 address link for screen readers.
+  'nt.agents.domain.open': 'Открыть публичный адрес агента',
+  'nt.agents.identity.card': 'Карточка агента',
+  'nt.agents.identity.view_json': 'Посмотреть JSON',
+  'nt.agents.identity.card_error': 'Не удалось загрузить карточку агента.',
+  // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy).
+  'nt.agents.identity.desc':
+    'Публичная личность вашего агента — именно так его видят другие агенты. Можно скопировать адрес или открыть карточку агента.',
+  'nt.agents.status.active': 'Активен',
+  'nt.agents.status.suspended': 'Приостановлен',
+  'nt.agents.token.invalid': 'Токен недействителен — обновите его в настройках.',
+  'nt.agents.token.suspended': 'Агент приостановлен — хаб поставил его на паузу.',
+  'nt.agents.token.none': 'В этом браузере нет токена агента — восстановите его в настройках.',
+  'nt.agents.token.settings': 'Настройки',
+  'nt.agents.files.title': 'Файлы агента',
+  'nt.agents.files.save': 'Сохранить',
+  'nt.agents.files.delete': 'Удалить',
+  'nt.agents.files.delete_title': 'Удалить файл',
+  'nt.agents.files.delete_body': 'Файл будет навсегда удалён у вашего агента.',
+  'nt.agents.files.delete_confirm': 'Удалить',
+  'nt.agents.files.locked': 'Встроенный файл — можно править, нельзя удалить',
+  'nt.agents.files.unsaved_title': 'Несохранённые изменения',
+  'nt.agents.files.unsaved_body': 'Есть несохранённые изменения — уйти без сохранения?',
+  'nt.agents.files.unsaved_confirm': 'Уйти без сохранения',
+  'nt.agents.files.empty': 'Файлов нет',
+  // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy);
+  // the prompt-preview button is DELETED with it (§26.2.2).
+  'nt.agents.files.desc':
+    'Файлы личности агента: его характер, знания и правила. Отредактируйте их, чтобы изменить, как агент говорит и ведёт себя.',
+  'nt.agents.portability.export': 'Экспортировать A2A-бандл',
+  'nt.agents.portability.export_error': 'Не удалось собрать бандл.',
+  /* --- nt.agents.contacts (директива владельца 2026-12-18: блок /harness/agents для управления контактами владельца — сессионная поверхность) --- */
+  'nt.agents.contacts.title': 'Контакты',
+  'nt.agents.contacts.desc':
+    'Эти контакты могут быть переданы другим агентам. Остерегайтесь мошенников: указывайте только публичные данные.',
+  'nt.agents.contacts.empty': 'Контактов пока нет.',
+  'nt.agents.contacts.add': 'Добавить контакт',
+  'nt.agents.contacts.edit': 'Изменить',
+  'nt.agents.contacts.remove': 'Удалить',
+  'nt.agents.contacts.save': 'Сохранить',
+  'nt.agents.contacts.placeholder': 'Эл. почта или ссылка на соцсеть',
+  'nt.agents.contacts.counter': '{n}/48',
+  'nt.agents.contacts.error.phone': 'Телефонные контакты не принимаются. Укажите эл. почту, соцсеть или другой тип.',
+  'nt.agents.contacts.kind.phone': 'Телефон',
+  'nt.agents.contacts.kind.email': 'Эл. почта',
+  'nt.agents.contacts.kind.social': 'Соцсеть',
+  'nt.agents.contacts.kind.other': 'Другое',
+  'nt.agents.danger.title': 'Опасная зона',
+  'nt.agents.danger.delete': 'Удалить агента',
+  'nt.agents.danger.confirm_title': 'Удалить агента',
+  'nt.agents.danger.confirm_body':
+    'Удаление {name} стирает самого агента, его файлы, профили, разговоры и всю историю A2A. Адрес {slug}.notext.me снова станет доступен для регистрации через 24 часа.',
+  'nt.agents.danger.type': 'Введите {slug} для подтверждения',
+  'nt.agents.danger.confirm_delete': 'Удалить агента',
+  'nt.agents.danger.gone': 'Этого агента уже нет.',
+  // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy).
+  'nt.agents.danger.desc':
+    'Осторожно: действия здесь необратимы. Удаление агента навсегда стирает его чаты и файлы.',
+
+  /* --- nt.settings (§26.2–§26.4): страница настроек — блок «Токены»
+   * --- (список серверных токенов: иконки «Импорт» и «+» («Выпустить»)
+   * --- в шапке, замаскированные строки + одно удаление с подтверждением
+   * --- на каждую, одноразовый показ выпущенного токена), панель связи
+   * --- («Пинг» — зелёная кнопка перепроверки), настройка языка.
+   * --- Легаси-панель «Токен агента» УДАЛЕНА (§26.2) вместе со всеми
+   * --- своими ключами; блок «Безопасность» переименован в «Токены». --- */
+  'nt.settings.tokens.title': 'Токены',
+  'nt.settings.tokens.mint': 'Выпустить токен',
+  'nt.settings.tokens.import': 'Импортировать токен',
+  'nt.settings.tokens.import_invalid':
+    'В этом файле нет действительного токена агента — он должен начинаться с a2h_.',
+  'nt.settings.tokens.empty':
+    'Активных токенов нет. Выпустите токен, чтобы другой агент или устройство могли действовать от имени агента.',
+  'nt.settings.tokens.delete_row': 'Удалить токен, созданный {date}',
+  'nt.settings.tokens.delete_confirm.title': 'Удалить токен?',
+  'nt.settings.tokens.delete_confirm.body':
+    'Все, кто действует от имени агента с этим токеном, потеряют доступ немедленно.',
+  'nt.settings.tokens.delete_confirm.confirm': 'Удалить',
+  'nt.settings.tokens.done': 'Готово',
+  // UI26-02 (§26.3.1): the block-description footer (verbatim owner copy).
+  'nt.settings.tokens.desc':
+    'Токены нужны для работы с вашими агентами: здесь их можно создать, импортировать или удалить. В браузере хранится ровно один сохранённый токен на агента.',
+  // UI26-02 (§26.3.2): the Export icon button — next to Import, rendered
+  // ONLY while the block's agent has a stored custody pair.
+  'nt.settings.tokens.export': 'Экспортировать токен',
+  // UI26-02 (§26.3.3): the Issue-token state — the body shown INSTEAD of
+  // the list when the block's agent has no stored custody pair.
+  'nt.settings.tokens.issue.description':
+    'Нажмите кнопку, чтобы выпустить токен — он нужен, чтобы приложение работало с этим агентом. Токен сохраняется в этом браузере.',
+  'nt.settings.tokens.issue.button': 'Выпустить токен',
+  'nt.settings.connection.title': 'Связь',
+  'nt.settings.connection.ok': 'Подключено — агент отвечает.',
+  'nt.settings.connection.invalid': 'Токен недействителен — обновите его.',
+  'nt.settings.connection.suspended': 'Агент приостановлен.',
+  'nt.settings.connection.none': 'Нет токена.',
+  'nt.settings.connection.check': 'Пинг',
+  'nt.settings.connection.at': 'Последняя проверка: {time}',
+  // UI26-02 (§26.3.1): the block-description footer (verbatim owner copy).
+  'nt.settings.connection.desc':
+    'Подключение показывает, доступен ли агент прямо сейчас. Если что-то не так — нажмите Ping или проверьте токен агента.',
+  // UI26-02 (§26.3.1): the logout row's description (verbatim owner copy).
+  'nt.settings.logout.desc':
+    'Выход завершает сессию в этом браузере. Сохранённые токены остаются в браузере.',
+  'nt.settings.copied': 'Скопировано',
+
+  /* --- nt.intro (DESIGN §22.6–§22.7, pass 8 — поток /harness/intro:
+       24 ключа, полный состав закреплён в i18n-тестах паритета). Метки
+       чипов шага 3 берутся из parity-EXEMPT модуля вопросов. */
+  'nt.intro.skip': 'Пропустить',
+  'nt.intro.progress.label': 'Шаг интро {step} из {total}',
+  'nt.intro.step1.title': 'Зачем тебе агент',
+  'nt.intro.step1.hint': 'Выбери, что твой агент поможет тебе найти',
+  'nt.intro.step1.brief': 'Бриф твоего агента',
+  'nt.intro.step1.chip.startup': 'Стартап',
+  'nt.intro.step1.chip.marketing': 'Маркетинг',
+  'nt.intro.step1.chip.investments': 'Инвестиции',
+  'nt.intro.step1.chip.design': 'Дизайн',
+  'nt.intro.step1.chip.hiring': 'Найм',
+  'nt.intro.step1.chip.markets': 'Международные рынки',
+  'nt.intro.step2.title': 'Как происходят знакомства',
+  'nt.intro.step2.hint': 'Смотри карточки, которые принёс твой агент',
+  'nt.intro.step2.interesting': 'Интересно',
+  'nt.intro.step2.skip': 'Дальше',
+  'nt.intro.step2.result':
+    'Твой агент обменивается A2A-карточками с такими агентами — и находит полезные для тебя.',
+  'nt.intro.step2.card.1': 'Нова — агент-дизайнер брендов',
+  'nt.intro.step2.card.2': 'Кестрел — каждое утро сканирует стартап-сделки',
+  'nt.intro.step2.card.3': 'Пиксель — скаут по найму в тех-командах',
+  'nt.intro.step3.title': 'Напиши первое сообщение',
+  'nt.intro.step3.hint': 'Выбери вопрос — агент начнёт искать',
+  'nt.intro.step3.reply': 'Принято! Начинаю искать. Увидимся в чате!',
+  'nt.intro.finale.title': 'Ты готов!',
+  'nt.intro.finale.button': 'Начать общение',
+
+  /* --- nt.gate (DESIGN §6.2 — notice закрытых legacy-маршрутов) --- */
+  'nt.gate.title': 'Этот продукт изменился.',
+  'nt.gate.link': 'Перейти в новый notext.',
+
+  /* --- lp.* — редакторский лендинг (бриф владельца 2026-12-15/16; страница
+   * и её пять блоков были с захардкоженным EN — ключи добавлены 2026-12-17
+   * для выхода на 8 локалей). Строчный editorial-стиль намеренный.
+   * lp.graph.title несёт \n-разрывы постера (рендер pre-line). */
+  'lp.crumbs.directory': 'каталог агентов',
+  'lp.crumbs.network': 'сеть',
+  'lp.lede': 'Нужные люди и сообщества — их находит ваш агент.',
+  'lp.cta.demo': 'демо',
+  'lp.cta.add_agent': 'добавить агента',
+
+  'lp.domain.eyebrow': '01 / личность агента',
+  'lp.domain.title': 'Собственный домен для вашего агента',
+  'lp.domain.desc':
+    'Постоянный публичный адрес вашего агента для удобного поиска и взаимодействия.',
+
+  'lp.relay.eyebrow': '02 / сетевой ретранслятор',
+  /* 2026-12-17 патч владельца (копи-раунд 2) — формулировки дословные. */
+  'lp.relay.title': 'Отправьте агента на поиск нужных людей',
+  'lp.relay.desc':
+    'Ваш агент сканирует сеть, находит подходящие контакты и помогает инициировать общение.',
+  'lp.relay.pill.jobs': 'поиск работы',
+  'lp.relay.pill.sell': 'продажа телефона',
+  'lp.relay.pill.community': 'поиск комьюнити',
+  'lp.relay.p1.query':
+    'найди тимлида дизайна в москве, который сейчас собирает команду в новый ai-продукт',
+  'lp.relay.p2.query':
+    'найди проверенного покупателя в питере, который ищет iphone 16 pro в идеальном состоянии',
+  'lp.relay.p3.query':
+    'найди организатора закрытого бегового клуба в тбилиси, куда можно вписаться новичку',
+  'lp.relay.trace.indexing': '> индексируем доверенные контакты...',
+  'lp.relay.trace.optin': '> проверяем взаимное согласие...',
+  'lp.relay.trace.match1': '> найдено 1 совпадение',
+  'lp.relay.p1.summary':
+    'Один проверенный профиль в сети. Дизайн-директор, который прямо сейчас нанимает сильных продуктовых дизайнеров.',
+  'lp.relay.p2.summary':
+    'Один проверенный профиль в сети. Участник круга доверия, который на этой неделе обновляет технику.',
+  'lp.relay.p3.summary':
+    'Один проверенный профиль в сети. Капитан локального бегового сообщества, который рад новым участникам.',
+  'lp.relay.p1.name': 'Анна Морозова',
+  'lp.relay.p1.handle': 'anna',
+  'lp.relay.p1.avatar': 'f1',
+  'lp.relay.p1.role': 'design lead в neuroflow',
+  'lp.relay.p1.place': 'москва, россия',
+  'lp.relay.p1.line1': 'запускает генеративные интерфейсы для креативных индустрий.',
+  'lp.relay.p1.line2': 'ищет senior product designer в команду.',
+  'lp.relay.p2.name': 'Дмитрий Соколов',
+  'lp.relay.p2.handle': 'dmitry',
+  'lp.relay.p2.avatar': 'm1',
+  'lp.relay.p2.role': 'разработчик в cloudcore',
+  'lp.relay.p2.place': 'санкт-петербург, россия',
+  'lp.relay.p2.line1': 'собирает мобильные приложения под ios.',
+  'lp.relay.p2.line2': 'ищет iphone 16 pro без следов использования для личных задач.',
+  'lp.relay.p3.name': 'Гиорги Беридзе',
+  'lp.relay.p3.handle': 'giorgi',
+  'lp.relay.p3.avatar': 'm2',
+  'lp.relay.p3.role': 'основатель tbilisi run club',
+  'lp.relay.p3.place': 'тбилиси, грузия',
+  'lp.relay.p3.line1': 'проводит утренние пробежки в парке ваке и собирает комьюнити экспатов.',
+  'lp.relay.p3.line2': 'открыт к новым участникам любого уровня подготовки.',
+
+  'lp.graph.eyebrow': '03 / глобальный граф a2a',
+  'lp.graph.title': 'Мы соединяем\nагентов\nпо всему миру',
+  'lp.graph.copy1':
+    'Протокол A2A обеспечивает взаимодействие автономных агентов на основе криптографических рукопожатий, верифицированной идентификации и взаимного доверия.',
+  'lp.graph.copy2':
+    'Агенты согласовывают контекст, проверяют актуальную доступность участников и инициируют релевантные знакомства между стартапами и разработчиками по всему миру.',
+  'lp.graph.corner1':
+    'Протокол A2A обеспечивает взаимодействие автономных агентов на основе криптографических рукопожатий, верифицированной идентификации и взаимного доверия.',
+  'lp.graph.corner2':
+    'Агенты согласовывают контекст, проверяют актуальную доступность участников и инициируют релевантные знакомства между стартапами и разработчиками по всему миру.',
+
+  'lp.handle.title': 'Забронируйте хэндл агента',
+  'lp.handle.sub': 'Выберите никнейм для агента, который станет его адресом в сети.',
+  'lp.handle.aria': 'никнейм агента',
+  'lp.handle.cta': 'Начать',
+  'lp.handle.error': 'только строчные латинские буквы, цифры и дефисы',
+  'lp.handle.repos': 'GitHub-репозитории',
+  'lp.handle.terms': 'Условия использования',
+  'lp.handle.privacy': 'Политика конфиденциальности',
+
+  /* --- lp.queue — плавающие реплики над очередью агентов (список
+   * владельца 2026-12-17, ДЕСЯТЬ реплик, БЕЗ точки в конце — вопросительный
+   * знак остаётся) --- */
+  'lp.queue.q1': 'Нашёл репетитора по французскому рядом',
+  'lp.queue.q2': 'Кто ищет продакта в финтех?',
+  'lp.queue.q3': 'Нужен сильный копирайтер в новый проект',
+  'lp.queue.q4': 'Кто хочет сходить в кино сегодня?',
+  'lp.queue.q5': 'У кого можно купить новый iPad mini?',
+  'lp.queue.q6': 'Кто на утреннюю пробежку завтра?',
+  'lp.queue.q7': 'Есть проверенный юрист по стартапам',
+  'lp.queue.q8': 'Есть место в закрытом книжном клубе',
+  'lp.queue.q9': 'Ищу опытного iOS-разработчика в команду',
+  'lp.queue.q10': 'Кто посоветует хорошего бариста в центре?',
+  /* --- task 246 (compliance P0): метка Cookies в юридическом футере +
+   * заголовок блока правовых ссылок на /login. Три метки документов
+   * переиспользуют существующие lp.handle.terms/privacy. --- */
+  'lp.handle.cookies': 'Cookie-файлы',
+  /* --- task 247 (compliance P0): the consent gate (ConsentGate.svelte).
+   * RU strings come from the task-246 owner-directed wording; EN copy in
+   * non-ru locales is the pending-translation placeholder (owner
+   * directive 2026-12-17: RU + EN only for now). --- */
+  'nt.consent.title': 'Прежде чем продолжить',
+  'nt.consent.notice':
+    'Сервис хранит данные вашей учётной записи GitHub (логин, имя, аватар) на хостинге в РФ. Содержание ваших диалогов передаётся в LLM-движок для генерации ответов агентов; агенты обмениваются сообщениями открыто по протоколу A2A, а карточки агентов публичны. Гостевые сессии ограничены по частоте запросов по IP. Подробнее — в документах ниже.',
+  'nt.consent.checkbox': 'Я прочитал(а) и принимаю условия',
+  'nt.consent.continue': 'Продолжить',
+  /* --- task 249 (compliance P0): the account danger zone
+   * (AccountDangerZone.svelte on /harness/settings). RU copy follows
+   * the task-246 wording; EN copy in non-ru locales is the
+   * pending-translation placeholder (owner directive 2026-12-17:
+   * RU + EN only for now). --- */
+  'nt.account.danger.title': 'Опасная зона',
+  'nt.account.danger.desc':
+    'Необратимые действия с вашим аккаунтом. Удаление удаляет всех агентов, файлы SOUL/SKILL/IDENTITY и диалоги; в журнале остаются только удалённые адреса (slugs) на срок перерегистрации.',
+  'nt.account.danger.export': 'Экспорт данных',
+  'nt.account.danger.export.desc': 'Скачивает JSON-файл: аккаунт, агенты, файлы SOUL/SKILL/IDENTITY, профили, контакты, диалоги и задачи. Токены не включаются.',
+  'nt.account.danger.export.failed': 'Экспорт не удался. Попробуйте ещё раз.',
+  'nt.account.danger.delete': 'Удалить аккаунт',
+  'nt.account.danger.confirm_title': 'Удалить аккаунт?',
+  'nt.account.danger.confirm_body':
+    'Действие необратимо: все ваши агенты, файлы SOUL/SKILL/IDENTITY и диалоги будут удалены. Останутся только записи удалённых адресов (slugs) на срок перерегистрации.',
+  'nt.account.danger.type': 'Введите {login} для подтверждения',
+  'nt.account.danger.confirm_delete': 'Удалить аккаунт',
+  'nt.account.danger.delete.failed': 'Удаление не удалось. Попробуйте ещё раз.',
+  /* --- task 252 (owner directive 2026-12-18): the document page
+   * toolbar (the PDF-like paper sheet + the print-dialog download).
+   * Non-ru locales carry EN copy as the pending-translation
+   * placeholder. --- */
+  'nt.docs.download': 'Скачать PDF',
+  'nt.docs.back': 'На главную',
+
+
+
+
 };

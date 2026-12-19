@@ -1,20 +1,41 @@
 /**
- * Minimal typed i18n for RU (primary) and EN (second), Concept §2.
- * Hand-rolled on purpose: two dictionaries, no runtime deps, a few hundred
- * bytes — heavyweight i18n frameworks would dominate the bundle budget.
+ * Minimal typed i18n for the 8 site locales (owner directive 2026-12-17):
+ * en, ru, fr, de, es, pt, zh, ja — auto-detected from the BROWSER's
+ * language settings. Hand-rolled on purpose: eight dictionaries, no
+ * runtime deps — heavyweight i18n frameworks would dominate the bundle
+ * budget. Dictionaries are complete (parity is CI-enforced per locale,
+ * tests/i18n.test.ts); translate() still falls back to en, then the key.
  */
 import type { MessageKey } from './en';
 import { en } from './en';
 import { ru } from './ru';
+import { fr } from './fr';
+import { de } from './de';
+import { es } from './es';
+import { pt } from './pt';
+import { zh } from './zh';
+import { ja } from './ja';
 
-export type Locale = 'ru' | 'en';
-export const LOCALES: Locale[] = ['ru', 'en'];
-export const DEFAULT_LOCALE: Locale = 'ru';
+export type Locale = 'en' | 'ru' | 'fr' | 'de' | 'es' | 'pt' | 'zh' | 'ja';
+export const LOCALES: Locale[] = ['en', 'ru', 'fr', 'de', 'es', 'pt', 'zh', 'ja'];
+/** The fallback when the browser's languages match none of LOCALES. */
+export const DEFAULT_LOCALE: Locale = 'en';
 
-const dictionaries: Record<Locale, Record<MessageKey, string>> = { ru, en };
+const dictionaries: Record<Locale, Record<MessageKey, string>> = {
+  en,
+  ru,
+  fr,
+  de,
+  es,
+  pt,
+  zh,
+  ja
+};
 
 const STORAGE_KEY = 'bleak.locale';
 const HTML_LANG = 'lang';
+
+const LOCALE_SET: ReadonlySet<string> = new Set(LOCALES);
 
 export function messages(locale: Locale): Record<MessageKey, string> {
   return dictionaries[locale];
@@ -27,15 +48,38 @@ export function translate(locale: Locale, key: MessageKey, params?: Record<strin
   return template.replace(/\{(\w+)\}/g, (match, name: string) => params[name] ?? match);
 }
 
-/** Preferred locale from persistence (localStorage), else RU. */
-export function storedLocale(): Locale {
-  try {
-    const value = localStorage.getItem(STORAGE_KEY);
-    if (value === 'ru' || value === 'en') return value;
-  } catch {
-    /* storage unavailable (private mode) — default */
+/**
+ * The locale detected from the BROWSER's language settings (owner
+ * directive 2026-12-17): navigator.languages in order of preference,
+ * base-tag matching — 'pt-BR' → 'pt', 'zh-TW' → 'zh', 'fr-CA' → 'fr'.
+ * No match → DEFAULT_LOCALE.
+ */
+export function detectLocale(): Locale {
+  let tags: readonly string[] = [];
+  if (typeof navigator !== 'undefined') {
+    if (Array.isArray(navigator.languages) && navigator.languages.length > 0) {
+      tags = navigator.languages;
+    } else if (navigator.language) {
+      tags = [navigator.language];
+    }
+  }
+  for (const tag of tags) {
+    const base = tag.toLowerCase().split('-')[0];
+    if (base !== undefined && LOCALE_SET.has(base)) return base as Locale;
   }
   return DEFAULT_LOCALE;
+}
+
+/**
+ * The BROWSER-DETECTED locale — the SINGLE source of truth (owner
+ * directive 2026-12-17 + owner bug report 2026-12-17: a stale legacy
+ * `bleak.locale` value, written by the retired RU/EN switcher era,
+ * overrode an English browser's detection — the persisted key is NEVER
+ * read; `persistLocale` survives only as the legacy /landing-old
+ * control's write side, unread).
+ */
+export function storedLocale(): Locale {
+  return detectLocale();
 }
 
 export function persistLocale(locale: Locale): void {
@@ -50,5 +94,5 @@ export function applyDocumentLang(locale: Locale): void {
   document.documentElement.setAttribute(HTML_LANG, locale);
 }
 
-export { en, ru };
+export { en, ru, fr, de, es, pt, zh, ja };
 export type { MessageKey };

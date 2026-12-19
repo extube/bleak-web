@@ -2,10 +2,11 @@
   "name": "@bleak/api-client",
   "version": "0.1.0",
   "private": true,
-  "description": "Typed API client for the bleak-node REST API (hand-written from docs/swagger.json)",
+  "description": "Typed API client for the REST API contracts — hand-written",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./notext": "./src/notext/index.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

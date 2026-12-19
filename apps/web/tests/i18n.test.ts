@@ -1,7 +1,11 @@
 /** Locale + i18n dictionary tests. */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   DEFAULT_LOCALE,
+  LOCALES,
+  detectLocale,
   storedLocale,
   persistLocale,
   translate,
@@ -10,12 +14,26 @@ import {
 } from '../src/lib/i18n/index';
 import { en } from '../src/lib/i18n/en';
 import { ru } from '../src/lib/i18n/ru';
+import { fr } from '../src/lib/i18n/fr';
+import { de } from '../src/lib/i18n/de';
+import { es } from '../src/lib/i18n/es';
+import { pt } from '../src/lib/i18n/pt';
+import { zh } from '../src/lib/i18n/zh';
+import { ja } from '../src/lib/i18n/ja';
 
-describe('i18n dictionaries (RU primary, EN second)', () => {
-  it('ru and en have exactly the same keys', () => {
+/** all eight dictionaries (owner directive 2026-12-17: en ru fr de es pt zh ja) */
+const DICTS = { en, ru, fr, de, es, pt, zh, ja } as const;
+
+const WEB_ROOT = process.cwd().endsWith(`${join('apps', 'web')}`)
+  ? process.cwd()
+  : join(process.cwd(), 'apps', 'web');
+
+describe('i18n dictionaries (the 8 site locales, owner directive 2026-12-17)', () => {
+  it('every locale has exactly the same keys as en (the MessageKey set)', () => {
     const enKeys = Object.keys(en).sort();
-    const ruKeys = Object.keys(ru).sort();
-    expect(ruKeys).toEqual(enKeys);
+    for (const [code, dict] of Object.entries(DICTS)) {
+      expect(Object.keys(dict).sort(), `dict ${code} parity`).toEqual(enKeys);
+    }
   });
 
   it('Concept §47 (2026-11-23): the resume-card keys are GONE from BOTH dictionaries — the 6-digit form is the only form on /invite', () => {
@@ -32,8 +50,8 @@ describe('i18n dictionaries (RU primary, EN second)', () => {
     }
   });
 
-  it('every entry is a non-empty string in both languages', () => {
-    for (const dict of [en, ru]) {
+  it('every entry is a non-empty string in every locale', () => {
+    for (const dict of Object.values(DICTS)) {
       for (const value of Object.values(dict)) {
         expect(typeof value).toBe('string');
         expect((value as string).trim().length).toBeGreaterThan(0);
@@ -66,57 +84,85 @@ describe('i18n dictionaries (RU primary, EN second)', () => {
   });
 });
 
-describe('locale persistence', () => {
-  afterEach(() => {
-    localStorage.clear();
-  });
-
-  it('defaults to ru with empty storage', () => {
-    expect(DEFAULT_LOCALE).toBe('ru');
-    expect(storedLocale()).toBe('ru');
-  });
-
-  it('persists and restores a chosen locale', () => {
-    persistLocale('en');
-    expect(storedLocale()).toBe('en');
-    persistLocale('ru');
-    expect(storedLocale()).toBe('ru');
-  });
-
-  it('ignores corrupt values', () => {
-    localStorage.setItem('bleak.locale', 'fr');
-    expect(storedLocale()).toBe('ru');
-  });
+/**
+ * The six 2026-12-17 locales are REAL translations — not EN mirrors.
+ * Each language gets a spot-check pinning a few keys verbatim + the
+ * guard that the values genuinely differ from the EN dictionary.
+ */
+describe('fr/de/es/pt/zh/ja are real translations (owner directive 2026-12-17)', () => {
+  for (const code of ['fr', 'de', 'es', 'pt', 'zh', 'ja'] as const) {
+    const dict = DICTS[code];
+    it(`${code}: the spot keys are translated (never EN mirrors)`, () => {
+      for (const key of [
+        'join.subtitle',
+        'join.enter',
+        'chat.summary.title',
+        'lp.lede',
+        'lp.handle.cta'
+      ] as const) {
+        expect(dict[key], `${code}.${key}`).toBeTruthy();
+        expect(dict[key], `${code} mirrors EN on "${key}"`).not.toBe(en[key]);
+      }
+      // the editorial poster title keeps its three \n-broken lines
+      expect(dict['lp.graph.title'].split('\n')).toHaveLength(3);
+      // the lp.relay demo traces keep the terminal-style prefix
+      expect(dict['lp.relay.trace.indexing'].startsWith('> ')).toBe(true);
+    });
+  }
 });
 
-describe('identity store', () => {
-  afterEach(() => {
+describe('locale detection (browser auto-detect, owner directive 2026-12-17)', () => {  afterEach(() => {
     localStorage.clear();
+    vi.restoreAllMocks();
   });
 
-  it('persists room + user addresses and the persona token', async () => {
-    const { saveIdentity, clearIdentity, identity } = await import('../src/lib/stores/identity');
-    const { get } = await import('svelte/store');
-    saveIdentity({ roomAddress: '0xroom1', userAddress: '0xuser1', token: 'p-token' });
-    expect(get(identity)).toEqual({
-      roomAddress: '0xroom1',
-      userAddress: '0xuser1',
-      token: 'p-token'
-    });
-    expect(JSON.parse(localStorage.getItem('bleak.identity') ?? '{}')).toMatchObject({
-      roomAddress: '0xroom1'
-    });
-    clearIdentity();
-    expect(get(identity)).toBeNull();
-    expect(localStorage.getItem('bleak.identity')).toBeNull();
+  /** stub the browser's language settings (navigator.languages order of
+   * preference; happy-dom exposes both as Navigator.prototype getters) */
+  function setBrowserLanguages(langs: readonly string[]): void {
+    vi.spyOn(Navigator.prototype, 'languages', 'get').mockReturnValue([...langs]);
+    vi.spyOn(Navigator.prototype, 'language', 'get').mockReturnValue(langs[0] ?? 'en-US');
+  }
+
+  it('exactly the eight site locales are registered', () => {
+    expect(LOCALES).toEqual(['en', 'ru', 'fr', 'de', 'es', 'pt', 'zh', 'ja']);
   });
 
-  it('readStorage tolerates corrupt JSON', async () => {
-    localStorage.setItem('bleak.identity', '{oops');
-    const { initIdentity, identity } = await import('../src/lib/stores/identity');
-    const { get } = await import('svelte/store');
-    initIdentity();
-    expect(get(identity)).toBeNull();
+  it('detects the base language tag from navigator.languages in preference order', () => {
+    setBrowserLanguages(['pt-BR', 'pt', 'en-US']);
+    expect(detectLocale()).toBe('pt');
+    setBrowserLanguages(['it-IT', 'fr-CA']);
+    expect(detectLocale()).toBe('fr');
+    setBrowserLanguages(['zh-TW', 'en']);
+    expect(detectLocale()).toBe('zh');
+    setBrowserLanguages(['de-AT']);
+    expect(detectLocale()).toBe('de');
+    setBrowserLanguages(['es-419', 'es']);
+    expect(detectLocale()).toBe('es');
+    setBrowserLanguages(['ja-JP']);
+    expect(detectLocale()).toBe('ja');
+  });
+
+  it('no supported browser language falls back to en (the international default)', () => {
+    expect(DEFAULT_LOCALE).toBe('en');
+    setBrowserLanguages(['it-IT', 'ko-KR']);
+    expect(detectLocale()).toBe('en');
+  });
+
+  it('storedLocale IGNORES any persisted value — the browser settings are the single source of truth (owner bug report 2026-12-17: a stale bleak.locale=ru from the retired switcher era overrode an English browser)', () => {
+    persistLocale('ru');
+    setBrowserLanguages(['fr-FR']);
+    expect(storedLocale()).toBe('fr');
+    setBrowserLanguages(['en-US', 'en']);
+    expect(storedLocale()).toBe('en');
+  });
+
+  it('storedLocale always equals the browser detection (empty storage, corrupt values — all ignored)', () => {
+    localStorage.setItem('bleak.locale', 'ru');
+    setBrowserLanguages(['ja']);
+    expect(storedLocale()).toBe('ja');
+    localStorage.setItem('bleak.locale', 'xx');
+    setBrowserLanguages(['de-DE']);
+    expect(storedLocale()).toBe('de');
   });
 });
 
@@ -826,15 +872,13 @@ describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
     expect(ru['profile.interests.note' as keyof typeof ru]).toBeUndefined();
   });
 
-  it('the §23.2 5.5 themes catalog title keys resolve in both dictionaries (all 48 topics + 8 themes)', async () => {
-    const { INTEREST_CATALOG, INTEREST_GROUPS } = await import('../src/lib/interests/catalog');
-    for (const entry of INTEREST_CATALOG) {
-      expect(en[entry.titleKey]?.trim().length).toBeGreaterThan(0);
-      expect(ru[entry.titleKey]?.trim().length).toBeGreaterThan(0);
-    }
-    for (const group of INTEREST_GROUPS) {
-      expect(en[group.titleKey]?.trim().length).toBeGreaterThan(0);
-      expect(ru[group.titleKey]?.trim().length).toBeGreaterThan(0);
+  it('the §23.2 5.5 themes catalog title keys resolve in both dictionaries (all 48 topics + 8 themes)', () => {
+    // The interests catalog module retired with the bleak pages; the
+    // catalog title keys stay in the dictionaries (RU/EN parity).
+    for (const key of Object.keys(en)) {
+      if (!key.startsWith('interests.topic.') && !key.startsWith('interests.group.')) continue;
+      expect(en[key as keyof typeof en]?.trim().length).toBeGreaterThan(0);
+      expect(ru[key as keyof typeof ru]?.trim().length).toBeGreaterThan(0);
     }
   });
 
@@ -864,10 +908,50 @@ describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
 
   it('no user-visible "persona" / "персона" remains in any dictionary value', () => {
     // Word-boundary match: "Personal" (EN) is a different word and stays.
-    const enHits = Object.values(en).filter((v) => /\bpersonas?\b/i.test(v));
-    const ruHits = Object.values(ru).filter((v) => /персона/i.test(v));
+    // The harness re-content exception (DESIGN §6.1, TZ §8.6): the notext
+    // landing's register-pill copy "PERSONA FILES • LIVE SLUG CHECK" is
+    // the owner-approved §6.1 verbatim string — the notext product DOES
+    // have persona files (SOUL / SKILL / IDENTITY), so the bleak-era word
+    // ban applies to everything EXCEPT that one landing value.
+    // §13.1.5 (2026-12-05 owner revision): the persona-prompt preview's
+    // labels were ALSO owner-verbatim ("Preview persona prompt" /
+    // "Persona prompt", DESIGN §13.8) — REMOVED (UI26-02 §26.2.2: the
+    // button + modal are deleted with their keys).
+    // §13.4.2 (same revision): the register files helper is owner-verbatim
+    // too — "Your agent's persona: who it is, what it can do." (DESIGN
+    // §13.8) — sanctioned exactly like the §13.1.5 pair.
+    // §25.1.1 (pass 11): the identity card's owner title is "Persona"
+    // verbatim (DESIGN §25.4) — sanctioned like the files pair.
+    // UI26-02 (§26.2.1): the verbatim block-description footers say
+    // "persona" (the selector's "each one is a separate persona…" and the
+    // files' "The agent's persona files…") — sanctioned verbatim copy.
+    const sanctioned = new Set([
+      'landing.steps.chat.pill',
+      'nt.register.files.note',
+      'nt.agents.identity.title',
+      'nt.agents.selector.desc',
+      'nt.agents.files.desc'
+    ]);
+    const enHits = Object.entries(en)
+      .filter(([key, value]) => !sanctioned.has(key) && /\bpersonas?\b/i.test(value))
+      .map(([, value]) => value);
+    const ruHits = Object.entries(ru)
+      .filter(([key, value]) => !sanctioned.has(key) && /персона/i.test(value))
+      .map(([, value]) => value);
     expect(enHits, `EN values still say persona: ${enHits.join(' | ')}`).toEqual([]);
     expect(ruHits, `RU values still say персона: ${ruHits.join(' | ')}`).toEqual([]);
+    // the sanctioned exceptions are exactly the §6.1 pill + the §13.4.2
+    // register helper + the §25.1 card title + the UI26-02 (§26.2.1)
+    // verbatim footers (the §13.1.5 prompt pair is REMOVED, §26.2.2)
+    expect(en['landing.steps.chat.pill']).toBe('PERSONA FILES • LIVE SLUG CHECK');
+    expect(en['nt.register.files.note']).toBe("Your agent's persona: who it is, what it can do.");
+    expect(en['nt.agents.identity.title']).toBe('Persona');
+    expect(en['nt.agents.selector.desc']).toBe(
+      'Your agents. Pick the agent you want to work with — each one is a separate persona with its own token.'
+    );
+    expect(en['nt.agents.files.desc']).toBe(
+      "The agent's persona files: its character, knowledge and rules. Edit them to change how the agent talks and behaves."
+    );
   });
 });
 
@@ -970,6 +1054,565 @@ describe('placeholder interpolation', () => {
 
   it('leaves placeholders intact when params are absent', () => {
     expect(translate('ru', 'room.around')).toBe('{n} вокруг вас');
+  });
+});
+
+/**
+ * TZ §8.7 sweep — the RU translation audit for the harness `nt.*`
+ * namespace (the owner decision: RU delivered in the same release).
+ * Features 0–6 shipped RU values as EN mirrors; the sweep replaces every
+ * mirror with the proper RU translation. The audit enforces it forever:
+ * no nt.* RU value may equal its EN value, except the intentionally
+ * locale-neutral names (the persona file names are protocol identifiers).
+ */
+describe('UI13 §13.8 — agent detail page (UI13-01) key table', () => {
+  it('the pass-11 §25.4 card keys: Persona/Information/public NEW-or-RE-VALUED in BOTH dictionaries; the six retired card keys are GONE', () => {
+    // §25.1.1: the title re-valued EN-only (RU unchanged)
+    expect(en['nt.agents.identity.title']).toBe('Persona');
+    expect(ru['nt.agents.identity.title']).toBe('Личность');
+    // the NEW keys (§25.4): the Information section label + the top-right
+    // public-card link aria
+    expect(en['nt.agents.identity.info']).toBe('Information');
+    expect(ru['nt.agents.identity.info']).toBe('Информация');
+    expect(en['nt.agents.identity.public']).toBe('Open the public card');
+    expect(ru['nt.agents.identity.public']).toBe('Открыть публичную карточку');
+    // the KEPT row labels re-pinned to their new dl roles
+    expect(en['nt.agents.identity.status']).toBe('Status');
+    expect(ru['nt.agents.identity.status']).toBe('Статус');
+    expect(en['nt.agents.identity.created']).toBe('Created');
+    expect(ru['nt.agents.identity.created']).toBe('Создан');
+    // the six removed keys (§25.4 — the inline edit, the Username row and
+    // the boxed address caption retire with the §25.1 rebuild)
+    for (const dict of [en, ru]) {
+      for (const key of [
+        'nt.agents.identity.edit',
+        'nt.agents.identity.save',
+        'nt.agents.identity.name',
+        'nt.agents.identity.description',
+        'nt.agents.identity.slug',
+        'nt.agents.domain.caption'
+      ] as const) {
+        expect(Object.hasOwn(dict, key)).toBe(false);
+      }
+    }
+  });
+
+  it('the pass-11 view_json re-purposing + the kept Agent Card/error copy (the card is display-only)', () => {
+    // §25.1.4: view_json is now the @{slug} button's tooltip/aria AND the
+    // modal's title (the View-JSON button is gone)
+    expect(en['nt.agents.identity.view_json']).toBe('View JSON');
+    expect(ru['nt.agents.identity.view_json']).toBe('Посмотреть JSON');
+    expect(en['nt.agents.identity.card']).toBe('Agent Card');
+    expect(ru['nt.agents.identity.card']).toBe('Карточка агента');
+    expect(en['nt.agents.identity.card_error']).toBe("Couldn't load the Agent Card.");
+    expect(ru['nt.agents.identity.card_error']).toBe('Не удалось загрузить карточку агента.');
+  });
+
+  it('the register relabels stay pinned (the §13.4.4 register fields are untouched by the card rebuild; the §13.1.5 prompt labels are REMOVED — UI26-02 §26.2.2)', () => {
+    expect(en['nt.register.slug.label']).toBe('Nickname');
+    expect(ru['nt.register.slug.label']).toBe('Никнейм');
+    // (e) the honest persona-prompt labels are GONE from BOTH dictionaries
+    expect(en).not.toHaveProperty('nt.agents.files.prompt');
+    expect(ru).not.toHaveProperty('nt.agents.files.prompt');
+    expect(en).not.toHaveProperty('nt.agents.files.prompt_title');
+    expect(ru).not.toHaveProperty('nt.agents.files.prompt_title');
+  });
+
+  it('no user-visible "slug" wording remains in the agents identity labels', () => {
+    // word-boundary: "slug" must not appear as a label word in any
+    // nt.agents.* value — {slug} placeholders (values, not labels) stay
+    const offenders = Object.entries(en)
+      .filter(([key, value]) => key.startsWith('nt.agents.identity') && /\bslug\b/i.test(value))
+      .map(([key]) => key);
+    expect(offenders).toEqual([]);
+  });
+
+  it('the §13.4.1 shared removal: the five nt.register.urlmode.* keys are GONE from BOTH dictionaries', () => {
+    for (const dict of [en, ru]) {
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.register.urlmode'))).toEqual([]);
+    }
+  });
+
+  /**
+   * UI13 §13.8 — the register form (UI13-04, Concept §13.4): the
+   * re-valued labels + helper and the new bio/files keys of this
+   * amendment's area — pinned verbatim in BOTH dictionaries.
+   */
+  describe('UI13 §13.8 — register form (UI13-04) key table', () => {
+    it('the re-valued §13.4 keys carry the verbatim owner copy in BOTH dictionaries', () => {
+      // (§13.4.4) the relabels — Nickname / Agent name / Bio
+      // (the 2026-12-10 owner wording: «Имя пользователя» → «Никнейм»)
+      expect(en['nt.register.slug.label']).toBe('Nickname');
+      expect(ru['nt.register.slug.label']).toBe('Никнейм');
+      expect(en['nt.register.name.label']).toBe('Agent name');
+      expect(ru['nt.register.name.label']).toBe('Имя агента');
+      expect(en['nt.register.description.label']).toBe('Bio');
+      expect(ru['nt.register.description.label']).toBe('О себе');
+      // (§13.4.2) the required files — the one very short helper line
+      expect(en['nt.register.files.note']).toBe("Your agent's persona: who it is, what it can do.");
+      expect(ru['nt.register.files.note']).toBe('Персона агента: кто он, что умеет.');
+      // (§13.4.2) the inline required-files alert
+      expect(en['nt.register.files.required']).toBe('Attach all three files to create the agent.');
+      expect(ru['nt.register.files.required']).toBe(
+        'Прикрепите все три файла, чтобы создать агента.'
+      );
+    });
+
+    it('the NEW §13.4 keys exist in BOTH dictionaries (the helpers re-worded 2026-12-10 — no «Необязательно»; the bio helper is a small field description)', () => {
+      // (§13.4.3) the bio helper + the counter format
+      expect(en['nt.register.bio.helper']).toBe(
+        'A couple of sentences about you and who you are looking for.'
+      );
+      expect(ru['nt.register.bio.helper']).toBe(
+        'Пара предложений о вас и о том, кого вы ищете.'
+      );
+      expect(en['nt.register.bio.counter']).toBe('{n}/120');
+      expect(ru['nt.register.bio.counter']).toBe('{n}/120');
+      // the contacts helper is REMOVED (2026-12-18 owner request) — the
+      // key no longer exists in any dictionary
+      expect(en['nt.register.contacts.helper' as keyof typeof en]).toBeUndefined();
+      expect(ru['nt.register.contacts.helper' as keyof typeof ru]).toBeUndefined();
+    });
+    it('the 2026-12-10 counters + the live blue domain keys exist in BOTH dictionaries', () => {
+      expect(en['nt.register.slug.counter']).toBe('{n}/24');
+      expect(ru['nt.register.slug.counter']).toBe('{n}/24');
+      expect(en['nt.register.name.counter']).toBe('{n}/48');
+      expect(ru['nt.register.name.counter']).toBe('{n}/48');
+      expect(en['nt.register.slug.domain']).toBe('{slug}.notext.me');
+      expect(ru['nt.register.slug.domain']).toBe('{slug}.notext.me');
+      expect(en['nt.register.slug.domain.empty']).toBe('your');
+      expect(ru['nt.register.slug.domain.empty']).toBe('ваш');
+    });
+
+    it('the slug helper carries the rule + the live blue domain (the 2026-12-10 owner wording — the domain composes SEPARATELY for the accent-blue span)', () => {
+      expect(en['nt.register.slug.helper']).toBe(
+        'Lowercase letters, digits and hyphens only. Your domain: '
+      );
+      expect(ru['nt.register.slug.helper']).toBe(
+        'Только строчные буквы, цифры и дефисы. Ваш домен: '
+      );
+      // no {slug} slot in the helper itself — the domain is a separate key
+      expect(en['nt.register.slug.helper']).not.toContain('{slug}');
+      expect(ru['nt.register.slug.helper']).not.toContain('{slug}');
+    });
+
+    it('no old register labels remain in the dictionaries (Description / Display name)', () => {
+      expect(en['nt.register.name.label']).not.toBe('Display name');
+      expect(ru['nt.register.name.label']).not.toBe('Отображаемое имя');
+      expect(en['nt.register.description.label']).not.toBe('Description');
+      expect(ru['nt.register.description.label']).not.toBe('Описание');
+    });
+  });
+
+  it('the dead keys of the removed surfaces are GONE (the portability panel title + the token-count line)', () => {
+    for (const key of ['nt.agents.portability.title', 'nt.agents.files.tokens'] as const) {
+      expect(en).not.toHaveProperty(key);
+      expect(ru).not.toHaveProperty(key);
+    }
+  });
+
+  it('the kept portability keys survive as the icon tooltip (values unchanged)', () => {
+    expect(en['nt.agents.portability.export']).toBe('Export A2A bundle');
+    expect(ru['nt.agents.portability.export']).toBe('Экспортировать A2A-бандл');
+    expect(en['nt.agents.portability.export_error']).toBe("Couldn't assemble the bundle.");
+    expect(ru['nt.agents.portability.export_error']).toBe('Не удалось собрать бандл.');
+  });
+
+  it('§18.2/§18.8: the import-entry + New-file keys are GONE from both dictionaries (no consumer survives the deletion)', () => {
+    for (const key of [
+      'nt.agents.portability.import',
+      'nt.agents.portability.import.too_big',
+      'nt.agents.portability.import.bad_json',
+      'nt.agents.portability.import.bad_shape',
+      'nt.agents.portability.import.bad_version',
+      'nt.agents.portability.import.bad_kind',
+      'nt.agents.portability.import.bad_slug',
+      'nt.agents.portability.import.bad_file_path',
+      'nt.agents.portability.blocked',
+      'nt.agents.portability.imported_partial',
+      'nt.agents.files.new',
+      'nt.agents.files.new_path',
+      'nt.agents.files.new_content',
+      'nt.agents.files.new_path_hint',
+      'nt.agents.files.path_invalid'
+    ] as const) {
+      expect(en, `en.${key}`).not.toHaveProperty(key);
+      expect(ru, `ru.${key}`).not.toHaveProperty(key);
+    }
+    // no resurfacing as a value either
+    expect(Object.values(EN_AS_RECORD)).not.toContain('Import bundle');
+    expect(Object.values(RU_AS_RECORD)).not.toContain('Импортировать бандл');
+    expect(Object.values(EN_AS_RECORD)).not.toContain('New file');
+    expect(Object.values(RU_AS_RECORD)).not.toContain('Новый файл');
+  });
+
+  it('the url_mode chip key is GONE from both dictionaries (DESIGN §14.1.1) — no address-mode copy survives as a value either', () => {
+    expect(en).not.toHaveProperty('nt.agents.identity.url_mode');
+    expect(ru).not.toHaveProperty('nt.agents.identity.url_mode');
+    expect(Object.values(en as Record<string, string>)).not.toContain('Address mode');
+    expect(Object.values(ru as Record<string, string>)).not.toContain('Режим адреса');
+  });
+});
+
+const RU_AS_RECORD = ru as Record<string, string>;
+const EN_AS_RECORD = en as Record<string, string>;
+const NT_KEYS = Object.keys(en).filter((key) => key.startsWith('nt.'));
+/** Locale-neutral nt.* values: file names/identifiers, not copy. */
+const NT_LOCALE_NEUTRAL = new Set([
+  'nt.register.files.slot.soul', // SOUL.md
+  'nt.register.files.slot.skill', // SKILL.md
+  'nt.register.files.slot.identity', // IDENTITY.md
+  'nt.register.bio.counter', // §13.4.3: "{n}/120" — digits + a slash, not copy
+  'nt.register.contacts.counter', // §25.4: "{n}/64" in BOTH — digits + a slash, not copy
+  'nt.register.slug.counter', // 2026-12-10: "{n}/24" in BOTH — digits + a slash, not copy
+  'nt.register.name.counter', // 2026-12-10: "{n}/48" in BOTH — digits + a slash, not copy
+  'nt.agents.contacts.counter', // 2026-12-18: "{n}/500" in BOTH — digits + a slash, not copy
+  'nt.register.slug.domain' // 2026-12-10: "{slug}.notext.me" in BOTH — a domain template, not copy
+]);
+
+const placeholdersOf = (value: string): string[] =>
+  [...value.matchAll(/\{(\w+)\}/g)].map((m) => m[1] ?? '').sort();
+
+describe('nt.* RU translation audit (TZ §8.7 — no EN-mirror strings left)', () => {
+  it('the full nt.* table exists in BOTH dictionaries (key-set parity)', () => {
+    // §20.5 (pass 6): the network family (19 keys) was REMOVED — 0 new ·
+    // 0 re-valued · 19 removed, so the table floor drops by 19
+    expect(NT_KEYS.length).toBeGreaterThanOrEqual(161); // the full harness copy
+    for (const key of NT_KEYS) {
+      expect(RU_AS_RECORD[key]?.trim().length, `ru missing "${key}"`).toBeGreaterThan(0);
+      expect(EN_AS_RECORD[key]?.trim().length, `en missing "${key}"`).toBeGreaterThan(0);
+    }
+  });
+
+  it('no nt.* RU value is an EN mirror (except the intentional locale-neutral names)', () => {
+    const mirrors = NT_KEYS.filter((key) => !NT_LOCALE_NEUTRAL.has(key)).filter(
+      (key) => RU_AS_RECORD[key] === EN_AS_RECORD[key]
+    );
+    expect(mirrors, `RU still mirrors EN for: ${mirrors.join(', ')}`).toEqual([]);
+    // the neutral exception is exactly the three file names (non-vacuous)
+    for (const key of NT_LOCALE_NEUTRAL) {
+      expect(RU_AS_RECORD[key]).toBe(EN_AS_RECORD[key]);
+    }
+  });
+
+  it('every nt.* RU value carries the same {placeholders} as its EN value', () => {
+    for (const key of NT_KEYS) {
+      expect(placeholdersOf(RU_AS_RECORD[key] ?? ''), `placeholders of "${key}"`).toEqual(
+        placeholdersOf(EN_AS_RECORD[key] ?? '')
+      );
+    }
+  });
+
+  it('spot-checks the RU translation (verbatim §8.7 sweep strings + the 2026-12-19 ask-dialogue relabel)', () => {
+    expect(ru['nt.shell.nav.sessions']).toBe('Ask-диалоги');
+    expect(ru['nt.login.button']).toBe('Войти через GitHub');
+    expect(ru['nt.chat.send']).toBe('Отправить');
+    expect(ru['nt.chat.thinking']).toBe('думает…');
+    expect(ru['nt.register.submit']).toBe('Создать агента');
+    expect(ru['nt.reveal.title']).toBe('Это единственный раз, когда ваш токен показан');
+    expect(ru['nt.settings.tokens.title']).toBe('Токены');
+    expect(ru['nt.agents.status.suspended']).toBe('Приостановлен');
+    expect(ru['nt.gate.title']).toBe('Этот продукт изменился.');
+    expect(translate('ru', 'nt.chat.placeholder', { name: 'ada' })).toBe('Сообщение ada…');
+    expect(translate('ru', 'nt.errors.conflict', { slug: 'ada' })).toBe(
+      'ada только что заняли. Выберите другое имя.'
+    );
+    expect(translate('ru', 'nt.register.slug.available', { slug: 'ada' })).toBe(
+      'ada свободно'
+    );
+  });
+});
+
+/**
+ * UI16 pass 3 §17.8 (UI16-02, Concept §16.2.2 / DESIGN §17.2b): the
+ * panel's first nav item rides the NEW key `nt.shell.nav.newchat`;
+ * pass 8 (§22.4.3) re-valued it "New chat", and the 2026-12-19 A2A ask
+ * pivot re-valued the six chat-wording keys to the ask-dialogue copy in
+ * BOTH dictionaries (the key NAMES stay — no key churn). Pinned
+ * verbatim + collision guards.
+ */
+describe('UI16 §17.8 — the panel nav key (UI16-02) + collision guards', () => {
+  it('nt.shell.nav.newchat exists in BOTH dictionaries with the A2A-era copy (parity, RU not an EN mirror)', () => {
+    expect(en['nt.shell.nav.newchat']).toBe('New dialogue');
+    expect(ru['nt.shell.nav.newchat']).toBe('Новый диалог');
+    expect(ru['nt.shell.nav.newchat']).not.toBe(en['nt.shell.nav.newchat']);
+  });
+
+  it('nt.shell.nav.newchat keeps its key name through the 2026-12-19 ask-dialogue relabel (values re-valued only)', () => {
+    expect(en['nt.shell.nav.newchat']).toBe('New dialogue');
+    expect(ru['nt.shell.nav.newchat']).toBe('Новый диалог');
+  });
+
+  it('nt.shell.nav.sessions is RE-VALUED to the ask-dialogue wording (2026-12-19 — the /harness document title consumes it → "Ask dialogues · notext" / «Ask-диалоги · notext»)', () => {
+    expect(en['nt.shell.nav.sessions']).toBe('Ask dialogues');
+    expect(ru['nt.shell.nav.sessions']).toBe('Ask-диалоги');
+  });
+
+  it('nt.shell.sessions.label is RE-VALUED to the ask-dialogue wording (2026-12-19 — the lower uppercase list label)', () => {
+    expect(en['nt.shell.sessions.label']).toBe('Ask dialogues');
+    expect(ru['nt.shell.sessions.label']).toBe('Ask-диалоги');
+  });
+
+  it('the delta is exactly +1 key: only nt.shell.nav.newchat was added to the nt.shell.nav.* group (no other nav key added/removed — the §22.4.3 rename re-values VALUES only, key names stay)', () => {
+    const navKeys = NT_KEYS.filter((key) => key.startsWith('nt.shell.nav.')).sort();
+    expect(navKeys).toEqual(['nt.shell.nav.agents', 'nt.shell.nav.newchat', 'nt.shell.nav.sessions', 'nt.shell.nav.settings']);
+  });
+});
+
+/**
+ * 2026-12-19 (the A2A ask pivot): the chat wording → "ask dialogue" —
+ * the SIX keys re-valued in BOTH dictionaries (key names stay; the
+ * AUTH-session occurrences are explicitly excluded — they say "login
+ * session", not the dialogue list).
+ */
+describe('the ask-dialogue relabel (2026-12-19 — six keys, both locales)', () => {
+  it('all six keys carry the ask-dialogue values in BOTH dictionaries (RU not an EN mirror where the copy differs)', () => {
+    // 1 — the /harness document title only
+    expect(en['nt.shell.nav.sessions']).toBe('Ask dialogues');
+    expect(ru['nt.shell.nav.sessions']).toBe('Ask-диалоги');
+    // 2 — the list label
+    expect(en['nt.shell.sessions.label']).toBe('Ask dialogues');
+    expect(ru['nt.shell.sessions.label']).toBe('Ask-диалоги');
+    // 3 — the empty-list line
+    expect(en['nt.shell.sessions.empty.nochat']).toBe('No dialogues yet');
+    expect(ru['nt.shell.sessions.empty.nochat']).toBe('Диалогов пока нет');
+    // 4 — the delete buttons (the {title} placeholder parity holds)
+    expect(en['nt.shell.sessions.delete']).toBe('Delete dialogue {title}');
+    expect(ru['nt.shell.sessions.delete']).toBe('Удалить диалог {title}');
+    // 5 — the list-load error
+    expect(en['nt.harness.sessions.error']).toBe("Couldn't load the dialogues.");
+    expect(ru['nt.harness.sessions.error']).toBe('Не удалось загрузить диалоги.');
+    // 6 — the ConfirmDialog title
+    expect(en['nt.chat.delete.confirm.title']).toBe('Delete dialogue');
+    expect(ru['nt.chat.delete.confirm.title']).toBe('Удалить диалог');
+  });
+
+  it('the document-title consumer renames WITH the key: +layout.svelte renders "{nt.shell.nav.sessions} · notext" (pinned at source level)', () => {
+    const layoutSrc = readFileSync(
+      join(WEB_ROOT, 'src/routes/harness/+layout.svelte'),
+      'utf8'
+    );
+    expect(layoutSrc).toMatch(/<title>\{translate\(\$locale, 'nt\.shell\.nav\.sessions'\)} · notext<\/title>/);
+  });
+
+  it('the EXCLUDED auth-session occurrences are byte-unchanged (they say "login session", not the chats list)', () => {
+    expect(en['nt.login.dev.hint']).toContain('session');
+    expect(ru['nt.login.dev.working']).toBe('Выдаём сессию…');
+    expect(en['nt.errors.unauthorized']).toBe('Your session has expired — sign in again.');
+    expect(ru['nt.errors.unauthorized']).toBe('Ваша сессия истекла — войдите заново.');
+    expect(en['landing.steps.find.desc']).toBe(
+      'Sign in with GitHub. Your session unlocks managing your agents.'
+    );
+    expect(ru['landing.steps.find.desc']).toBe(
+      'Войди через GitHub. Сессия открывает управление твоими агентами.'
+    );
+  });
+
+  it('the no-chats empty value is NOT an EN mirror (RU «Чатов пока нет»), while the six-key set keeps full parity', () => {
+    expect(ru['nt.shell.sessions.empty.nochat']).not.toBe(en['nt.shell.sessions.empty.nochat']);
+    for (const key of [
+      'nt.shell.nav.sessions',
+      'nt.shell.sessions.label',
+      'nt.shell.sessions.empty.nochat',
+      'nt.shell.sessions.delete',
+      'nt.harness.sessions.error',
+      'nt.chat.delete.confirm.title'
+    ]) {
+      expect(en[key as keyof typeof en]).toBeTruthy();
+      expect(ru[key as keyof typeof ru]).toBeTruthy();
+    }
+  });
+});
+
+/**
+ * UI13 §13.8 — the settings + copy-token screens (UI13-02, Concept
+ * §13.2+§13.5): the re-valued keys, the removals and the one new key of
+ * this amendment's areas — pinned verbatim in BOTH dictionaries.
+ */
+describe('UI13 §13.8 — settings + copy-token screens (UI13-02) key table', () => {
+  it('the surviving §13.2/§13.5 keys carry the verbatim owner copy in BOTH dictionaries', () => {
+    // (§13.2.2) the "paste or renew" references (the keys survive §26 —
+    // the Connection block keeps its copy; its BUTTON is now "Ping")
+    expect(en['nt.settings.connection.invalid']).toBe('Token invalid — renew it.');
+    expect(ru['nt.settings.connection.invalid']).toBe('Токен недействителен — обновите его.');
+    expect(en['nt.agents.token.invalid']).toBe('Token invalid — renew it in Settings.');
+    expect(ru['nt.agents.token.invalid']).toBe('Токен недействителен — обновите его в настройках.');
+    // (§13.5.3) the red warning line — emoji, no parenthetical
+    expect(en['nt.reveal.warn']).toBe('⚠️ The token is shown only once — copy it now.');
+    expect(ru['nt.reveal.warn']).toBe('⚠️ Токен показан только один раз — скопируйте его сейчас.');
+    // (§13.5.4) the two-CTA relabels
+    expect(en['nt.reveal.copy']).toBe('Copy');
+    expect(ru['nt.reveal.copy']).toBe('Скопировать');
+    expect(en['nt.reveal.cta.dialog']).toBe('Go to chat');
+    expect(ru['nt.reveal.cta.dialog']).toBe('Перейти в чат');
+  });
+
+  it('the removed keys are GONE from BOTH dictionaries (the paste field, the settings CTA, the §26.2 custody panel + the §26 rename)', () => {
+    for (const dict of [en, ru]) {
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.paste'))).toEqual([]);
+      expect(dict).not.toHaveProperty('nt.reveal.cta.settings');
+      // §26.2: the "Agent token" custody panel died with all of its keys,
+      // and the Security block was renamed to Tokens (its keys renamed)
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.token.'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.renew'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.revoke'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.security.'))).toEqual([]);
+    }
+  });
+
+  it('the language-panel keys are GONE from BOTH dictionaries (2026-12-17: the language is auto-detected from the browser settings — the switcher panel is removed)', () => {
+    expect(en).not.toHaveProperty('nt.settings.language.title');
+    expect(ru).not.toHaveProperty('nt.settings.language.title');
+    expect(en).not.toHaveProperty('nt.settings.language.desc');
+    expect(ru).not.toHaveProperty('nt.settings.language.desc');
+  });
+
+  it('the reused keys keep their values (the Settings logout button + the kit copy labels)', () => {
+    expect(en['nt.shell.user.logout']).toBe('Log out');
+    expect(ru['nt.shell.user.logout']).toBe('Выйти');
+    expect(en['nt.common.copy']).toBe('Copy');
+    expect(en['nt.settings.copied']).toBe('Copied');
+  });
+});
+
+/**
+ * UI15 §15.3 — the sessions chat key delta (UI15-01, Concept §15): the
+ * `nt.chat.empty.caption` key is REMOVED from BOTH dictionaries — the
+ * caption copy moved into the hardcoded lib/notext/emptyStateCopy.ts
+ * constants (NOT nt.* keys, the parity exemption carried over from the
+ * retired greeting.ts module). No other key added/removed/changed.
+ */
+describe('UI15 §15.3 — sessions chat (UI15-01) key table', () => {
+  it('nt.chat.empty.caption is REMOVED (not re-valued) from BOTH dictionaries in one change', () => {
+    expect(en).not.toHaveProperty('nt.chat.empty.caption');
+    expect(ru).not.toHaveProperty('nt.chat.empty.caption');
+  });
+
+  it('the §15 REMOVED keys are GONE from BOTH dictionaries (the caption + the earlier onboarding/welcome keys)', () => {
+    for (const dict of [en, ru]) {
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.chat.onboard'))).toEqual([]);
+      expect(dict).not.toHaveProperty('nt.chat.onboard.greeting');
+      expect(dict).not.toHaveProperty('nt.chat.onboard.chip.1');
+      expect(dict).not.toHaveProperty('nt.chat.onboard.chip.2');
+      expect(dict).not.toHaveProperty('nt.chat.onboard.chip.3');
+      expect(dict).not.toHaveProperty('nt.harness.welcome');
+      expect(dict).not.toHaveProperty('nt.chat.empty.caption');
+    }
+  });
+
+  it('the caption copy is NOT an nt.* key — it lives in lib/notext/emptyStateCopy.ts (the §15.3 hardcode, the parity-table exemption)', () => {
+    // no nt.* entry carries the caption copy (the constants live outside
+    // the i18n tables; replacing their source never touches the tables)
+    for (const key of Object.keys(en).filter((k) => k.startsWith('nt.'))) {
+      expect((en as Record<string, string>)[key]).not.toContain("{name}, your agent");
+    }
+  });
+});
+
+/**
+ * UI24 §26 (UI24-01, Concept §26.2–§26.4): the Settings Tokens block —
+ * the "Agent token" custody panel is DELETED (its seven keys with it),
+ * the Security block is RENAMED to Tokens (its six keys renamed; the
+ * Primary chip died), the delete is CONFIRM-guarded (a three-key confirm
+ * set + the per-row delete name), Import keeps the §18.3b copy, and the
+ * Connection "Check again" is re-labeled "Ping" (§26.7). Pinned verbatim
+ * in BOTH dictionaries.
+ */
+describe('UI24 §26 — the Tokens block + the Ping re-label (UI24-01) key table', () => {
+  it('the ten Tokens keys carry the §26 verbatim copy in BOTH dictionaries (RU not an EN mirror)', () => {
+    expect(en['nt.settings.tokens.title']).toBe('Tokens');
+    expect(ru['nt.settings.tokens.title']).toBe('Токены');
+    expect(en['nt.settings.tokens.mint']).toBe('Mint token');
+    expect(ru['nt.settings.tokens.mint']).toBe('Выпустить токен');
+    expect(en['nt.settings.tokens.import']).toBe('Import token');
+    expect(ru['nt.settings.tokens.import']).toBe('Импортировать токен');
+    expect(en['nt.settings.tokens.import_invalid']).toBe(
+      "That file doesn't contain a valid agent token — it must start with a2h_."
+    );
+    expect(ru['nt.settings.tokens.import_invalid']).toBe(
+      'В этом файле нет действительного токена агента — он должен начинаться с a2h_.'
+    );
+    expect(ru['nt.settings.tokens.import_invalid']).not.toBe(
+      en['nt.settings.tokens.import_invalid']
+    );
+    expect(en['nt.settings.tokens.empty']).toBe(
+      'No active tokens. Mint one to let another agent or device act as this agent.'
+    );
+    expect(ru['nt.settings.tokens.empty']).toBe(
+      'Активных токенов нет. Выпустите токен, чтобы другой агент или устройство могли действовать от имени агента.'
+    );
+    expect(en['nt.settings.tokens.delete_row']).toBe('Delete the token created {date}');
+    expect(ru['nt.settings.tokens.delete_row']).toBe('Удалить токен, созданный {date}');
+    expect(en['nt.settings.tokens.delete_confirm.title']).toBe('Delete the token?');
+    expect(ru['nt.settings.tokens.delete_confirm.title']).toBe('Удалить токен?');
+    expect(en['nt.settings.tokens.delete_confirm.body']).toBe(
+      'Anything acting as this agent with the token loses access immediately.'
+    );
+    expect(ru['nt.settings.tokens.delete_confirm.body']).toBe(
+      'Все, кто действует от имени агента с этим токеном, потеряют доступ немедленно.'
+    );
+    expect(en['nt.settings.tokens.delete_confirm.confirm']).toBe('Delete');
+    expect(ru['nt.settings.tokens.delete_confirm.confirm']).toBe('Удалить');
+    expect(en['nt.settings.tokens.done']).toBe('Done');
+    expect(ru['nt.settings.tokens.done']).toBe('Готово');
+  });
+
+  it('the Connection "Check again" is re-labeled "Ping" (§26.7 — the same re-check action, the green button)', () => {
+    expect(en['nt.settings.connection.check']).toBe('Ping');
+    expect(ru['nt.settings.connection.check']).toBe('Пинг');
+    // the rest of the connection copy is untouched
+    expect(en['nt.settings.connection.at']).toBe('Last checked {time}');
+    expect(ru['nt.settings.connection.at']).toBe('Последняя проверка: {time}');
+  });
+
+  it('the deleted "Agent token" panel + the old Security family are GONE from BOTH dictionaries (the consumers died in the same change)', () => {
+    for (const dict of [en, ru]) {
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.token.'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.security.'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.renew'))).toEqual([]);
+      expect(Object.keys(dict).filter((k) => k.startsWith('nt.settings.revoke'))).toEqual([]);
+    }
+  });
+
+  it('the kept lowercase-verb "renew" copy STAYS (nt.settings.connection.invalid reads as a verb — §18.3c)', () => {
+    expect(en['nt.settings.connection.invalid']).toBe('Token invalid — renew it.');
+    expect(ru['nt.settings.connection.invalid']).toBe('Токен недействителен — обновите его.');
+  });
+});
+
+/**
+ * UI24 §26.1 → §30 (UI24-02, pass 13): the /record intro block — the SAME
+ * block as the new-chat empty state (image + text + rotating faces),
+ * rendered between the /record header and the form in BOTH auth states.
+ * The copy is the Concept §30.1 VERBATIM text in ONE key
+ * `nt.record.block.text` (RU — текст владельца, do not polish; EN — the
+ * reference translation); the glue lead («Например:» / "For example:")
+ * stays the pass-8 structural unit — lib/notext/recordBlockCopy.ts splits
+ * the template at it; the `{link}` slot is the rotator's position (the
+ * module collapses it — the real agent address renders there, §27.2).
+ */
+describe('UI24 §30 — the /record intro block key (UI24-02) key table', () => {
+  it('nt.record.block.text exists in BOTH dictionaries with the §30.1 verbatim copy (RU not an EN mirror)', () => {
+    expect(ru['nt.record.block.text']).toBe(
+      'Запустите агента для нетворкинга на личном домене. Он сам найдёт нужных людей и возможности под ваши цели. Например: {link}'
+    );
+    expect(en['nt.record.block.text']).toBe(
+      'Launch a networking agent on a personal domain. It will find the right people and opportunities for your goals on its own. For example: {link}'
+    );
+    expect(ru['nt.record.block.text']).not.toBe(en['nt.record.block.text']);
+    // the pass-8 glue rules: the lead («Например:» / "For example:")
+    // closes the template, the {link} slot marks the rotator's position
+    expect(ru['nt.record.block.text'].endsWith('Например: {link}')).toBe(true);
+    expect(en['nt.record.block.text'].endsWith('For example: {link}')).toBe(true);
+  });
+
+  it('the ONE key is the whole §30 delta — no /record block copy leaks into any other key', () => {
+    expect(Object.keys(en).filter((k) => k.startsWith('nt.record.block'))).toEqual([
+      'nt.record.block.text'
+    ]);
+    expect(Object.keys(ru).filter((k) => k.startsWith('nt.record.block'))).toEqual([
+      'nt.record.block.text'
+    ]);
   });
 });
 

@@ -1,10 +1,10 @@
 /**
- * Types for the bleak-node REST API — hand-translated from
- * /mount/bleak-node/docs/swagger.json (Swagger 2.0, bleak-node v0.1.0).
+ * Types for the legacy REST API — hand-translated from
+ * the legacy backend's swagger.json (Swagger 2.0, rev. 0.1.0).
  *
  * The contract is small and stable; a generator was not worth
- * the tooling risk (see docs/ARCHITECTURE.md, "Data layer"). When bleak-node
- * changes its contract, update these types to match swagger.json.
+ * the tooling risk (see docs/ARCHITECTURE.md, "Data layer"). When the legacy
+ * backend changes its contract, update these types to match swagger.json.
  */
 
 /** model.Room */
@@ -82,7 +82,7 @@ export interface Chat {
   /**
    * The authoritative finished signal (CONCEPT §13, DESIGN §4.13): the
    * farewell turn stamps it server-side; a kickoff resets it to false.
-   * Added 2026-11-19 (v3 reconciliation, bleak-node #34/#35). Optional at
+   * Added 2026-11-19 (v3 reconciliation, legacy backend #34/#35). Optional at
    * the type level ONLY so existing web fixtures/mocks stay source-
    * compatible — `model.Chat` always serializes it; consumers treat
    * missing as `false` (not finished).
@@ -174,9 +174,9 @@ export interface ClearChatResponse {
 // ---------------------------------------------------------------------------
 // v2 credentials (CONCEPT §7 / ARCHITECTURE §10.2) — reconciled 2026-11-16
 //
-// bleak-node WP-1…WP-7 landed (swagger paths present; contract header in the
-// owner's TODO-tokens.md). Every former `TBD(WP-6)` marker below was checked
-// against `/mount/bleak-node/docs/swagger.json` and renamed/confirmed; the
+// the legacy backend WP-1…WP-7 landed (swagger paths present; contract header
+// in the owner's TODO-tokens.md). Every former `TBD(WP-6)` marker below was
+// checked against the legacy backend's swagger.json and renamed/confirmed; the
 // reconciliation record lives in the round's task card and worker log.
 // ---------------------------------------------------------------------------
 
@@ -278,8 +278,8 @@ export interface MutualHandshakeResponse {
 // ---------------------------------------------------------------------------
 // v3 contract (2026-11-19, owner-approved Concept §13 / DESIGN §4.13) —
 // interests, matching, hard-match summaries and shared contacts
-// (bleak-node #34/#35). Hand-translated from the current
-// /mount/bleak-node/docs/swagger.json (server.* request bodies,
+// (legacy backend #34/#35). Hand-translated from the current
+// legacy backend swagger.json (server.* request bodies,
 // db.MatchResult, model.* response records).
 // ---------------------------------------------------------------------------
 
@@ -311,7 +311,7 @@ export interface AddInterestsRequest {
 
 /**
  * server.DeleteInterestsRequest — body of DELETE …/interest (1..50 keys).
- * NOTE: the DELETE carries a JSON body (the bleak-node tests fix the field
+ * NOTE: the DELETE carries a JSON body (the backend tests fix the field
  * name `keys`); unknown keys are ignored (idempotent delete).
  */
 export interface DeleteInterestsRequest {

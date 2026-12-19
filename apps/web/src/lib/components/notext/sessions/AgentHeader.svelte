@@ -1,0 +1,184 @@
+<script lang="ts">
+  /**
+   * AgentHeader (DESIGN §10, §4.3 state C; §18.5a; §23.5): the compact 48px
+   * header — left: the agent's icon + name as ONE clickable HTTP link to
+   * the agent's subdomain address https://<slug>.notext.me (recomposed by
+   * the /harness page from the shared A2A_BASE_DOMAIN constant — the
+   * §18.5a owner override of the §9.5 never-recompose rule;
+   * target="_blank" rel="external" + the full URL as the title). Right:
+   * the connection status chip (nt.chat.status.*), linked to
+   * /harness/settings#token in the two problem states.
+   *
+   * §23.5 (pass 10): the in-app icon is the favicon's pixel agent —
+   * the agent.png artwork at 20px, decorative, no plate —
+   * in BOTH branches; the old gradient-disc artwork left the header.
+   *
+   * GUEST branch (owner directive 2026-12-15): a guest session renders a
+   * "Create your agent" button in the header's top-left INSTEAD of the
+   * agent name link — the sandbox agent is hidden (its public page
+   * answers 404), so the name must not link anywhere; the button opens
+   * /record (the create-agent flow).
+   */
+  import agentIcon from '#lib/assets/agent.png';
+  import StatusChip from '#lib/components/notext/kit/StatusChip.svelte';
+  import { resolve } from '$app/paths';
+  import { locale, translate } from '#lib/i18n/locale';
+
+  interface Props {
+    name: string;
+    /** The recomposed subdomain URL (§18.5a; may be null — plain block). */
+    url: string | null;
+    status: 'connected' | 'invalid' | 'suspended' | 'none';
+    /** §QUOTA (owner request 2026-12-08): the burned daily limit in
+     * percent (0–100); null = the quota is disabled → no bar. The strip
+     * rides the header's bottom-border line: the same 1px height, the
+     * blue accent, the width = the burned percent. */
+    quotaPercent?: number | null;
+    /** Guest session? → the Log in button replaces the name link. */
+    guest?: boolean;
+  }
+
+  let { name, url, status, quotaPercent = null, guest = false }: Props = $props();
+
+  const statusLabel = $derived(translate($locale, `nt.chat.status.${status}`));
+  const openLabel = $derived(translate($locale, 'nt.chat.header.open', { name }));
+  const registerLabel = $derived(translate($locale, 'nt.guest.create'));
+</script>
+
+<header class="header">
+  {#if guest}
+    <!-- GUEST: the sandbox agent's public page is a 404 (hidden agent) —
+         the name link is replaced by the register-agent button
+         (→ /record, the create-agent flow). -->
+    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+    <a class="register" href={resolve('/record')}>{registerLabel}</a>
+  {:else if url !== null && url !== ''}
+    <a class="agent" href={url} target="_blank" rel="external" title={url} aria-label={openLabel}>
+      <span class="icon"><img src={agentIcon} alt="" width="20" height="20" /></span>
+      <span class="name">{name}</span>
+    </a>
+  {:else}
+    <span class="agent plain">
+      <span class="icon"><img src={agentIcon} alt="" width="20" height="20" /></span>
+      <span class="name">{name}</span>
+    </span>
+  {/if}
+  <span class="status">
+    {#if status === 'invalid' || status === 'suspended'}
+      <!-- the #token anchor rides on a resolved route (Settings deep link) -->
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+      <a class="status-link" href={resolve('/harness/settings') + '#token'}>{statusLabel}</a>
+    {:else}
+      <StatusChip status={status === 'connected' ? 'active' : status} label={statusLabel} />
+    {/if}
+  </span>
+  {#if quotaPercent !== null}
+    <!-- §QUOTA: the burned-limit bar — the header's bottom-border line
+         becomes the delimiter AND the progress: the same 1px height, the
+         blue accent over the muted line, the width = the burned percent. -->
+    <div
+      class="quota-bar"
+      role="progressbar"
+      aria-label={translate($locale, 'nt.chat.quota.bar')}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={quotaPercent}
+      style:width="{quotaPercent}%"
+    ></div>
+  {/if}
+</header>
+
+<style>
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nt-space-3);
+    min-height: 48px;
+    padding: 0 var(--nt-space-4);
+    border-bottom: 1px solid var(--border-muted);
+    min-width: 0;
+    /* §QUOTA: the burned-limit bar anchors to the header's bottom-border
+     * line — the strip paints OVER the muted delimiter (same 1px). */
+    position: relative;
+  }
+  .quota-bar {
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    height: 1px;
+    background: var(--accent-blue);
+    z-index: 1;
+    transition: width 400ms ease-out;
+  }
+  .agent {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--nt-space-2);
+    min-width: 0;
+    text-decoration: none;
+    color: var(--text-primary);
+  }
+  /* The guest branch's register-agent button (compact, the same 48px
+   * header row). */
+  .register {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px var(--nt-space-3);
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--accent-blue);
+    border: 1px solid var(--border-default);
+    border-radius: var(--nt-radius-input);
+  }
+  .register:hover {
+    border-color: var(--accent-green, var(--accent-blue));
+  }
+  .register:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
+  }
+  .agent.plain {
+    cursor: default;
+  }
+  a.agent:hover .name {
+    text-decoration: underline;
+  }
+  a.agent:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
+    border-radius: var(--nt-radius-input);
+  }
+  .icon {
+    display: inline-flex;
+    flex: none;
+  }
+  .name {
+    font-family: var(--nt-font-sans);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .status {
+    flex: none;
+  }
+  .status-link {
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--accent-blue);
+    text-decoration: none;
+  }
+  .status-link:hover {
+    text-decoration: underline;
+  }
+  .status-link:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
+    border-radius: var(--nt-radius-input);
+  }
+</style>

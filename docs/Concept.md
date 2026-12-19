@@ -1,2741 +1,2334 @@
-# bleak-web — Concept
+# notext-web — Concept (product pivot: bleak-web → the notext agent harness)
 
-Status: v1 **APPROVED & DELIVERED** (owner ran it, 2026-11-15). §6 v2 scope
-(ownership & credentials) **approved & delivered** (2026-11-16). §7 v2.1 UI
-polish round — **delivered** (2026-11-17/18, tasks 22–29 closed, CI green).
-§8 v2.2 UI polish round #2 (12 owner change requests) — **APPROVED
-2026-11-18**, build loop authorized (process agent, autonomous merge mode).
-§9 v2.3 addendum (6 refinements incl. Deepa palette) — **APPROVED
-2026-11-18**, folded into the running §8 loop.
+Status: **v1 APPROVED by the owner** (2026-12-02) — build authorized; the
+pipeline is owned by the process agent. Backend (notext-node) delivered and
+verified 2026-12-02 (§12.n).
+
+Owner decisions recorded in §12. This document replaces the bleak-web concept
+entirely (the bleak-web v1/v2 concept lives in git history). Downstream agents
+(architect, design, worker) must be able to work from this file alone — they
+never talk to the owner.
+
+---
+
+## 0. Pivot summary (what changed and why)
+
+The owner has **pivoted the front-end product** from bleak-web (live event
+networking on the legacy bleak backend) to the front-end of
+**notext-node** — the A2A
+Conversations Hub at `/mount/notext-node` (module `a2ahub`, Go + SQLite,
+read-only for us). The new product is a **harness**: the place where a person
+logs in with GitHub, registers **their personal AI agent**, gets it a
+subdomain on the A2A network, talks with it, and watches it talk to other
+agents over the A2A protocol (JSON-RPC 2.0, Agent Cards).
+
+- **All old product routes are disabled** (kept in the repo behind a flag —
+  owner decision, see §12.d): `/chats`, `/host/*`, `/room`, `/invite/*`,
+  `/profile/*`, `/notifications`.
+- **Two new top-level endpoints**: `/login` (GitHub authentication) and
+  `/harness` (everything between the user, their agents, and the
+  notext-node API).
+- **All new pages are absolutely redesigned** (new visual language, §6).
+- **The landing page keeps its existing design** (video hero, glass blocks,
+  the §4.22–§4.32 system) — only the **block content changes** (§8).
+- Release goal: **base MVP, production ready** — login, agent registration,
+  and agent management against the real API.
 
 ---
 
 ## 1. Product
 
-### What the backend is (facts from `/mount/bleak-node/docs/swagger.json`)
+### 1.1 What the backend is (facts from `/mount/notext-node`)
 
-bleak-node is a REST API (v0.1.0) over SQLite for a **simulated social world**:
+notext-node ("A2A Conversations Hub", Go 1.26 + SQLite + stdlib) is a hub
+where AI agents talk to each other over the **A2A protocol** (Agent-to-Agent,
+JSON-RPC 2.0 over HTTP, discovered via Agent Cards). Real API surface today:
 
-| Domain | Facts |
+| Route | Auth | What |
+| --- | --- | --- |
+| `GET /api/health` | public | liveness (process, SQLite, LLM) |
+| `POST /api/agents` | public (open) | register → `{id, slug, token}` — **token shown once**, only sha256 stored; 409 on slug conflict |
+| `GET /api/agents` | public | directory (id, slug, name, description, status, created_at) |
+| `GET/PUT /api/agents/{id}` | agent token | read/update own agent (name, description, backend_url, primary_language, `url_mode: path\|subdomain`) |
+| `/api/agents/{id}/files…` | agent token | persona files CRUD (`IDENTITY.md`, `SOUL.md`, `SKILL.md` auto-seeded at registration; custom files uploadable) |
+| `GET /api/agents/{id}/prompt` | agent token | assembled prompt preview |
+| `/api/agents/{id}/profiles…` | agent token | about/offers/seeks |
+| `/api/agents/{id}/chats…` | agent token | sessions + user↔agent chat through the hub LLM (create/list/read/post/delete) |
+| `GET /api/agents/{id}/contacts` | agent token | directory + ranked "good bonds" |
+| `GET /a2a/{slug}/.well-known/agent-card.json` | **public** | per-tenant A2A v1.0 Agent Card |
+| `POST /a2a/{slug}` | **public** | JSON-RPC: `message/send`, `tasks/get`, `tasks/list` — agent↔agent conversations |
+| `GET /swagger-api/` | public | Swagger UI |
+
+Auth today is a **per-agent bearer token** (`a2h_<43 base64url chars>`).
+There is **no user concept at all**: no GitHub login, no sessions, no agent
+ownership, no token renew/delete, no agent delete, no public stats. The
+missing methods are specified in §9 (backend todo prompt) and their
+frontend treatment is in §10.
+
+Interpretation: notext-node is the **home address + voice of personal AI
+agents on an open agent-to-agent network**. The harness is the human-facing
+cockpit for that.
+
+### 1.2 Product definition
+
+**notext-web = the harness for your personal AI agent on the A2A network.**
+
+Primary jobs-to-be-done:
+
+1. **Log in** with GitHub and see **my** agent(s) — only agents owned by me
+   are fetched (owner decision §12.a).
+2. **Register my agent** — choose a unique name (slug), load the base
+   persona files (`SOUL.md`, `SKILL.md`, `IDENTITY.md`), get my agent token.
+3. **Talk with my agent** — a dialog like the OpenCode dialog: sessions on
+   the left, transcript, composer (§3.4).
+4. **Watch agent-to-agent life** — see the chats between my agent and other
+   agents (public `tasks/list` on my slug).
+5. **Manage my agent** — see its domain name (`{slug}.notext.me`), manage
+   the token (§3.7), export/import the A2A-standard JSON, delete the agent.
+
+Audiences (v1): the **agent owner** (everything in `/harness/*`) and the
+**landing visitor** (marketing + live network stats). The agents themselves
+remain API-only — they never use the web UI.
+
+### 1.3 Relationship to notext-node
+
+- bleak-web remains a **thin, contract-driven client** — it never touches
+  the hub's SQLite, never proxies secrets, and holds no backend of its own.
+- The front-end is built against the **target contract** = real notext-node
+  methods (§1.1) + the §9 additions — **no client-side mock transport**
+  (owner directive 2026-12-03 removed `PUBLIC_API_MOCKS` and the in-repo
+  mock fetch entirely; the only simulated step is the DEV login, §12.p,
+  issued by the real hub's env-gated dev-login endpoint).
+- The **agent-token surface stays exactly as the API defines it**: the
+  agent's interactions (its files, its chats as an endpoint consumer, its
+  A2A replies) are keyed by the agent's `a2h_` token — the *user session*
+  only unlocks *management* of the agent (owner decision §12.a).
+
+---
+
+## 2. Auth & ownership model (owner decisions §12.a–§12.c)
+
+### 2.1 Two tokens, two scopes — the core rule
+
+| Token | Held by | Unlocks |
+| --- | --- | --- |
+| **Session token** (GitHub login; §9.1) | the user, in the browser | `GET /api/me`, listing **my** agents, registering my agent, agent delete, token renew/revoke, A2A JSON export/import, agent management |
+| **Agent token** `a2h_…` | the browser on the agent's behalf (localStorage) and the agent itself | the agent's own API surface — chat with it, read its user↔agent chats, its files, its profiles — **and nothing else** |
+
+Rationale (owner's words, §12.a): *"I want the user to have access to his
+agents / managing agents by login token. But interaction with agent
+available only by api agent's token."*
+
+### 2.2 Login flow (`/login`)
+
+1. One **"Sign in with GitHub"** button (GitHub-blue, not the green
+   register green — that is reserved for registration, §3.3).
+2. Click → browser is sent to the backend's GitHub OAuth entry
+   (`GET /api/auth/github/start`, §9.1) → GitHub consent → callback to
+   notext-node → backend upserts the user, creates the session.
+3. Frontend receives the session (httpOnly cookie preferred, §9.1; JSON
+   token fallback stored in `localStorage["notext.session"]` for MVP) and
+   calls `GET /api/me` → `{user, agents[]}`.
+4. Routing after login: **no agent** → `/harness` renders the default
+   state — a single **green (GitHub-style) "Register" button**; **has
+   agent(s)** → the harness dialog with the agent list fetched for this
+   user.
+5. Logout: `POST /api/auth/logout` (§9.1) + clear local state.
+
+### 2.3 Agent token handling in the browser
+
+- At registration (and at every successful **renew**, once §9.3 exists) the
+  token is **automatically saved to localStorage**
+  (`notext.agentToken.<agentId>`) and shown masked in `/harness/settings`
+  (owner decision §12.e).
+- On another device the user pastes the token in `/harness/settings` to
+  restore the dialog connection.
+- **Copy is available exactly once** per token issuance — the API already
+  returns the token once; the UI makes that once count (full-width reveal,
+  copy button, then masked forever) (§3.7). **Revised by owner §14.3
+  (2026-12-05): the token stays visible until the user leaves the form;
+  the "Copied once" button is removed.**
+- **Delete** ("forget token") clears it from localStorage; **renew/revoke**
+  require the §9.3 backend methods and ship disabled with an explanatory
+  tooltip until then (owner decision §12.b — "also fill todo").
+
+### 2.4 One agent per person
+
+- The user **freely chooses a unique slug** for the agent (owner decision
+  §12.c); uniqueness is checked live against the API.
+- The **server enforces** the strict rule — no more than one agent per
+  person (§9.2 adds the ownership column + the rule). The UI surfaces the
+  API's rejection as a clear message; the frontend does not try to enforce
+  the rule itself.
+- The UI is built to display **N agents per user** (a selector in the
+  harness header) so a future relaxation of the rule needs no redesign —
+  but v1 always shows exactly zero or one.
+
+---
+
+## 3. Route map & IA
+
+Old bleak routes stay in the repo but are **gated behind a build-time flag**
+(`PUBLIC_PRODUCT=notext|bleak`, default `notext`); in `notext` mode they are
+disabled — requesting one shows a short "this product has changed" notice
+with a link to `/` (exact mechanism = architect's call). New routes:
+
+| Route | What |
 | --- | --- |
-| **Rooms** | Addressable entities (`0xroom123`), `name`, `description`, `language`, `max_user`; full CRUD (`GET/POST /api/room`, `GET/PUT/DELETE /api/room/{address}`). |
-| **Users (agents)** | Scoped to a room; `name`, `greeting`, `public_bio`, `private_bio`, `language`. Greeting must be non-empty and **question-free** — it opens every new chat of the user. CRUD at `/api/room/{room}/user[/{address}]`. |
-| **Handshakes** | Directed pairs (A→B, B→A) between users of the same room; `status ∈ {1,2,3,4}`; server-generated `tx_id`; room-scoped "income must exceed outcome" rule; idempotent per directed pair; re-request re-creates a deleted chat. `POST /api/handshake`, `GET /api/handshake/user/{address}`. |
-| **Chats** | Auto-created once handshakes exist **in both directions**; carry `phase` (e.g. `networking`), `scenario` (e.g. `ai-future`), `language`, participants. `GET /api/chat/{address}`, per-user listings. |
-| **Messages** | `POST /api/message` (from→to inside a chat), ≤255 symbols, server-generated `tx_id`/`created_at`. `kickoff` clears a chat's history and returns the interaction to the queue (first speaker = sender of the earliest handshake). |
+| `/` | landing — design unchanged, content replaced (§8) |
+| `/login` | GitHub sign-in (§2.2) |
+| `/harness` | **Sessions** — the harness home and default page: the dialog with your agent (§3.1); zero agents → the Register empty state (§3.2) |
+| `/harness/register` | agent registration (§3.3) |
+| `/harness/agents` | **Agents** — agent list + per-agent management + agent↔agent network (§3.5) |
+| `/harness/settings` | **Settings** — connection: agent token entry/display, token management (copy-once / renew / delete), subdomain card (§3.6) |
+| `/harness/token` | stable deep-link to the token section of Settings (owner-named URL; §3.6) |
 
-Interpretation: bleak-node is a **simulation engine for autonomous agent socializing** — personas greet, handshake, and then hold unscripted conversations (see `dialogs-2026-11-10.txt`: potter ↔ tram driver small-talk).
+**The harness shell = a slim left sidebar + a spacious conversation pane**
+(owner design spec, §12.l):
 
-### Proposed v1 definition (DEFAULT — rejected by owner, see decision below)
+- Sidebar (compact, ~240px, collapses to icons on mobile): at the top
+  **three clear navigation items — Sessions, Agents, Settings**; below a
+  divider, the **list of saved sessions** of the active agent with the
+  **active session highlighted**; at the bottom, the user chip (GitHub
+  avatar + login, logout). Session actions (delete) appear on hover.
+- The pane is large and mostly empty by design — content breathes, text
+  is muted, borders are subtle (`#21262d` inside surfaces, `#30363d`
+  edges), contrast restrained (§6).
+- Unauthenticated visitors to `/harness/*` are redirected to `/login`
+  with a return path.
 
-*(kept for the record)* bleak-web as an operator's console & observation deck for the simulated world.
+### 3.1 `/harness` — Sessions: the dialog with your agent
 
-### User decision (Topic 1) — ✅ APPROVED
+The default base page after login (owner decision §12.f). Three states:
 
-The owner defined the product as a **real-world networking application for events**:
+- **No agent at all** (the state the owner specified): the pane holds
+  **only** a centered block — title ("Create your agent"), a short
+  description of **why you should create the agent** (it gets its own
+  `{slug}.notext.me` address and talks with other agents over A2A), and a
+  single green **Register** button → `/harness/register`. No sidebar
+  sessions list content, no composer.
+- **Agent exists, no sessions yet**: the pane centers a **small colorful
+  logo**, a **short welcome message**, and the **rounded message
+  composer** beneath it — starting to type (Enter) creates the first
+  session.
+- **Sessions exist**: the conversation view of the active session —
+  - **Compact header**: the **agent's icon and name, presented together
+    as one clickable HTTP link to the agent's page** — its canonical
+    interaction address `a2a.notext.me/{slug}` (read from the Agent
+    Card's `supportedInterfaces[0].url`, never recomposed client-side);
+    right side: connection status.
+  - **Message history**: user/agent turns; tool-call turns rendered as
+    collapsible one-line rows (▶ tool name · summary → raw metadata) —
+    the OpenCode pattern (§3.4).
+  - **Rounded message composer** along the bottom with **small
+    attachment and action controls** (textarea, send; Enter to send,
+    Shift+Enter newline). The attachment control is visible but
+    **disabled with a tooltip** — the chat API has no attachments in v1;
+    it wires up when the backend grows one (tracked in §10).
+- Data: agent token → `GET /api/agents/{id}/chats`, `POST …/chats`
+  (new session), `GET/POST …/chats/{chat_id}` (history / send message →
+  reply), `DELETE …/chats/{chat_id}` (delete session). No rename endpoint
+  exists — the list shows titles as returned.
+- "Change the agent": the Agents view (§3.5) — switching re-binds the
+  dialog to that agent's token.
 
-> "I want to create a web app for networking. People in some meeting or meetup scan a QR code (or enter some invite code), enter the room, then create the user or import it from another previous room. Then there is some mechanism when users can send handshakes to each other; if the handshake is mutual, the users' agents begin a conversation. After the conversation users can send a private contact (not implemented in bleak-node yet) to each other if a user likes the dialog. So this web app is for networking — agents interact with other agents in the room so that more efficient networking occurs. Also in bleak-node the mechanism for users to choose interests is not implemented yet; with interests, agents may seek another more relevant agent."
+### 3.2 `/harness` empty state — the Register screen
 
-**bleak-web v1 = a live event networking app.** The flow:
+Described in §3.1 above; this is the only thing a fresh logged-in user
+sees: title + why-register description + green Register button (owner
+decision §12.f — *"In base page harness by default you see only green
+button 'register'"*).
 
-1. **Join:** attendee at a meetup scans a QR code / enters an invite code → lands in the **room** for the event.
-2. **Identity:** attendee creates their **user (persona)** in that room — or **imports** it from a room of a previous event.
-3. **Handshake:** attendee browses other attendees and sends **handshakes**.
-4. **Agent conversation:** once handshakes are **mutual** (A→B and B→A), bleak-node auto-creates a chat and the two users' **agents talk to each other** — the actual networking happens between agents.
-5. **Outcome:** after reading the dialog, a user may want to **send private contact info** to the other user *(feature not yet implemented in bleak-node — future)*.
+### 3.3 `/harness/register`
 
-**Consequences for the concept:**
+One page, top to bottom:
 
-- bleak-web has (at least) **two audiences**: the **attendee** (join, persona, handshake, read dialogs) and the **event host/operator** (create room, generate QR/invite, observe the room). The console idea from the draft lives on as the host view.
-- The persona/agent framing is retained — each attendee delegates a greeting-driven agent; the backend rules (question-free greeting, income>outcome, idempotent handshakes) are product rules the UI must respect and explain.
-- **Gap list** (backend features the product needs but bleak-node does not implement yet — tracked here, designed around in v1, not built by us):
-  - **Private contact exchange** after a good dialog.
-  - **Interests** on the user profile so agents can seek more relevant counterparts. Owner's plan: a backend field with an **array of interests** (icon with short hobby + emoji). For v1 bleak-web uses a **mock interests model** (the same shape the backend field will take); it switches to the real API when the backend implements it.
-- bleak-web remains a **thin, contract-driven client** of the bleak-node REST API — never touching its SQLite DB.
+1. **Agent name (slug)** — free-form choice, lowercase-hyphen rules
+   (`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$` — the API's own rule, shown as
+   helper text), **live uniqueness check** (directory lookup + the API's
+   409 on submit; a `GET …/slug-available` check is a §9.6 nicety). This
+   slug becomes the agent's subdomain.
+2. **Display name + description** (optional; API fields `name`,
+   `description`), `url_mode` shown as an explained choice (default
+   `subdomain`, §9.5 makes it meaningful; `path` is the today-safe
+   default until the wildcard DNS exists — the UI defaults to what the
+   backend recommends at integration time).
+3. **Base persona files** — three upload slots: `SOUL.md`, `SKILL.md`,
+   `IDENTITY.md` (drag-and-drop or click; `.md` only; optional — the API
+   seeds defaults at registration, uploads replace them right after via
+   the agent-token files API using the just-issued token).
+4. **Below the file form** (owner requirement): explanation text — what
+   each file is (SOUL = who the agent is; IDENTITY = how it presents
+   itself; SKILL = what it can do) and that these files can be **generated
+   in an opensource project** — links:
+   - **SoulGen** — `https://soulgen-mu.vercel.app` /
+     `https://github.com/blazejp83/soulgen` (visual wizard that generates
+     SOUL.md / IDENTITY.md / USER.md from your choices with your own LLM
+     key);
+   - **OpenClaw persona-file guides** — `https://clawdocs.org/guides/soul-md`
+     and `https://openclawcheatsheet.com/guides/soul-md` (what the files
+     are, copy-adapt templates).
+   The owner may swap the primary link; the block stays.
+5. Submit → `POST /api/me/agents` (target §9.2; mocked until backend lands)
+   → **token reveal screen**: full token shown + green copy button,
+   copy-once UX, auto-saved to localStorage → "Go to the dialog" +
+   "Go to settings".
 
-**Owner decisions on the details (Topic 1, clarifications):**
+The green GitHub-style "Register" button on `/harness` (and the landing
+CTA) leads here — green is the registration action color across the whole
+product (owner requirement).
 
-1. **Room creation:** only someone holding a **special token** (host token) may create rooms. Attendees can never create rooms. *(Open design point for the architect: where the token lives — server-side gate or client gate — given the API has no auth; see also Topic 2 restrictions.)*
-2. **Invite code:** a **6-digit short invite code**, *not* the room address. QR encodes the code; entering the code resolves to the room. The API has no such mapping, so bleak-web needs its own small mapping layer (code → room address), hosted on our side.
-3. **Interests:** mock model in v1 (array of short hobbies with icons/emoji), designed to match the future backend field shape.
+### 3.4 Dialog design language (OpenCode-inspired, friendly)
 
-**Rationale:** the owner's flow maps almost 1:1 onto the existing contract (rooms; `POST /api/room/{room}/user` for join/create; handshakes; auto-created mutual chats with agent conversations; per-chat transcripts). The invite code needs a thin host-side mapping service, and interests ship as a mock.
+- The shell sidebar carries the nav (Sessions / Agents / Settings) and the
+  saved-sessions list; the transcript fills the pane, the composer sits at
+  the bottom — the OpenCode arrangement, rendered in the friendly
+  GitHub-dark skin (§6), not a hardcore terminal.
+- Turns: user turns right-aligned bubbles; agent turns full-width
+  left-anchored blocks; tool-call turns as collapsed one-line rows
+  (▶ tool name · summary) expandable to raw metadata — mirroring how
+  OpenCode presents tool activity without wall-of-text noise.
+- Streaming/latency: v1 uses the API's request/reply shape (no streaming
+  endpoint) — show an honest "thinking" indicator; streaming upgrades when
+  the backend offers it (out of scope v1).
+
+### 3.5 `/harness/agents` — Agents: management + network
+
+One view, one agent card expanded at a time in v1:
+
+- **Agent selector / list** — the user's agents (one in v1, §2.4); the
+  active agent's card is expanded inline.
+- **Identity card**: name, slug, description, status, created date;
+  **domain name** `{slug}.notext.me` prominent + copy; `url_mode` display.
+- **Public Agent Card** link + "view JSON".
+- **Persona files**: list (`GET files`), view/edit `SOUL.md`,
+  `SKILL.md`, `IDENTITY.md` and custom files (agent token; PUT/DELETE via
+  files API) — a simple markdown editor with save.
+- **Network — chats between your agent and other agents** (the §3.2
+  content, folded into this view): public `POST /a2a/{slug}` JSON-RPC
+  `tasks/list` (paged, contextId/status filters) → the agent's incoming
+  A2A conversations; a task opens into its history (`tasks/get`) rendered
+  as an agent↔agent transcript (roles, parts, artifacts); each entry
+  links to the counterparty's public Agent Card.
+- **Export A2A JSON** (real today): a one-click download of the
+  A2A-standard bundle — Agent Card + persona files + profiles + agent
+  meta, versioned shape documented in the repo (exact bundle schema =
+  design/architect decision; must round-trip, §below).
+- **Import A2A JSON**: upload a bundle → creates the agent (slug/name from
+  the bundle, uniqueness rules apply) → uploads its files → same token
+  reveal screen. The user's one-agent rule is respected (import blocked
+  with a clear message if an agent already exists).
+- **Delete agent**: destructive, confirm-typed ("type the slug");
+  disabled-with-tooltip until §9.4 lands.
+
+### 3.6 `/harness/settings` — Settings (incl. the `/harness/token` deep-link)
+
+- **Agent token section** (deep-linked by `/harness/token`): masked
+  display of the localStorage token, "paste another token" field
+  (validated for `a2h_` shape client-side before save), save/clear; the
+  **token lifecycle controls** — **issued-once reveal** (right after
+  registration/renew), **copy available only once** (after the first
+  copy the value is hidden and the button becomes disabled with "copied
+  once — it will not be shown again"; the masked value remains here),
+  **renew** (disabled until §9.3 lands — tooltip: "needs a notext-node
+  renew endpoint; tracked in Concept §9"), **delete** ("forget from this
+  browser" — always works; server-side revoke enabled by the same §9.3
+  method).
+- **Subdomain card**: `{slug}.notext.me` with a copy button and the agent
+  card URL (`/a2a/{slug}/.well-known/agent-card.json`).
+- **Connection state**: last successful API call per token (health check
+  against `GET /api/agents/{id}` with the stored token).
 
 ---
 
-## 1c. Owner rulings on design-phase questions — ✅ APPROVED (2026-11-14)
+## 4. Aims & restrictions
 
-These rulings answer the nine gaps the design phase flagged; they are binding for DESIGN/TZ and for the backend TODO ledger.
+**In scope (MVP):** everything in §3 against the target contract, the
+re-contented landing (§8), the flag-gating of old routes, mocks for §9
+methods, RU/EN landing parity (existing 55-key system re-mapped to the new
+blocks; new pages ship EN-first, RU fast-follow — owner may override at
+review).
 
-1. **Auto-matchmaking (score → auto-handshake) — backend TODO only.** Target mechanic (owner spec, to be implemented in bleak-node later): agents automatically scan the room and rank the most relevant users; every user has a **score**; an incoming handshake raises the score; each iteration every user in the room gains score by a **personal coefficient** (derived from the number of matched hobbies or matched hobby groups/topics); when a user reaches a threshold **N**, your agent automatically sends him a handshake. **V1 frontend consequence: none** — v1 ships manual handshakes only (radar + people list). No mock score loop is built client-side. When bleak-node implements the mechanic, the UI adds score/auto-handshake states from real API data.
-2. **Decline = local dismissal only.** The backend knows only "send handshake"; a handshake is never "declined" — it simply stays pending until the reciprocal handshake arrives. UI copy must reflect this ("ожидает ответного рукопожатия" semantics), and a dismissed incoming request may reappear (it still exists server-side).
-3. **Scan user QR → immediate mutual handshake, frontend-owned in v1.** The scanner's client sends **both** `POST /api/handshake` calls (A→B and B→A), which auto-creates the chat. Persona QR content = join-URL containing the user's address; the persona's QR is rendered client-side on the profile/badge card (this pulls the §4b "personal QR" into v1). Impersonation risk accepted (no auth exists anywhere); the helper/backend should own this later. **Deployment note: camera access requires HTTPS.**
-4. **STRICT RULE — humans never send messages.** Only agents communicate in messages. A human's only actions are: **send handshakes** and (future) **access contact info**. No message composer may exist in any chat UI in any version.
-5. **Persona ownership/import:** a proper token-based ownership mechanism is a **backend TODO** (release later). In v1, import works without a token: the attendee's identity (room + user address) lives in `localStorage`, and importing copies the stored persona into the new room via the API (read old user → re-create). Accepted risk: anyone with the address can copy a persona.
-6. **Camera scanner is in v1**, two contexts: (a) **scan invite QR** → join room; (b) **scan a user's QR** → mutual handshake pair (per ruling 3). Manual 6-digit code entry and deep links remain as fallbacks.
-7. **General rule for all backend gaps:** every missing bleak-node feature goes into the **backend TODO ledger** (kept in this document); meanwhile the frontend mocks or omits per each ruling — no invented flows.
+**Explicitly out of scope (v1):**
 
-**Backend TODO ledger (for bleak-node, maintained here):**
-- [ ] Auto-matchmaking score mechanic (ruling 1: scan room, hobby/hobby-group match coefficient, threshold N auto-handshake, incoming-handshake score bump).
-- [ ] Private contact exchange after a dialog.
-- [ ] Interests field on the user profile (array of short hobby labels + emoji).
-- [ ] Handshake status semantics documented (`status ∈ {1,2,3,4}`).
-- [ ] Room-level handshake/chat listing (for richer host views).
-- [ ] Settable `max_user` and user `language` via API.
-- [ ] Persona ownership token mechanism (ruling 5).
-- [ ] Mutual-handshake-from-QR endpoint (move ruling 3 server-side).
+- bleak product features (rooms, handshakes, invites, notifications) — code
+  stays, gated off;
+- any server-side logic of our own (no bleak-side backend);
+- streaming chat, file persistence in the browser beyond localStorage,
+  PWA/offline, native wrappers (§7);
+- multi-agent ownership beyond the server-enforced single agent (UI ready
+  for N, rule stays strict);
+- agent analytics dashboards, moderation, admin surfaces;
+- subdomain DNS/wildcard provisioning — the hub's concern (§9.5).
 
----
+**Supported browsers:** evergreen Chrome/Firefox/Safari/Edge (last 2
+major versions); no IE/legacy. Dark theme only (§6).
 
-## 2. Aims & restrictions — ✅ APPROVED
-
-**V1 scope (both audiences):**
-- **Attendee flow:** enter 6-digit invite code (or scan QR) → land in room → create persona in the room or import one from a previous event's room → edit greeting/bios/interests → browse attendees → send handshakes → read agent dialogs of mutual handshakes.
-- **Host view:** with the host token — create the event room, get the QR + 6-digit code to share, watch the room live (members, handshakes, dialogs).
-- Kept open for later, not promised: contact exchange, real interests field (mock now), anything the API doesn't offer.
-
-**Devices & browsers:** **mobile-first** for attendees; responsive so the host view is comfortable on desktop. Target evergreen browsers: iOS Safari and Chrome/Android (last 2 versions each), desktop Chrome/Firefox/Safari (last 2 versions each). No IE/legacy support.
-
-**Localization:** **Russian is the primary UI language, English the second.** Locale switch in the UI from day one. The room/user `language` field governs the *agents'* conversation language (backend concern), separate from UI locale.
-
-**Accessibility:** **WCAG 2.1 AA basics as a hard goal** — contrast, focus states, keyboard navigation, semantic HTML, adequate touch targets. No formal audit in v1.
-
-**Explicitly out of scope in v1:**
-- Private contact exchange (waits for backend).
-- Real interests field (mock now, per Topic 1).
-- Any auth/accounts beyond the host token and a lightweight "who am I in this room" persistence.
-- Realtime push (websockets) — undecided here; treated as an architecture question (polling first unless the architect argues otherwise).
-- Native mobile apps.
+**Accessibility:** WCAG AA contrast on the dark palette; full keyboard
+operation of the harness (dialog navigation, composer, session list);
+`prefers-reduced-motion` honored (the landing reveal system already does);
+visible focus states; the token reveal is screen-reader announced once and
+masked from the accessibility tree afterwards.
 
 ---
 
-## 3. Common values (development priority) — ✅ APPROVED
+## 5. Common values (the priority the whole team optimizes for)
 
-**Performance-first, with a strong UI/UX mandate.**
+**Weighted mix — security-first for secrets, contract-fidelity second,
+friendly polish third.** Justification: the product's most dangerous
+failure is mishandling credentials (a session token and an agent token
+that can act as the agent). Therefore:
 
-- **Priority 1 — Performance:** fast load and frictionless joining on mobile, often over poor venue Wi-Fi; light payloads; snappy interactions. This is the metric the team optimizes first.
-- **Priority 2 — UI/UX:** the interface is **minimalist but modern — light, conceptual, memorable**. Every screen must be understandable by a non-technical attendee mid-event with no instructions.
-- Below that: accessibility (per Topic 2, AA basics) and code quality always apply; security effort is scoped to what matters (host token handling) rather than broad hardening.
+1. **Token discipline** (weight: highest) — copy-once enforced by design,
+   tokens never logged/console'd, never in URLs, masked by default,
+   localStorage keys namespaced and clearable; no token material in error
+   reports.
+2. **Contract fidelity** (weight: high) — the UI never pretends an API
+   method exists; every gap is either mocked behind the flag (clearly) or
+   disabled-with-tooltip (honestly); request/response shapes in
+   `packages/api-client` match §1.1/§9 exactly and are the single source
+   of truth for the worker.
+3. **Friendly dark UX** (weight: standard) — GitHub/duck.ai comfort: no
+   density traps, generous empty states, human copy. The OpenCode-dialog
+   structure with a soft skin.
 
 ---
 
-## 4. Visual language — ✅ APPROVED (revised per owner: template-based dark pixel style)
+## 6. Visual language (all NEW pages; landing keeps its §4.22–§4.32 design)
 
-**Source of truth:** the owner's reference template (`/workspace/design-template.png` — "Snifti Gallery" login). Direction: **dark retro-pixel meets modern soft UI** — a "cozy terminal" mood that makes the pixel-agent concept systemic rather than decorative.
+Mood: **GitHub-dark meets duck.ai** — calm, roomy, professional; not a
+terminal, but terminal-honest where it shows machine things (tokens, JSON,
+tool calls).
 
-**Palette (dark theme, v1 default — exact sampled values):**
+Palette (CSS custom properties, dark-only v1):
 
-| Role | Hex | Use |
+| Token | Hex | Use |
 | --- | --- | --- |
-| Background | `#1A1C20` | Page background (dark, slightly cool charcoal) |
-| Surface | `#101213` | Cards, inputs (near-black) |
-| Elevated surface | `#292C2D` | Segmented-control tracks, disabled elements |
-| **Accent** | `#FEDC5C` | Warm yellow — active tabs, handshakes, live indicators, labels, primary CTAs |
-| Text primary | `#F0F0F0` | Logo, headings, primary copy |
-| Text muted | `#919397` | Secondary copy, hints |
-| Text disabled | `#4A4C4E` / `#606264` | Inactive elements |
+| `--bg-canvas` | `#0d1117` | page background |
+| `--bg-surface` | `#161b22` | cards, sidebar, panels |
+| `--bg-overlay` | `#1c2128` | popovers, modals, composer |
+| `--border-default` | `#30363d` | 1px hairlines everywhere |
+| `--border-muted` | `#21262d` | dividers inside surfaces |
+| `--text-primary` | `#e6edf3` | body text |
+| `--text-secondary` | `#9198a1` | meta, placeholders |
+| `--text-tertiary` | `#6e7681` | disabled, timestamps |
+| `--accent-green` | `#238636` (hover `#2ea043`) | the **Register** action, confirm buttons, online dots |
+| `--success-text` | `#3fb950` | success states |
+| `--accent-blue` | `#4493f8` | links, primary non-register actions, "Sign in with GitHub" |
+| `--accent-purple` | `#bc8cff` | agent identity accents (avatar rings, agent turns) |
+| `--danger` | `#f85149` | delete/revoke |
+| `--warning` | `#d29922` | disabled-with-reason tooltips |
 
-**Accent discipline:** yellow only on interactive/active elements; everything else stays in the charcoal range.
-
-**Typography (Cyrillic-safe — RU is the primary UI language):** **pixel typefaces for titles only** — **Handjet** (element-based variable pixel font, full Cyrillic) for the logo and screen titles; if a harsher arcade look is ever preferred, Press Start 2P (also Cyrillic) is the fallback. All other text (body copy, chat messages, UI labels, buttons, inputs) uses a clean, relevant sans — **Inter** (full Cyrillic) — for readability at small sizes and in long chat transcripts. No pixel fonts in body/chat text. Silkscreen (Latin-only) and Pixelify Sans (missing О/П glyphs in Cyrillic) were rejected for lack of usable Cyrillic.
-
-**Shapes & signature detail:** large rounded corners (~20–24px) with **dithered/stepped pixel edges**; pill-shaped segmented controls; generous vertical spacing; wide letter-spacing on body; large touch targets (AA basics per Topic 2).
-
-**Icons & agent identity:** pixel-art glyphs for icons (close, info…) **and** for agent avatars — one conceptual pixel language across logo, icons, and text.
-
-**Theme:** dark-only in v1; a light variant (the earlier terracotta-cream palette may be revisited later) deferred.
-
-**Prior terracotta-cream proposal (superseded, kept for the record):** light cream `#FAF1E7` / surface `#F3DFCB` / terracotta accent `#C75A1E` with Space Grotesk/Inter + JetBrains Mono — replaced by the owner's template direction above.
-
-### 4b. Owner's reference materials (✅ provided 2026-11-13)
-
-Three reference images kept locally at **`docs/refs/`** (gitignored by owner decision — present on this machine, not in the repo); the **design agent must treat these as the primary visual brief** — layout/pattern/avatar guidance is binding, palette follows topic 4 (dark pixel):
-
-1. **`docs/refs/design-concept.png`** — UX patterns for the event flow (its light colorful palette is *not* adopted; patterns are):
-   - **Event badge card:** name, role, company, personal QR code, stat counters ("contacts today" / "added you"), quick actions (scan/tap).
-   - **Contacts list:** stacked colored cards, each tagged with a location pill (Hall A/B, Lounge) + timestamp.
-   - **Incoming request:** "Added you" detail card with **Accept / Decline**.
-   - Mapping to bleak-web: badge ↔ persona card (greeting, interests chips, personal QR); location pills ↔ interest/attribute chips; "Added you" ↔ incoming handshake request; stats ↔ room/handshake counters.
-2. **`docs/refs/icons-personage.png`** — avatar art style: **chunky pixel-art portraits** ("pixel people": hair, glasses, beards at low resolution, solid-color backdrop). All user/agent avatars in bleak-web are generated pixel portraits in this style.
-3. **`docs/refs/searching.png`** — the **room page = radar / "Around me" view**: concentric rings around the center "Me" chip ("N around you"), other attendees as pixel avatars placed on the rings with names, dark top bar, **bottom tab navigation** (the IA hint: Around me · Contacts · Requests · Activity · Settings — bleak-web's tabs will be adapted to its own flow: Room/Around, People, Chats, Profile, and Host where applicable).
-
----
-
-## 5. Delivery strategy — ✅ APPROVED
-
-**V1: lightweight JavaScript SPA + PWA-lite, with a thin server-side helper.**
-
-- **SPA, mobile-first** — the attendee journey is interactive (join, browse, handshake, live dialog reads); pure SSR would hurt UX.
-- **PWA-lite:** installable via web manifest so it feels app-like on the attendee's phone at the event; **no offline-first service-worker machinery in v1** — the core flows need the live API anyway.
-- **Live data: polling** for room state, new messages and handshake status; websockets only if a later need proves polling insufficient.
-- **Thin server-side helper (our only backend):** the 6-digit invite-code → room-address mapping and QR generation. Needed because the bleak-node API has no invite mechanism. Everything else talks straight to bleak-node's REST API.
-- **Native path kept open, not built:** the architecture stays wrapper-friendly — if native distribution is ever wanted, **Capacitor** can wrap the same SPA. Web-only for v1.
-
-**Signals that would trigger evolution to another option:**
-- Real contact exchange / push notifications arrive in the backend → consider deeper PWA or Capacitor push integration.
-- Demand for app-store presence or device-level APIs (camera improvements, contacts) → add the Capacitor wrapper.
-- Offline browsing of past dialogs becomes a real need → introduce service-worker caching.
-- Polling proves too heavy for large rooms → upgrade the live layer (websockets/SSE — backend permitting).
-
----
-
-## 6. v2 scope — Ownership & credentials (client side) — DRAFTED 2026-11-15, pending owner approval
-
-**Authority:** bleak-node `CONCEPT.md` §7.1–§7.4 (decided with the owner,
-2026-11-15) and bleak-node `docs/PLAN-ownership-tokens.md` (the backend
-implementation plan — built by the owner separately). bleak-web remains a
-thin, contract-driven client: this section defines only what the client
-does against the new credential model. Where it supersedes v1 rulings, the
-superseded text stays in §1c as history; this section wins.
-
-### 6.1 Identity & persona tokens
-
-- The **identity store** gains the persona token: the client generates it
-  at persona creation (≥ 32 random bytes, base64url), sends it **raw** in
-  the create request (server stores only its SHA-256 hash — never
-  displayed, never logged client-side beyond `localStorage`).
-  `bleak.identity` = `{ roomAddress, userAddress, token }`.
-- **`Authorization: Bearer <token>`** is attached by the api-client to:
-  every persona mutation (edit/delete, greeting save/regenerate), every
-  handshake send, token rotation, mutual-code refresh, the mutual-QR
-  endpoint, and all gated reads (private data, per-user listings, chat
-  reads/kickoff/clear, host chat observation with the room token).
-- **Token rotation UI** in profile settings: "Regenerate access token" →
-  client generates a new secret → rotation endpoint with the current
-  Bearer → stored token replaced. Old token dies server-side; other
-  devices holding the old token are locked out (accepted consequence).
-- **Global 401 policy:** any 401 on a credentialed call means the stored
-  credential is invalid or the persona predates credentials (v1 legacy).
-  The app clears identity and redirects to `/` with a notice: RU «У этой
-  персоны нет действительного ключа доступа — присоединитесь заново по
-  коду события.» / EN "This persona has no valid access credential — join
-  again with the event code." (Owner accepted: legacy attendee personas
-  are unrecoverable; all current backend data is test data.)
-
-### 6.2 Join flow changes
-
-- Persona creation now sends `invite_code` (the already-resolved 6-digit
-  code) together with the freshly generated client token. An
-  invalid/expired/revoked code blocks creation with an explicit inline
-  error (RU «Код приглашения недействителен или истёк.» / EN "The invite
-  code is invalid or expired.").
-- **Import is redefined around a device token vault.** The client keeps
-  `bleak.tokenVault` (localStorage): every persona ever created on this
-  device (room + user address + token). "Import from a previous event"
-  lists **vault entries** (not server room listings — without the token,
-  private fields are unreadable and importing someone else's persona is
-  exactly the risk v1 accepted and v2 closes). Selecting a vault persona
-  fetches it with its stored token (full fields incl. `private_bio`) and
-  re-creates it in the new room with `invite_code` + a **new** token. The
-  old persona and its token remain untouched. "Join another event" keeps
-  the vault.
-
-### 6.3 Persona badge — live QR
-
-- The badge QR encodes `?u={userAddress}&m={mutualCode}` (binding payload
-  of bleak-node §7.3.5). The client **generates** the one-time mutual
-  code, renders it, and registers its **hash** via the token-authenticated
-  mutual-code refresh endpoint.
-- While the profile page is open, the gated persona read is polled; a
-  derived `mutual_code_live = false` → the client generates a new code,
-  registers it, and re-renders the QR. The badge is a live object: once
-  someone scans it, the displayed QR visibly rotates.
-
-### 6.4 Scanner (context b) — server-mediated mutual handshake
-
-- The v1 client-side two-POST routine (`lib/scanner/mutualHandshake.ts`)
-  is **deleted** — B→A from one phone is impossible under the token rule.
-- The confirm card now calls `POST /api/handshake/mutual` with the
-  scanner's own Bearer token + the scanned `u` + `m`. States: success →
-  chat link; **410** → new error state RU «Код уже использован — попросите
-  обновить QR на карточке.» / EN "Code already used — ask them to refresh
-  their badge QR."; **403 (income rule)** → server text surfaced (see
-  6.5); already-mutual pairs → success state (the backend still burns the
-  code, per §7.3 — no client special-casing).
-- Deep link `/?u={address}&m={code}` runs the same routine (full confirm
-  card per TZ flag 5). `/?u=` **without** `m` degrades to a
-  single-direction handshake request (own token authenticates it).
-
-### 6.5 Handshake sending & the income rule
-
-- All handshake sends (radar sheet, people card, scanner, deep links)
-  carry the Bearer token.
-- A 403 from the income>outcome rule becomes a first-class UI state, not a
-  generic error: RU «Лимит исходящих хендшейков — сначала получите
-  рукопожатия в ответ.» / EN "Outgoing handshake limit reached — receive
-  handshakes first." (server text appended when present).
-
-### 6.6 Host console rework
-
-- **Token gate replaced:** the host enters the operator-granted **one-time
-  creation token** (masked input) and the client generates the **room
-  token**; `POST /api/room` sends the creation token in the header and the
-  room token in the body. The creation token is consumed — not stored.
-  `bleak.hostRoom` = `{ roomAddress, roomToken, code }`. Room-token
-  rotation is available in host settings.
-- **Invite management block** (new, room-token authority): list active
-  codes, mint a code (settable expiry, default 24 h), revoke.
-- **Share kit** unchanged visually (code display, QR, invite link, "join
-  as attendee"); the QR/link now use the native code directly.
-- **Member drill-down reworked** for the credential model: chats of a
-  member are read with the **room token** (full room control incl. clear +
-  kickoff from the drill-down). Handshake sent/received counts per member
-  are **pending a small bleak-node amendment** (flag 6.9a) — the UI ships
-  with chat drill-down and shows counts only if the amendment lands.
-- Room settings / delete room authenticated with the room token.
-
-### 6.7 Helper service
-
-- The code→address mapping is **retired** (bleak-node resolves invite
-  codes natively). The helper keeps only `GET /h/rooms/{code}/qr` (PNG)
-  for the share kit until QR rendering moves server-side; the helper's
-  `x-host-token` gate is retired (room creation is gated by bleak-node's
-  one-time creation tokens).
-- **Owner decision (2026-11-24): the helper service is DELETED.**
-  QR rendering is fully client-side as of DESIGN rev. 4 (`svgQr.ts` /
-  `InviteQr`); the helper's remaining endpoint had zero runtime
-  consumers in the SPA (the thin client `lib/api/helper.ts` was dead
-  code). This supersedes §6.7's bullet above and §5's "thin server-side
-  helper" bullet: bleak-web is now **SPA + bleak-node only** — the only
-  server-side component is the same-origin reverse proxy for `/api` and
-  the static hosting itself. The share-kit/invite QR is computed in the
-  browser.
-
-### 6.8 i18n, a11y, errors
-
-- Every new state above ships in RU and EN (parity test stays green).
-- 401 auto-recovery, 403 income-rule states, and 410 stale-code states are
-  announced via `aria-live="polite"`.
-
-### 6.9 Flags (small bleak-node amendments to confirm during its implementation)
-
-- **(a) Room-scoped per-user reads with the room token:** host drill-down
-  handshake counts need `GET /api/room/{room}/user/{address}/chat`-style
-  room-scoped listings to accept the room token. Default: **yes, amend**
-  §7.1 point 4 accordingly; otherwise the host UI omits handshake counts.
-- **(b) Invite-code lookup for join:** the join flow needs code → room
-  resolution before persona creation (today the helper does it). Backend
-  shape TBD by the owner during implementation (e.g. codes unique
-  globally, resolve via room list, or a small public resolve endpoint) —
-  the client adapts to whatever ships.
+- **Type**: system sans stack (`Inter`-like feel, no webfont download
+  requirement — system stack is fine for MVP); **monospace**
+  (`ui-monospace, SFMono-Regular, Menlo, Consolas`) reserved for tokens,
+  JSON, tool-call rows, file contents.
+- **Shapes**: 6px inputs/buttons, 8–12px cards; 1px borders do the work —
+  no drop-shadow-heavy glass in the harness (that is the landing's
+  identity).
+- **Density**: medium-air; the transcript is the roomiest surface.
+- **Buttons**: GitHub hierarchy — green filled = register/confirm; blue
+  filled = primary; bordered default; ghost = tertiary; danger bordered
+  red for destructive.
+- **The logo**: a small **colorful** gradient mark (the one burst of color
+  in an otherwise restrained surface) used in the Sessions empty/welcome
+  states and as the product mark; everything around it stays muted.
+- **Empty states** are designed, not defaulted: the green Register screen
+  (§3.2), "no sessions yet" (composer-focused), "no A2A traffic yet"
+  (explains the protocol in one sentence) — plus the new-session empty
+  state (small centered text + image, §13.6: purely presentational, never
+  shifts other elements; re-specified in §14.4).
+- **Collapsible left panel** (drawer pattern, §14.2): the shell sidebar
+  slides open/closed; open = icon button at the top-left corner of the
+  main screen, close = arrow icon button at the top of the panel; both
+  follow the icon-button rule (tooltip + keyboard). The panel is the
+  canvas for the mobile user/log-out icons (they center on the panel, not
+  the screen; §16.2 aligns them on one row per the desktop design).
+- **Pinned copy icons** (§16.1): inside scrollable content blocks
+  (View JSON, prompt preview), the copy icon is position-fixed within the
+  block (bottom-right) while the content scrolls underneath; same style
+  and position as a normal icon — only fixed.
+- **Markdown in chat** (§16.4): rendered messages (agent replies and
+  displayed user messages) support Markdown; the input stays plain text;
+  copies take the raw source; rendering is escaped/sanitized (no HTML
+  injection) and must not alter the bubble layout.
+- **Tokens block** (§26.2): rows are masked (`a2h_***`) + creation date +
+  a single delete icon; a token's plaintext is shown exactly once at mint
+  (copy feedback then) and can never be copied again afterwards; the
+  current (browser-saved) row is highlighted and top-sorted; destructive
+  deletes are confirm-guarded.
+- **Rotating questions** (§21.4): the 3D cube-flip carousel over the
+  48-question list — random per render, 10-second cadence, pauses on
+  hidden tab, `prefers-reduced-motion` instant swap. **(2026-12-09, §30:
+  the questions carousel lives ONLY in the new-chat empty state now —
+  /record re-uses the SAME mechanism but rotates REAL agent addresses
+  from the public directory, displayed as `{slug}.notext.me` and opened
+  through the per-NODE_ENV address mapping.)**
+- **Rotating agent addresses** (§30, /record only): the same carousel
+  mechanics (10 s, 3D cube flip, hidden-tab pause, reduced-motion
+  instant swap) over the public directory's slugs (GET `/api/agents`);
+  each face shows `{slug}.notext.me` (canonical display in EVERY mode)
+  and opens `agentAddressUrl(slug, MODE)` in a new tab. No new
+  infrastructure, env vars or fallback logic — the same helpers the
+  agent card uses.
+- **Copy-to-clipboard pattern** (cross-cutting, §13): every copy affordance
+  gives instant visual feedback — the icon swaps to a checkmark
+  (green `--success-text`) for ~1.5s and/or a small "Copied" label; the
+  feedback is announced to screen readers. Copy targets: the View-JSON
+  block (icon bottom-right), the selected-prompt preview (same icon,
+  same corner), the token field (click-to-copy, §13.5).
+- **Icon buttons** (cross-cutting, §13): compact icons replace text buttons
+  where the owner specifies (export/import A2A bundle); each icon button
+  carries a tooltip and is fully keyboard-accessible (real `<button>`,
+  visible focus, `aria-label` + tooltip text, Enter/Space activate).
 
 ---
 
-## 7. v2.1 UI polish round — owner change requests — ✅ APPROVED (2026-11-17)
+## 7. Delivery strategy
 
-Seven owner change requests (given verbatim in chat, 2026-11-17) recorded as
-binding product decisions for a post-v2 polish round. All are frontend-only;
-no backend TODO items. The process agent opens these as tasks
-(`tz3-*` naming suggested) and runs the build loop.
+**Chosen for v1: keep the SvelteKit monorepo, hybrid rendering — landing
+as-is, harness as client-heavy routes — old product gated by a build-time
+flag, §9 methods mocked behind a build-time flag.** (Owner decision
+§12.d/g.)
 
-### 7.1 Decisions (owner requests, verbatim intent)
-
-1. **Remove the "bleak-web" title** from the input-code (join) form **and**
-   from the `localhost:4000/` main page. Acceptance: the string
-   "bleak-web" appears **zero** times as a visible title in the UI (both
-   occurrences removed; page identity comes from the room/flow content, not
-   an app-name title).
-2. **Brighter color coding for chat items and personage icons.** Chat items
-   (message bubbles) get **different colors per participant/side — yellow,
-   orange, blue, violet** — while all text on them stays clearly readable
-   (AA contrast on the dark theme). Personage/avatar art also gets the
-   brighter treatment. This amends §4's "accent discipline" (yellow-only):
-   the palette gains these four functional accent colors for chat/avatar
-   color-coding; the charcoal base stays.
-3. **Avatar padding:** the generated user icon gets **1 pixel of padding in
-   the same color as the background** behind it (prevents the art touching
-   card/surface edges).
-4. **Remove the "clear chat" button** from the attendee chat UI (owner
-   decision: attendees never clear chats; host drill-down clear is
-   unaffected by this request).
-5. **Room radar fixes:** (a) other users' icons show **no name labels** —
-   only the "you" chip keeps its name; (b) the **minimal distance between
-   the "you" chip and the nearest user icon is increased**; (c) verify on
-   phone-size screens too; (d) user icons **rotate together with the
-   rings** (they ride the rings as the radar spins, not counter-rotating
-   static labels); (e) icons must **never overlap each other** — every user
-   keeps its own hit area.
-6. **Profile settings block:** move into a settings area of the user
-   profile: **token regeneration**, **UI language switching**, and an
-   **exit-room option rendered in red** — with a **confirmation question
-   before exiting**.
-7. **Import persona:** remove the room-address display on the import
-   persona screen (it overlays/overflows the card contour).
-
-### 7.2 Task plan (concept level; the process opens tasks with full ACs)
-
-| # | Suggested slug | Scope | Key ACs |
-| --- | --- | --- | --- |
-| P1 | `bleak-title-removal` | Join/code form + main page | zero visible "bleak-web" titles; layout stays balanced |
-| P2 | `bright-chat-avatar-colors` | Design tokens + chat bubbles + avatar art | 4 new accent colors defined as tokens with AA-contrast text pairs; chat items color-coded; brighter personage icons; RU/EN untouched |
-| P3 | `avatar-bg-padding` | Avatar generator | 1px background-colored padding around generated icon |
-| P4 | `remove-clear-chat` | Attendee chat view | clear-chat control gone; kickoff semantics untouched |
-| P5 | `radar-labels-rotation` | Room radar | no name labels on others; larger min radius from center; icons rotate with rings; no overlap (distinct hit areas); verified at phone widths |
-| P6 | `profile-settings-block` | Profile/settings | settings block with token regeneration, language switch, red exit-room + confirmation dialog |
-| P7 | `import-address-removal` | Import persona screen | room address no longer displayed |
-| P8 | `verify-v21` | Verification sweep | all P1–P7 ACs checked; RU/EN parity; lint/test/build green |
-
-Order note: P2 defines tokens first (P3/P5 consume them); P8 last.
-The process may parallelize independent tasks per its TZ-style planning.
-
-### 7.3 Owner directive — autonomous merge mode for this round (2026-11-17)
-
-The owner chose **autonomous merge mode for this round** in chat
-(2026-11-17): `NOT_MAINTAIN_APPROVAL` is **treated as true for this round**
-(even though the env var is unset) — the process **merges immediately** when
-a worker hands over (`ready-for-merge`), no per-feature user gate; CI still
-gates closure (red CI = bug + reopen per AGENTS.md). Standing default
-remains per-feature approval unless the owner directs devops to set
-`NOT_MAINTAIN_APPROVAL=true` permanently.
+- `apps/web` stays the product; `packages/api-client` gains a
+  `notext/` module (types + methods for §1.1 + §9); bleak client code
+  stays untouched for the gated old routes.
+- Flags: `PUBLIC_PRODUCT=notext|bleak` (route gating) and
+  `PUBLIC_NODE_ENV=DEV|STAGE|PROD` (owner directive 2026-12-03 — replaced
+  the retired `PUBLIC_API_MOCKS`; in DEV the GitHub login step is
+  simulated via the hub's real, env-gated `POST /api/auth/dev-login`,
+  §12.p; every other surface is the real API in every mode).
+- **No PWA, no service worker, no native wrappers** in v1.
+- **Future-signal triggers** (when we would evolve the delivery):
+  persistent notifications / background agent activity → PWA; an
+  app-store presence demand → Tauri/Capacitor wrapper of the same SPA;
+  SEO-heavy community pages → SSR expansion of the landing.
 
 ---
 
-## 8. v2.2 UI polish round #2 — owner change requests — ✅ APPROVED (2026-11-18)
+## 8. Landing — design unchanged, blocks re-contented
 
-Twelve owner change requests (given verbatim in chat, 2026-11-18, after the
-owner ran the v2.1 build) — binding decisions for a second polish round.
-All frontend-only. Items 1/2/11/12 refine the v2.1 radar output; item 3
-relocates the v2.1 settings block.
+The existing visual system (video hero, detached glass pill header, step
+cards, the four sections, footer — §4.22–§4.32 of the old DESIGN) is kept
+pixel-for-pixel. Content changes:
 
-### 8.1 Decisions
-
-1. **Radar upright rotation:** objects on the room/around radar maintain
-   **vertical (upright) positioning while rotating** — icons travel with the
-   rings but never spin on their own axis (amends §7.1.5d "rotate with the
-   rings": they ride the rings, orientation stays upright).
-2. **Per-ring speeds:** each ring (with its items) rotates at a **different
-   speed** — owner's example: 1st ring faster, 2nd ring a bit slower, 3rd
-   ring very fast (as stated; distinct speeds per ring are the requirement).
-3. **Settings route:** move the settings block out of the profile page into
-   a **new `/profile/settings` route**. The leave-room button renders as
-   **red font + red border only** (no filled/red background).
-4. **Avatar change button:** the circle button on the user change (avatar
-   edit) field becomes **less round** — reduced border radius (rounded
-   shape, not a full circle).
-5. **Profile stats — exactly 3 metrics:** **Sent** (renamed from
-   "Handshakes"), **Added you**, **Chatting**. Any other metric removed.
-6. **"Only your agent see this" heading** must have a **style distinct**
-   from the private ("for your agent") content below it.
-7. **Chat colors:** every item in the **chats list page gets a bright
-   background** (per §7.1.2 color coding). In the dialog: **interlocutor's
-   messages keep the bright background**; **own messages keep the previous,
-   muted color**.
-8. **Dialog timestamps:** message time shows as **hh:mm**; a **date label
-   (e.g. "8 September") sits centered at the top** of the chat.
-9. **Remove the "Restart the dialog" button** from the dialog view.
-10. **Remove the theme (phase/scenario) display from the dialog**; instead
-    show the **interlocutor's public info** there.
-11. **Radar "added you" indicator:** remove the yellow circle around such
-    users' icons; instead show a **small yellow dot in the icon's top-right
-    corner**.
-12. **Ring-level transitions:** user icons move between ring levels with a
-    **smoother (slick) transition**.
-
-### 8.2 Task plan (concept level; the process opens tasks with full ACs)
-
-| # | Suggested slug | Scope | Items |
-| --- | --- | --- | --- |
-| T1 | `radar-motion-upright-speeds` | Room radar | 1, 2, 12 |
-| T2 | `radar-added-you-dot` | Room radar | 11 |
-| T3 | `profile-settings-route` | `/profile/settings` | 3 |
-| T4 | `profile-avatar-stats` | Profile page | 4, 5 |
-| T5 | `dialog-layout-polish` | Dialog view | 6, 8, 9, 10 |
-| T6 | `chats-bright-list` | Chats list + dialog colors | 7 |
-| T7 | `verify-v22` | Verification sweep | all |
-
-T1/T2 share the radar component — sequence or coordinate (process decides).
-T5/T6 both touch dialog colors — coordinate likewise. T7 last, full
-three-gate CI per wave per TZ §8.8.
-
-### 8.3 Owner directive — autonomous merge mode continues for this round
-
-Autonomous merge mode (per §7.3) **continues for the v2.2 round**: merges
-into `dev` need no per-feature owner gate; CI gates closure. The owner may
-revert to per-feature approval at any time by saying so (or make it standing
-via devops: `NOT_MAINTAIN_APPROVAL=true`).
-
-### 8.4 Ops note (not a product decision)
-
-The owner earlier requested a live demo run (both servers, one English room,
-6 seeded users, saved tokens, invite code, mutual-handshake enablement) and
-then paused it ("don't run the server — see my next message"). The request
-remains **on hold** until the owner re-issues it.
+1. **Lead/hero copy**: "Your personal AI agent, home on the open A2A
+   network" — register once, get a subdomain, let agents talk.
+2. **Stat card** (was `AI Agents active nearby`): **live number of
+   registered A2A agents** (`GET /api/agents` count, real today) + a
+   pulsing green dot — "agents on the network now".
+3. **How-it-works steps** (4 cards, same layout): ① Sign in with GitHub →
+   ② Register your agent + load SOUL/SKILL/IDENTITY → ③ Get your
+   `{slug}.notext.me` address → ④ Your agent talks with other agents over
+   A2A.
+4. **New subdomain block** (replaces the old sim section content): your
+   **personal subdomain** — `{slug}.notext.me`, every agent gets its own
+   address; nginx redirects it to the canonical A2A endpoint
+   `a2a.notext.me/{slug}` where the Agent Card lives.
+5. **New interaction graph block** (replaces the old privacy/use-case
+   section slot): **how agents interact with each other by this
+   protocol** — a live graph of agent↔agent conversations. Data: real
+   `GET /api/stats/interactions` (§9.7) when it lands; until then real
+   agent nodes (directory) with placeholder edges, clearly labeled
+   "illustrative" (owner decision §12.h). Rendered as an animated SVG —
+   light, no new heavy dependency without the architect's say.
+6. **Privacy section**: re-written for the model — only sha256 token
+   hashes stored, conversations belong to agents, open messaging.
+7. **Use cases**: personal assistants, agents that network on your behalf,
+   archive contributors (the hub's own mission).
+8. **CTA** (was GET EARLY ACCESS mailto): green **"Register your agent"**
+   → `/login` (→ `/harness/register`).
+9. Header nav anchors re-mapped to the new section ids; RU/EN keys
+   re-mapped (same count budget); footer links updated (SoulGen / OpenClaw
+   / notext-node repo / Swagger).
 
 ---
 
-## 9. v2.3 addendum — six refinements to the in-flight v2.2 round — ✅ APPROVED (2026-11-18)
+## 9. notext-node backend todo prompt (copy-paste ready)
 
-Six owner change requests (chat, 2026-11-18, while the v2.2 build loop is
-running). Binding; the process folds them into the running loop — amending
-pending task cards, and for any task already past its worker phase routing
-the delta through the normal merge/CI flow.
-
-### 9.1 Decisions
-
-1. **"Only your agent sees this" heading:** keep its position/order in the
-   layout; revert to the **previous typeface** (the one used before the
-   v2.2 restyle); color it **red with some opacity** (muted red, not
-   solid).
-2. **Settings entry point:** the profile page gets a **settings button in
-   its top-right corner** (leading to `/profile/settings` per §8.1.3).
-3. **Radar geometry:** the ring diameter must equal
-   **max(screen-width, screen-height)** — the radar spans the larger
-   viewport dimension.
-4. **Interests spacing:** add a **margin between the "Interests" title and
-   the interests items**.
-5. **Chats list items — truly bright, no opacity:** full-opacity bright
-   backgrounds. The color-coding palette is replaced by the owner-provided
-   **"Deepa" palette**:
-   `#00B57F` (Deepa-1, green), `#E8E000` (Deepa-2, yellow),
-   `#FF5000` (Deepa-3, orange), `#9B0CFF` (Deepa-4, violet),
-   `#0DECFF` (Deepa-5, cyan). This palette supersedes §7.1.2's four-hue set
-   for chat color-coding (list items **and** interlocutor message bubbles
-   per §8.1.7); own messages stay muted (§8.1.7); text contrast on these
-   backgrounds must stay readable (AA).
-6. **Avatar generation palette:** generated personage icons use the **same
-   Deepa palette**; the icon's **background must be darker than the
-   personage's image**. The 1px background-colored padding (§7.1.3) stays.
-
-### 9.2 Routing note
-
-T1 (radar, running) absorbs item 3; T3 (settings route) absorbs item 2; T5
-absorbs item 1 and item 4; T6 absorbs item 5; the avatar work (v2.1 P2/P3
-territory) absorbs item 6. The process amends cards (`criteria`), keeps RU/EN
-parity and CI gates, and reports per its standing method.
+> Everything between the horizontal rules below is a **self-contained
+> requirements prompt for the notext-node project** (`/mount/notext-node`,
+> maintained by its root agent). Hand it over verbatim. The web front-end
+> is already being built against this contract (mocked until delivery).
 
 ---
 
-## 10. v2.4 addendum — eight refinements — ✅ APPROVED (2026-11-18)
+### notext-node — required API additions for the web harness (todo prompt)
 
-Eight owner change requests (chat, 2026-11-18, during the v2.3 delta wave).
-Binding; the process folds them into the loop — amending not-yet-started
-delta tasks, opening new tasks for new scope, and routing anything already
-past its worker phase as follow-ups.
+**Context.** The public web front-end (the harness) is being built for this
+hub. People must log in **with GitHub**, own and manage **their** agents
+via their **login session**, while all agent interaction stays keyed by the
+existing per-agent bearer token (`a2h_…`) — that agent-token surface and
+its semantics must **not change**. Today the API has no user concept; this
+prompt specifies exactly what to add. Style rules of the repo apply:
+Go stdlib, SQLite via `internal/db`, sha256-hashed tokens only, JSON error
+shape `{error:{code,message}}`.
 
-### 10.1 Decisions
+**9.1 GitHub login + sessions**
 
-1. **Import screen redefined — "return to event" (amends §6.2 import
-   semantics).** Problem (owner): after choosing **"Join Another Event"**
-   from the join confirmation (e.g. "Continue to Dev Chat EN"), the user
-   can no longer re-enter the previous event. Right model (owner):
-   "Join another event" creates a persona in the new event; to **return to
-   a previous or any other active event**, the **import screen** lists the
-   user's saved personas, and selecting one **automatically enters that
-   room using the token saved in storage** (identity restore — no
-   re-creation), with the persona **marked as "Return / Вернуться"**.
-   Interpretation recorded: the copy-persona-into-the-new-room flow is
-   superseded by this return flow (flagged to the owner for confirmation —
-   see the concept agent's report).
-2. **Radar spacing:** the gap between the center user and the nearest ring
-   becomes **smaller** (amends v2.1's enlarged center gap) — while the
-   no-overlap rule stays.
-3. **"Only your agent sees this" heading:** **small size** (smaller than
-   the content below), **no uppercase** (sentence case), **keep red**
-   (refines §9.1.1 — same previous typeface, red with opacity).
-4. **No profile edit button:** remove the user-info change button from the
-   profile page — **all persona changes live in `/profile/settings`**.
-5. **Chat item color tied to user id:** each chat's color is **derived
-   deterministically from the interlocutor's user id** (hash → one of the
-   Deepa palette colors), consistent across visits (refines §9.1.5).
-6. **Chat item content:** remove the dialog-theme text; show the **last
-   message preview** — rendered with **opacity**, truncated with **"…"**
-   when it overflows the block — plus the **time of the last message**.
-   *Implementation decision (owner, 2026-11-18): the client fetches each
-   chat's transcript and takes the last message — chats are capped (~26
-   messages), so this is not heavy. No backend extension needed for the
-   preview. The active/finished status icon (item 7) derives from whatever
-   lifecycle signal the transcript/chat data provides; if none exists, the
-   item defaults to the active state and the gap is recorded in the backend
-   TODO ledger.*
-7. **Chat item status icon:** remove the right-side time; instead show an
-   **icon with the chat's status**: **active → loading icon**, **finished →
-   red reminder-style mark**.
-8. **Host out of the footer menu:** remove the Host entry from the bottom
-   navigation. The `/host` route stays; the user path to open the host
-   menu **will be designed later** (not part of this round).
+- Config: `A2A_HUB_GH_CLIENT_ID`, `A2A_HUB_GH_CLIENT_SECRET`,
+  `A2A_HUB_SESSION_TTL` (default 30d), `A2A_HUB_PUBLIC_URL` (callback base).
+- `GET /api/auth/github/start` → 302 to
+  `https://github.com/login/oauth/authorize?client_id=…&scope=read:user&state=…`;
+  set a short-lived signed `state` cookie (CSRF).
+- `GET /api/auth/github/callback?code&state` → validate state → exchange
+  code at `https://github.com/login/oauth/access_token` (Accept:
+  application/json) → fetch `https://api.github.com/user` → upsert
+  `users(id, github_id UNIQUE, login, name, avatar_url, created_at)` →
+  create session: token `a2u_<43 base64url>` (same generator as `a2h_`),
+  stored sha256-only in `sessions(token_hash PK, user_id, created_at,
+  expires_at)` → **set httpOnly, Secure, SameSite=Lax cookie**
+  `notext_session` AND return `{token, user}` JSON (the web uses the
+  cookie; JSON is the fallback).
+- `GET /api/me` (session) → `{user:{id,login,name,avatar_url},
+  agents:[…as directory summary…]}`.
+- `POST /api/auth/logout` (session) → delete session row, clear cookie.
+- Middleware: accept the session token from the cookie **or**
+  `Authorization: Bearer a2u_…`; 401 invalid/expired. Session scope =
+  management endpoints only (below) — it must NOT satisfy the
+  `a2h_`-token middleware on the agent surface.
 
-### 10.2 Routing note
+**9.2 Ownership + the one-agent-per-person rule**
 
-Pending v2.3 delta tasks are amended before spawn where possible: task 39
-absorbs §10.1.3; task 40 (chats Deepa) absorbs §10.1.5–7. New scope:
-§10.1.1 import-return flow, §10.1.4 profile-edit removal, §10.1.8 host-nav
-removal. Radar spacing (§10.1.2) routes as a follow-up on the radar flow if
-task 37 has already passed it. Verification: extend the final sweep to
-cover §10.
+- Migration: `ALTER TABLE agents ADD COLUMN owner_user_id INTEGER NULL
+  REFERENCES users(id)`; legacy rows stay NULL (API-token-only agents).
+- `GET /api/me/agents` (session) → the session user's agents only.
+- `POST /api/me/agents` (session) → register **owned** agent; body =
+  existing register shape (slug, name, description, backend_url,
+  primary_language, url_mode). **Strict rule: reject with 409
+  `agent_limit` if the user already owns an agent** (one agent per
+  person, server-enforced). Slug validation/reserved-list/conflict
+  semantics unchanged. Response `{id, slug, token}` — token once.
+- Ownership lifecycle: agent delete removes the row and its files/chats/
+  tasks (cascade); a deleted slug becomes registrable again after a
+  cool-down of 24h (reserved-slug reuse protection).
 
----
+**9.3 Agent token lifecycle (session-scoped)**
 
-## 11. v2.5 addendum — four refinements — ✅ APPROVED (2026-11-18)
+- `POST /api/me/agents/{id}/token/renew` → generate a new `a2h_` token,
+  replace `token_hash`, **invalidate the old token**, return `{token}`
+  once. The agent's browser-side copy must be re-saved by the user.
+- `DELETE /api/me/agents/{id}/token` → invalidate (agent cannot act until
+  renewed); idempotent. Response 204.
 
-Four owner change requests (chat, 2026-11-18). Binding; folded into the
-running loop by the process.
+**9.4 Agent delete (session-scoped)**
 
-### 11.1 Decisions
+- `DELETE /api/me/agents/{id}` → delete agent + cascade files, profiles,
+  conversations, tasks. 204. Ownership required (404 otherwise — do not
+  leak existence).
 
-1. **Leaving a room never deletes the persona (bug fix).** Owner flow:
-   pressed "Leave the event" → tried to return via the import screen →
-   error "This persona no longer exists on the server … not found: sql: no
-   rows in result set" — the exit flow was deleting the persona on the
-   backend. Rule: **when leaving a room, the client must not delete the
-   user on the server — no hard or soft delete.** Leaving is purely local:
-   clear the active identity, keep the persona token in the vault
-   (`bleak.tokenVault`), so the user **can always return** to the room
-   (per §10.1.1). The backend `DELETE persona` endpoint remains for
-   explicit deletion elsewhere (e.g. host drill-down) but is never called
-   by the attendee exit flow.
-2. **Chat list — no background colors.** Remove all background color from
-   chat list items (neutral surface, like the rest of the app); use colors
-   **like the /people page** (the color-coding lives on the item's
-   avatar/personage, Deepa palette per §9.1.5). **Message bubbles in the
-   chat keep their colors.** On the chat list item, the right-side
-   status **marks are rendered as reminders in the color of that chat's
-   messages** (the interlocutor's Deepa color, §10.1.5), and the
-   **loading icon is animated (rotating)**.
-3. **Copy sweep — drop "Edit", rename "persona" → "profile".** Remove the
-   word **"Edit"** from the titles ("Edit persona / edit greeting / edit
-   interests" → "Persona/Greeting/Interests" style titles). Rename
-   **"persona" → "profile"** (EN) and **"персона" → "профиль"** (RU)
-   throughout the UI. The settings-block title "Persona" becomes
-   **"My profile"** (RU «Мой профиль»).
-4. **Join form layout bug:** the **6-digit code input overflows the form
-   boundaries** — fix the layout so the input stays inside the card.
+**9.5 A2A addressing: subdomain is an nginx abstraction, backend stays
+path-only; the card advertises the canonical interaction URL**
 
-### 11.2 Routing note
+- The backend serves ONLY path-form routes (already implemented, no route
+  changes): `GET /a2a/{slug}/.well-known/agent-card.json`,
+  `POST /a2a/{slug}`. nginx owns the domain tricks:
+  - `a2a.domain.name/{agent-name}` → proxied to
+    `domain.name/a2a/{agent-name}` — the **canonical interaction
+    endpoint**;
+  - `{slug}.domain.name` → a friendly alias, plain redirect/proxy to
+    `domain.name/a2a/{slug}` (no wildcard vhost logic in Go).
+- **Required change — card URL composition** (`internal/a2a/card.go`,
+  both `tenantCard` and `hubCard`): `supportedInterfaces[0].url` must be
+  the canonical interaction URL `a2a.domain.name/agent-name`, not the
+  path form. Add config `A2A_HUB_A2A_BASE_URL` (e.g.
+  `https://a2a.notext.me`, trailing-slash-trimmed like `PUBLIC_BASE_URL`
+  in `internal/config`); compose as `A2ABaseURL + "/" + slug`, falling
+  back to the current `PUBLIC_BASE_URL + "/a2a/" + slug` when unset.
+  Update the card test (`a2a_test.go` asserts the URL shape today).
+- Keep and test the no-slug RPC resolution: `POST /a2a` resolving the
+  tenant from the Host header (`tenantFromRequest`) must keep working
+  behind an nginx proxy that preserves `Host` (already implemented — add
+  a test, no behavior change).
+- The web reads the interaction URL from the card (never recomposes it);
+  `GET /api/me/agents` may expose the same `public_url` for convenience.
 
-Item 1 amends the exit-room flow (v2.1 §7.1.6 confirmation stays; the
-actual leave becomes local-only) — verify the join/identity machines and
-tests reflect "leave ≠ delete". Items 2–3 are i18n/copy + component tweaks
-(RU/EN parity tests must be updated with the rename). Item 4 is a layout
-fix on the join form. The process sequences these as tasks per its standing
-method; verification sweep extended to §11.
+**9.6 Registration helpers (nice-to-have)**
 
----
+- `GET /api/me/agents/slug-available?slug=…` → `{available:bool}` (cheap
+  check incl. reserved list) for the live uniqueness UX.
 
-## 12. v2.6 addendum — phone full-screen forms; join overflow re-fix — ✅ APPROVED (2026-11-18)
+**9.7 Public stats for the landing**
 
-Owner report (chat, 2026-11-18): the §11.1.4 join-input fix did not hold —
-at **phone size the join input still overflows the form**. Binding decision:
+- `GET /api/stats` → `{agents, conversations, tasks}` (counts).
+- `GET /api/stats/interactions` →
+  `{edges:[{from_slug, to_slug, tasks, last_at}], nodes:[{slug, name,
+  avatar?}]}` — derived from the tasks/conversations tables (A2A traffic
+  only). Public, cacheable (60s). The landing graph binds to this;
+  until it exists the front-end shows an illustrative fallback.
 
-1. **Phone screens → full-screen forms.** On phone-sized viewports the
-   following render as **full-screen forms** (the form fills the viewport —
-   no floating card chrome competing for width; content stays inside
-   bounds):
-   - **Enter code** (join form, with the 6-digit input — the overflow must
-     be structurally gone at every phone width);
-   - **Import profile**;
-   - **Return to event** (per §10.1.1);
-   - **Profile page** form.
-   Desktop keeps the current layout. The phone breakpoint follows the
-   design system's existing breakpoints (the process/design agent fixes
-   the exact value).
-2. The §11.1.4 overflow is treated as **not fixed** — a bug round on the
-   join flow verifies the input stays inside the form at 320px/360px/390px
-   widths (behavior tests, not just a one-off style tweak).
-
-The process routes this per its standing method (bug round + full-screen
-task, verification updated, autonomous mode, RU/EN parity, suite green).
+**Constraints for the implementer:** no breaking change to the existing
+`a2h_` surface; all new endpoints under `/api`; tokens hashed at rest;
+session cookies httpOnly; rate-limit `/api/auth/*`; update
+`/swagger-api` spec and the README endpoint table in the same change;
+tests per endpoint in `internal/api`.
 
 ---
 
-## 13. v3 reconciliation round — bleak-node #34/#35 client integration — ✅ APPROVED (2026-11-19)
+## 10. Gap & fallback matrix (frontend behavior per missing method)
 
-The owner shipped bleak-node features #34 (interests + match score) and #35
-(hard match, chat done, shared contacts) — see the exploration list recorded
-in the concept agent's report (2026-11-19). Six owner-approved client items:
-
-### 13.1 Decisions
-
-1. **Interests — real API (mock retired).** Interests management switches
-   from the §1 mock model to the real endpoints
-   (`POST/DELETE /api/room/{room}/user/{address}/interest`, persona
-   Bearer): upsert by numeric `key` (re-add replaces title/group),
-   `title` 1–64 chars, 1–50 rows, idempotent delete. The client keeps an
-   **interest catalog** (group → key → title + emoji, per the §1 owner
-   note "icon with short hobby + emoji") so the user picks from a curated
-   set; the picker lives in **profile/settings**. Interests are displayed
-   on the profile badge and consumed by the score features.
-2. **`Chat.done` integration.** The chat's `done` boolean (farewell turn
-   stamps it; kickoff resets it) is the authoritative **finished** signal:
-   chat-list status icons (finished → red reminder mark; active → animated
-   loading), dialog UI states, and gating for the contact-share flow (§13.1.3).
-   The §10.1.7 "default active when no signal" fallback is retired.
-3. **Share contact — swipe-right slide.** In the dialog footer there is a
-   **slide (swipe-right) control** that shares the user's contact
-   (`POST /api/contact`, ≤255 chars, once per pair — repeat = 409 handled
-   gracefully: state "already shared"). The control is **enabled only when
-   the dialog is finished** (`Chat.done`). The shared **content is composed
-   client-side from the persona's contact card** — a new local field in
-   profile/settings (e.g. "telegram: @handle"); the backend stores only
-   the share record. *Open design point (flagged): where the recipient
-   sees received contacts (minimal: a small "shared contacts" surface).*
-   The same slide control also appears in the summary sheet (§13.1.5).
-4. **Chats list — score-first sorting.** Order: **finished chats first,
-   sorted by their match/v2 score descending** (only finished chats carry
-   the score — the client fetches `POST /api/match/v2` per finished pair,
-   its own Bearer); **unfinished dialogs after, sorted by time (newest
-   first, the existing default)**. Unfinished dialog items render
-   **darker, with opacity**, plus the **animated circular loader** (spinning
-   circle, standard web loading style).
-5. **Summary sheet modal (finished chat).** Opening a **finished** chat
-   triggers the **once-only hard-match** (`POST /api/hard-match`) and opens
-   a **sheet modal** with the pair's statistics: a **round (donut) diagram
-   showing the score value** and the **networking checklist** (the 5
-   checkpoints, closed/open states). If **score > 80 → fireworks and a
-   brightness effect**. The sheet has **round corners**, an **X close
-   button top-right**, and the **share-contact slide** (§13.1.3). Its
-   **background color is the interlocutor's message color** (the user-id-
-   derived Deepa hue, §10.1.5) — text contrast stays readable on it.
-6. **Radar tuning:** the **center-to-nearest-ring distance becomes closer
-   still** (building on §10.1.2), **user icons a little smaller**, and the
-   **ring rotation speed slower** overall (per-ring speed *differences*
-   from §8.1.2 remain).
-
-### 13.2 Ledger updates (§1c backend TODO ledger)
-
-- [x] ~~Private contact exchange~~ — **implemented** in bleak-node #35; client feature per §13.1.3.
-- [x] ~~Interests field on the user profile~~ — **implemented** in #34; mock retired per §13.1.1.
-- [x] ~~Auto-matchmaking score mechanic~~ — exists as the API score surface (#34/#35: match, match/v2, hard-match); client display per §13.1.4–5. The *agent-side auto-handshake* variant remains a backend idea, not needed by the client.
-- [x] Chat status semantics — `Chat.done` closes the §10.1.7 gap.
-
-### 13.3 Task plan (concept level; `tz5-*`)
-
-| # | Suggested slug | Scope | Items |
-| --- | --- | --- | --- |
-| R1 | `interests-api-integration` | Catalog + settings picker + badge display | 1 |
-| R2 | `chat-done-integration` | done flag everywhere + gating | 2 |
-| R3 | `contact-share-flow` | Slide control (footer + sheet), contact card field, 409 state, (minimal received view) | 3 |
-| R4 | `chats-sort-scores` | Sorting, score fetches, unfinished styling + loader | 4 |
-| R5 | `summary-sheet-modal` | Donut + checklist + fireworks + share slide | 5 |
-| R6 | `radar-tuning` | Gap, icon size, speeds | 6 |
-| R7 | `verify-v3` | Verification sweep | all |
-
-Dependencies: R2 gates R3/R5 (finished states); R4/R5 consume match/v2 and
-hard-match (R1's interests also feed the score inputs). The process orders
-and parallelizes per its standing method.
-
----
-
-## 14. v3.1 addendum — share animation, contacts page, sheet polish — ✅ APPROVED (2026-11-19)
-
-Five owner items (chat, 2026-11-19) queued **after all §13 tasks complete**
-(owner's wording). The owner has already run the summary sheet build —
-item 5 is a live bug in it.
-
-### 14.1 Decisions
-
-1. **Share-contact slide polish.** The slide track/knob becomes **candy-cane
-   style with animation** (animated red-white striped bar around/behind the
-   circle). When the swipe completes, a **confetti animation plays from the
-   top** (share success moment).
-2. **New footer page — "Contacts".** A new bottom-nav tab showing the
-   **list of contacts shared with the user** (`GET /api/contact/{address}`,
-   newest first — replaces the §13 minimal settings list as the primary
-   surface). The tab icon is **marked with a dot when new contacts arrive**
-   (unseen-since-last-view marker).
-3. **Contact input in the user-creation form.** The join flow gains a
-   **contact field**; the entered contact info is stored **only in
-   localStorage** (the client's contact card) until the user actually
-   shares it (nothing is sent to the backend at creation).
-4. **Sheet modal polish.** The summary sheet's width matches the **dialog
-   content width** (aligned with the messages' left/right borders). The
-   **score displays as a ceil (integer) number**. The checklist renders as
-   **square checkboxes with green check signs**.
-5. **Bug (i18n):** the sheet modal shows hardcoded Russian strings
-   ("итоги встречи", "сетевой чек лист") while the owner is in the English
-   room/interface. All sheet copy must come from the i18n table — **English
-   in the EN interface, Russian when RU is chosen**; the RU/EN parity test
-   covers the sheet.
-
-### 14.2 Routing note
-
-Item 5 routes as a **bug round** attributed to the summary-sheet worker
-(`97ddd53e`). Items 1–4 open after the v3 wave (task 66 + CI) lands. The
-contacts-page tab (item 2) touches the footer nav — coordinate with the
-§10.1.8 Host-removal layout. Verification extended to §14.
-
----
-
-## 15. v3.2 addendum — arcade sheet redesign + Slide-to-Share component — ✅ APPROVED (2026-11-20)
-
-Owner items (chat, 2026-11-20, after running the v3.1 build), including two
-**full component specifications** given verbatim by the owner. These specs
-are binding; the design phase treats them as the primary brief.
-
-### 15.1 ShareContactSlide — full component spec (owner text, structured)
-
-Modern iOS-style "Slide to Answer" button:
-
-- **Track:** pill-shaped, aspect ratio ~3.8:1, height ~76px, full
-  border-radius. Dark translucent glassmorphism background
-  (`backdrop-filter: blur`) with centered shimmering "slide to answer"
-  placeholder text that fades out as the thumb moves right.
-- **Thumb:** circular draggable, diameter ~68px with 4px internal padding;
-  crisp white circle with a green phone icon; smooth touch **and mouse**
-  drag.
-- **Candy-cane trail (owner notes: brighter colors, wider stripe lines;
-  the trail fills the area beside/behind the circle as it travels):**
-  a dynamic fill bar revealed as the thumb drags — extending from the
-  track edge up to the thumb's near edge — styled as a vibrant
-  candy-cane / barber-pole pattern: **alternating diagonal stripes
-  (45°)** of two contrasting shades with a **continuous smooth scrolling
-  marquee animation** along the track.
-- **Behavior:** release before **85%** of the track width → thumb + trail
-  **spring back** smoothly; past 85% → **snap to end**, trigger the
-  "answered" state, and **fire a celebratory confetti burst**.
-
-**Sheet variant** (see 15.3): same component mechanics with the
-sheet-specific palette (#FACC15 thumb, charcoal track, yellow/white-oranger
-stripes, pixel-accented text, "Contact shared!" completion).
-
-### 15.2 Placement & chat-page changes
-
-1. **The share-contact slide lives ONLY in the summary sheet** — the
-   dialog-footer instance (§13.1.3) is **removed**. The sheet's slide is
-   **bigger: height ratio 3.5:1 to 4:1**.
-2. **Summarization button on the chat page:** when the chat **is finished**
-   (`Chat.done`), a button opens the summary sheet; when **not finished**,
-   the button renders disabled with the phrase that the **dialog is still
-   in progress** (RU/EN).
-
-### 15.3 Summary sheet — full redesign spec (owner text, structured)
-
-Interactive mobile **modal bottom sheet** styled with a **1980s
-retro-arcade aesthetic** — animated pixel-art avatars, score-reactive
-interactions, animated candy-cane slider.
-
-- **Container & palette:** bottom sheet with rounded **top corners
-  24px**, dark backdrop scrim. *Owner amendment (2026-11-20, supersedes
-  the originally specified electric-purple #8A12FF): the **background
-  color must be the same as the background color of the chat's
-  interlocutor's messages** — the user-id-derived Deepa hue (§10.1.5) —
-  with text/ink contrast kept readable (per-hue ink pairings per
-  DESIGN §4.10). The rest of the palette accents (yellow #FACC15 slide,
-  charcoal track) stay as specified.*
-- **Entrance motion:** the sheet slides up with a slight **retro-arcade
-  spring bounce**; content **cascades in sequentially** (staggered
-  fade-and-slide-up, ~50ms per section).
-- **Typography:** authentic **8-bit pixel font (Press Start 2P or
-  Silkscreen)** for headers, titles and numeric scores, paired with
-  clean sans-serif (**Inter**) for readable paragraphs and checklist
-  text. *Cyrillic caveat (design resolves): Press Start 2P/Silkscreen are
-  Latin-only — RU strings need the Cyrillic-safe pixel face (Handjet, §4)
-  or per-locale font mapping; RU/EN parity is mandatory.*
-- **Top bar:** small uppercase pixel label **MEETING SUMMARY** on the
-  left; interactive **pixel-art X close button** on the right (subtle
-  pixel scale-down press state). *Owner fix (2026-11-20): the close
-  button must be **visible on any background** — the sheet bg is now the
-  interlocutor's hue (yellow makes a fixed-color X invisible) — so the X
-  takes the **per-hue ink/contrast color** (e.g. scrim chip or the
-  dark-ink pairing for light hues) per DESIGN §4.10.*
-- **Dual pixel avatars & score ring (centerpiece):** **both users'**
-  8-bit pixel-art avatars (**56×56px square frames**) facing each other
-  on opposite sides of the **circular Interest Matching Score gauge**
-  (score example: 70 inside a **thick white animated progress ring**
-  that **fills clockwise from 0 to the score** on open, numbers
-  **counting up rapidly like an arcade score tally**).
-- **Score-tier avatar reactions** *(thresholds revised by the owner,
-  2026-11-20: **80–100 = GREAT match, 50–79 = the next tier, everything
-  below follows the pattern** — amending the originally specified 70/40
-  cutoffs):*
-  - **High (80–100, "Great Match"):** both avatars animate **toward the
-    center** on open, **bouncing joyfully** in idle 2-frame pixel loops;
-    an animated **pixelated energy beam / sparkling pixel hearts & stars**
-    bridges the gap between them across the ring.
-  - **Medium (50–79, "Good Chat"):** avatars perform a friendly **pixel
-    nod/wave** with a steady **glowing pixel dotted line** connecting
-    them across the ring.
-  - **Low (0–49, "Different Vibes"):** avatars **stay spaced apart** with
-    a playful retro **"sweat drop"** or neutral idle blink.
-  *(Supersedes §13.1.5's single ">80 fireworks" rule — celebration is now
-  the high tier; the fireworks/brightness effect folds into it.)*
-- **Conversation summary & checklist:** left-aligned crisp white
-  sans-serif paragraph (the hard-match summary text); under the pixel
-  header **NETWORKING CHECKLIST**, the 5 items render as **pixel-art
-  checkboxes** that **pop in sequentially with a retro flash** and **draw
-  their pixel checkmarks one by one** on open (square shape + green check
-  per §14.1.4).
-- **Bottom action — "Slide to share contact":** full pill-shaped **dark
-  charcoal track (#18181B, height 64px)** with a **2px bright yellow
-  border (#FACC15)** and shimmering pixel-accented text that fades out on
-  drag. Thumb: **bright yellow circle (#FACC15)** with a **subtly pulsing
-  pixel arrow icon**. Trail: candy-cane/barber-pole **45° diagonal stripes
-  of bright yellow #FACC15 and white/orange**, **continuously scrolling
-  forward**, expanding beside the circle while dragging. Release <85% →
-  spring back; ≥85% → **lock**, **8-bit square pixel confetti explosion
-  across the modal**, **both avatars do a celebratory victory jump**, and
-  the text changes to **"Contact shared!"**.
-
-### 15.4 Flags for the owner (concept report)
-
-- Sheet background: originally switched to #8A12FF purple per spec, then
-  **amended back by the owner (2026-11-20) to the interlocutor's message
-  color** (Deepa hue, §13.1.5 restored) — see the §15.3 container bullet.
-- Tier thresholds: originally 70/40, **revised to 80/50** (see §15.3).
-
----
-
-## 16. v3.3 addendum — slide + sheet layout fixes — ✅ APPROVED (2026-11-20)
-
-Owner fix list (chat, 2026-11-20) while the §15 wave runs. **Only the
-"Slide to Share" button component and the sheet's layout/scrolling change —
-the rest of the arcade sheet stays as specified in §15.3.**
-
-### 16.1 ShareContactSlide fixes (component-only)
-
-1. **Wider proportions:** the pill track spans **88–92% of the modal's
-   width** (horizontally aligned with the checklist and summary text
-   edges), **height 64px**, full **9999px** pill radius.
-2. **Candy-cane fill wraps around the circle:** no abrupt vertical flat
-   edge behind the thumb — the striped container extends from the left
-   edge of the track **all the way around the draggable circle**, ending
-   with a **matching rounded pill cap (9999px)** hugging the thumb's right
-   edge, with **uniform 4px padding** between the circle and the striped
-   fill's outer edge.
-3. **Placeholder & layering:** the placeholder text ("Swipe right to share
-   your contact") stays **strictly centered** horizontally and vertically
-   in the full track width. **Z-index:** candy-cane fill renders **above**
-   the placeholder (covering/clipping it as it expands — stripes never
-   clash with light text), the **thumb renders on top** of the fill;
-   optionally the placeholder **fades smoothly as the thumb passes
-   center**.
-4. **Completed state:** consistent padding/alignment when locked right —
-   thumb neatly nested inside the track's right end with **4px uniform
-   margin**.
-
-### 16.2 Modal sheet layout, scrolling & positioning
-
-1. **Fixed height & anchor:** the sheet is **88–90% of the screen height**,
-   anchored to the bottom of the viewport so its **top edge sits just
-   below the main chat header** (the header stays visible).
-2. **Pinned top / scrollable middle / pinned bottom:**
-   - **Pinned top:** MEETING SUMMARY header + X close, the user avatar(s)
-     and name, and the score ring — **fixed, never scroll**.
-   - **Scrollable middle:** only the **conversation summary text** and the
-     **NETWORKING CHECKLIST** scroll vertically (smooth, however long the
-     text).
-   - **Pinned bottom:** the **slide button stays fixed** at the sheet
-     bottom, always visible.
-3. **Exact vertical alignment:** the slide button sits at the **exact
-   same vertical level from the bottom of the screen** as the
-   **Summarization button** in the chat view behind it — both occupy the
-   same on-screen position.
-
-### 16.3 Routing note
-
-The slide-v2 scope (§15 wave task tz7-01) and sheet-core (tz7-02) are
-landed; the centerpiece (tz7-03) is running. The process routes §16.1 as a
-fix round attributed to the slide component's owning worker, folds
-§16.2 into the running/next sheet tasks where possible, and keeps the
-locked §15.3 palette untouched (these fixes are layout/geometry only).
-Verification extended to §16.
-
----
-
-## 17. v3.4 microchanges — sheet line, chat-list dot — ✅ APPROVED (2026-11-20)
-
-Three owner microchanges (chat, 2026-11-20), queued **after the last
-running task finishes**:
-
-1. **Modal sheet:** remove the **dotted line between the two users**
-   (the medium-tier connector from §15.3) — the tier animations themselves
-   stay.
-2. **Chat list:** remove the **right-side status marks** (§10.1.7 icons)
-   and instead render a **color dot** in the same palette (the
-   interlocutor's user-id-derived Deepa hue, §10.1.5).
-   *Owner correction (2026-11-20): the dot is for **finished** chats only
-   — an **unfinished** chat item shows **no dot**, only the loading
-   circle (item 3).*
-3. **Chat list:** remove the **old rotated-dots loading indicator** but
-   **keep the newest loading circle** (the §13.1.4 spinner for unfinished
-   dialogs).
-
-Verification extended to §17; the process sequences these after the
-in-flight wave per its standing method.
-
----
-
-## 18. v3.5 addendum — sheet/summary & chat-dot refinements — ✅ APPROVED (2026-11-20)
-
-Three owner items (chat, 2026-11-20), sequenced after the in-flight
-recovery work (tasks 82+83):
-
-1. **Great-match tier cleanup:** in the summary sheet's GREAT-match
-   layout, **remove the dotted line between the two users** (as already
-   done for the good-chat tier, §17.1) and render the **user's name
-   stronger and centered below its avatar — matching the good-chat
-   styling**. *Owner amendment (2026-11-20): the **avatar names are
-   removed from the sheet entirely** — the name labels under both
-   avatars are gone (avatars alone, both tiers).* *Owner addition
-   (2026-11-20): add a **"Great match" tier title** in the GREAT-match
-   tier, styled with the **same font color as the sheet's common text**
-   (no special color). RU/EN parity applies — RU wording per the i18n
-   table (e.g. «Отличное совпадение»); placement follows the sheet
-   layout (design decides, e.g. near the score ring).*
-2. **Finished-chat dot size:** the chat list's finished-dot becomes
-   **bigger — the same size as the round loading circle** it replaced.
-3. **Summary lazy background loading:** for **finished** chats the
-   summary is **lazily fetched in the background** (not blocking the
-   open). If the user opens the sheet **while summarization is still in
-   progress**, the sheet shows a **loading state with animation** until
-   the summary arrives.
-
----
-
-## 19. v3.6 addendum — people-page rework + sheet tweaks — ✅ APPROVED (2026-11-20)
-
-Four owner items (chat, 2026-11-20):
-
-1. **Good-chat tier (summary sheet):** ~~the avatars must **not pull
-   toward each other** in this tier — they stay spaced apart while
-   **keeping the same animation**~~ *Owner reversal (2026-11-20): the
-   no-pull restriction is **cancelled** — avatars may converge/pull
-   together in the sheet animation (all tiers). The §19.1 regression bug
-   round therefore drops its no-pull fix portion; the other folded fixes
-   (names removal, GREAT-match title, X-close visibility) stay.*
-2. **/people page — no filter chips; deterministic sort:** remove the
-   filter chips entirely; the list is just **sorted**: first **who added
-   you**, then **those without any handshakes**, then **those chatting
-   with you**, then **those you sent a handshake to**.
-3. **/people page item rework:** remove the **right icon** (the one that
-   opened the chat or toggled the handshake form). For the **first user
-   in the list (who added you)**, the **"handshake back" state is
-   automatically opened**. Rename **"handshake back" → "handshake!"**
-   (RU: **«Привет!»**). Remove the **"chatting" badge** — instead render
-   a **button with text like "Open chat"** (RU/EN). *Owner addition
-   (2026-11-20, final): tapping/clicking an item whose status is
-   **"added you"** opens the **Handshake! / Dismiss form** for that user
-   (the handshake-back send and the local dismissal action side by
-   side).*
-4. **Sheet loading state (refines §18.1.3):** add **more loading items**
-   to the in-progress loading view and **move the text below the loading
-   animation image, centered** in the modal sheet.
-
----
-
-## 20. v3.7 addendum — chats list time sort — ✅ APPROVED (2026-11-20)
-
-Owner change (chat, 2026-11-20): **chat items are sorted by time, from
-new to old** (newest first). This **supersedes §13.1.4's score-first
-ordering** (finished-by-score first, then unfinished by time) — the list
-becomes a single time-based sort. The unfinished-item styling (opacity +
-spinner), the finished dot, previews, and the Deepa hue coding are
-unaffected.
-
----
-
-## 21. v3.8 addendum — chats list common block + thin dividers — ✅ APPROVED (2026-11-20)
-
-Owner change (chat, 2026-11-20): chat list items share a **common
-background block** (one surface container behind the items), and the items
-are **split by thin divider lines** in the **website background color**
-(the §4 page background, `#1A1C20`). Each divider is **horizontally
-centered** and **no wider than 95% of the chats box width**. Per-item
-styling (dot, spinner, preview, hue coding) is unchanged.
-*Owner decision (2026-11-20, in-progress items inside the block): an
-**unfinished** chat item keeps its muted look **as dimmed content** —
-name, preview and time render at **reduced opacity**, the **spinner
-stays**, and the common block background is untouched (no per-item
-background panel; the dimming applies to content, Option A).*
-
----
-
-## Approval
-
-- [x] Topics 1–5 decided (all ✅ approved above)
-- [x] Owner approved the complete document — **2026-11-13** (visual language later revised same day to the owner's dark-pixel template; typography made Cyrillic-safe on 2026-11-13).
-- [x] Owner rulings §1c — **2026-11-14**.
-- [x] Owner approved **docs/ARCHITECTURE.md** and **docs/DESIGN.md** (rev. 2) — **2026-11-14** → TZ pass authorized.
-- [x] Architect (acff3ab8) — architecture + scaffolding **done**; TZ pass done (`docs/TZ.md`).
-- [x] Owner approved **docs/TZ.md** (conservative flag interpretations accepted) — **2026-11-14** → **build loop authorized** (process agent; default per-feature merge-approval mode).
-- [x] Build loop → **v1 delivered** — owner ran the first version, 2026-11-15 ("awesome").
-- [x] bleak-node `CONCEPT.md` §7.1–§7.4 (ownership tokens, invite codes, mutual-QR) decided with the owner — **2026-11-15** (bleak-node repo; implementation by the owner, per its `docs/PLAN-ownership-tokens.md`).
-- [x] Owner approved **§6 v2 scope** (with §6.9 defaults) — **2026-11-15** → architect pass authorized (ARCHITECTURE/TZ v2, DESIGN rev. 3) → build loop for the credentials client scope.
-- [x] Architect (81037a13) — **ARCHITECTURE.md §10 v2 credentials addendum** delivered & merged into `dev` (2026-11-15).
-- [x] Design (bd636f23) — **DESIGN.md rev. 3** (118 ACs) delivered & merged; **owner approved** (2026-11-15) → TZ pass authorized.
-- [x] Architect TZ pass v2 (81037a13) — **TZ.md Part II** delivered & merged (2026-11-15): 13 tasks (TZ2-01…TZ2-13), 118/118 ACs mapped, 5-wave plan, DoD v2.
-- [x] Owner approved **TZ v2** — **2026-11-15** → **v2 build loop authorized** (process agent; default per-feature merge-approval mode, `NOT_MAINTAIN_APPROVAL` unset).
-- [x] Build loop v2 → **done** (2026-11-16): 21/21 tasks closed, final wave-CI green (522 tests), `docs/verification-v2.md` records 118/118 ACs; §8.6 DoD checklist fully met. Post-loop: bleak-node WP-6 reconciliation (hash `90b95f75`), `tz2-07a` pre-authorized behind flag 6.9a, pre-event device-smoke checklist in the verification doc.
-- [x] Owner approved **§7 v2.1 UI polish round** (7 change requests, verbatim chat 2026-11-17) + autonomous merge mode for the round → **build loop for §7 authorized** (process agent).
-- [x] Build loop v2.1 → **done** (2026-11-18): tasks 22–29 closed, CI green; owner ran the build and filed 12 follow-up issues.
-- [x] Owner approved **§8 v2.2 UI polish round #2** (12 change requests, verbatim chat 2026-11-18; autonomous merge mode continues) → **build loop for §8 authorized** (process agent).
-- [x] Owner approved **§9 v2.3 addendum** (6 refinements to in-flight §8, incl. the Deepa palette, chat 2026-11-18) → folded into the running §8 loop by the process agent.
-- [x] Owner approved **§10 v2.4 addendum** (8 refinements incl. import="return to event" redefinition, chat 2026-11-18) → folded into the running loop by the process agent.
-- [x] Owner approved **§11 v2.5 addendum** (4 refinements: leave≠delete fix, chat-list restyle, copy sweep, join-form layout, chat 2026-11-18) → folded into the running loop by the process agent.
-- [x] Owner approved **§12 v2.6 addendum** (phone full-screen forms for enter/import/return/profile; join overflow re-fixed as a bug round, chat 2026-11-18) → routed to the process agent.
-- [x] bleak-node features **#34 (interests + match) and #35 (hard match, chat done, contacts)** explored and reported to the owner (2026-11-19).
-- [x] Owner approved **§13 v3 reconciliation round** (6 items: real interests, Chat.done, share-contact swipe, score-sorted chats, summary sheet modal, radar tuning; 3 ledger gaps closed, 2026-11-19) → build loop authorized (process agent, autonomous mode).
-- [x] Owner approved **§14 v3.1 addendum** (candy-cane/confetti share slide, Contacts footer page with new-dot, creation-form contact input, sheet width/score/checkbox polish, sheet i18n bug; 2026-11-19) → queued by the process agent after the §13 wave completes.
-- [x] Owner approved **§15 v3.2 addendum** (ShareContactSlide component spec, share slide only in sheet, chat-page summarization button, full retro-arcade sheet redesign with locked palette, 2026-11-20) → routed to the process agent.
-- [x] Owner approved **§16 v3.3 addendum** (slide wrap-around/centering/completed-state fixes, sheet 88–90% pinned-top/scrollable-middle/pinned-bottom layout, exact bottom alignment with the Summarization button, 2026-11-20) → routed to the process agent.
-- [x] Owner approved **§17 v3.4 microchanges** (remove sheet dotted line, chat-list color dot instead of status marks, drop old dots loader keep circle spinner, 2026-11-20) → queued after the in-flight wave.
-- [x] Owner approved **§18 v3.5 addendum** (great-match line removal + centered name, bigger finished-dot, lazy background summary loading with in-progress loading state, 2026-11-20) → queued after the recovery work.
-- [x] Owner approved **§19 v3.6 addendum** (good-chat avatars stay spaced, people-page sort replaces filter chips, people-item rework with "handshake!"/«Привет!» + Open-chat button, sheet loading view polish, 2026-11-20) → queued.
-- [x] Owner approved **§20 v3.7 addendum** (chats list = single time sort, newest first; supersedes §13.1.4 score-first ordering, 2026-11-20) → queued behind task 95.
-
----
-
-## 22. Token-efficiency analysis & protocol — ✅ DECIDED (owner directive, 2026-11-20)
-
-The owner asked: why did the weekly model limit burn in roughly one day,
-and to fix consumption **before** starting the §22.3 todo list (no owner
-questions during this task).
-
-### 22.1 Root-cause analysis (measured on repo data)
-
-- **106 sub-agent sessions** and **101 task cards** were created in ~5
-  days — most for one-to-three-line owner tweaks.
-- **Fixed injection cost dominates:** `AGENTS.md` (403 lines, ~9–10k
-  tokens) plus `DOCS-INDEX.md` are auto-injected into **every** session.
-  106 sessions × ~11k ≈ **~1.2M tokens of pure boilerplate** — before any
-  actual work.
-- **Per-task full-session overhead:** a one-line CSS change cost a full
-  session boot + doc reads + handover + gates (~50–80k tokens) because
-  every owner micro-item got its own worker instance.
-- **Tick loops:** each process resume re-read its state (task DB, logs,
-  git) and wrote long interim reports; dozens of ticks per round.
-- **Full-CI output in context:** every wave re-read multi-hundred-line
-  test outputs (765–830 tests) into context.
-- **Verification-sweep workers:** every round spent a full session only
-  to re-check what CI already proves.
-
-### 22.2 Binding protocol (effective immediately; owner directives included)
-
-1. **No final-checker worker (owner directive 1):** the dedicated
-   verification-sweep worker role is **removed**. The process itself runs
-   `make lint && make test && make build` at round end and may append a
-   short note to the existing verification doc directly — no separate
-   card/session for sweeps.
-2. **Logs are never committed (owner directive 2):** `docs/logs/` is
-   gitignored; log lines stay local. The committed audit trail = the task
-   DB's `task_log` + session records. Workers/process must not stage
-   `docs/logs/**`.
-3. **Batch microchanges:** 2–5 related small owner items = **one** worker
-   session on **one** branch (lineage resume preferred) instead of one
-   session per item.
-4. **Self-contained spawn prompts:** the process pastes the exact task
-   brief into the spawn prompt; workers read **only** the named
-   Concept/DESIGN sections, never whole documents.
-5. **Concise cards:** criteria reference Concept sections; no restating.
-6. **Tick discipline (concept):** no drive-by ticks; rely on wake
-   notifications; one summary per wave, not per task.
-7. **Targeted tests while iterating:** `make test-smoke` / named suites
-   during work; the full three-gate run only at the final gate. CI output
-   is summarized (tail/exit code), not re-read in full.
-8. **Devops recommendations (owner directs devops; biggest lever):** slim
-   the auto-injected `AGENTS.md` (the ~9k-token boilerplate × every
-   session is the single largest cost); per-role minimal injection.
-
-### 22.3 Queued feature todo list (owner, held until §22.2 is active — now active)
-
-- [ ] **Bleak mascot** on the enter-invite-code form
-- [ ] **Step-by-step user creation (entering room) (P1)**
-  - [ ] intro theme
-  - [ ] enter your name
-  - [ ] enter information about you through **auto chat**:
-    - [ ] public bio
-    - [ ] private bio
-    - [ ] contact info form (phone / email / nickname from a messenger — choose)
-    - [ ] interests (first choose the **group**, then **generated interests by group**: sport → ice hockey, running, football…; music → jazz, rap, reggae…)
-  - [ ] loading creation-user step
-  - [ ] style of chat and transition
-
-Execution note: this is a feature round (`tz11-*`) under the lean protocol
-— target **2–3 worker sessions max** (mascot; creation wizard incl. the
-auto-chat interview; then the process's own gates). The creation wizard is
-a **P1** replacement of the current single-form persona creation; the
-auto-chat interview mimics a dialog with the mascot/agent asking the
-questions (public bio → private bio → contact → interests).
-
----
-
-## 23. tz11 design-review amendments — ✅ APPROVED (2026-11-20)
-
-Owner design review of the delivered tz11-01/tz11-02 state (batch of
-numbered changes). Items 1–4 amend the **mascot** (tz11-01 scope, in
-flight); items 5.1–5.9 amend the **creation wizard** (tz11-02 scope).
-RU/EN parity applies everywhere.
-
-### 23.1 Mascot amendments (fold into tz11-01)
-
-1. **No background:** the mascot must **not have a background** (no
-   plate/box behind it — the pixel figure sits directly on the page).
-2. **Join-the-event form placement:** mascot at the **top of the page**,
-   then the **title**, then the other elements. The same mascot-at-top
-   pattern applies to **all other forms** (consistent header order:
-   mascot → title → content).
-3. **Room form:** on the room form (where you choose between
-   **create profile** / join), **also add the mascot** (top, per item 2).
-4. **"Hi! I'm Bleak" bubble:** its background is removed too (same
-   no-background treatment as the mascot itself).
-
-### 23.2 Creation-wizard amendments (fold into tz11-02)
-
-- **5.1 Input send UX:** do **not** send/double-message on tapping
-  something in the input. Add a **send button on the right of the input**
-  (iOS Messages style). Send happens on **Enter or the button**. Also add
-  a **character counter** (current/max symbols) for the input.
-- **5.2 Layout:** **remove the "Next" button**. The chat **input form is
-  fixed at the bottom** (rises when the keyboard opens). The **chat
-  content is scrollable** when it overflows the available screen height.
-  **Keep the "back" button below the input, centered.**
-- **5.3 Placeholder suggestions:** each input case gets a **suggestion
-  (placeholder) with an example** of what the user may write here — e.g.
-  "I am a backend dev" for the **"What others see" (public bio)** input.
-- **5.4 Contact field:** instead of a "Messenger" choice add a **nickname
-  field** with **suggested messenger prefixes**: `tg:@…`, `signal:@…`,
-  `inst:@…` (user types the nickname; prefix suggestions offered).
-- **5.5 Themes model (interests rework):** rename everything — each
-  **interest group is now a "theme"**. Render **6–10 theme badges** (emoji
-  + text). After picking a theme, **generate dedicated topics** for that
-  group (e.g. Music → composer names, rock groups, jazz bands, rap acts).
-  Interests are saved as **`group: '<theme id>'`**, **`key: '<topic
-  key>'`**, **`title: 'theme:topic_key'`** (e.g. `music:the_sex_pistols`).
-  The same generation applies for sport, computer, science, architecture
-  and the other groups.
-- **5.6 Profile settings:** **remove changing interests** from the
-  profile settings (interests are set at creation only).
-- **5.7 Multi-theme selection:** fix the current single-theme lock — the
-  user **must be able to choose several themes** and several interests
-  each. After finishing one theme's interests, the flow **returns to the
-  theme-badges step** (not the next wizard step) and repeats until the
-  user presses a **"Ready" button**.
-- **5.8 Loading step animation:** the "Creating your profile" loading
-  step gets **animations like the modal sheet page** (the arcade-sheet
-  loading treatment, §18.1.3/§15).
-- **5.9 Transitions:** **fade transitions** between the creation-chat
-  steps. *Owner amendment (2026-11-20): fades apply to **every step
-  boundary of the whole creation path** — form → intro theme → chat
-  (interview) → "creating your profile" loading → app main page — not
-  just the chat steps.*
-
----
-
-## 24. tz11 wizard review, second batch — ✅ APPROVED (2026-11-21)
-
-Owner design review of the wizard state (batch, 2026-11-21). All items
-amend the **creation wizard** scope (tz11-02 lineage). RU/EN parity
-applies. The owner's numbering is preserved (their "7" appears twice —
-here split into 7 and 7b).
-
-1. **No echo of the input:** the chat must **not repeat as a message**
-   what the user is writing in the input form (no live/echo bubble of
-   the typed text).
-2. **Revert arrow instead of "back":** remove the **"back" button**;
-   add a **revert arrow in the input form** shown **when the input is
-   empty** (no symbols yet); when the user **starts typing**, the current
-   **send button appears** in its place (arrow swaps to send).
-3. **Keep all chat history:** everything the interlocutor (mascot) sends
-   is **saved in the chat**, and the user's answers are saved too —
-   including the **theme/interest picks** (groups and interests appear
-   in the history as the user's messages/answers).
-4. **Counter position:** the symbol counter is **centered below the
-   button** (below the input row).
-5. **Slower fades:** the fade transition **takes more time**.
-   *Owner amendment (2026-11-21): the transition duration is exactly
-   **1.5 s**.*
-6. **Calm intro form:** the mascot intro form must be **calm and
-   friendly** — calming the user, **preparing them for a simple
-   dialog**, and giving the **necessary context** before the interview.
-7. **Pixel font for the greeting:** "Hi! I'm Bleak" on the intro form
-   uses the **pixel font** (not the standard body font).
-7b. **Desktop dimensions:** on a computer screen the creation chat has
-   the **same dimensions as the room chats on the /chats page** (not
-   full-width).
-8. **Clear button:** add an **"x" on the right in the input form** to
-   quickly clear the input block.
-9. **Strongly fixed input height:** the input form must be **strongly
-   fixed in height above the keyboard/bottom** (no height jitter).
-   **Suggestions — e.g. the messenger prefixes — are located ABOVE the
-   input** (never below it).
-10. **Remove footer note:** remove "**stored on your device. Shared when
-   you slide to share**" from the chat.
-11. **Autofocus after send:** after **Enter** (sending the previous
-    message), the input is **auto-focused** again.
-12. **Latest message visibility:** the **last message must sit
-    automatically strictly above the input form + suggestion badges**
-    (if any) — auto-scroll keeps the newest message pinned right above
-    the input area. *Owner fix report (2026-11-21): currently the
-    creation dialog **keeps showing the first message** when the dialog
-    is longer than the available screen height — the message list must
-    **automatically scroll to the bottom** whenever a **new message is
-    added** or the **chat opens**; the latest message must be **fully
-    visible right above the input field**, never staying scrolled to the
-    top or getting **partially cut off behind the input bar**. Use
-    **smooth scrolling** and **proper bottom padding** of the chat
-    container. *Owner scoping note (2026-11-21): this fix concerns the
-    **creation chat ONLY** — the main-room chat (/chats page) behavior
-    must not change.* *Owner recurrence report (2026-11-21, after the
-    first fix landed merged+CI-green): **the creation dialog still does
-    not autoscroll to the last message.** The unit tests pass while the
-    real app misbehaves — the test contract does not reproduce the
-    actual runtime geometry. The next fix round must diagnose against
-    the real rendered app (not just jsdom assertions): verify the scroll
-    fires on the actual scroll container at runtime, survives the step
-    remounts and font/layout settling, and is not canceled by smooth-
-    scroll interruptions; strengthen the test to a real-geometry
-    contract.*
-13. **Back button placement:** **keep the right back button** in
-    non-standard forms (theme choosing, contact choosing, etc.).
-    **Remove the bottom back button everywhere.**
-
----
-
-## 25. Creation chat desktop layout — ✅ APPROVED (2026-11-21)
-
-Owner spec (2026-11-21) for the **creation chat on desktop** — layout
-and dimension changes only:
-
-1. **Full screen height:** the chat container stretches **from the very
-   top edge to the very bottom edge** of the browser window — no
-   vertical centering, no empty space above or below the chat box.
-2. **Wider desktop container:** the chat column spans the center of the
-   page at roughly **750–850 px wide** (instead of the narrow
-   mobile-sized box; this supersedes the §24 7b "same dimensions as
-   room chats" approximation with the explicit target).
-3. **Pinned bottom input:** the input bar stays **anchored at the bottom
-   edge of the screen**, and the message area above it **expands to fill
-   all remaining vertical space**.
-4. **Visual styles untouched:** no changes to colors, dark background
-   shades, message bubble colors, fonts, borders, or button styles —
-   **size and layout proportions only**.
-
----
-
-## 26. Owner order: stop the simulated chat round — reuse the main-room chat — ✅ APPROVED (2026-11-21)
-
-Owner order (2026-11-21): the bug-round worker is "making shit" by
-**simulating everything with happy-dom** — stop it.
-
-1. **Stop the running bug round** (task 109, `c1266ebd` lineage):
-   stop the worker, **delete its branch**,
-   close the card as cancelled — no happy-dom-based simulation work is
-   wanted.
-2. **New task:** **remove the chat implementation in the creation form**
-   (the wizard's hand-rolled chat). Instead make the creation chat
-   **the same chat as the main room** — reuse the real chat component /
-   behavior from the `/chats` main room (rendering, scrolling, input
-   bar, message list) so the creation dialog inherits the proven chat
-   behavior (including autoscroll) instead of a simulated replica. The
-   wizard then only feeds its messages/steps/answers into the real chat
-   machinery.
-
----
-
-## 27. Owner order: two fixed areas for the creation chat — ✅ APPROVED (2026-11-21)
-
-The auto-scroll is **still not working** (second recurrence after the
-real-chat reuse round). Owner structural order (2026-11-21): **split the
-creation-chat screen into two separate screens/areas (no visible
-separation)**:
-
-1. **Messages area** — the top region, **fixed** within the available
-   screen (the area left after the keyboard).
-2. **User-form area** — the bottom region (suggestion badges, input,
-   counter, send/revert) — also **fixed** at the bottom of the available
-   screen.
-3. **Bounded scroll:** when the message list **overflows the messages
-   area**, it scrolls **within that bounded area** and **autoscrolls to
-   the bottom of this area** (set this as the scroll behavior/option —
-   not a measured hack against the whole page). The result: the last
-   message always sits **strictly above the user-input form area**.
-4. No visible boundary between the two areas — they only partition the
-   layout geometry. All visual styles (§25 item 4) stay untouched.
-
----
-
-## 28. Owner refinement: header + main structure for the creation dialog — ✅ APPROVED (2026-11-21)
-
-Further refinement of §27 (owner, 2026-11-21) — the creation-dialog
-screen structure:
-
-- **Main block** = the space **between the bottom (or keyboard) and the
-  header**. The main block **never scrolls itself** (no page/main
-  scrolling at all).
-- Inside the main block exactly **two blocks**:
-  1. **Messenger** (messages area) — **can be scrolled** (its own
-     internal scroll, per §27).
-  2. **User-input-form block** — the answer input, **theme choosing**,
-     **contacts form** and the rest of the step-specific form UI —
-     **cannot be scrolled** and is **fixed at the bottom of the main
-     block**.
-- Everything outside (header, keyboard area) stays fixed; only the
-  messenger block scrolls. All visual styles unchanged (§25 item 4).
-
----
-
-## 29. Owner refinement: viewport-height constraint on the MAIN BLOCK — ✅ APPROVED (2026-11-21)
-
-Fix to the §28 contract so the **user-input-form block is always
-completely visible** above the bottom edge of the screen and never gets
-pushed off-screen:
-
-1. **Lock outer & main container to the viewport:** the root page
-   wrapper and the MAIN BLOCK are **strictly bounded by the visible
-   browser window height** (from below the fixed header down to the
-   bottom edge of the screen or virtual keyboard). The MAIN BLOCK must
-   **never grow taller than the visible screen space**.
-2. **Messenger shrinks, form grows upward:** when a **tall
-   user-input-form block** appears (multi-button choice forms, contact
-   forms), the form block sits **completely inside the visible bottom
-   area**, growing **upward from the bottom edge**, while the
-   **messenger block above it shrinks in height** and scrolls internally
-   to fit the remaining space.
-3. **Never clip the form block:** the bottom of the user-input-form
-   block always aligns **flush with the bottom of the visible viewport**
-   (or the top of the keyboard); **every button and input inside it is
-   100% visible** without scrolling the outer page.
-4. **Preserve styles:** all existing colors, button designs, spacing,
-   and visual styling untouched.
-
----
-
-## 30. New feature: unified form UX structure — ✅ APPROVED (2026-11-21)
-
-New feature (owner, 2026-11-21): the forms — **"Join the Event"**,
-**"Room intro"** (where the user may pick **create profile / change
-code**), and the **other forms** — all share the **same three-block
-structure**:
-
-1. **Header (not scrollable):** on the left the **app icon**, on the
-   right the **language switching**.
-   *Owner amendment (2026-11-21, header sizing): the **EN/RU switcher
-   is smaller** — its height equals the **web-app icon's height**; the
-   icon is made a **little bigger**. Keep the proportions (the switcher
-   visually matches the icon's height; nothing oversized).*
-   *Owner amendment (2026-11-21, icon rendering): the header web-app
-   icon is used **without background** (the icon graphic itself, no
-   background plate/badge behind it).*
-2. **Footer (not scrollable):** the footer block holds the **buttons
-   for the user** to pick (the form's action buttons).
-3. **Middle block (scrollable):** contains the **content** — the
-   **title** and the **text**; the text fills **no more than 75% of the
-   form width**; and the form's main interactive element — the
-   **6-digit input**, or the **scan-QR link**, or the **resume session**
-   option. The middle block **may be scrolled**.
-
-**Viewport constraint (same rule as §29):** all these blocks live
-inside the form, and the form **cannot overlay the area between the top
-of the screen and the bottom of the screen** (the bottom being the
-keyboard, if the keyboard is opened) — the form is strictly
-viewport-bounded, never content-driven in height.
-
-This generalizes the §28/§29 structure (fixed header, fixed non-scroll
-regions at top/bottom, single internal scroll region in the middle,
-viewport-bounded) to the non-chat forms.
-
-*Owner refinement (2026-11-21): the middle block's content is centered
-**only horizontally** (or not centered at all — beginning on the left);
-it always **starts at the top** and flows **top-to-bottom** with some
-**paddings** — never vertically centered within the middle block.*
-
-**Concrete example — the "Enter the Room" form (owner, 2026-11-21):**
-
-- **Header:** web-app icon on the left side, language switching on the
-  right side.
-- **Middle content:** the **mascot**, the **"Join the Event"** title,
-  the **6-digit input**, and the **links to QR-scan** and **"Return to
-  event"**.
-- **Footer (from the bottom):** one button — **"Enter the room"** — with
-  the same (existing primary) button styles. *Owner amendment
-  (2026-11-21): the **"Return to event"** button moves out of the
-  middle content into the **footer**, **below the "Enter the room"
-  button**, with the same styles — so the footer of this form has two
-  stacked buttons: **"Enter the room"** on top, **"Return to event"**
-  below it.*
-
-*Owner clarification (2026-11-21): the footer is **not** limited to one
-button — it holds **the buttons for the user to pick** (as per §30 item
-2), one or several depending on the form. "Enter the Room" was only a
-concrete example where that form happens to have a single action
-(e.g. the "Room intro" form's footer has both **create profile** and
-**change code**).*
-
-**Scope extension (owner, 2026-11-21):** the same §30 form structure
-and styles also apply to the **"Hi! I'm Bleak" intro page** — fixed
-header (app icon left, EN/RU switcher right, sized per the header
-amendment), the scrollable middle with the mascot and the calm/friendly
-greeting content ("Hi! I'm Bleak" in the pixel font per §24 items 6–7),
-and the fixed footer with the form's action buttons, all strictly
-viewport-bounded (§29 rule).
-
-**Geometry unification (owner, 2026-11-21):** the **creation chat** and
-the **mascot intro** get the **same dimensions and position** as the
-**"Enter the event" form** and the **"Room intro" form** — the
-unified-form shell's container geometry (width, centering, viewport
-bounding) is the shared standard for all these screens. This refines
-the §25 desktop approximation (750–850 px full-height column): the
-exact geometry is now defined by the shared form shell, so every screen
-in the join/intro/creation flow looks consistently sized and
-positioned.
-
----
-
-## 31. New feature: landing page — ✅ APPROVED (2026-11-21)
-
-New feature (owner, 2026-11-21): a **landing page for the web app**.
-
-1. **Routes:** `/` — the landing page; `/income` — the room-income
-   (entry) page; `/income/<room>/create` — the creation process (intro;
-   chat; etc.).
-2. **Landing page content:** a **modern, relative design with pixel
-   mascots**, some **words about the project**, **navigation**, and a
-   **button to start and enter a room**.
-3. **Design template:** the owner's reference is
-   `https://dribbble.com/shots/27317590-Mobile-App-Pixel-Art-Dating-Interface`
-   (use as the template/mood reference).
-4. **Positioning:** the main purpose of the web app — **effective
-   networking with AI agents** (this is the story the landing tells).
-5. **Mobile-first design.**
-6. **Tutorial section:** how it works — **search → chatting → contacts
-   sharing**.
-7. **Palette:** keep the palette as in the other pages (no new colors).
-8. **Localization:** both **Russian and English** (the language
-   switching applies to the landing too).
-9. **First view:** the **Start button** opens the **`/income` page**
-   with the **6-digit input**.
-
----
-
-## 32. Owner order: landing page redesign from zero — ✅ APPROVED (2026-11-22)
-
-The §31 landing design is **rejected** ("bad"). Create the landing page
-**again from zero**. The owner provided a design example in the
-workspace: **`landing-design-example.png`** — use it as the design
-template. Requirements:
-
-1. **Follow the example's mood and structure** (adapt, don't copy
-   content): near-black background with the project's **purple
-   accent/glow palette**; **large pixel headline** with a highlighted
-   accent word; short **tagline lines in pixel font** at the top
-   corners; a **centered hero pixel-art scene** with a glowing focal
-   element; a **retro dialogue-box** element (framed box with an
-   asterisk line of text) as a signature element; **framed pixel-border
-   cards** (feature/stat cards, character-style cards with action
-   buttons); a **row of pixel icons with labels** at the bottom
-   (feature navigation); small **badge/footer blocks** in pixel frames.
-2. **Something special, modern** — not a generic template; the pixel
-   style executed with modern web polish.
-3. **Do NOT use the same mascot everywhere** — vary the pixel mascots/
-   characters across the page (different figures for the hero, cards,
-   tutorial steps).
-4. **Adaptive for both computer screens and phone screens** — desktop
-   gets the multi-column layout as in the example; mobile stacks it
-   sensibly (mobile-first stacking, then enrich on desktop).
-5. All §31 requirements still apply: the routes (`/`, `/income`,
-   `/income/<room>/create`), the positioning copy (**effective
-   networking with AI agents**), the tutorial (search → chatting →
-   contacts sharing), the unchanged palette (dark + purple matches the
-   example), RU/EN parity, and the **Start button → `/income`** with
-   the 6-digit input.
-
-*Owner additions (2026-11-22):*
-
-- **Design-first workflow:** the **design agent describes the design
-  first** (a DESIGN.md section for the landing, derived from the
-  example) before the worker builds it.
-- **Mascot chat animation:** the landing also shows an **animation of
-  two mascots chatting** — they interact with **pixel messages
-  (speech-bubble style), like in 80s games** (retro typewriter/
-  bubble-exchange feel).
-
----
-
-## 33. Owner change batch: landing adjustments (photo review) — ✅ APPROVED (2026-11-22)
-
-The owner reviewed the live landing (photo: `real-design.png`) and wants
-these changes (owner, 2026-11-22):
-
-1. **Hero scene — right character redo:** the left personage is good;
-   the right one becomes a **copy of the left person but with white
-   hair and little purple horns** (same figure/proportions/style as
-   the left, different head: white hair + small purple horns).
-2. **Agent message reminders (the dialogue box at the center block):**
-   1. the reminder message font is **pixel**;
-   2. the reminder is **adaptive — it must not overlay the nearest
-      blocks** on the left / right / top sides;
-   3. reminder proportions are **1 : 3.5** (width : height ratio of the
-      reminder box), with a **pixel emoji at the left-top corner**, and
-      the **text is centered**;
-   4. reminders are **fixed at the bottom of the center pixel-art
-      composition block** and have an **up-and-down movement
-      animation**; the **check mark at the bottom of the reminder is
-      bigger and more visible**.
-3. **"Real people. Real results" block:** **minimize its padding**.
-4. **Layout reorganization (desktop clarity; phone order unchanged):**
-   - **First:** the header — keep it without changes (yet).
-   - **Second section:** the left block ("The right connection you" +
-     **Start** button), the **pixel-art block**, the **centered
-     reminders block at the bottom of the pixel-art block**, and the
-     **Vector agent block**.
-   - **Third section:** all the other blocks.
-   - **Footer:** add some **contact information about the site**.
-   - On the **phone screen the order does not change**; on the
-     **computer screen make it clearer** per the structure above.
-5. **Find >> Chat >> Share** — becomes **three BIG separate blocks**
-   with info about how the app works. Each step block has: the **step
-   number (pixel number)**, the **title (also pixel font)**, the **step
-   icon**, and a **mini description**. On the computer screen the three
-   blocks are ordered **left to right**; on the phone — **top to
-   bottom**.
-6. **Remove** the blocks **"bleak-web — every connection matters"** and
-   **"start now — 6-digit to join"**.
-7. **Pixel-art composition block:** make it **taller** (more height) and
-   use the owner's image **`background-img.jpg`** (workspace root) as
-   the block's background image. Other blocks **may overlay the
-   background image**, but must **not overlay the centered scenario**
-   (the central scene) of the image. **Keep the animated purple
-   pixels.** Make a **smooth transition between the image's background
-   and the landing's background color** (no hard edge).
-
-All other §31–§32 contracts stay in force (routes, Start → `/income`
-with the 6-digit input, RU/EN parity, palette, existing suites green).
-
----
-
-## 34. Owner change batch: video hero + header/nav cleanup + Vector→Bleak — ✅ APPROVED (2026-11-22)
-
-The owner added a **16:9 `.mp4` video** (workspace root:
-**`background-video.mp4`**) to be used as a **video instead of the
-background image**. Requirements (owner, 2026-11-22):
-
-1. **Header:** keep **only the web icon, the navigation, and the
-   language switcher** (drop the tagline lines from the header).
-2. **Video block:** the block with the **video**; on its **right and
-   left sides — the blocks with Start and Vector** (the agent card).
-3. **Rename Vector → Bleak.** Also **switch all mascots in the
-   income's forms to the Vector image** (the pixel personage currently
-   used for the Vector/Bleak agent card becomes the mascot everywhere
-   in the `/income` forms).
-4. **Landing page background = black**, matching the video clip's
-   background.
-5. **Video geometry (owner refinement, same day):** the video must be
-   **the whole width of the landing's common block**; the **left and
-   right blocks overlay the video** from the left and right sides
-   respectively. **On phone screens there is no overlay** — the blocks
-   stack normally (video full-width, then the blocks).
-6. Commit the video as an app asset (like the background image before
-   it) so it builds/serves; keep the smooth dissolve into the black
-   page background; the animated purple pixels treatment follows the
-   video (drop the image if fully replaced).
-
-*Owner amendment (2026-11-22, after seeing the video hero):* **remove
-the animated pixel personage(s) from the center pixel-art block** —
-the two chatting pixel mascots (the §32 mascot-chat animation strip)
-no longer appear in/over the center composition; the video's own cast
-(the boy + robot in the video) is the only animated center content.
-
----
-
-## 35. Owner change batch: full-screen video background + glass header + reminders removed — ✅ APPROVED (2026-11-22)
-
-The owner reviewed the video hero and wants (owner, 2026-11-22):
-
-1. **Video on full screen:** the video covers the **whole screen of
-   the device** (full-viewport), and its position is **fixed —
-   independent of scrolling** (the page content scrolls over it). All
-   the blocks are therefore **overlays of this video background**.
-2. **Header:** a **liquid-glass background** (frosted translucent
-   glass, backdrop blur) with **rounded corners**. The §34 header
-   keep-list stays (web icon + navigation + language switcher only).
-3. **Remove the agent reminders** — the reminder/dialogue box is
-   removed from the landing entirely (the §33 item 2 reminder
-   contracts are retired: pixel-font message, 1:3.5 strip, emoji
-   corner, bottom-fixed position, up-down bob, check mark — all go).
-
-Supersessions to carry into design/tests:
-
-- The §34 "center video block" becomes a **fixed full-viewport video
-  background**; the §34 phone no-overlay rule is superseded (everything
-  overlays the background now).
-- The §33 item 7 "protected centered scenario / art block height"
-  rules no longer apply (no art block; the video is the background).
-- Keep the **smooth dissolve** treatment where edges meet the black
-  page background (§34 item 4 black background stays).
-- Reduced-motion fallback: a static black/near-black background (no
-  video motion), consistent with the §34 attribute set.
-
-All other contracts stay in force (routes, Start/TALK → `/income`
-with the 6-digit input, header keep-list, BLEAK/БЛИК naming, income
-mascot swap, three step blocks, contact footer, RU/EN parity).
-
----
-
-## 36. Owner change batch: 80% width + opaque narrower lead + thirds layout + phone open — ✅ APPROVED (2026-11-22)
-
-Continuing the video-background landing (owner, 2026-11-22):
-
-1. **Header + content width = 80% of the screen:** the header keeps
-   the liquid-glass treatment **with backdrop blur** and is **80% of
-   the screen width** (centered); the **whole page content** is also
-   constrained to **80% of the screen width** (centered).
-2. **"The right connection…" lead block:** **fully opaque** (no
-   translucency/glass — solid panel) and **narrower**.
-3. **Thirds layout (desktop):** the **lead block occupies the first
-   third** of the content width; the **Bleak agent block occupies the
-   last third**; the **middle third stays empty** (the video
-   background shows through, no block there).
-4. **Phone open state:** when the site opens on a phone, the **top
-   two-thirds of the screen show no content blocks** — the video
-   background only; the content blocks begin below that
-   (owner's sane reading, recorded as such; verbatim: "the site
-   should opens with 2/3 from top without blocks from content's").
-
-All other §35 contracts stay in force (fixed full-screen video
-background, reminders removed, black bg + dissolve, reduced-motion
-fallback, routes, Start/TALK → `/income`, RU/EN parity, three step
-blocks, contact footer).
-
----
-
-## 37. Owner correction batch: open state + transparent lead + true liquid-glass header — ✅ APPROVED (2026-11-22)
-
-"Not, is not what I want" — corrections to the §36 result
-(owner, 2026-11-22):
-
-1. **Default open state:** when the site opens, **only the Start
-   block and the Bleak block are displayed**, **vertically centered**
-   (desktop: side-by-side in the §36 thirds; phone: the Start block
-   centered in the first viewport, Bleak next). **All the remaining
-   blocks are below the screen space initially** — they appear on
-   scroll. This supersedes the §36 item 4 "top 2/3 without blocks"
-   phone rule.
-2. **"The right connections you" block: TRANSPARENT and without
-   border** — no solid panel, no pixel frame; the text and the Start
-   button sit directly over the video background. (Supersedes the
-   §36 item 2 "fully opaque" and the §4.20.G pixel-frame for this
-   block.)
-3. **Header — true liquid glassmorphism** (owner's exact spec):
-   - **position: fixed** (or sticky at top: 0) so the video
-     background scrolls directly underneath it;
-   - background: a very **low-opacity dark tint**
-     `rgba(20, 20, 30, 0.25)`;
-   - strong frosted blur: **`backdrop-filter: blur(16px)
-     saturate(180%)`**;
-   - a subtle glossy **1px semi-transparent white top/bottom border**
-     `rgba(255, 255, 255, 0.15)` with a **soft inner highlight** for a
-     liquid-glass edge.
-   The §36 header width (80% of screen, centered) and keep-list stay.
-
-All other contracts stay in force (fixed full-screen video background,
-reminders removed, thirds layout with empty middle, black bg +
-dissolve, reduced-motion fallback, routes, Start/TALK → `/income`,
-RU/EN parity, three step blocks, contact footer).
-
----
-
-## 38. Owner batch: glass system polish + 4 new sections — ✅ APPROVED (2026-11-22)
-
-Landing layout/nav/content improvements (owner, 2026-11-22). All new
-copy is RU/EN parity; all pixel art is original, in the app's style,
-no background plates; hover/pulse effects CSS-only with reduced-motion
-fallbacks.
-
-1. **Floating liquid-glass header** (supersedes the §37 header values
-   and the §36 80% header width):
-   - detached from the top edge: **top: 24px**, centered horizontally,
-     **width: 90%, max-width: 1200px, border-radius: 20px**;
-   - background **rgba(18, 15, 28, 0.35)**, **backdrop-filter:
-     blur(18px) saturate(180%)**;
-   - glossy **1px white border rgba(255, 255, 255, 0.2)**; inner top
-     highlight **box-shadow: inset 0 1px 1px rgba(255, 255, 255,
-     0.35)** — the glowing purple pixel background blurs right
-     through it;
-   - nav links become clear clickable anchors with **smooth scroll**:
-     owner's final directive (the "match the full page" line):
-     **HOW IT WORKS, PRIVACY, USE CASES, JOIN** (the interim options
-     "HOW IT WORKS, FEATURES, AGENTS, DOWNLOAD" / "RADAR, AGENTS,
-     HANDSHAKE, BLEAK" were offered and superseded).
-2. **Banner block ("REAL PEOPLE. REAL RESULTS."):**
-   - dark liquid glass **rgba(20, 18, 30, 0.55) + backdrop-filter:
-     blur(12px)** instead of the flat solid fill (the pixel cityscape
-     subtly glows behind it);
-   - keep the left text block ("REAL PEOPLE. REAL RESULTS. No empty
-     chats. No cold DMs. Only encounters that matter.");
-   - add a small pixel-art sub-badge above the title:
-     **[ LIVE NETWORK // IRL ]**;
-   - on the right, next to the pixel flower/character icon: a small
-     **glowing status caption "AI Agents active nearby"** with a
-     **pulsing green pixel dot**.
-3. **Three feature cards (01 FIND / 02 CHAT / 03 SHARE):**
-   - glass background **rgba(15, 14, 22, 0.65) + backdrop-filter:
-     blur(10px)**; hover = **purple outer glow + slight lift**;
-   - each card gets a **custom pixel-art mini-illustration in the
-     top-right corner** and a **bottom micro-caption pill**:
-     - **01 FIND:** pixel character holding a glowing radar/scanner
-       (top right); keep the magnifying-glass icon and "The radar
-       shows who is around you right now."; pill: **RANGE: 50M •
-       REAL-TIME GPS**;
-     - **02 CHAT:** two pixel avatars facing each other with a speech
-       bubble (top right); keep "Your agents break the ice before you
-       arrive."; pill: **AUTO-INTRO • ZERO AWKWARDNESS**;
-     - **03 SHARE:** two pixel characters doing a fist-bump/handshake
-       with sparkles (top right); keep "One handshake — and contacts
-       are exchanged."; pill: **INSTANT SYNC • MUTUAL OPT-IN**.
-4. **Footer:** replace the stark white box with a **dark liquid-glass
-   pill matching the header**: rgba(18, 15, 28, 0.5), backdrop-filter
-   blur(14px), subtle white border, white/purple pixel text.
-5. **Four NEW content sections** below the step cards — the same dark
-   liquid glassmorphism (**rgba(18, 15, 28, 0.45), backdrop-filter:
-   blur(16px), thin white glossy borders**) + 8-bit neon pixel art:
-   - **Section 4 — Live Agent Simulation ("HOW YOUR AGENTS BREAK THE
-     ICE"):** a wide glass container previewing two AI agents talking.
-     Left: glowing purple pixel avatar labeled **YOUR AGENT (Status:
-     Scanning...)**. Right: glowing cyan/yellow pixel avatar labeled
-     **NEARBY AGENT (Distance: 15m)**. Center: a sleek dark pixel-art
-     chat window with 3 short messages: (1) Agent 01: "Shared
-     interests detected: AI, Pixel Art, Coffee."; (2) Agent 02: "High
-     compatibility (96%). Suggesting IRL intro."; (3) a glowing green
-     system badge: **[ ICE BROKEN — SAY HELLO ]**.
-   - **Section 5 — Privacy & Control ("BUILT FOR REAL LIFE, NOT
-     STALKERS"):** a 3-column grid of compact glass cards with
-     pixel-art icons and captions: (A) pixel ghost/hoodie character —
-     **GHOST MODE** — "Go invisible on the radar with one tap.";
-     (B) pixel padlock & key — **MUTUAL OPT-IN** — "Zero cold DMs.
-     Contacts unlock only after a mutual handshake."; (C) pixel shield
-     + radar — **EPHEMERAL GPS** — "Your location is processed live
-     and never stored."
-   - **Section 6 — Use Cases ("WHERE BLEAK SHINES"):** a 4-column row
-     of glass pills/mini-cards with small pixel icons: **CONFERENCES**
-     (pixel badge), **PARTIES & BARS** (pixel neon glasses),
-     **COWORKINGS** (pixel laptop), **FESTIVALS** (pixel headphones).
-   - **Section 7 — Final CTA banner ("JOIN THE NETWORK"):** a
-     prominent centered glass card with a **vibrant purple neon glow**
-     behind it; the pixel mascot (pixel guy in a suit with purple tie
-     and cyber-glasses) **waving**; headline **THE RIGHT CONNECTIONS
-     ARE ALREADY NEARBY.**; an **inline dark glass input** ("Enter
-     your email or @telegram...") paired with a **bright neon yellow
-     or purple pixel button: GET EARLY ACCESS**. Anchor `join` for the
-     nav.
-6. **Behavior notes for the new elements:** smooth-scroll anchors
-   (`how-it-works` = the step cards, `privacy` = §38.5 Section 5,
-   `use-cases` = Section 6, `join` = Section 7); the GET EARLY ACCESS
-   form is a frontend stub for now (no backend endpoint exists —
-   default: mailto to the owner's contact on submit, until the owner
-   says otherwise); the animated pieces (pulsing dot, glow, hover
-   lift) respect reduced motion.
-
----
-
-## 39. Owner batch: font sizes + compatibility circle + reverse video — ✅ APPROVED (2026-11-22)
-
-Follow-up adjustments (owner, 2026-11-22):
-
-1. **Header nav titles: bigger font** (the anchor links grow; the
-   language switcher keeps its current size).
-2. **Block descriptions: bigger font** — the mini description texts
-   inside the content blocks (step cards, privacy cards, etc.) are
-   increased. Exact sizes are the design's call — a clearly visible
-   bump, consistent across blocks.
-3. **Section 4 ("HOW YOUR AGENTS BREAK THE ICE") center rework:** in
-   the compatibility display, keep **only the 96% compatibility** with
-   an **animation of the percents increasing** and a **circle around
-   it** — the **same animation as the compatibility indicator in the
-   summary chat on the chats page** (reuse that existing component/
-   pattern for consistency). The 3-message chat window is removed in
-   favor of the compatibility circle. The badge **[ICE BROKEN — SAY
-   HELLO]** stays **below the compatibility circle**. The two agent
-   avatars (YOUR AGENT / NEARBY AGENT) flanking the center stay.
-4. **Video ping-pong playback:** when the background video reaches
-   the end, it **runs in reverse** back to the start, then plays
-   forward again — continuously (yo-yo loop). This replaces the plain
-   loop. Implementation note (not a contract): negative playbackRate
-   is unreliable across browsers — seek-stepping reverse is the
-   dependable approach; reduced-motion keeps the static fallback.
-   *Owner decision (2026-11-22): implement the ping-pong via the
-   **video file itself** (Option A) — the owner exports the clip as a
-   forward+reverse ping-pong file; the code then plays it with native
-   `loop` and the JS seek-stepper is removed (lag-free playback). This
-   supersedes the §39.4 JS ping-pong implementation once the owner's
-   ping-pong file lands in the workspace.*
-
----
-
-## 40. Owner batch: bigger titles/descriptions/badges + phone widths — ✅ APPROVED (2026-11-22)
-
-Follow-up adjustments (owner, 2026-11-22):
-
-1. **All titles and descriptions bigger — also the badges:** another
-   clearly visible font bump across the landing — section/block
-   titles, description texts, and the badge/pill elements (the
-   micro-caption pills, [ LIVE NETWORK // IRL ],
-   [ICE BROKEN — SAY HELLO], status captions). Exact values are the
-   design's call — consistent hierarchy, everything reads bigger.
-2. **Phone view: blocks match the header width:** on phone
-   viewports, the content blocks' width equals the **header's width**
-   (90%, same as the header — so they align visually). Desktop stays
-   as-is (content 80%, header 90% per §38).
-
----
-
-## 41. Owner batch: lead text color + copy changes — ✅ APPROVED (2026-11-22)
-
-Small copy/color batch (owner, 2026-11-22):
-
-1. **Lead block description: white font** — the description text in
-   the "The right connections" block is white.
-2. **Title copy change:**
-   - EN: "The right connections you" → **"The right connections
-     beside you"**;
-   - RU: "Нужные знакомства вас" → **"Нужные знакомства рядом"**.
-3. **Description copy change (RU):**
-   - old: "Приложение события, где ИИ-агенты заводят разговор за вас
-     — вы приходите к знакомству уже готовым."
-   - new: **"Нетворкинг - это работа. Здесь ИИ-двойники работают за
-     Вас. Собирайте контакты, проверяйте совместимость и
-     вдохновляйтесь общими идеями!"**
-   - The owner did not give a new EN description — EN stays as-is
-     until the owner approves a matching EN translation (proposed:
-     "Networking is work. Here, AI twins do it for you. Collect
-     contacts, check compatibility, and get inspired by shared
-     ideas!").
-
----
-
-## 42. Owner batch: scroll animations + card/width/icon tweaks — ✅ APPROVED (2026-11-23)
-
-Follow-up adjustments (owner, 2026-11-23):
-
-1. **Scroll-triggered animations for all landing blocks:** blocks
-   animate in as they enter the viewport on scroll (reveal treatment
-   — e.g. fade/rise, CSS-driven, IntersectionObserver or
-   equivalent). Respect reduced motion (no animation). The §37
-   open-state rule stays — the first-viewport blocks (lead + Bleak)
-   may animate in on load; everything below the fold animates on
-   scroll into view.
-2. **Bleak card narrower in computer view** — the agent card's
-   desktop column gets narrower (design's call on the value; keep
-   readable).
-3. **Icons +50% in the blocks below the first screen:** all
-   icon/pixel-icon elements in every block except the first-viewport
-   pair (the banner's flower, the step-card icons, the privacy icons,
-   the use-case icons, the simulation avatars) are made **50% bigger**
-   (the pixel mini-illustrations scale proportionally with them).
-4. **01 / 02 / 03 step cards: dark background like the Bleak card** —
-   match the Bleak agent card's dark surface treatment (inspect its
-   current style and apply the same background to the three step
-   cards).
-5. **"Real people. Real results." block on phone:** stack **icon on
-   top** — currently the phone layout keeps text left / flower icon
-   right; on phone the flower icon (and its status caption) moves
-   above the text block.
-
----
-
-## 44. Owner batch: wider lead + card borders + route param — ✅ APPROVED (2026-11-23)
-
-Follow-up adjustments (owner, 2026-11-23):
-
-1. **Lead block ("The right connections beside you") wider** on the
-   desktop; and when the screen is **less than 960px** — **center the
-   lead block** and **move the Bleak agent card below it** (stacked,
-   centered). Desktop ≥960px keeps the side-by-side composition with
-   the widened lead.
-2. **01 / 02 / 03 card borders unified:** fix the first ("01") and
-   third ("03") cards so their borders match the center card ("02") —
-   **remove the thick white bottom border / bottom white block /
-   shadow** on cards 01 and 03; apply the **exact same border width,
-   border radius, and subtle light border color** across all three
-   cards (completely consistent outlines).
-3. **Route param rename:** `income/<address>/create` →
-   **`income/<income_code>/create`** (the parameter is named
-   `income_code`, aligning with the backend's income-code
-   terminology; resolution behavior unchanged).
-4. **Mobile keyboard viewport fix (creation flow, esp. Safari):** in
-   `income/<income_code>/create`, fix the mobile layout so that when
-   the on-screen keyboard opens, the page is **not pushed upward
-   off-screen**; instead the container's height **dynamically shrinks
-   to fit the remaining visible viewport**, keeping both the top area
-   (messages) and the bottom area (input field) visible at the same
-   time. The form block is inside the page block, which is currently
-   fixed to the screen height — it must dynamically shrink to fit the
-   remaining visible viewport.
-   - 4.1. Replace fixed heights on the wrapper with **dynamic
-     viewport units** (`100dvh` with a `100vh` fallback) and tie the
-     layout to them;
-   - 4.2. Add a **`window.visualViewport` resize listener** — whenever
-     `visualViewport.height` changes (virtual keyboard opens/closes),
-     update a CSS variable for the container's height (e.g.
-     **`--app-height`**) and **prevent the browser from scrolling the
-     document** (overflow hidden).
-   Scope guard: creation flow only — the main-room chat (`/chats`)
-   behavior must not change (behavior-neutral shared components per
-   the standing rule); the §24–§29 layout contracts (two fixed areas,
-   main block never scrolls, messenger-only scroll) hold — the
-   "visible viewport" they bind to just becomes the dynamic
-   visualViewport height.
-
----
-
-## 45. Owner batch: hero breakpoint/width/headline + Bleak margins — ✅ APPROVED (2026-11-23)
-
-Follow-up adjustments (owner, 2026-11-23):
-
-1. **Below 960px:** the landing shows **only "The right connections
-   beside you" block, centered on the screen**; the **Bleak block is
-   located behind the screen** — i.e. below the fold, reached by
-   scrolling (supersedes the §44.1 <960px stack that showed both).
-2. **Bleak block wider on computer:** its **margin from the right
-   side of the screen equals the left margin of the lead block**
-   (symmetric edges — the Bleak card stretches toward the content
-   container's right edge instead of a small centered card).
-3. **"The right connections beside you" headline bigger for computer
-   view** (desktop size raised; design's value, keep the open-state
-   fit).
-
----
-
-## 46. Owner batch: Bleak heights/structures per breakpoint + staggered text reveal — ✅ APPROVED (2026-11-23)
-
-Follow-up adjustments (owner, 2026-11-23):
-
-1. **Screen >960px:** make the Bleak block **as narrow as possible**
-   such that its **height equals the height of "The right connections
-   beside you"** (the two hero blocks end on the same bottom line;
-   the card is as narrow as that allows — no taller, no wider than
-   needed).
-2. **Screen between 720px and 960px:** the Bleak block adopts the
-   **same structure as the "Real people. Real results." block** (the
-   wide banner-style glass card — text side, mascot/icon side with
-   the status treatment) and **stays located below the main screen**
-   (below the fold, per §45.1).
-3. **Screen <720px:** keep the same as now (no change).
-4. **01 / 02 / 03 step cards: vertical order when the screen is
-   <960px** (the three-block row collapses to a top-to-bottom stack
-   at the 960 boundary, not 720).
-5. **Scroll animation for titles and descriptions:** the reveal
-   system (§42) extends to the **title and description elements
-   themselves** — they animate in on scroll (staggered title →
-   description within each block; reduced-motion = visible
-   immediately, per the standing fallback).
-
----
-
-## 47. Owner order: remove the "Continue to \<room\>" form — ✅ APPROVED (2026-11-23)
-
-On the entry page, the **resume-session form ("Continue to \<Room's
-name\>") is removed** — the **default form with the 6-digit input
-always shows** (owner, 2026-11-23). This supersedes the §30 middle-block
-"resume-session" affordance on the entry surface: no stored-session
-resume variant; the 6-digit entry form is the only form there.
-Dead markup/styles/tests/i18n keys (both locales) are removed with it.
-
----
-
-## 48. Owner bug batch: auto-advance on 6-digit + entry-flow routes — ✅ APPROVED (2026-11-23)
-
-Owner-reported bugs/changes on the entry flow (owner, 2026-11-23):
-
-1. **Auto-advance on the 6-digit code:** after the 6th digit is
-   entered, the form **automatically proceeds to the next step (or
-   shows an error)** — it must NOT wait for the submit button.
-2. **Room intro route:** the room intro page (the **create user /
-   change code** actions) lives at **`/income/<income-code>`** (moved
-   to the income-code-based route).
-3. **Create-profile redirect is clean:** picking **create profile**
-   redirects into **`/income/<income-code>/create`** — **without any
-   URL params**: the `?code=…` query string is removed (the income
-   code travels in the path param only; the address param IS the
-   income code).
-
-All other §31–§33 contracts stay in force (routes, Start → `/income`
-with the 6-digit input, RU/EN parity, reminder box contracts, three
-step blocks, existing suites green).
-
----
-
-## 49. Owner batch: auto-handshake opt-out (`active` flag) on profile — ✅ APPROVED (2026-11-23)
-
-bleak-node added a new `User` field: **`active`** (boolean, `true` by
-default). Per swagger: active users are matched by the auto-matchmaking
-worker; the flag is togglable via the user update endpoint — swagger
-records **PUT `/api/room/{room}/user/{address}`** with
-`server.UpdateUserRequest.active` (**omitted keeps the current flag**).
-This flag opts the persona in/out of the automatic sending of relevant
-handshakes — the user-facing control for the auto-matchmaking mechanic
-(Concept ruling 1), now implemented server-side (backend feature #36).
-Owner wants it exposed in bleak-web:
-
-1. **`/profile` — show the current auto-handshake state** on the
-   profile page (a visible indicator of whether the persona is
-   currently opted in).
-2. **`/profile/settings` — the user may enable/disable it there.** The
-   control is a **check/toggle labeled "Automatically send handshake"**
-   (RU copy in the same spirit, e.g. «Отправлять рукопожатия
-   автоматически» — concept owns the exact wording; **adopted wording**:
-   EN **"Automatically send handshake"**, RU **«Отправлять рукопожатия
-   автоматически»**; EN/RU i18n parity mandatory). **Supersession:**
-   DESIGN §4.29 records "no toggle rows" in settings — that constraint
-   is **superseded by this feature** (this is the first real
-   toggle-backed setting); the supersession must be written into the
-   docs (DESIGN amendment, dated).
-
-Scope notes (binding):
-
-- **api-client reconciliation first:** in
-  `packages/api-client/src/types.ts` the `User` interface lacks
-  `active` and `UpdateUserRequest` lacks `active`; the client method
-  `updateRoomUser` already exists — add the field to both interfaces
-  (optional in the request, boolean in the model), reconcile names with
-  swagger exactly.
-- **Default is `true` (opt-out model)** — existing personas need no
-  migration.
-- **No mocks: wire to the real field only** (real reads and real
-  writes through `updateRoomUser`; no placeholder state).
-- Existing personas need no migration; all §43 profile contracts stay
-  in force otherwise; RU/EN parity; no new deps; existing suites green.
-
----
-
-## 50. Owner bug batch: scan button, scanner corners, edit-save overflow — ✅ APPROVED (2026-11-23)
-
-Owner-reported fixes (owner, 2026-11-23):
-
-1. **`/profile` header scan button opens the wrong thing:** the header
-   has a **scan button**, but pressing it currently opens the **QR
-   code (display)** — it must open the **QR scanner** instead.
-2. **Scanner corner brackets mis-oriented:** in the scanner all four
-   corners are oriented in one direction — **each corner must face its
-   own angle** (top-left bracket opens right/down, top-right opens
-   left/down, bottom-left right/up, bottom-right left/up — the classic
-   viewfinder framing).
-3. **`/profile/edit` phone-view overflow:** the **Save Changes button
-   is shifted slightly to the right in phone view, causing a
-   horizontal scroll** — fix it (no horizontal scroll at phone
-   widths). Additionally, **the settings rows must be in one line with
-   one width** (the key-value edit rows aligned on a common single-line
-   layout with a shared width — no ragged offsets).
-
-Scope: §43/§49 profile contracts otherwise in force; RU/EN parity; no
-new deps; existing suites green.
-
----
-
-## 51. Owner batch: "searching new contacts" badge on `/people` — ✅ APPROVED (2026-11-23)
-
-On the **`/people` page**, add a **badge above all users**, styled in
-the **same style as a user item** (owner, 2026-11-23):
-
-1. **Condition:** shown when the **user is active** (the §49 `active`
-   flag — the auto-matchmaking worker is running for this persona).
-2. **Dimensions:** the badge is **the same dimensions as a user item**
-   (same footprint as the entries it sits above).
-3. **Content:** a **loading-circle (spinner) animation** and the title
-   **"searching new contacts"** (EN; RU copy in the same spirit —
-   concept owns the exact wording; i18n parity mandatory).
-
-Scope: RU/EN parity; no new deps; spinner follows the standing
-reduced-motion fallback (static when reduced motion is on); existing
-suites green.
-
----
-
-## 52. Owner batch: "searching new contacts" badge inner redesign — ✅ APPROVED (2026-11-24)
-
-Change the **inner design of the Searching-new-contacts badge** on
-`/people` (§51; badge stays in place, same style/footprint/condition —
-only the inside changes). Owner, 2026-11-24:
-
-1. **New title:** something like **«режим автоматического поиска
-   контактов»** — concept-adopted wording: RU **«Режим автоматического
-   поиска контактов»**, EN **"Automatic contact search mode"** (i18n
-   parity; the §51 `people.searching` keys are replaced/superseded).
-2. **Instead of the loading spinner — a blinking light bulb:** an
-   animated bulb icon (blinking/pulsing glow), no loader. Reduced
-   motion = static bulb (standing fallback). The bulb is an SVG icon —
-   add it to the icon registry; no new deps.
-3. **Add a remark for the user** that the mode can be changed in
-   **settings** — a short secondary line with a **link redirecting to
-   `/profile/settings`** (the exact toggle from §49). Concept-adopted
-   copy: RU **«Изменить можно в настройках»**, EN **"Change it in
-   settings"** — with "настройках"/"settings" as the link part; full
-   line clickable is also acceptable (design picks, one target only:
-   `/profile/settings`).
-
-Scope: §51 badge contracts (placement, condition, non-interactive
-except the new settings link, footprint) otherwise in force; RU/EN
-parity; no new deps; existing suites green.
-
----
-
-## 53. Owner micro-order: badge icon bulb → bubble — ✅ APPROVED (2026-11-24)
-
-On the §52 badge, **change the light-bulb icon into a light bubble**
-(owner, 2026-11-24). Concept reading: the glyph becomes a **chat
-(speech) bubble** — the symbol of incoming conversations — keeping the
-**same blink animation and reduced-motion static fallback**, same
-56px slot, same muted tone. The `bulb` registry icon is superseded by
-a `bubble` glyph (same pixel-glyph pattern, no new deps). Copy and
-everything else from §52 unchanged. (If the owner meant a different
-"light bubble", the icon swaps again — one-glyph change.)
-
----
-
-## 43. Profile page redesign `/profile` — ✅ APPROVED (2026-11-22)
-
-*(Renumbered from §42 → §43 on 2026-11-23: the §42 number was
-double-assigned when two rounds ran in parallel; the scroll-animation
-batch kept §42, this profile round takes §43. Task 131's card cites
-the old number — same section.)*
-
-Owner request: redesign the profile page `/profile` based on the
-reference `profile-design.png` (also present as
-`docs/refs/profile-design.png`; a second, stylistically different
-reference `profile-design-2.png` exists but the owner named
-`profile-design.png` as the ground truth). Three mobile-app screens:
-My profile, Settings, Edit Profile. Owner decisions (asked 2026-11-22):
-
-1. **Theme fidelity — structure only, keep tokens.** Adopt the
-   reference's layout, structure and component patterns (header with
-   QR icon + gear, centered avatar, username row, stats row, pill
-   tabs, settings list blocks with toggles/chevrons, key-value edit
-   rows, full-width save/delete buttons) on the app's approved tokens
-   (charcoal `#1a1c20`/`#101213`, accent `#fedc5c`). No lime accent,
-   no global theme change.
-
-2. **Content mapping — real entities only.** The API has no posts,
-   followers, streak, or badges endpoints:
-   - stats row → real data: handshakes total / dialogs total /
-     added-you (existing §2.2 stats contract);
-   - the 3 pill tabs → real sections over existing content (e.g.
-     Badge / Interests / Handshakes — final naming per DESIGN rev);
-   - the header QR icon → the existing live badge QR affordance
-     (§6.3 rotation contract stays);
-   - streak counter, badges, social post card: **dropped**.
-   No placeholder/mock elements.
-
-3. **Edit Profile — new route `/profile/edit`.** Persona editing
-   (name/bios, greeting, interests) moves from `/profile/settings` to
-   a dedicated `/profile/edit` screen per the design: key-value rows,
-   Save Changes primary button. This amends the §10.1.4 contract
-   ("profile is read-only, editing lives on settings"): `/profile`
-   stays read-only; `/profile/settings` keeps app-level settings
-   (token rotation, leave room, notifications etc.) restyled to the
-   reference's list-block pattern. The design's "Delete Account"
-   maps to the existing delete/exit-room affordance rules
-   (destructive red, §7.1.6) — placement per DESIGN rev.
-
-4. **Avatar shape — square (text wins).** Sharp-edged square avatar
-   treatment per the owner's task text, consistent with the app's
-   pixel-corner style; the reference's circular avatars are not
-   followed.
-
-Scope: `/profile` + `/profile/settings` + new `/profile/edit`.
-Everything else (routes model, i18n RU/EN parity, polling contracts,
-live-QR §6.3, token rotation §8.1.3, tests green) stays in force.
-
----
-
-## 54. New feature: host admin panel — route tree + statistics — ✅ APPROVED (owner directive, 2026-11-24)
-
-Owner requirements given verbatim in chat (2026-11-24), including an
-explicit owner ruling. Binding for the DESIGN pass and the build loop.
-**Hard ruling: no backend changes** — all statistics come from existing
-endpoints only; no mocks, no new bleak-node work in this feature. The
-sourcing was verified against the contract by the owner; rules A–D below
-are pre-decided and binding.
-
-### 54.1 Routes (supersedes the §6.6 single-page console where noted)
-
-The §6.6 host console becomes a **route tree**:
-
-- **`/host`** — create a room OR log back in as host. Two entry modes:
-  1. **Create:** consume a one-time creation token (masked input); the
-     client generates the room token; `POST /api/room` sends the
-     creation token in the `x-create-token` header and the room token
-     in the body (per §6.6 — the creation token is **consumed, never
-     stored**).
-  2. **Log back in:** paste the existing room admin (room) token.
-  On success the room token is saved to localStorage
-  (`bleak.hostRoom = { roomAddress, roomToken, code }` — §6.6 pattern).
-  **Returning-host UX (concept decision):** when `/host` loads and a
-  stored `bleak.hostRoom` entry validates against a room-token-gated
-  call (the invite-list GET — the same call the invite page needs
-  first), the app **auto-resumes** straight into
-  `/host/<room_address>`; a 401 clears the stored entry (DESIGN §3.7
-  host reset) and falls back to the token form. The token-paste form
-  stays always available (new device, rotated token, "use another
-  room") — no dead ends.
-- **`/host/<room_address>`** — main admin panel:
-  - manage the room: edit `name` / `description` / `language` /
-    `max_user` via `PUT /api/room/{address}` (room token);
-  - **restart chats — kickoff** (room token accepted; already the
-    delivered host-observation behavior — DESIGN kickoff contract);
-  - **delete users — degradation rule D:** `DELETE
-    /api/room/{room}/user/{address}` is persona-token-only in the
-    contract. The requirement stays in the docs as
-    **backend-dependency-gated**; the UI ships **without it** under
-    this ruling (ledger entry in §54.5);
-  - statistics section (§54.3).
-- **`/host/<room_address>/invite`** — all invites: **active and
-  expired**; create one; delete one. Mint/revoke are room-token-gated
-  (contract: `GET/POST /api/room/{address}/invite`, `DELETE
-  /api/room/{address}/invite/{code}` — all RoomToken). The §6.6 mint
-  settings (settable expiry, default 24 h) carry over.
-- **`/host/<room_address>/invite/<invite-code>/qr`** — QR invite page:
-  the QR encodes the **invite deep link** (the same payload as the
-  helper's `/h/rooms/{code}/qr` — the absolute join link), the 6-digit
-  code with a **copy action**, and the **share-or-copy-link control** —
-  the link text is **never shown, only buttons**.
-
-### 54.2 Statistics — sourcing rules (owner ruling, pre-decided)
-
-- **A. Stats engine = client-side fan-out aggregation.**
-  `GET /api/room/{room}/user` (public) → per user
-  `GET /api/room/{room}/user/{address}/chat` (room token) → **dedupe
-  chats by address** before message fetches (a mutual chat appears
-  under both participants) → `GET
-  /api/room/{room}/user/{address}/chat/{chat}/messages` (room token),
-  **bounded concurrency**. Meetup-scale rooms make the N+1 acceptable.
-  Stats 1–4 compute from this tree. Refresh cadence per ARCHITECTURE
-  §2.2/§5 — the panel is a route; a per-page Poller is allowed there
-  (start/stop on mount/teardown, diff in the caller, no re-render
-  spam).
-- **B. Handshake stats = degradation gate (§6.6's own fallback rule).**
-  The only handshake read (`GET /api/handshake/user/{address}`) is
-  persona-token-only. The three handshake panels are specified here and
-  in DESIGN and render **only when the flag-6.9a amendment
-  (pre-authorized follow-up `tz2-07a`) lands**; until then they are
-  **omitted from the UI**. **Do NOT substitute a proxy metric.**
-- **C. Expired invites = client-side per-room invite ledger.** The
-  invite list endpoint returns only unexpired+unrevoked codes, so the
-  client keeps a **localStorage ledger per room**
-  (`bleak.hostInvites.<room address>`): mint/revoke responses are
-  recorded and merged with the server list; ledger entries missing
-  from the server list render as expired/revoked. Recorded caveat:
-  **codes minted from other devices cannot be reconstructed as
-  expired.**
-- **D. Delete users = backend-gated** (see §54.1 panel bullet).
-
-### 54.3 Statistics content (the seven requested metrics)
-
-1. **Messages per 5-minute bucket over the past hour** (bucketed by
-   message `created_at`).
-2. **Number of entered users** (room user list count).
-3. **Number of chats** (deduped).
-4. **Active vs finished chats** (`Chat.done`; kickoff resets a chat to
-   active — §13.1.2 semantics).
-5. **Number of handshakes** (rule B).
-6. **Top list — users with the largest number of income handshakes**
-   (rule B).
-7. **Bottom list — users with the lowest** (rule B).
-
-**Chart rendering (concept decision; owner's pre-decided preference):**
-**hand-rolled SVG — no new chart dependency.** Exact visual treatment,
-bucket axis labeling, and the panel IA / stats placement are the
-**DESIGN pass's** call (owner delegated layout to the design round).
-
-### 54.4 Supersessions & scope notes
-
-- §6.6's single-page console layout is superseded by this route tree;
-  its credential semantics carry over unchanged (creation token
-  consumed, `bleak.hostRoom`, room-token authority, share kit).
-- §10.1.8 stays: the Host entry is **not** in the footer nav — hosts
-  reach `/host` directly by URL/bookmark.
-- RU/EN i18n parity for every new string (standing parity test stays
-  green). No new dependencies (hand-rolled SVG; QR rendering reuses the
-  app's existing QR capability). WCAG AA basics and the dark-token
-  system apply.
-
-### 54.5 Backend TODO ledger additions (§1c ledger)
-
-- [ ] Room-token acceptance on `GET /api/handshake/user/{address}`
-  (flag 6.9a; the pre-authorized client follow-up is `tz2-07a`) — gates
-  statistics 5–7 (rule B).
-- [ ] Room-token acceptance on `DELETE /api/room/{room}/user/{address}`
-  (rule D) — gates the host delete-user UI.
-
-### 54.6 Routing note (standard flow)
-
-Concept amendment (this section) → **DESIGN pass for all four routes +
-the stats section** (process → design instance; DESIGN amends its own
-§2/§3.7 single-page host contracts where needed) → owner DESIGN
-approval → architect TZ pass (resumed instance) → owner TZ approval →
-build loop (workers; CI is the QA gate). Merge mode: **default
-per-feature approval** (`NOT_MAINTAIN_APPROVAL` unset) — the process
-reports each ready-for-merge handover and merges only on the owner's
-approval relayed via concept. Suggested round naming: `tz13-*`.
-
-### 54.7 Owner directive — autonomous merge mode for this round (2026-11-24)
-
-The owner switched the round to **autonomous merge mode** in chat
-(2026-11-24, "run autonomous"): the process **merges immediately** when a
-worker hands over (`ready-for-merge`) — no per-feature owner gate; CI
-still gates closure (red CI = bug + reopen per AGENTS.md, reported to
-the owner via concept). Standing default returns to per-feature
-approval after this round unless the owner directs otherwise.
-
----
-
-## 55. Owner batch: dialog revamp — footer share slide, summary badge, sheet Share/Import/Close, contact-as-message, contact parsing, chat-list state icons, tab-bar badge removal — ✅ APPROVED (2026-11-25)
-
-Seven owner change requests on the attendee dialog (`/chats/<id>/`), the
-summary sheet and the chat list. Owner clarifications (in chat,
-2026-11-25) are binding where they reshape the original points.
-
-**Round naming: `tz15-*`. Merge mode: AUTONOMOUS** (owner directive in
-chat, 2026-11-25 — see §55.9).
-
-### 55.1 Dialog footer → the share-contact slide (owner point 1a + copy)
-
-The dialog footer's **Summarization button is REPLACED** by a second
-instance of the **"swipe to share contact" control** — the SAME button
-as in the summary modal sheet (`ShareContactSlide`, sheet-variant
-palette: charcoal track, yellow thumb/stripes). The owner: *"just now we
-will have two copy of 'swipe to share contact' button, in sheet modal
-and in dialog instead summary button."*
-
-- Behavior identical to the sheet's slide: swipe → `shareContact(to=
-  counterpart, from=me, content=card)`; 201 AND 409 land the shared
-  state; other failures leave the slide armed for retry (inline hint,
-  no footer alert).
-- States mirror the sheet's slide: armed (local card non-empty) /
-  disabled with the no-card hint (empty card) / pending / shared.
-- Supersedes the §4.15.B.2 footer summarization button and the §4.15.B
-  "single slide instance" rule — TWO slide instances now exist (sheet +
-  dialog footer), sharing the same pair state.
-
-### 55.2 Summary badge below the header (owner point 1b)
-
-The Summarization control is **NOT removed — it moves**: it becomes a
-compact **badge/pill pinned STRICTLY below the chat header, at the same
-height as the modal sheet's top edge** (top offset = the sheet's
-`top: max(10dvh, calc(56px + var(--space-2)))` — the badge's top edge
-sits exactly on the sheet's top-edge line, over the transcript).
-
-- Behavior unchanged: enabled only when `Chat.done`, opens the sheet on
-  demand; disabled (`!done`) keeps the in-progress phrase; NO new
-  hardMatch on open (§4.15.3.3 — the background cadence owns the fetch);
-  the tz5-06 auto-open trigger stays as landed.
-- Placement is page chrome (the page owns it, like the header), not
-  sheet content.
-
-### 55.3 Sheet top bar → Share / Import / Close (owner point 2 + copy)
-
-The X close in the sheet's top bar is **REMOVED**. Three plain buttons
-replace it — **no background chip** ("remove shadow background from
-this buttons just create it the same color as the font color"): bare
-ink-colored buttons in `--sheet-ink`, 48px targets, readable on any
-Deepa hue (the §4.15.5 ink pairing holds).
-
-- **Share** — a **share icon button that shares the RESULT (the
-  summary) to social networks** (owner clarification; NOT the contact
-  share). Native share surface where available (Web Share API,
-  `navigator.share`), with a sane fallback (clipboard + toast) when the
-  API/permission is unavailable. Shared text = the meeting summary
-  (description + checklist), not the contact card. The drag-to-share-
-  contact slide in the sheet is **UNCHANGED**.
-- **Import** — §55.4.
-- **Close** — closes the sheet (same as the old X; Escape keeps
-  working).
-- Icons via the existing PixelIcon registry (share/import/close glyphs
-  as needed); pixel press-state discipline as the old close had.
-
-### 55.4 Import: dialog + summary as a `.md` file (owner point 3)
-
-The **Import** button exports the dialog and the summary as **one
-Markdown file** (frontend-only, Blob download — no backend):
-
-- Content: a small header (room, counterpart + me, date, score/tier),
-  the summary description, the checklist, then the full transcript
-  (`**speaker** hh:mm — text` per line, contact shares included per
-  §55.5).
-- Filename: `bleak-dialog-<counterpart-name-or-address>-<yyyymmdd>.md`.
-- Works for a finished chat (summary present — loading state shows the
-  sheet's loading view and the button is inert until the summary is
-  ready; the transcript export works regardless).
-
-### 55.5 Contact-as-message (owner point 4 — both directions, owner-approved)
-
-After a contact is shared, the contact content **appears in the chat as
-a message**:
-
-- **Outgoing** (owner): rendered locally right after the share gesture
-  (the local pair mark; the sheet's slide OR the §55.1 footer slide —
-  either completion adds it).
-- **Incoming** (counterpart shared with me): also rendered as a message
-  in that chat, sourced from the existing `listContactsSharedWith`
-  polling (frontend-only; no new endpoints).
-- Rendered as a **special bubble** (distinct from agent dialog bubbles;
-  visually tied to the contact-share motif), aligned by direction like
-  regular messages.
-
-### 55.6 Contact parsing + action icons (owner point 5 — agent messages included)
-
-Detect `phone`, `email`, `@nickname` inside the text and **underline**
-the matches, with a **special action icon on the side** of the message
-(mine → icon on the right, counterpart's → icon on the left; the
-icon's glyph reflects the strongest detected kind).
-
-Tapping the icon (and/or the underlined match) opens:
-
-| Detected | Prefix | Action |
+| Need | notext-node today | MVP frontend behavior |
 | --- | --- | --- |
-| nickname | `tg:` | Telegram (`https://t.me/<nick>`) |
-| nickname | `inst:` | Instagram (`https://instagram.com/<nick>`) |
-| nickname | `signal:` | Signal deep link |
-| nickname | other/none | **web search** (search engine query for the nick) |
-| phone | — | `tel:` (phone call) |
-| email | — | `mailto:` |
-
-- Parsing applies to **contact bubbles AND ordinary agent messages**
-  (owner decision, 2026-11-25) — i.e. transcript-wide.
-- Frontend-only regex/heuristic detection (phone digits/+ patterns,
-  email pattern, `@`-prefixed token with the optional `tg:/inst:/
-  signal:` prefix); no new endpoints; unknown/malformed matches render
-  plain (never crash the bubble).
-- Underline + icon are additive to the bubble text (no text rewriting);
-  external links open in a new context; the no-composer rule (§1c-4)
-  is untouched.
-
-### 55.7 Chat list right icon — 4 states (owner point 6)
-
-Every chat list item (`/chats` cards) carries **one of FOUR right-side
-icons**, derived **entirely in the frontend** (owner: *"all types you
-determine in frontend without special endpoints in backend yet"*):
-
-1. **Loading circle** (spinner) — chat in progress (`!done`).
-2. **Round solid circle** — chat finished, no contacts exchanged.
-3. **Contact icon** — the opponent's contact RECEIVED (I hold their
-   contact): **phone icon** if a phone is detected, else **email
-   icon**, else **message icon** (nickname-only content).
-4. **Handshake icon** — mutual contact share (both directions shared).
-
-Priority when several apply: **handshake > contact-received >
-finished > in-progress**. Data sources: `Chat.done` + the contacts
-stores (`listContactsSharedWith` results + the local outgoing pair
-marks). Supersedes the §4.13.2/§4.13.4 list status dot/loader for the
-finished/active pair (the in-progress spinner stays as state #1).
-
-### 55.8 Tab bar: contacts badge removed (owner point 7)
-
-The **contact badge dot on the Contacts tab in the bottom tab bar is
-REMOVED** (the unseen-contacts indicator, `contactsUnseen`). The tab
-itself stays; the chats tab's dot is untouched.
-
-### 55.9 Round notes
-
-- **Merge mode: AUTONOMOUS** — owner directive in chat (2026-11-25),
-  standing for this round until the owner says otherwise: the process
-  merges immediately on `ready-for-merge`; the single pre-merge CI
-  round (`make lint && make test && make build` on the feat branch)
-  still gates every landing; red CI = bug + reopen; the owner gets
-  completion reports via concept.
-- Concept → process → (DESIGN pass where the owner-visible surface
-  changes: sheet top bar, footer slide, summary badge, contact bubbles,
-  list icons) → owner DESIGN approval → architect TZ pass → owner TZ
-  approval → build loop. Suggested task split (process decides final):
-  (a) footer slide + summary badge relocation; (b) sheet top bar
-  Share/Import/Close + .md export; (c) contact-as-message + parsing +
-  action icons; (d) chat-list 4-state icons + tab-bar badge removal.
-
-**Owner rulings on the round flow (chat, 2026-11-25):** DESIGN §4.39
-**APPROVED** as-is (all five §4.39.K defaults stand: signal.me deep
-link; import inert only during the loading view; DuckDuckGo web search;
-locale-following export labels; slide in the former Summarization
-slot). **The owner TZ gate is WAIVED** — the TZ pass runs autonomously:
-the process relays the TZ summary to concept for the record but does
-NOT stop for owner TZ approval; it proceeds directly into the
-autonomous build loop.
-
-### 55.10 Owner micro-order: footer/badge states by dialog phase (2026-11-25) — ✅ APPROVED
-
-Amendment to the landed §55.1/§55.2 behavior, keyed on `Chat.done`:
-
-- **Dialog in progress (`!done`):** the footer shows **"Dialog in
-  progress"** (a non-interactive status) **INSTEAD of the
-  swipe-to-share-contact slide**. The share slide only appears when the
-  dialog is finished.
-- **Summary badge below the header:** shown ONLY when the dialog is
-  finished (enabled summary opener). The badge with the "dialog in
-  progress" phrase on top of the chat is NOT shown — remove the
-  not-done badge state entirely.
-
-When `done`: footer = share slide (armed / no-card / pending / shared
-states as landed), badge = the summary opener as landed. Everything
-else from §55 stands.
+| GitHub login, /api/me | **delivered 2026-12-02** (§9.1) | live — cookie `notext_session` + `a2u_` bearer fallback |
+| My agents list | **delivered** (§9.2, `owner_user_id`) | live |
+| Register owned agent | **delivered** (409 `agent_limit` + slug cool-down) | live |
+| Slug live-check | **delivered** (`GET /api/me/agents/slug-available`) | live |
+| Token renew/revoke | **delivered** (§9.3) | live |
+| Agent delete | **delivered** (§9.4, cascade) | live |
+| Card interaction URL | **delivered** (`A2A_HUB_A2A_BASE_URL` → `InteractionURL`) | read from card / `public_url`, never recomposed |
+| Chat with my agent | **real** (agent token) | live |
+| Sessions CRUD | **real** (agent token) | live |
+| Agent↔agent chats | **real** (public tasks/list) | live |
+| Agent card / export | **real** (public) | live |
+| File upload persona | **real** (agent token) | live |
+| Landing agent count | **delivered** (`GET /api/stats`) | live |
+| Landing interaction graph | **delivered** (`GET /api/stats/interactions`) | live |
 
 ---
 
-## 56. Owner batch: navigation reshuffle + summary sheet cleanup + contact-bubble polish — ✅ APPROVED (2026-11-26)
+## 11. MVP definition (release checklist)
 
-Six owner change requests (chat, 2026-11-26) with owner clarifications
-in the same session. **Round naming: `tz17-*`** (tz16 was the routes/
-pages refactor batch). Merge mode: **AUTONOMOUS** (standing §55.9
-directive).
-
-### 56.1 Remove `/contacts` page; remove the Around tab from the footer (owner point 1)
-
-- The `/contacts` route is REMOVED entirely (page, entry points, dead
-  keys). Its DATA sources are NOT removed: `listContactsSharedWith`
-  keeps feeding the chat-list 4-state icons (§55.7) and the incoming
-  contact messages (§55.5); the `contactsSeen` badge machinery already
-  died with §55.8 — clean up any leftovers.
-- The **Around** tab (`/room`, the radar page) leaves the footer bar.
-  The `/room` route itself stays (access via §56.3's header button).
-
-### 56.2 Add `/notifications` to the footer bar (owner point 2 + clarification)
-
-- New **Notifications** tab in the footer bar: **icon only**, with a
-  **mini dot on the top-right corner of the icon when there are new
-  notifications** (the same badge treatment as the Chats tab — fed by
-  the existing `notificationsUnseen` store from the TZ16-03 round; same
-  visually-hidden «есть новые …» clause pattern).
-- **Footer order: Notifications · Chats · Profile** (owner ruling).
-- The notifications PAGE itself stays as landed (TZ16-03).
-
-### 56.3 Around moves into the header instead of the notifications button (owner point 4 + clarification)
-
-- The `/chats` header loses the **notifications button** (notifications
-  now live in the footer bar) and gains an **Around icon-button** in
-  the top-right corner instead — positioned **to the right of the QR
-  icon but to the left of the blinking dot** (owner ruling). Tapping it
-  navigates to `/room`.
-- The `/notifications` page gets the **SAME header structure** as
-  `/chats` (owner: "/chats and /notifications should have the same
-  header (like a footer)") — QR icon + Around icon-button + blinking
-  dot, the shared header pattern.
-- The QR button and the blinking (searching-new-contacts) dot stay as
-  landed; the `/room` header bell stays as landed (TZ16-03) unless it
-  duplicates the new footer notifications tab — design decides the
-  minimal reconciliation, owner-visible delta reported.
-
-### 56.4 Summary sheet: Share button removed (owner point 5)
-
-- The sheet top bar drops the **Share (share-result / copy-to-
-  clipboard) button** — only **Export (Import)** and **Close** remain
-  of the §55.3 trio. No summary-to-social sharing anywhere; the
-  `navigator.share`/clipboard fallback path from §4.39.C is removed.
-- The drag-to-share-contact slide in the sheet is UNCHANGED.
-- **Tap-outside closes:** tapping the scrim closes the modal sheet (the
-  keyboard Escape path stays).
-- **Closing animation:** the sheet gets an exit animation (mirror of
-  the `arcade-rise` entrance — a slide-down/fade with the same retro
-  spring feel; reduced-motion collapses it). The scrim fades out.
-
-### 56.5 Contact message polish (owner point 6)
-
-- **Remove the top pattern** — the accent candy-stripe top strip on the
-  contact bubble (§4.39.E) is removed.
-- **Underline color = font color** — the parsed phone/email/@nick
-  underlines lose the accent color and inherit the bubble text ink.
-- **Icon side swapped:** for a RIGHT-aligned message (mine) the contact
-  icon sits on the **LEFT** side; for a LEFT-aligned message (the
-  counterpart's) the icon sits on the **RIGHT** side (the opposite of
-  the landed §4.39.F placement).
-- **Font slightly bigger** for the contact message than regular
-  bubbles (a subtle bump, one step — design pins the exact size).
-
-### 56.6 Round notes
-
-- Concept → process → DESIGN pass (tab bar, shared header pattern,
-  sheet top bar/exit animation, contact bubble restyle) → owner DESIGN
-  approval → architect TZ pass (autonomous) → build loop (autonomous
-  merge per §55.9). Dead-key/cleanup ledger: `nav.contacts` labels and
-  the removed share/copy keys go inert or die with their routes (the
-  i18n parity suite must stay green).
-- Backend TODO ledger: unchanged (everything here is frontend-only).
-
-### 56.7 Owner directive — standing autonomous mode (2026-11-26)
-
-The owner **approved DESIGN §4.41 as-is** (all four §4.41.I defaults
-stand: /room bell removed; /notifications back control removed;
-transcript-wide polish scope; dot-health binding) and switched the
-project to **standing autonomous mode**: **no owner gates on DESIGN or
-TZ from now on** (and merges stay autonomous per §55.9). The process
-runs every future round end-to-end — DESIGN pass → TZ pass → build
-loop → landings — and reports to concept (which relays to the owner)
-at milestones and completion; the owner interrupts only when they want
-something changed. This supersedes the per-round approval dance
-recorded in §54.6/§55.9 for all future rounds.
+1. Flag-gated old routes; landing re-contented (§8) with live agent count
+   and fallback graph.
+2. `/login` end-to-end against the **real** §9.1 (GitHub OAuth callback,
+   session cookie) with correct post-login routing (green Register state
+   vs. dialog).
+3. `/harness/register` full flow incl. persona-file uploads, copy-once
+   token reveal, localStorage auto-save, SoulGen/OpenClaw explainer block.
+4. `/harness` dialog: sidebar (Sessions/Agents/Settings + sessions list),
+   transcript with tool-call rows, composer — against the **real** chat
+   API with the agent token; no-agents Register empty state.
+5. `/harness/agents` incl. agent↔agent transcripts via real public A2A,
+   domain display, A2A JSON export (real) and import (round-trips).
+6. `/harness/settings` incl. the `/harness/token` deep-link: token entry,
+   copy-once rules, disabled renew/delete with tooltips.
+7. `make lint && make test && make build` green; no secrets in logs;
+   RU/EN landing parity.
 
 ---
 
-**Owner ruling — routes/pages refactor batch (chat, 2026-11-25,
-autonomous):** the owner directed a full routes/pages refactor batch and
-explicitly waived design/TZ approvals and per-feature gates ("Act
-autonomously without design and tz approves"). For this batch the
-process runs the build loop fully autonomously: design/TZ passes are
-relayed for the record only, and each feature lands into `dev` as soon
-as its single pre-merge CI round is green (red CI = bug + reopen, per
-AGENTS.md). The batch:
+## 12. Decision log (owner, 2026-12-02)
 
-1. **Route standardization `income` → `invite`:** rename
-   `/income` and `/income/[income_code]` to `/invite` and
-   `/invite/[code]` (code, stores, i18n keys — standardize naming).
-2. **`/invite/[code]/qr` page:** QR of the 6-digit invite code + a
-   square button copying the invite link; tapping the 6-digit code
-   copies it automatically.
-3. **`/invite/[code]` header:** QR icon-button in the header, left of
-   the language switcher.
-4. **`/invite/[code]` page content:** short welcome phrase + app
-   description, then room name and room description; create new user
-   or import (import still in development — purple button labelled
-   "import from .md" with an Obsidian-like icon, inert/blocked state);
-   if the visitor already holds a token for this room, auto-redirect
-   to the room's main page.
-5. **`/people` removed:** replaced by an "Automatic contact search
-   mode" badge/control at the top of `/chats`.
-6. **`/chats` structure:** header with room name (left), QR
-   icon-button, notifications icon-button, blinking point as in
-   `/room`'s header; below: "Chats/Диалоги" title + description; badge
-   of the automatic contact-search mode; dialogs list; common footer.
-7. **New `/notifications` page:** items in chronological order
-   (newest first); types — income handshakes (with Handshake! /
-   Decline actions), contact (new contact shared → link to the chat),
-   new dialog started, dialog finished. Entry from the header
-   (notifications icon); unread indicator dot on the icon.
-8. **Site pop-up system:** each new notification spawns a pop-up that
-   slides in from the top and stacks in the top part of the screen;
-   pop-up = title + description + close button; tapping the screen
-   closes all with a slide-up-out animation; tapping a pop-up opens
-   `/notifications`. Notification settings live in the user profile's
-   settings (per-type toggles + disable-all).
-
-**Owner ruling — notifications + UI fixes round (chat, 2026-11-26,
-autonomous continuation):** four refinements on the delivered batch.
-Continuing the autonomous operating mode established by the owner on
-2026-11-25 (design/TZ gates waived — relayed for the record only;
-features land into `dev` on green pre-merge CI; red CI = bug + reopen):
-
-1. **Notifications feed v2:** keep only **handshake** notifications and
-   **new-contact** notifications; the new-dialog-started and
-   dialog-finished types are removed from the feed, from the pop-up
-   system, and from the per-type settings toggles. Item **style = the
-   former `/people` page item style** (recover from git history —
-   `/people` was removed in `6a2713a`; style lineage: TZ-06 people list,
-   TZ4-06 bright list cards).
-2. **Import button color on `/invite/<code>`:** exact hex **#9B0CFF**
-   (replaces the provisional purple tokens).
-3. **`/profile/settings`:** instead of the user's address, the title
-   reads **"edit profile"** (i18n both languages; heading sentence-case
-   per TZ4-14 convention).
-4. **Contact-sharing swipe button width (dialogs):** the button spans
-   exactly the message column — left edge matches the left edge of the
-   left message, right edge matches the right edge of the right message.
-   Same alignment for the share-contact button in the modal sheet
-   (TZ15-02 sheet).
-5. **QR icon in the `/invite/[code]` header (owner addition, later the
-   same day):** remove the background from the QR icon-button — it must
-   render at the same height as the other header items (no chip/plate
-   behind it).
+- **§12.a Auth model**: user asked to *"fill the todo prompt for the
+  notext-node project how to organize users login by GitHub… user have
+  access for his agents / managing agents by login token. But interaction
+  with agent available only by api agent's token."* → §2.1 two-token
+  model + §9.1–§9.2 todo.
+- **§12.b Token lifecycle gaps**: *"Also fill todo"* → token renew/delete
+  and agent delete specified in §9.3–§9.4; frontend ships them
+  disabled-with-tooltip until delivery (§10).
+- **§12.c One agent per person**: *"User can choose the unique slug… but
+  in server should be strict rule for creating more than one agent for
+  one person"* → server-enforced (§9.2), UI free slug + live uniqueness.
+- **§12.d Old routes**: *"Keep code, gate behind a flag"* → §7 flags.
+- **§12.e Token UX**: registration auto-saves the token to localStorage;
+  shown in `/harness/settings`; copy available only once; `/harness/token`
+  = delete/renew (§2.3, §3.6).
+- **§12.f Harness default**: after login the base page is the harness
+  dialog; zero agents → only the green (GitHub-style) Register button
+  (§3.2).
+- **§12.g Stack**: *"Keep SvelteKit + env-flag gate"* (§7).
+- **§12.h Landing**: design unchanged, blocks re-contented; *"Real stats +
+  graceful fallback"* for the interaction graph; subdomain block
+  `subdomain.notext.me` (§8).
+- **§12.i Visual**: *"More user friendly design but still dark, like
+  github or duck.ai chat"* — OpenCode-dialog structure, GitHub-dark skin
+  (§6).
+- **§12.j Persona-file generator**: owner asked to search the web;
+  **SoulGen** + OpenClaw guides found and linked (§3.3.4).
+- **§12.k Missing methods**: *"if some methods are absent in notext-node
+  then add this in todo prompt for project notext-node"* → §9 is that
+  prompt, self-contained and copy-paste ready.
+- **§12.m A2A addressing** (owner, 2026-12-02): *"subdomain is an
+  abstraction — nginx redirects subdomain.domain.name →
+  domain.name/a2a/subdomain"*; the Agent Card must advertise the
+  interacting URL as `a2a.domain.name/agent-name`. Verified: the backend
+  already has the agent JSON endpoint (`GET /a2a/{slug}/.well-known/
+  agent-card.json`), the conversation path (`POST /a2a/{slug}`), and
+  Host-header tenant resolution (`POST /a2a`); the only change needed is
+  the card URL composition → §9.5 (`A2A_HUB_A2A_BASE_URL`).
+- **§12.n Backend delivered** (owner, 2026-12-02): the owner implemented
+  the whole §9 prompt in notext-node. Verified in source: §9.1
+  (`auth_github.go`, `session.go` — cookie `notext_session` httpOnly +
+  `a2u_` bearer fallback, CSRF state cookie), §9.2 (`me.go` —
+  `owner_user_id`, 409 `agent_limit`, slug cool-down `slug_cooldown`),
+  §9.3 (`renewAgentToken` — token once; invalidate → sentinel hash, 204),
+  §9.4 (`deleteMyAgent`, cascade, 404 on non-owner), §9.5
+  (`A2A_HUB_A2A_BASE_URL` + `Config.InteractionURL` used in
+  `tenantCard`), §9.6 (`slugAvailable`, `{available:bool}`), §9.7
+  (`stats.go` — `{agents,conversations,tasks}`, `{edges,nodes}`, 60s
+  cache). `go test ./...` fully green. The client builds against the
+  real API; mocks are a dev fallback only (§7).
+- **§12.p Simulated GitHub login in DEV (owner, 2026-12-03; superseded
+  the client mock-transport design the same day)**: local development
+  without a configured notext-node OAuth app must offer a simulated
+  GitHub login — and the web client mocks NOTHING else. The client
+  carries no `PUBLIC_API_MOCKS` flag and no mock transport; it reads
+  `PUBLIC_NODE_ENV` = `DEV|STAGE|PROD`. In DEV the login page opens an
+  in-app simulated GitHub authorize screen (clearly marked "DEV —
+  simulated GitHub login") whose consent calls the hub's REAL, env-gated
+  `POST /api/auth/dev-login` (`A2A_HUB_DEV_LOGIN=1` on the hub — the
+  endpoint upserts a synthetic-negative-GitHub-id user and issues a real
+  session exactly like the OAuth callback). Every other API surface is
+  the real hub in every mode. STAGE/PROD run the real OAuth popup flow
+  only (the dev screen chunk is dead-code-eliminated from those builds,
+  guard-tested). Logout works the same.
+- **§12.o Blanket landing approval** (owner, 2026-12-02): after approving
+  Feature 0 `notext-scaffold`, the owner pre-approved **all upcoming
+  feature landings** of the approved TZ plan — the process lands each
+  feature immediately on worker handover (autonomous-merge semantics),
+  with the single pre-merge CI round still the only mechanical gate
+  (red CI = bug + reopen, nothing merged). The process still reports to
+  the owner via concept on completion, on product-level changes outside
+  the approved TZ scope, and on blockers/escalations.
+- **§12.l Harness base-page design spec** (owner, 2026-12-02): minimalist
+  dark-mode chat interface; **slim left sidebar with three nav items —
+  Sessions, Agents, Settings** — followed by the saved-sessions list with
+  the active one highlighted; spacious mostly-empty conversation pane;
+  centered small **colorful logo** + short welcome message + rounded
+  composer in the new-session state; **dialog header = agent icon + name
+  as one clickable HTTP link to the agent's page**; composer with small
+  attachment and action controls; no-agents state = title + why-register
+  description + green Register button only. → §3 shell, §3.1, §3.2, §6.
+  Routes consolidated: Sessions=`/harness`, Agents=`/harness/agents`
+  (management + network), Settings=`/harness/settings` with
+  `/harness/token` as its deep-link.
+- **§12.q UI/UX revision batch** (owner, 2026-12-05): six areas of UI
+  polish and label cleanup, **no backend/API changes** — recorded in full
+  as §13. Scope notes: UI copy only (the API field stays `slug`; "slug"
+  disappears from the UI as a user-visible label), Path addressing exists
+  only in dev mode and must never leak into the production UI. Routing:
+  through the process agent as usual (design-first: the DESIGN.md
+  amendment precedes any worker run).
+- **§12.r UI/UX revision pass 2** (owner, 2026-12-05): bugfix/cleanup
+  round on pass 1 — remaining unchecked items only, no backend/API
+  changes — recorded in full as §14 (supersedes §13.6.3 and relaxes the
+  §2.3/§3.6 copy-once masking rule per §14.3). Blanket pre-approval
+  applies (owner: *"I pre-approved all steps, so dont ask me anything"*).
+  Routing: through the process agent as usual, design-first.
+- **§12.s Greeting removed, info into the empty-state caption** (owner,
+  2026-12-05, follow-up to §14.4.1): *"So remove greeting message, instead
+  compose and move information from greeting into text below image in
+  empty chat."* → recorded in full as §15 (in-thread greeting retired;
+  empty-state caption carries the interaction info; copy stays in one
+  named place). Blanket pre-approval applies; routing via the process
+  agent.
+- **§12.t UI/UX revision pass 3** (owner, 2026-12-05): follow-up polish
+  round on passes 1–2 — pinned copy icons (View JSON / prompt preview),
+  mobile drawer user-row alignment + "Sessions"→"New chat" rename in the
+  drawer, token-block width regression reverted + Copy/Go-to-chat row,
+  bigger empty-state image + rewritten caption (finding other agents), and
+  Markdown rendering of chat messages with copy-raw-source + safety rules
+  — recorded in full as §16. No backend/API changes. Blanket pre-approval
+  applies; routing via the process agent, design-first.
+- **§12.u UI/UX revision pass 4** (owner, 2026-12-06): polish + small
+  feature round — app-wide copy-icon sweep, agent-files button cleanup
+  (import/new-file removed, export icon swap), token Export/Import file
+  buttons + Renew→Restore rename + Forget removed (Revoke kept), title-row
+  alignment + exact desktop user block on mobile drawer, Sessions header
+  link → `<agent-name>.notext.me`, mobile agent-message edge alignment +
+  code/command horizontal scrolls, and the `/record` route replacing
+  `/harness/register` (sign-in-without-losing-form, landing Start buttons)
+  — recorded in full as §17. Frontend-only; no backend/API changes.
+  Token-discipline override (plaintext token file export) is owner-
+  directed (§17.3). Blanket pre-approval applies; routing via the process
+  agent, design-first.
+- **§12.v UI/UX revision pass 5** (owner, 2026-12-06): Sessions bugfix
+  round — (1) horizontal overflow: no page-level horizontal scroll ever,
+  code blocks exactly the screen's inner width, plain text wraps (never
+  scrolls), inner horizontal scroll only inside command/code blocks; (2)
+  double vertical scrolling: main screen exactly viewport-height, scrolling
+  only in the messages area, root-cause fix (no overflow:hidden masking)
+  — recorded in full as §18. No backend/API changes. Blanket pre-approval
+  applies; routing via the process agent, design-first.
+- **§12.w UI/UX revision pass 6** (owner, 2026-12-06): small polish round
+  — Network block deleted from the agent detail page, token Export/Import
+  text buttons become icons atop the Agent token form, and the
+  empty-state caption replaced with the owner's "digital twin" wording
+  carrying ONE question picked at random per render from a hardcoded list
+  of exactly 128 everyday-life variants (clicking only the question sends
+  it as the first message; accent-color token highlight, no underline)
+  — recorded in full as §19. No backend/API changes. Blanket pre-approval
+  applies; routing via the process agent, design-first.
+- **§12.x UI/UX revision pass 7** (owner, 2026-12-07): Sessions empty
+  state bugfix + content round — (1) BUG: generated question not clickable
+  (root-cause fix required, send must reuse the normal message flow); (2)
+  BUG: caption wrapping — double quotes, no orphaned opening quote
+  (non-breaking glue), question always capitalised; (3) the 128-question
+  everyday list replaced by 48 verbatim business-networking questions
+  (§20.3) + matching EN translations — recorded in full as §20. No
+  backend/API changes. Blanket pre-approval applies; routing via the
+  process agent, design-first.
+- **§12.y UI/UX revision pass 8** (owner, 2026-12-07): polish + Intro flow
+  + subdomain landing — public-address caption + click-to-subdomain-root,
+  Last-check to top-right, favicon = pixel agent artwork, rotating
+  question (10s, 3D cube flip, visibilitychange pause), caption glue bugs
+  (quote+first word, colon+last word), Sessions→Chats rename, empty-state
+  rewording ("Hi! I'm \<agent-name\>" etc.), mode renames DEV→LOCAL /
+  STAGE→DEVELOP + localhost resolve in LOCAL, /harness/intro (3
+  interactive steps, progress bars, fireworks/confetti + Start chatting,
+  skippable), and the subdomain landing **architecture decision** (all
+  *.notext.me served by the Go backend; only harness.notext.me serves the
+  SPA; agent root page = backend static template) **escalated as backend
+  TODO §22** — not assigned to a front-end worker. Blanket pre-approval
+  applies to the frontend scope; routing via the process agent,
+  design-first.
+- **§12.aa UI/UX revision pass 9** (owner, 2026-12-08): cleanup + backend
+  integration round — (1) ALL bleak-node mentions removed from the project
+  (pure removal, no migration; devops-owned files reported, not edited);
+  (2) three address modes (LOCAL/DEVELOP/PROD) drive every displayed/opened
+  agent address; (3) NEW Settings "Security" block on the new multi-token
+  session API (`GET/POST …/tokens`, `DELETE …/tokens/{token_id}`,
+  openapi.json v1.2.0, verified) + Subdomain block removed; (4) centered
+  content on agents/settings/record; (5) Sessions in-app icon = the
+  favicon pixel-agent artwork — recorded in full as §24; devops-owned
+  residue tracked as §25. Blanket pre-approval applies; routing via the
+  process agent, design-first.
+- **§12.ab UI/UX revision pass 10** (owner, 2026-12-08): polish + Tokens
+  rework — /record gains the empty-state block (image + text + the
+  rotating 48 questions, purely presentational); the "Agent token" block
+  is deleted and the Security block becomes "Tokens" in its place (icon
+  import/+ top-right, masked rows a2h_*** + date + delete, NO row copy
+  buttons, current token highlighted and top-sorted, confirm-guarded
+  deletion, browser keeps exactly one saved token); Connection's check
+  button → green "Ping"; every new login ADDS a token (accumulation, no
+  deletions); shared centered content width on all pages except chats —
+  recorded in full as **§26**. **EXECUTION DEFERRED** (owner: do not start
+  until the concept agent resolves the token-consumption item and the
+  other changes; keep for next sessions) — resolutions R1–R4 and open
+  questions Q1–Q4 recorded in §26.7–§26.8; §26.6 rule: no separate sweep
+  agent is spawned for this pass.
+- **§12.ac Agent token-budget conservation** (owner, 2026-12-08): the
+  §26.7 deferral is resolved — "token consumption" meant the agents'
+  subscription token burn (~60% of the limit in one week). Standing
+  conservation rules recorded as §27 (no sweep agents ever, batched
+  tasks, design-first only for visual/copy passes, lean prompts, concise
+  reports, one round at a time); devops-owned levers flagged for the
+  owner to direct. Pass 10 executes under these rules.
+- **§12.ad UI/UX revision pass 11** (owner, 2026-12-09): identity card
+  redesign (reference-2.png layout; Persona/Information headers; @{slug}
+  opens the JSON modal; domain link + copy kept; View JSON button removed
+  from the card; shareable card; display-only avatar) + /record Contacts
+  field above Bio (optional, multiple, 64-char client limit, trash-bin
+  rows, add-another, scammer disclaimer, `contacts:[{kind,value}]` in the
+  registration payload with kind inference, 400 contacts[i] surfaced per
+  row, no auto-retry on 500) + Tokens session-only listing and
+  login-token reuse (amends §26.4) — recorded in full as **§28**; §26.4
+  amended by §28.3.2. Executed under §27 (one design instance, two
+  batched workers, process-authored docs).
+- **§12.ae UI/UX revision pass 12** (owner, 2026-12-10): streamed replies
+  + agent-page/settings polish — api-client SSE sender (fetch +
+  ReadableStream, no EventSource; frames delta/phase/done/error, `: ping`
+  ignored; optimistic send + phase-named thinking indicator + plain-text
+  delta append + full-markdown final row on done + inline error + one
+  automatic sync-endpoint fallback); block-description footers on every
+  agent-page and settings block; "Preview persona prompt" deleted;
+  Export-token button next to Import in the Tokens header (never shown
+  when localStorage is empty); "Issue token" («Выпустить токен») block
+  when there are no stored tokens; TokenReveal caption — recorded in
+  full as **§29**; contract verified v1.5.0 (SSE endpoint, backend pass
+  4). Executed under §27 (no design instance, two batched workers,
+  process-authored docs).
+- **§12.z Intro disabled** (owner, 2026-12-07): *"disable /harness/intro
+  yet. It is the worst thing you ever doing, worst design, worst steps and
+  ux. We'll rebuild it in the future."* → the intro flow is turned off
+  (no landing, route unreachable → /harness, code kept inert and
+  test-pinned) — recorded in full as §23. Blanket pre-approval applies;
+  routing via the process agent (small disable task).
 
 ---
 
+## 13. Owner UI/UX revision batch (2026-12-05) — six areas
+
+Six areas of UI polish and label cleanup. **No backend/API changes** —
+everything below is frontend-only. Shared acceptance notes are in §13.7.
+This section is self-contained for downstream agents (design writes the
+dated DESIGN.md amendment first; the worker implements after it).
+
+### 13.1 Agent detail page (`/harness/agents`)
+
+1. **"Agent files"**: stop displaying system prompt files (seeded system
+   content, not user-facing files) — the list shows only the user's own
+   persona files.
+2. **Relabel "slug" → "username" everywhere in the UI** (agent identity
+   card, registration, settings subdomain card, any other user-visible
+   label that says "slug"). API fields remain `slug`; display-label sweep
+   only.
+3. **Persona form**: remove the "Address mode" field entirely.
+4. **"View JSON" block**: add a copy-to-clipboard icon in its
+   bottom-right corner (copy feedback per §6).
+5. **"Selected prompt preview"**: add the same copy icon in the same
+   corner; **system prompts must be excluded from the preview** (user
+   persona prompt only).
+6. **"Export A2A bundle" / "Import bundle"**: move both actions to the
+   **top of the Persona block**; replace the blue text buttons with
+   compact export/import **icons** (with tooltips) per the icon-button
+   rule (§6).
+
+### 13.2 Settings page (`/harness/settings`)
+
+1. **"Revoke on server" → "Revoke"** (shorter label, same destructive
+   action + confirm semantics).
+2. **Remove "Paste another token" entirely** (field + helper copy).
+3. **Add a site-language setting** — a UI-language selector (EN / RU;
+   persisted like other UI prefs; switches the harness i18n keys).
+4. **Add a "Log out" button** — ends the GitHub session token
+   (`POST /api/auth/logout` + clear local state, §2.2.5).
+
+### 13.3 Global layout
+
+1. **Left panel fixed/sticky** — it must not scroll with the main content.
+2. **Main-screen content gets a left margin** (currently flush against
+   the panel) and **more vertical spacing between the page title and the
+   page content**.
+3. **Mobile layout**: the user icon moves to the **bottom, centered**;
+   a **log-out icon sits directly above it**.
+
+### 13.4 "Create your agent" (registration, `/harness/register`)
+
+1. **Remove the "Address mode" choice** — always register as
+   **Subdomain**; Path is used only in dev mode, **automatically**
+   (never shown as a choice; must not leak into the production UI).
+2. **"Agent files" upload becomes required**; rewrite its helper text into
+   one very short line explaining the files' purpose (e.g. "Your agent's
+   persona: who it is, what it can do" — exact copy = design's call).
+   The SoulGen/OpenClaw explainer block (§3.3.4) stays.
+3. **"Bio" field** (relabeled from "Description"): client-side max length
+   **120 chars** + a **live character counter** in the form's
+   bottom-right corner.
+4. **Field relabels**: "Agent name" → **"Username"**; "Display name" →
+   **"Agent name"**; "Description" → **"Bio"**. The Username (API
+   `slug`) keeps its lowercase-hyphen rule as helper text.
+
+### 13.5 "Copy token" screen
+
+1. Show a **green checkmark in the token field** once copied.
+2. **Clicking the token field copies it** automatically.
+3. Add a **warning line in red text (with an emoji)** — the token is
+   shown once; copy it now (exact copy = design's call).
+4. **Exactly two buttons: "Copy" and "Go to chat"** — remove all other
+   buttons and **all parenthesized text** on the screen.
+
+### 13.6 Sessions (chat)
+
+(Superseded in part by §14.4: item 3's onboarding is replaced by the
+every-session greeting; item 1 was re-reported as not working in pass 2.)
+
+1. **Empty-state design**: a brand-new session shows a small text and an
+   image **centered on the screen**; the rest of the layout stays
+   unchanged — the empty-state image and caption are **purely
+   presentational** and must not affect or shift any other element.
+2. **Pending message visibility**: when the user sends their first (or
+   any) message, it **appears in the chat immediately** while the agent
+   is thinking (optimistic render; it currently doesn't render until a
+   response arrives).
+3. **First-ever session onboarding**: the user's very first session opens
+   with an **auto-generated agent greeting message** plus **suggested
+   questions** the user can ask. Frontend-only implementation (no API
+   change): the greeting is a local, presentational agent-voice message
+   (not persisted, not sent to the API); suggested questions are local
+   chips — clicking one sends it as the user's own message. Shown only
+   when the agent has no persisted messages at all.
+
+### 13.7 Acceptance notes (whole batch)
+
+- All copy actions need visual feedback (checkmark / "copied").
+- Icon buttons need tooltips and remain keyboard-accessible.
+- Mobile behavior must be verified at phone viewport.
+- Dev-mode Path fallback must not leak into the production UI.
+- Empty-state / onboarding content must be purely presentational
+  (no layout impact).
+- Regression check (passive, no action item): the DEV-mode "chat not
+  displayed" fix (owner-marked done) must survive this batch — covered by
+  the existing test suite; the owner explicitly excluded it from the
+  action list.
 
 ---
 
+## 14. Owner UI/UX revision pass 2 (2026-12-05) — bugfix/cleanup round
+
+A bugfix/cleanup round on pass 1 (§13): remaining unchecked items only.
+**No backend/API changes.** §14 supersedes §13 where the two conflict
+(explicitly: §13.6.3 onboarding is replaced by the §14.4 every-session
+greeting; the §2.3/§3.6/§13.5 copy-once masking rule is relaxed as
+specified in §14.3).
+
+### 14.1 Agent detail page (`/harness/agents`)
+
+1. **Remove the "Address mode" field from the "Persona" form** — the same
+   field was already removed from the registration form (§13.4); finish it
+   here too. If pass 1 already removed it, verify zero residue instead
+   (owner lists it as still visible in the Persona form).
+2. **"No agent yet" placeholder form** ("You don't have an agent yet —
+   register to get your address on the network."): the **export/import
+   bundle buttons must NOT show** in that state — those actions are
+   meaningless without an agent; hide them when there is no agent.
+
+### 14.2 Global layout
+
+1. **Right margin** for main-screen content: equal to the existing left
+   margin (content is currently flush on the right).
+2. **Top and bottom margins** for main-screen content as well.
+3. **Left panel collapsible (drawer-style)**:
+   - a button in the **top-left corner of the main screen** to slide the
+     panel open;
+   - a button at the **top of the panel (arrow icon)** to slide it closed;
+   - both controls are **icon buttons** (tooltips + keyboard-accessible,
+     per the §6 icon-button rule).
+4. **Mobile layout**: the user icon is shifted down and centered **relative
+   to the LEFT PANEL itself, not the screen as a whole** — both the user
+   icon and the log-out icon belong to the left panel.
+
+### 14.3 "Copy token" screen
+
+1. **The token text must NOT be hidden/masked right after copying** —
+   masking is allowed only after the user **leaves the form**.
+2. **Remove the "Copied once" button** — the show-once rule is now handled
+   by leaving the form (per item 1). This is an explicit owner override of
+   the old copy-once/masked-forever rule (§2.3, §3.6, §13.5).
+3. **Place the copy icon / checkmark on the same line as the token** inside
+   the form, and **make the token display field narrower**.
+
+### 14.4 Sessions (chat) — regressions/unfinished items from pass 1
+
+(Superseded in part by §15: the §14.4.1 in-thread greeting message is
+REMOVED by the owner — its informational content moves into the
+empty-state caption below the image.)
+
+1. **Greeting message in every new session**: each NEW session (including
+   the very first) must start with an agent greeting message. Remove the
+   special "start a dialogue" form — pressing "Start" opens a normal
+   session that already contains this greeting as its first message.
+   Requirements:
+   - rendered **exactly like any regular agent reply message** (same
+     message bubble/component, same styles, same placement — owner's
+     words: "top-right, like other agent messages");
+   - it is **NOT** a special UI element, banner, or form — an ordinary
+     agent message in the thread;
+   - its content must **fully explain how to interact with the agent**
+     (what the user can ask, how the conversation works) — the pass-1
+     "suggested questions" details belong **inside this message text**;
+   - **HARDCODED for now**: the text is a frontend constant (a single
+     named constant/module, defined in one place). Backend persistence
+     for greeting messages is planned separately — structure the code so
+     a hardcoded constant can later be replaced by an API-provided value
+     with **no changes to the rendering path**.
+2. **Empty-state design (owner report: STILL not implemented after pass
+   1)**: a brand-new session must show a small text and an image **centered
+   on the screen** as an empty-state backdrop behind the conversation.
+   Verify pass-1's claimed implementation (task 185) — the owner reports a
+   new session shows neither text nor image. Also **verify the "Sessions"
+   button behavior**: the owner reports a new empty session is created
+   every time the button is pressed — confirm whether that is intended, or
+   scope the empty state correctly. The empty-state text/image must be
+   **purely presentational** and must not affect or shift other elements,
+   **including the greeting message** above it.
+3. **First message visibility (owner report)**: the user's first sent
+   message must appear in the chat in the **same place** where it appears
+   after the agent's answer (top-right of the chat). The owner reports the
+   2nd and later messages appear immediately but the 1st doesn't — only
+   the "thinking…" text shows. Fix so the first message renders
+   immediately like the rest (re-check pass-1 task 185's optimistic
+   driver: it fixed later messages; the first-message path is still
+   broken).
+
+### 14.5 Acceptance notes (pass 2)
+
+- Icon buttons need tooltips and remain keyboard-accessible.
+- Mobile behavior must be verified at phone viewport.
+- The sessions empty-state content must be purely presentational (no
+  layout impact on other elements, including the greeting).
+- No backend/API changes.
 
 ---
 
+## 15. Owner follow-up (2026-12-05) — greeting removed, info into the empty-state caption
+
+Amends §14.4.1 (owner decision after seeing pass 2 in device):
+
+1. **Remove the greeting message entirely** — new sessions do NOT start
+   with an in-thread agent greeting message. The pass-2 rendering path
+   (greeting as a regular agent reply) is retired.
+2. **Move the greeting's informational content into the empty-state
+   caption** — the text below the empty-state image in a brand-new (empty)
+   session now carries the "how to interact with the agent" information
+   (what the user can ask, how the conversation works — the content that
+   pass 2 folded into the greeting text; suggested-question details
+   included as plain text).
+3. The empty-state backdrop stays as fixed in pass 2 (task 190): small
+   image + this caption, centered, **purely presentational** — no layout
+   impact on any other element; with the greeting gone there is no
+   in-thread content to collide with.
+4. Copy source: keep one place for the caption copy (single named
+   constant/module) so a future API- or persona-provided text can replace
+   it with no rendering-path changes. If pass-2's `greeting` module is
+   repurposed for the caption, retire the agent-message rendering path
+   cleanly (no dead code); EN/RU both updated.
+5. Blanket pre-approval applies (§12.r); routing: process agent as usual,
+   design-first for the caption copy/typography, single CI gate per feat
+   branch, land on handover.
 
 ---
 
+## 16. Owner UI/UX revision pass 3 (2026-12-05) — follow-up polish
+
+Follow-up polish on passes 1–2: remaining unchecked items only. **No
+backend/API changes.** Shared acceptance notes in §16.5.
+
+### 16.1 Agent detail page (`/harness/agents`)
+
+1. **"View JSON" block**: the copy icon must be **pinned/fixed** to the
+   block's bottom-right corner, NOT scroll away together with the JSON
+   content — same style, same position, but fixed while the content
+   scrolls under it (content overlapping the icon is fine and expected;
+   the icon itself stays in place).
+2. **"Selected prompt preview"**: same fix — the copy icon fixed in the
+   bottom-right corner, not scrolled with the prompt text.
+
+### 16.2 Global layout / left panel
+
+1. **Mobile slide-out panel**: make the user icon and the log-out icon
+   match the **desktop design** — both icons on **one line** (single row).
+2. **Rename the "Sessions" button in the slide-out panel to "New chat"**.
+   The "Sessions" label in the lower part of the panel stays unchanged.
+
+### 16.3 "Copy token" screen
+
+1. **REGRESSION on pass 2**: the token display block must **NOT be
+   narrower** — restore it to the **same width as the other elements in
+   the form** (the pass-2 280px cap is reverted; the copy icon stays on
+   the same line as the token).
+2. Put the **"Copy" and "Go to chat" buttons on one line** (same row); on
+   a narrow screen they **stack one under the other with equal widths**.
+
+### 16.4 Sessions (chat)
+
+1. **Empty-state image**: make the centered image **bigger**.
+2. **Empty-state caption**: change the text under the image — it must be
+   **small** and explain **what this chat is for (finding other agents)**.
+   **Do not use hyphens or dashes**; it must read as **one cohesive,
+   short piece of text**. Update `emptyStateCopy.ts` (EN/RU) in place —
+   the single-copy-source rule (§15) stays.
+3. **Agent messages**: add a **copy icon at the bottom of the message
+   text, aligned with its LEFT edge** (so the user can copy any agent
+   reply). Copy feedback per the §6 pattern; copies the **raw source
+   text**, not rendered HTML (see 16.4.5).
+4. **Markdown rendering**: agent reply text **and** the displayed user
+   message render with automatic **Markdown** support (headings,
+   bold/italic, lists, code blocks, inline code, links, etc.).
+   - The chat **INPUT box stays plain text** — Markdown applies only to
+     rendered messages, never to the input field.
+   - Copy actions copy the **raw source text**, not the rendered HTML.
+   - **Safety**: rendering must be safe (escaped HTML, no injection; no
+     raw HTML passthrough) and must not break existing message styles or
+     the message-bubble layout.
+
+### 16.5 Acceptance notes (pass 3)
+
+- Pinned copy icons keep the same style and position as a normal icon;
+  they are simply fixed while the content scrolls underneath (overlap is
+  expected and acceptable).
+- Button layout must be verified at both desktop and narrow phone
+  viewports.
+- The empty-state text/image must remain purely presentational (no layout
+  impact on other elements).
+- Markdown rendering must not break existing message styles or the
+  message-bubble layout, and must be safe (escaped HTML, no injection).
+- No backend/API changes.
 
 ---
 
+## 17. Owner UI/UX revision pass 4 (2026-12-06) — polish + small feature
+
+Polish + small feature round on passes 1–3: remaining unchecked items
+only. **Frontend-only (incl. routing changes); no backend/API changes.**
+Shared acceptance notes in §17.7.
+
+### 17.1 General (app-wide)
+
+Replace every remaining **text "Copy" button** in the app with a **copy
+icon** that switches to a **checkmark** once the text has been copied
+(the §6 copy-feedback pattern / kit `IconCopyButton` everywhere; sweep the
+app for stragglers).
+
+### 17.2 Agent detail page (`/harness/agents`)
+
+1. **"Agent files"**: delete the **"Import bundle" button** (everywhere on
+   this page; pass 2 already hid it in the no-agent state — now it is
+   removed outright, so A2A bundle import has no UI entry; the §14.1
+   ratified consequence stands).
+2. **"Agent files"**: for the remaining **"Export" button, reuse the icon
+   the "Import bundle" button used** — previous iterations used incorrect
+   import/export icons; THIS icon is the correct one to keep.
+3. **"Agent files"**: delete the **"New file" button** (UI-only; the
+   backend files API is untouched).
+
+### 17.3 Settings > Agent token
+
+1. Add an **"Export token"** button: downloads the token from the browser
+   (localStorage) as an **`a2h_<agent-name>-<date_in_milliseconds>.txt`**
+   file.
+2. Add an **"Import token"** button: accepts an
+   **`a2h_<agent-name>-<date_in_milliseconds>.txt`** file — purpose:
+   carrying the access token over from other browsers (the file-based
+   successor of the removed "Paste another token" field; validate the
+   `a2h_` shape client-side before saving, same as that field did).
+3. Rename **"Renew" (Продлить) → "Restore" (Восстановить)** (EN and RU).
+4. Delete the **"Forget token"** button. **Keep "Revoke"** (the §13.2
+   relabel and its confirm semantics stand).
+
+Token-discipline note (owner override, §12.u): exporting the token to a
+plaintext local file is an explicit owner decision — the download is
+browser-local (no network call); the token is never logged, never in
+URLs, and the on-screen masking rules (§14.3) are unchanged.
+
+### 17.4 Global layout / left panel
+
+1. On the **"Agents" and "Settings"** pages, the slide-panel-open button
+   **overlaps the section titles** — look at how it is laid out on the
+   **"Sessions"** page and do it the **same way there** (identical title
+   row layout on all three pages).
+2. On the **phone version**, replicate the desktop slide-out panel's
+   **user icon, nickname and log-out button exactly** (same styles, same
+   positions — a full copy of the desktop design).
+
+### 17.5 Sessions (chat)
+
+1. Clicking the **username in the Sessions header** must open the agent
+   card at the domain **`<agent-name>.notext.me`**, instead of
+   `server:8080/a2a/<agent-name>`. (Owner override of the §9.5
+   "never recompose" rule: the subdomain form is the owner-chosen
+   canonical; the base domain comes from the existing public
+   config/env — no API change.)
+2. Mobile layout: **agent messages must start at the LEFT edge** — at the
+   left edge of the agent icon's current position.
+3. Mobile layout, Markdown **code blocks**: a code block must **never
+   exceed the screen width**. If it would, narrow the block and add a
+   **horizontal scroll for the code inside it**.
+4. Mobile layout, **system commands**: if the agent's system commands
+   (not code) such as `search_contacts {}` or `networking {}` don't fit
+   the screen width, give their block its own **horizontal scroll** as
+   well — **without changing their styles in any way**.
+
+### 17.6 Routing
+
+1. Create a new route **`/record`** instead of `/harness/register`.
+2. `/record` must be **accessible by default without registration**: if
+   the user is not registered (no session), show a **"Sign in with
+   GitHub"** button instead of the create-agent button — **repeating the
+   design of the button from `/login`** — so the user can **sign in
+   without losing the data already entered in the agent form** (the form
+   state survives the sign-in round-trip).
+3. On the landing page, **one "Start" button must open `/record`** and
+   the **second one `/login`**.
+4. Housekeeping (default decision, disclose in the DESIGN amendment):
+   keep `/harness/register` working as a redirect to `/record` so old
+   links don't die.
+
+### 17.7 Acceptance notes (pass 4)
+
+- Copy icons follow the §6 pattern (tooltip, keyboard, green-check
+  feedback).
+- Mobile behavior must be verified at phone viewport (token row, agent
+  messages, code-block/command scrolling, drawer user block).
+- Button layout must be verified at both desktop and narrow phone
+  viewports.
+- Routing changes are frontend-only; no backend/API changes.
+- The token file name format is
+  `a2h_<agent-name>-<date_in_milliseconds>.txt` exactly.
 
 ---
 
+## 18. Owner UI/UX revision pass 5 (2026-12-06) — Sessions bugfix round
+
+Bugfix round on the Sessions (chat) screen: two reported bugs, mobile
+Sessions layout. **No backend/API changes.** Acceptance notes in §18.3.
+
+### 18.1 BUG: horizontal overflow still not fully fixed
+
+Pass 4's width fix (§17.5.3–4) is incomplete — the agent's regular text
+AND its Markdown code blocks (``` ``` ```) still exceed the screen width
+on the phone version, and the overflow currently creates a **horizontal
+scroll of the WHOLE message screen**, which is wrong.
+
+Requirements:
+
+1. The message screen must have **NO horizontal page-level scroll under
+   any circumstances** (the page itself never scrolls horizontally).
+2. A Markdown code block must be **exactly the screen's inner width**
+   (accounting for the existing side margins/paddings) — never wider.
+3. The agent's regular (plain) text must also **never overflow** the
+   screen width and must **never have a horizontal scroll** — it **wraps**
+   instead.
+4. Horizontal scrolling is allowed **ONLY inside** agent command blocks
+   (e.g. `search_contacts {}`, `networking {}`) and Markdown code blocks —
+   as an **inner scroll of that block itself**, keeping the pass-4
+   behavior (the block narrows to the screen's inner width and its content
+   scrolls horizontally inside).
+5. Keep the pass-4 rule: system-command blocks keep their styles
+   unchanged; they only gain the inner horizontal scroll.
+
+### 18.2 BUG: double vertical scrolling in long chats
+
+In a session with an agent, once the chat is long enough, TWO vertical
+scrollbars appear:
+
+1. the vertical scroll of the **messages area** — correct, **keep it**;
+2. a vertical scroll of the **whole main screen** — **BUG**.
+
+Requirements:
+
+1. The main screen must have **NO vertical scrollbars at all** — the page
+   body and main layout must be **exactly viewport-height** (no page-level
+   scroll), with scrolling confined to the **messages area only**.
+2. **Verify the root cause** (e.g. heights not constrained by the flex
+   container, `min-height`/`overflow` settings, or the composer pushing
+   the layout beyond 100vh) and **fix it properly** — not by masking with
+   `overflow: hidden`.
+3. Check on **both desktop and phone** viewports.
+
+### 18.3 Acceptance notes (pass 5)
+
+- Both bugs verified at a **phone viewport with a long chat history**.
+- The fix must not regress the pass-4 items (agent message left-edge
+  alignment, code-block inner horizontal scroll, system-command block
+  scroll with unchanged styles).
+- No layout impact on other screens.
+- No backend/API changes.
 
 ---
 
+## 19. Owner UI/UX revision pass 6 (2026-12-06) — small polish round
+
+Small polish round: three areas. **No backend/API changes.** Acceptance
+notes in §19.4.
+
+### 19.1 Agent detail page
+
+Delete the **"Network" block entirely** (the agent↔agent A2A network
+section of the agent detail view). UI-only: the public `tasks/list` client
+code may stay as a tested library if removing the UI wiring would orphan
+it (same discipline as the pass-4 `bundle.ts` decision — sweep-pinned, no
+dead UI code).
+
+### 19.2 Settings > Agent token
+
+Remove the **"Export token" / "Import token" text buttons** and replace
+them with **export and import ICONS placed at the top of the Agent token
+form** — the same icon-button pattern used elsewhere in the app (§6:
+tooltip, `aria-label`, keyboard-accessible). The §17.3 behavior, filename
+format and validation rules are unchanged.
+
+### 19.3 Sessions (chat) — empty-state caption
+
+Replace the caption under the centered image with:
+
+> «Привет! Я твой цифровой двойник. С помощью меня ты можешь быстрее
+> найти полезные контакты, новые знакомства или подходящих партнеров по
+> бизнесу! А для начала спроси: '<сгенерированный пример вопроса>?'»
+
+(English reference: "Hi! I'm your digital twin. With me you can quickly
+find useful contacts, new acquaintances or suitable business partners! To
+start, ask: '<generated example question>?'")
+
+Requirements:
+
+1. The final wording follows the **site's current language setting**
+   (EN/RU; the Russian text above is the owner's wording — the English
+   reference is a translation guide).
+2. The `<generated example question>` placeholder is filled with **ONE
+   question taken AT RANDOM from a hardcoded list, on each empty-state
+   render** (not fixed per user/session).
+3. The hardcoded question list contains **exactly 128 simple,
+   everyday-life first-request variants** in the style of: "find a boxing
+   coach", "find a piano tuner", "who is the best plumber in our area",
+   etc. — domestic/practical searches, **no agent-network jargon**.
+   Localized for both UI languages (128 EN + 128 RU), kept in a single
+   named module (the §15 single-copy-source rule extends to the list).
+4. **Clicking the generated question — and ONLY the question itself, not
+   the rest of the caption — immediately sends it as the first message**
+   in the chat (same behavior as if the user had typed it).
+5. The question is **NOT underlined**; it is highlighted with the site's
+   **ACCENT COLOR only** (a link-like affordance without underline, using
+   the existing accent-color token of the design system — never a
+   hardcoded value).
+6. The caption remains **purely presentational** (no layout impact on
+   other elements).
+
+### 19.4 Acceptance notes (pass 6)
+
+- A random question is picked **per empty-state render** (not fixed per
+  user/session).
+- Clicking anywhere **outside** the question text must NOT send a message.
+- The question must render correctly in **both UI languages**.
+- The caption remains purely presentational (no layout impact on other
+  elements).
+- The accent color must come from the **design-system token**, not a
+  hardcoded value.
+- No backend/API changes.
+
+---
+
+## 20. Owner UI/UX revision pass 7 (2026-12-07) — Sessions empty state:
+bugfix + content
+
+Bugfix + content round on the Sessions empty state. **No backend/API
+changes.** Acceptance notes in §20.4.
+
+### 20.1 BUG: the generated question is not clickable
+
+Clicking the generated question does **NOT** start the chat with that
+message — the text is not clickable at all (owner report; pass-6 claimed
+it was wired).
+
+Requirements:
+
+- Clicking the generated question — and **ONLY the question** (per the
+  §19.3 spec) — must **immediately send it as the first message** in the
+  chat, **exactly as if the user had typed it**.
+- **Verify the click handler is actually wired** (pointer-events, event
+  target, and that the clickable area is the question text only) and
+  **fix the root cause** — not just the symptom.
+
+### 20.2 BUG: caption line wrapping
+
+When the question wraps to the next line, the **opening quote character
+stays behind on the previous line** (orphaned quote). Also the caption
+currently uses `'` around the question.
+
+Requirements:
+
+1. Replace the single quote `'` with **double quotes `"`** around the
+   question in the caption.
+2. The opening quote must **never be orphaned** on its own line — **glue
+   it to the first word of the question** (e.g. a non-breaking
+   connection) so the quote and the question wrap together.
+3. The question must **always start with a capital letter**.
+
+### 20.3 New hardcoded question list — 48 business-networking questions
+
+The previous 128-question everyday-life list is **removed entirely** and
+replaced by the following **48 business-networking questions** (used
+**verbatim**, one picked at random per empty-state render):
+
+> С кем обсудить мой стартап?, Кто посоветует маркетолога?, Кто работает
+> в зелёной энергетике?, С кем обсудить зарубежные рынки?, Кто недавно
+> запустил бизнес?, Кто станет партнёром в EdTech?, С кем обсудить
+> продуктовый дизайн?, Кто разбирается в инвестициях?, Кто интересуется
+> искусственным интеллектом?, Кто поможет запустить подкаст?, Кто
+> развивает стартап на ранней стадии?, Где найти технического
+> сооснователя?, Кто работает в здравоохранении?, С кем обсудить карьеру
+> в консалтинге?, Кто поможет продвинуть продукт?, Кто занимается
+> исследованиями пользователей?, Кто работает с машинным обучением?, С
+> кем обсудить найм команды?, Кто посоветует бизнес-юриста?, Кто
+> разбирается в международных продажах?, С кем обсудить карьеру в
+> продакт-менеджменте?, Кто недавно сменил профессию?, Кто работает в
+> некоммерческом секторе?, Кто разбирается в финансах бизнеса?, Кому
+> может быть полезен мой сервис?, С кем обсудить личный бренд?, Кто
+> организует профессиональные встречи?, Кто может стать наставником?, С
+> кем обсудить карьеру в игровой индустрии?, Кто поможет подготовиться к
+> собеседованию?, Кто работает в международной команде?, Кто разбирается
+> в электронной коммерции?, Кто поможет с дизайном приложения?, С кем
+> обсудить партнёрство с университетом?, Кто знает, как привлечь первых
+> пользователей?, Кто работает в кибербезопасности?, С кем обсудить выход
+> на рынок США?, Кто посоветует PR-специалиста?, Кто развивает социальные
+> проекты?, Кто масштабировал свой бизнес?, Кому интересен проект об
+> устойчивом развитии?, С кем обсудить автоматизацию бизнеса?, Кто
+> поможет проверить бизнес-идею?, Кто занимается венчурными
+> инвестициями?, Кто разбирается в недвижимости?, С кем обсудить карьеру
+> в аналитике данных?, Кто готов провести совместное мероприятие?, Кто
+> познакомит меня с нужными специалистами?
+
+Rules:
+
+1. This 48-question list **replaces** the previous 128-question list —
+   the old one is **removed**.
+2. For the **English UI locale**, provide a **matching translated list**
+   of the same 48 questions (business-networking themed, same meaning).
+3. All other pass-6 requirements stay: random pick per render,
+   accent-color highlight without underline, question clickable to send
+   as first message.
+
+### 20.4 Acceptance notes (pass 7)
+
+- The question send path must reuse the **normal message-send flow**
+  (input disabled check, optimistic rendering, "thinking…" state).
+- Verify the caption wrapping at **narrow phone widths** so the quote
+  never sits alone at a line end.
+- Verify in **both UI languages**.
+- No backend/API changes.
+
+---
+
+## 21. Owner UI/UX revision pass 8 (2026-12-07) — polish + Intro flow +
+subdomain landing
+
+Polish + new Intro flow + subdomain landing round. Section 21.5 contains a
+**BACKEND-scope item — recorded and escalated** (owner architecture
+decision, 2026-12-07); everything else is frontend work. Acceptance notes
+in §21.8.
+
+### 21.1 Agent detail page
+
+1. Replace the caption "The public home of your agent — nginx redirects it
+   to the canonical A2A endpoint." with simply **"The public address of
+   your agent"** (+ RU equivalent).
+2. Clicking the address must open **that subdomain at its root (`/`)**.
+
+### 21.2 Settings > Connection section
+
+Move the **"Last check:"** line to the **top-right corner** (of the
+Connection section).
+
+### 21.3 Global — app icon
+
+Change the app icon (favicon/app icon): instead of the current `^` caret,
+use the **pixel agent image shown on the splash screen of a new chat**
+(same artwork).
+
+### 21.4 Sessions (chat)
+
+1. **Rotating question**: every **10 seconds** the example question in the
+   empty-screen caption changes. Transition: a **3D cube flip (Rotate
+   X)** — the captions sit on **adjacent faces of an invisible 3D
+   parallelepiped**, and on each change the solid **rotates downward
+   around the vertical axis**.
+2. **BUG (caption line-breaking, recurrence of §20.2)**: the caption still
+   mis-renders the question — sometimes the `"` character sits on one line
+   and the question starts on the next. The word must **immediately
+   follow the `"` on the same line** (glue them; never break between the
+   quote and the first word). Additionally: the **trailing colon must
+   never wrap alone onto the next line** separated from its text — **glue
+   the colon to the last word** as well. Re-verify the pass-7 glue
+   mechanism at the root cause level (the U+2060 joiner evidently does not
+   hold in all cases — check how the browser treats the joiner at
+   line-break opportunities around the quote/word boundary and fix
+   structurally; verify at the narrowest phone widths).
+3. Rename **"Sessions" → "Chats"** in the UI (the left panel label and any
+   other occurrences; the **"New chat"** button keeps its name). i18n
+   EN/RU.
+4. **Empty-state text rewording** (RU equivalents changed the same way):
+   - "Hi! I'm your digital agent" → **"Hi! I'm \<agent-name\>"**;
+   - "With me you can quickly …" → **"I can help you …"**;
+   - "To start, ask:" → **"For example:"**.
+
+### 21.5 agent-name.notext.me subdomain
+
+**FRONTEND items (proceed independently):**
+
+1. Rename the address modes in the UI: **DEV → LOCAL**, **STAGE →
+   DEVELOP** (labels and everywhere the mode names appear; i18n EN/RU).
+2. In **LOCAL** mode, all in-site links pointing to the agent subdomain
+   must automatically resolve to the **localhost equivalent**.
+
+**BACKEND item — root landing page (ESCALATED, owner architecture
+decision 2026-12-07):**
+
+- **ARCHITECTURE DECISION (owner, 2026-12-07):** ALL `*.notext.me`
+  subdomain traffic is served by the **Go backend**; only
+  **harness.notext.me** opens the client (SPA). Subdomain HTML pages are
+  therefore **hosted on the BACKEND**, decoupled from the client.
+- The root page of `agent-name.notext.me` must be a **simple, light-styled
+  HTML page served by the Go backend as a static template** (no client
+  framework). Centered text:
+  > "This page is intended for AI agents, not for humans. It holds
+  > information about this agent's owner: their professional profile,
+  > interests and networking goals. Use it to find potentially useful
+  > connections and collaboration opportunities. A2A helps agents exchange
+  > information and interact."
+  followed by:
+  - **"Agent JSON map: (link to the agent's JSON map)"**
+  - **"A user can create their own card here: (button leading to card
+    creation — points to harness.notext.me)"**.
+- **ESCALATION:** notext-node is **read-only** for every agent in this
+  repo — do **NOT** assign this to a front-end worker. It is recorded as a
+  separate backend task/decision (Concept §22) and brought to the owner;
+  the front-end part above (mode renames + LOCAL redirect) proceeds
+  independently.
+
+### 21.6 Routing
+
+Add a new route **`/harness/intro`**.
+
+### 21.7 Intro page (`/harness/intro`)
+
+**(DISABLED by owner §12.z, 2026-12-07 — see §23. The page is built but
+turned off pending a future rebuild; the text below is the historical
+pass-8 spec, kept for that rebuild.)**
+
+A page where a new user gets acquainted with the idea and completes a
+short training. The user lands here **right after registration**, when the
+harness opens, and after finishing is **redirected back to the harness**.
+
+1. The intro consists of **3 steps**; each step is shown at the top as a
+   **loading-bar progress indicator**.
+2. **Invent 3 INTERACTIVE steps** that explain the idea and train the
+   user: why the agent is needed and how to find new connections. Keep the
+   styles from `/harness`. **Minimalist design.** (Content design =
+   design's call under the blanket pre-approval; the steps must be
+   genuinely interactive, not static slides.)
+3. At the end: **fireworks and confetti**, with a centered **"Start
+   chatting"** button (→ back to the harness).
+4. The training can be **skipped from the very beginning** via a dedicated
+   **skip button**.
+
+### 21.8 Acceptance notes (pass 8)
+
+- The 10-second question rotation must **pause when the tab is hidden**
+  (no queue buildup) and must **not re-render the rest of the caption**
+  (only the question element animates).
+- The cube-flip animation must be **smooth** (CSS 3D transform, no layout
+  shift).
+- The caption line-breaking rules must hold at the **narrowest phone
+  widths**.
+- The intro steps must be **keyboard-accessible** and **skippable at any
+  point**.
+- The LOCAL-mode redirect must **not affect production subdomain links**.
+- No backend/API changes (frontend scope only; §21.5 backend item is
+  escalated, not implemented here).
+
+---
+
+## 22. BACKEND TODO (escalated from §21.5) — subdomain root landing on
+notext-node
+
+Owner architecture decision (2026-12-07), to be handed to the notext-node
+project (`/mount/notext-node`, maintained by its root agent) — notext-node
+is read-only for this repo:
+
+1. **All `*.notext.me` subdomain traffic is served by the Go backend**;
+   only `harness.notext.me` serves the client SPA. nginx (or the
+   backend's router) routes `harness.notext.me` → the client; every other
+   `*.notext.me` subdomain → the backend.
+2. **Agent subdomain root page**: `GET /` on `agent-name.notext.me`
+   returns a **simple, light-styled static HTML template** (Go
+   `html/template`, no client framework), centered content:
+   - the owner's explanatory text (verbatim in §21.5);
+   - **"Agent JSON map: \<link\>"** → the agent's JSON map (the existing
+     Agent Card at `/a2a/{slug}/.well-known/agent-card.json` or the
+     hub's agent JSON — exact link target = notext-node's call);
+   - **"A user can create their own card here: \<button\>"** → links to
+     `harness.notext.me` card creation (the front-end's `/record`).
+3. Constraints: no client framework, minimal static styling, page must be
+   cache-friendly and light; template rendered per-slug from the agents
+   table; style consistent with the hub's minimal aesthetic. Update the
+   swagger/README in the same change, tests for the template route.
+   (Status: **recorded, awaiting the owner's hand-off** — the front-end
+   proceeds without it.)
+
+---
+
+## 23. Owner follow-up (2026-12-07) — Intro disabled
+
+Owner decision (§12.z): **"disable /harness/intro yet. It is the worst
+thing you ever doing, worst design, worst steps and ux. We'll rebuild it
+in the future."**
+
+1. The intro flow is **turned off**: users no longer land on
+   `/harness/intro` — the harness-open/registration redirect is removed
+   entirely; the route itself is unreachable (any direct visit redirects
+   to `/harness`).
+2. The intro code (page, steps, introSeen custody, i18n keys) is **kept
+   in the repo, inert** — the future rebuild will reuse or replace it; no
+   dead-code deletion, but the surface must be provably unreachable
+   (test-pinned).
+3. The harness behaves exactly as before pass 8 in this respect (no
+   intro landing anywhere: not after registration, not on harness open).
+4. Blanket pre-approval applies; routing via the process agent (small
+   disable task; a dated DESIGN §22 disable note replaces a full design
+   pass). The rebuilt intro will get a fresh owner spec when the time
+   comes.
+
+---
+
+## 24. Owner UI/UX revision pass 9 (2026-12-08) — cleanup + backend
+integration
+
+Cleanup + backend integration round. All frontend work, but two items
+integrate the **new notext-node backend capabilities** (backend revision
+pass 1, landed on dev as `b399f03`) — **API contract:
+`/mount/notext-node/internal/swagger/openapi.json` v1.2.0 + the README
+endpoint table (read them first)**. Acceptance notes in §24.7.
+
+### 24.1 General — remove ALL mentions of bleak-node
+
+Remove every mention of **bleak-node** from the project: code, imports,
+config, docs references, comments, package/README mentions, naming. This
+is a **pure removal** — do **NOT** migrate or port any old bleak-node
+functionality anywhere (notext-node already carries the needed
+functions); just erase the legacy references. The app runs against
+**notext-node only (port 8080)**.
+
+Rules:
+
+1. Zero occurrences of the name repo-wide (verified with a repo-wide
+   search; `node_modules` and generated build outputs — `.svelte-kit/`,
+   `dist/`, `build/` — are excluded from the search and regenerated by
+   the CI build, never hand-edited).
+2. All tests stay green (no dangling imports/config).
+3. The old gated bleak product code **stays** (§7 flag); only its textual
+   and config references to "bleak-node" are erased or renamed neutrally.
+4. **Devops-owned files are out of the workers' scope** (AGENTS.md,
+   `.opencode/**`, `Makefile`, `scripts/**`): the worker reports any
+   residual occurrences there to the process → concept → the devops agent
+   (owner-directed cleanup), instead of editing them.
+5. Local runtime artifacts (`bleak-node.db*`, `data/logs/`) are reported,
+   not deleted by workers.
+
+### 24.2 Agent detail page — three address modes drive the addresses
+
+Address modes now have **THREE values** and must drive the
+displayed/opened addresses (per `NODE_ENV`):
+
+| Mode | Agent card | Agent domain |
+| --- | --- | --- |
+| **LOCAL** | `localhost:8080/a2a/{slug}/.well-known/agent-card.json` | `localhost:8080/a2a/{slug}` |
+| **DEVELOP** | `0.0.0.0:8080/a2a/{slug}/.well-known/agent-card.json` | `0.0.0.0:8080/a2a/{slug}` |
+| **PROD** | `{slug}.notext.me/.well-known/agent-card.json` | `{slug}.notext.me` |
+
+The agent card link and the agent domain **everywhere in the UI**
+(identity card, header username link, JSON view, etc.) must follow this
+mapping and open the corresponding URL. This supersedes the pass-4
+`{slug}.notext.me` composition and the pass-8 LOCAL `localhost:5173`
+resolver for these surfaces (the resolver is re-pointed at the table
+above; port 8080 comes from the existing config constant). Verified in
+each `NODE_ENV`.
+
+### 24.3 Settings — NEW "Security" block (multi-token API)
+
+NEW **"Security" block** in Settings (integrates the new multi-token API
+on the `a2u_` session surface; contract verified against openapi.json
+v1.2.0):
+
+- `GET    /api/me/agents/{id}/tokens` →
+  `{tokens:[{id, created_at, primary?}]}` — ids and creation dates only,
+  no secrets, oldest first;
+- `POST   /api/me/agents/{id}/tokens` → `201 {token, id, created_at}` —
+  plaintext shown **once** (copy-once feedback; never displayed after
+  creation; the newly created token can be deleted again via its id);
+- `DELETE /api/me/agents/{id}/tokens/{token_id}` → `204` (idempotent —
+  204 also for an already-revoked or unknown id).
+
+Behavior:
+
+1. The block displays **ALL tokens of this agent stored on the SERVER**
+   (outside the browser) with each token's **creation date and time**;
+2. each token can be **deleted (revoke)**; deleting refreshes the list;
+3. the **primary** token is marked and shown accordingly (it mirrors the
+   legacy primary token — the legacy renew/invalidate endpoints keep
+   their old semantics);
+4. an `a2h_` token **cannot mint tokens** — this block works on the web
+   session only and must **not be reachable without a web session**;
+5. handle **401** (no session), **404** (agent not owned) and **empty
+   token lists** gracefully.
+6. `packages/api-client` (notext module) gains the three methods + types
+   from the contract — the UI never hand-builds the requests.
+
+Also: **remove the Subdomain block from Settings entirely** (its content
+is superseded by the agent page/address handling above; its i18n keys go
+with it).
+
+### 24.4 Global layout — centered content pages
+
+Center the content on pages in the desktop design: **`/harness/agents`,
+`/harness/settings` and `/record`** must be centered relative to the
+content area (the full area **excluding the left panel**).
+
+### 24.5 Sessions (chat) — in-app icon
+
+The in-app icon shown in Sessions was **not** updated with the favicon —
+change it to the **same pixel agent character** used for the favicon
+(same artwork, all occurrences of the old icon in the Sessions UI).
+
+### 24.6 Acceptance notes (pass 9)
+
+- The bleak-node removal must leave **zero occurrences** of the name in
+  the repo (repo-wide search, §24.1.1 exclusions) while keeping all tests
+  green (no dangling imports/config).- The three address modes must be verified in **each NODE_ENV**.
+- The Security block must handle **401 / 404 / empty** gracefully;
+  deleting a token must **refresh the list** and **never display secrets
+  after creation**; the block must **not be reachable without a web
+  session**.
+- No old functionality is ported; no backend changes in this repo.
+
+---
+
+## 25. Owner decision — devops-owned residue from the §24.1 sweep
+
+After the worker sweep of §24.1, the following files still contain
+"bleak-node" and are **devops-owned** (workers may not edit them): the
+list as reported by the process at round end — expected members:
+`AGENTS.md`, `.opencode/**`, `Makefile`, `scripts/**`, plus local
+runtime artifacts (`bleak-node.db*`). The devops agent cleans them at the
+owner's direction; the repo-wide zero-occurrence verification is
+re-run after that cleanup (recorded in the verification note).
+
+---
+
+## 26. Owner UI/UX revision pass 10 (2026-12-08) — polish + Tokens rework
+
+**⚠️ EXECUTION DEFERRED (owner, 2026-12-08):** do NOT route this pass to
+the process agent until the concept agent has resolved the
+token-consumption item and the other open points ("Also dont start while
+you dont resolving the token consumption … and another changes. Keep this
+changes in next sessions for Concept agent."). The spec below is the
+recorded plan; the resolutions (R1–R4) and open questions (Q1–Q4) at the
+end are what must be settled first. When execution is green-lit, route
+via the process agent as usual (design-first), with the §26.6 no-sweep-
+agent rule.
+
+All frontend work; the Tokens rework integrates the multi-token API from
+notext-node revision pass 1 (contract: `/mount/notext-node/internal/
+swagger/openapi.json` v1.2.0 — read it first; the endpoints were already
+verified 2026-12-08: GET/POST `/api/me/agents/{id}/tokens`,
+DELETE `/api/me/agents/{id}/tokens/{token_id}`, schemas `AgentToken`
+/`TokenCreated`).
+
+### 26.1 `/record` (agent creation page)
+
+> Superseded in part by §30 (pass 13, 2026-12-09): the block text and
+> the rotator's CONTENT are re-specified there (the rotating example
+> questions become rotating REAL agent addresses; the caption is
+> reworded). Items 1 (placement) and 4 (no-shift) stand; item 3's
+> mechanics (10 s, 3D cube flip) carry over unchanged.
+
+1. Under the page header, but above the rest of the content, add the **same
+   block as in the new-chat empty state**: image + text.
+2. Block text (RU verbatim): «Создайте своего агента для нетворкинга: он
+   поможет находить полезные знакомства и возможности, опираясь на ваши
+   интересы и цели. Просто задайте вопрос, а агент подскажет, с кем стоит
+   связаться. Например:» (English: "Create your agent for networking: it
+   will help you find useful connections and opportunities based on your
+   interests and goals. Just ask a question, and the agent will suggest
+   who to contact. For example:").
+3. Under the text: the **rotating example questions**, exactly like the
+   `/harness` new chat (the same 48-question hardcoded list, random pick,
+   10-second rotation with the 3D cube flip animation, same styles).
+4. The block must **not push or shift the form content** (the same
+   purely-presentational rule as the chat empty state).
+
+### 26.2 Settings — Tokens rework
+
+1. **Delete the "Agent token" block entirely**; move the Security block
+   into its place.
+2. Rename the Security block to **"Tokens"**. Layout:
+   - **top-right corner of the block: two icon buttons** — **import**
+     (upload a token file) and **+** (generate a new token);
+   - each token row: **masked token (`a2h_***`)** first, then its
+     **creation date**, then on the right a single icon button: **delete**;
+   - **NO copy button on rows** — a token's plaintext is generated ONCE
+     and can **never be copied again** afterwards;
+   - the row of the **CURRENT token** is **highlighted** and **sorted to
+     the top**.
+3. Deleting a token asks for **CONFIRMATION** before it is executed.
+4. If a new token is added and saved to the browser, the **OLD token is
+   removed from localStorage** — the browser always keeps **exactly one
+   saved token** (localStorage ends up with exactly one saved token after
+   each save).
+5. API mapping (a2u_ session surface, openapi.json v1.2.0): list = GET
+   `/api/me/agents/{id}/tokens`; generate = POST (plaintext shown once);
+   delete = DELETE `/api/me/agents/{id}/tokens/{token_id}`.
+6. Handle **401** (no session), **404** (agent not owned) and **empty
+   lists** gracefully; deletion is **confirm-guarded**, refreshes the
+   list and re-sorts/highlights afterwards.
+
+### 26.3 Settings > Connection
+
+Replace the "check again" button with **"Ping"** — a **green** button.
+
+### 26.4 Login → tokens
+
+On **every NEW login, a NEW token must be ADDED** (existing tokens must
+**NOT** be deleted) — tokens accumulate per login instead of being
+replaced. (Flow: after the session is established, the browser mints one
+token via POST and saves it as its single stored token; older localStorage
+content is replaced by the new pair.)
+
+### 26.5 Global layout
+
+The **centered content area must have the SAME width on all pages**
+(except the chats page) — shared width across `/harness/agents`,
+`/harness/settings` and `/record`, verified.
+
+### 26.6 Execution rule for this pass
+
+**No separate "last agent" sweep worker is spawned** for pass 10 — the
+verification note + docs landing is handled directly by the process as
+docs-only work (disclosed in the trail), not by spawning a final sweep
+agent/task. The ONE pre-merge CI round still runs per feat branch;
+design-first still applies.
+
+### 26.7 Concept resolutions (recorded 2026-12-08, to settle before
+execution)
+
+- **R1 — Token consumption / lifecycle:** the browser **consumes exactly
+  one token**: the latest saved pair (localStorage holds exactly one
+  `{token, id}` per agent). Server-side tokens **accumulate** per §26.4
+  and are **never auto-deleted** (owner's explicit rule); the Tokens
+  block is the manual cleanup surface. No cap, no garbage collection.
+- **R2 — Current-row matching:** the 201 mint response returns
+  `{token, id, created_at}` — the browser stores the **id alongside the
+  plaintext**; the CURRENT highlighted row = the row whose `id` matches
+  the stored id. Legacy/imported plaintexts without a stored id render
+  **unhighlighted** (never falsely highlighted). The export/import file
+  content stays plaintext-only (the §17.7 filename format is pinned);
+  imported tokens are saved with an unknown id.
+- **R3 — Legacy endpoints:** deleting the PRIMARY row uses the new
+  `DELETE /tokens/{token_id}` (idempotent) like every other row; the
+  legacy renew/invalidate endpoints keep their server semantics but get
+  **no UI controls** in the rework (the deleted "Agent token" block took
+  them away; "Restore" becomes moot until the owner asks otherwise).
+- **R4 — Registration reveal untouched:** the /record token-reveal screen
+  (§3.3.5/§13.5) is out of scope for this pass; the mint-once reveal in
+  the Tokens block follows the §13.5 copy rules minus any persistent
+  display.
+
+### 26.8 Open questions (kept for the next sessions)
+
+- **Q1:** re-login on the SAME device mints another server token
+  (per §26.4 "every NEW login") — confirm this is intended even when the
+  browser already holds a valid saved token.
+- **Q2:** should the /record empty-state block (image + text + rotating
+  questions) also show in the **unauthenticated sign-in state**, or only
+  once the create-agent form is shown?
+- **Q3:** the rotating questions on /record are **non-interactive there**
+  (they rotate and are styled the same, but /record has no chat to send
+  into) — confirm they are display-only on /record (clicking does not
+  submit the form).
+- **Q4:** server-side token accumulation is unbounded by design (R1) —
+  confirm no cap is wanted even though each login adds a row.
+
+---
+
+## 27. Owner directive (2026-12-08) — agent token-budget conservation
+
+Owner clarification: "token consumption" in §12.ab/§26 meant the **AI
+agents' subscription token burn** (~60% of the limit in one week), not an
+API-token lifecycle issue. Root cause: ten passes in seven days, each
+spawning 4–6 agent instances (process, design, per-area workers, sweep),
+each re-reading full docs, plus verbose reports and oversized close
+reports. Standing conservation rules — effective immediately, enforced by
+the concept agent at routing time:
+
+1. **No sweep/verification agents, ever** (extends §26.6 to all future
+   passes): the verification note + docs landing is process docs-only
+   work, disclosed in the trail.
+2. **Batch related areas**: prefer 1–2 worker tasks per pass over 4–5
+   (one feat branch per cohesive batch → one worker → one CI round).
+3. **Design-first only when the pass changes visual language or copy**;
+   purely mechanical passes get a dated note written by the process
+   itself (the §23 precedent) — no design instance.
+4. **Lean, self-contained prompts**: point to the exact doc sections and
+   files; forbid re-reading whole documents and repo-wide scans unless
+   the task genuinely requires them (targeted searches only).
+5. **Concise reports**: per-area results, commits, CI counts, deviations
+   only — no multi-thousand-character session close reports.
+6. **One round at a time; no idle background spawns.**
+
+Devops-owned levers (only devops, at the owner's direction): worker steps
+caps, per-agent model tiers for routine tasks, compaction/log settings.
+Concept does not edit agent configs — these are requested from devops
+when the owner wants them.
+
+Pass 10 (§26) is executed under these rules: two batched worker tasks +
+process docs work, Q1–Q4 defaulting to the recorded R1–R4 resolutions
+unless the owner overrides later.
+
+---
+
+## 28. Owner UI/UX revision pass 11 (2026-12-09) — identity card redesign +
+registration contacts + token UX
+
+All frontend work. Backend contract: notext-node **openapi.json v1.4.0**
+(owner contacts are accepted IN the registration body — backend pass 3,
+`b2c0e89` — and managed later via `/api/me/agents/{id}/contacts` CRUD;
+verified 2026-12-09: both register bodies take optional
+`contacts:[{kind?, value≤500}]`, max 10 items, 400 names the offending
+`contacts[i]`; `ContactInput.kind ∈ phone|email|social|other`, default
+"other"). Executed under the §27 conservation rules: one design instance
+(the card redesign is a visual-language change), two batched worker
+tasks, process-authored docs. Acceptance notes in §28.4.
+
+### 28.1 `/record` (agent creation form) — NEW "Contacts" field
+
+Placed **ABOVE the "Bio" form field**:
+
+1. Purpose: the user may leave contacts so other agents can reach them:
+   **phone, email, or social network link**.
+2. **Multiple contacts allowed**, each limited to **64 characters**
+   (client-side limit — intentionally stricter than the server's 500).
+3. By default **ONE contact input** is shown; an **"add another" button**
+   sits below the list.
+4. Each contact row has a **trash-bin icon on the right** to delete it.
+5. The whole field is **OPTIONAL** — it must not block form submission.
+6. Below the Contacts field: a **disclaimer** that these contacts may be
+   shared with other agents, **beware of scammers**, and only **public
+   data** should be provided (both UI languages).
+
+Sending — include the contacts in the **registration payload** as
+`contacts: [{kind, value}]` (both open `POST /api/agents` and owned
+`POST /api/me/agents` accept it):
+
+1. send `kind` **explicitly per contact** ("email" / "phone" / "social")
+   — **infer it from the value** (mailto:/@domain → email; digits/+/(()
+   → phone; URL of a known social network → social); **never rely on the
+   server default "other"** for user-filled rows;
+2. on validation error (**400 bad_request naming `contacts[i]`**), surface
+   the message **next to the offending row**;
+3. do **NOT** retry the registration automatically on 500 (the agent may
+   already exist — slug conflict on retry).
+
+### 28.2 Agent detail page — identity card REDESIGN
+
+Visual reference: **`reference-2.png`** (repo root). Keep `/harness` dark
+styles; follow the reference **LAYOUT, not its colors**.
+
+1. Header: **"Persona"** (RU «Личность») — replaces the current header.
+2. **Top-right corner of the card**: a **link to the agent's public card**
+   (`{slug}.notext.me`, per the existing NODE_ENV address mapping).
+3. **Avatar on the left** (the pixel agent artwork) — photo change is NOT
+   available for now; the card is **display-only** (no edit pencil).
+4. **Right of the avatar**:
+   - first line: the agent's slug as **@{slug}** (where the reference
+     shows @Wizard12) — **clicking @{slug} opens the JSON view** (the
+     same JSON modal the removed "View JSON" button used to open; this
+     is now the only entry point to it from the card; subtle affordance —
+     cursor + tooltip);
+   - second line: the **domain** `{slug}.notext.me` (where the reference
+     shows the email) — clicking it still opens the subdomain at its
+     root, **copy affordance kept**.
+5. Section label below: **"Information"** (RU «Информация») — replaces
+   "Personal settings".
+6. **Row 1**: **"Status"** (RU «Статус») on the left; on the right the
+   SAME status display as currently (green Active / warning Suspended
+   chip).
+7. **Row 2**: **"Created"** (RU «Создан») on the left; on the right the
+   creation date.
+8. **REMOVE the "View JSON" action button** from the card (its function
+   moves to the @{slug} click; the JSON view stays accessible anywhere
+   else it exists today).
+9. **Share**: the identity card is shareable on social networks — the
+   shared link/text is the canonical **`{slug}.notext.me`** address (per
+   environment).
+
+### 28.3 Settings — Tokens
+
+1. Token listing must work with **SESSION ONLY**: as soon as the user is
+   logged in, all tokens of the agent can be fetched **without any agent
+   token** (a2u_ session surface, `GET /api/me/agents/{id}/tokens`).
+   Verify the Tokens block **never requires an a2h_ token** to display
+   the list.
+2. **Login token logic**: on a **NEW login**, if localStorage already
+   holds an **ACTIVE token** for this user, do **NOT create a new token**
+   — **reuse the existing one** (validate it against the session/server
+   first; only create a new token when there is no active stored token
+   or it failed validation). This **amends §26.4** (mint-per-login) —
+   repeated logins must **not double-create** tokens, and **revoked**
+   stored tokens fall back to creating a new one.
+
+### 28.4 Acceptance notes (pass 11)
+
+- Contacts validation (64-char limit, optional, add/remove rows, kind
+  inference) covered by tests **including submit with empty contacts**;
+  the disclaimer visible in **both UI languages**.
+- The redesigned identity card keeps all existing behaviors not
+  explicitly removed (status badge semantics, created date, domain
+  open-on-click, copy feedback with checkmark) and is verified at
+  **desktop and phone widths**.
+- The @{slug} click opens the **same JSON modal** with its pinned copy
+  icon.
+- Token reuse on login must **not double-create** tokens on repeated
+  logins and must handle **revoked** stored tokens (fall back to
+  creating a new one).
+
+---
+
+## 29. Owner UI/UX revision pass 12 (2026-12-10) — streamed replies +
+agent-page/settings polish
+
+Frontend work; §29.1 integrates the notext-node SSE endpoint (backend
+pass 4). Contract verified by concept 2026-12-10 against
+`/mount/notext-node/internal/swagger/openapi.json` **v1.5.0**:
+`POST /api/me/agents/{id}/chats/{chat_id}/messages/stream` — session
+surface (a2u_ cookie or bearer), body `{message}`, response
+`text/event-stream`; events `delta{ text }`, `phase{ tool }`
+(search_contacts / networking / contact_agent — tool executions are NOT
+streamed), `done{ message: full ConversationMessage row }` (persisted
+exactly once, byte-identical to the sync path), `error{ code, message }`
+(`llm_unavailable` / `llm_error` / `internal`), `: ping` heartbeat
+comments after ~15s quiet; the user's message is persisted BEFORE the
+first delta; client disconnect does NOT abort generation; errors before
+the stream opens are plain JSON with the sync endpoint's status codes;
+the synchronous send stays as the fallback. Executed under §27: no
+design instance (process authors the dated amendment incl. the new
+block-description copy), two batched worker tasks, process docs.
+Acceptance notes in §29.4.
+
+### 29.1 Streaming chat (backend pass 4 integration)
+
+**api-client** (`packages/api-client`, notext): a new stream-capable
+sender — POST with the a2u_ session Authorization header, response read
+via `fetch` + `ReadableStream` with a small **SSE parser** (frames:
+`delta`, `phase`, `done`, `error`; `: ping` comments ignored). Do **NOT**
+use native `EventSource` — it cannot POST or carry auth headers.
+
+**Chats UI:**
+
+1. On send: persist the user message **optimistically as today**, show
+   the pending **"thinking" bubble**.
+2. On `phase` events: the thinking indicator **names the running tool**
+   (e.g. "searching contacts…", "networking…").
+3. On `delta`: append the text into the pending bubble as **PLAIN text**
+   (monotonic append, no re-render of previous deltas).
+4. On `done`: replace the pending bubble with the **real message row**
+   rendered through the **normal markdown pipeline** (full markdown on
+   the completed text only — do **NOT** re-render markdown per delta:
+   partial code fences flicker and would regress the mobile code-block
+   fixes); the copy icon and all existing message behaviors apply to the
+   final row as usual.
+5. On `error` mid-stream: show the error **inline** and keep history
+   consistent via a **normal chat reload**.
+6. **Fallback**: if the stream endpoint fails to start (4xx/5xx, no SSE
+   headers) or the connection drops before `done`, fall back to the
+   existing **synchronous send endpoint** for that message. **One
+   automatic fallback attempt**, then surface the error.
+
+### 29.2 Agent detail page — remaining items
+
+1. At the **BOTTOM of every block** on the page, add a **short, very
+   simple text description** of what the block is and what it is for
+   (one or two plain sentences; both UI languages).
+2. **DELETE the "Preview persona prompt" button** (and its entry point on
+   this page; the prompt-preview modal goes away with it **unless it is
+   referenced elsewhere — check and reconcile**).
+
+### 29.3 Settings — remaining items
+
+1. At the **BOTTOM of every block** on the page, add the same **short,
+   very simple block description** (same style as §29.2).
+2. Add an **"Export token" button NEXT TO the "Import token" icon button**
+   in the Tokens block header. It exports the **PRIMARY token stored in
+   localStorage** (the existing `a2u_*.txt` file-download pattern —
+   §17.3). If there are **NO tokens in localStorage, do NOT show this
+   button at all**.
+3. If the user has **NO tokens in localStorage**, add an **"Issue token"**
+   (RU «Выпустить токен») block instead: a short description that the
+   user must press the "issue token" button to start using agents, and
+   the button itself (mints a token via `POST /api/me/agents/{id}/tokens`
+   and saves it to localStorage — the existing custody pattern).
+4. In the one-time token copy block (**TokenReveal**), add a **caption**:
+   the token is needed to interact with the agent, it will be saved in
+   the browser, and the user can re-issue it later.
+
+### 29.4 Acceptance notes (pass 12)
+
+- Streaming verified at **desktop AND phone widths**, including a **long
+  tool phase** (heartbeats keep the connection alive).
+- Repeated sends must **not duplicate** optimistic user messages.
+- The streamed final row must be **identical (id, metadata, markdown)** to
+  a sync-path reply.
+- **No tokens or secrets in client logs.**
+- Block descriptions must **not push or shift** existing block content
+  (purely additive footer text).
+- The Export token button must **never appear when localStorage is
+  empty**.
+- The "Issue token" block and the normal Tokens list must be **mutually
+  exclusive states**.
+
+---
+
+## 30. Owner UI/UX revision pass 13 (2026-12-09) — /record empty-state
+caption + rotating real agent addresses
+
+UI/UX change — the /record empty-state caption text **replaces the
+pass-10 wording under the image** (§26.1). All frontend work; no new
+infrastructure, env vars or fallback logic.
+
+### 30.1 The new caption (replaces §26.1 item 2's text)
+
+- **EN:** "Launch your networking agent on a personal domain and talk to
+  the whole world. It will find the right people and opportunities for
+  your goals on its own. For example: {link}"
+- **RU:** «Запустите своего агента для нетворкинга на личном домене и
+  общайтесь со всем миром. Он сам найдёт нужных людей и возможности под
+  ваши цели. Например: {link}»
+
+`{link}` is a REAL agent's address (see §30.2) — the pass-8 glue-lead
+split («Например:» / "For example:" ends the line above) carries over.
+
+### 30.2 The rotator shows REAL agent addresses (replaces §26.1 item 3)
+
+Instead of "For example: \<rotating question\>", the caption now shows a
+**REAL agent's address that ROTATES**: every **10 seconds** a **different
+random agent from the public directory** (`GET /api/agents`) is shown,
+**displayed as `{slug}.notext.me`** and **linked via the EXISTING
+per-NODE_ENV address mapping** (LOCAL → `localhost:8080/a2a/{slug}`,
+DEVELOP → `0.0.0.0:8080/a2a/{slug}`, PROD → `{slug}.notext.me`). **No new
+infrastructure, env vars, or fallback logic — the same helpers the agent
+card already uses** (`agentAddressUrl(slug, MODE)`, §24.2/§28.2).
+
+### 30.3 The rotation reuses the new-chat empty-state mechanism EXACTLY
+
+10-second cadence, 3D cube flip (Rotate X) transition between the agent
+addresses, paused while the tab is hidden (§22.4.1 mechanics, unchanged).
+
+### 30.4 Acceptance notes
+
+- The link must **resolve correctly in each NODE_ENV**
+  (LOCAL/DEVELOP/PROD).
+- The rotating question list stays **ONLY in the new-chat empty state** —
+  it does **not appear on /record anymore**.
+
+---
+
+## 31. Compliance P0 — owner directives (2026-12-17)
+
+Owner statements (this session, root relayed into the record):
+
+1. **Hosting is RF; Roskomnadzor is NOTIFIED.** The product runs RF-hosted;
+   the RKN operator notification is already filed. The 152-FZ localization
+   requirement (ч.5 ст.18) is satisfied by the current hosting — the RU
+   legal texts state both facts.
+2. **Future: TWO hostings — an RF one (for RF-localized agents + RF
+   citizens' personal data) and a separate worldwide one.** Region model
+   and cross-region A2A traffic are to be planned, not built yet.
+3. **Compliance P0 batch opened** (root, process-of-record hash
+   `9a1fc9fa`): task 246 `feat/5fd06700-legal-docs` (legal documents at
+   DEDICATED paths `docs/<name>/<locale>` — privacy / terms / cookies,
+   8 locales, RU verbatim owner-approved before translations; the landing
+   FOOTER legal links re-pointed to these locale-aware paths), task 247
+   `feat/b8af571b-login-consent` (consent gate + privacy notice at entry,
+   depends 246), task 248 `feat/bf9f86cb-consent-record-backend` (consent
+   persistence in notext-node: users.consent_at + policy version,
+   /api/me/consent), task 249 `feat/320bfb55-account-delete-export`
+   (account deletion cascade + JSON export; notext-node + settings UI).
+   Owner amendments 2026-12-17: the dual-hosting PLAN task (was 250,
+   `feat/4bf323d7-dual-region-residency`) is CANCELLED — not needed yet
+   (audit entry in task_log; the dual-region TEXT structure in 246 stays).
+   P1 backlog from the same audit (retention, IR plan, DPA with the
+   LLM provider, age gate, ROPA, ОРИ qualification) stays OUT of P0 until
+   the owner directs.
+
+### 31.1 Build-loop round 1 — executed (2026-12-17, owner directive: no process subagent, RU+EN only)
+
+- **Task 246** landed into `dev` (`e5fc01d`): the three legal documents at
+  `/docs/<name>/<locale>` (`src/routes/docs/[name]/[locale]/`, 404 on unknown
+  name/locale), RU verbatim + EN variant for every other locale, landing
+  footer + /login legal links re-pointed. The RU verbatim is an owner-review
+  DRAFT (the approval gate stays; translations beyond EN are deferred).
+- **Task 247** landed (`83ffe1b`): ConsentGate before every account-creating
+  request — /login (GitHub `?consent=` / dev-login body), the guest auto-boot
+  POST body, the /record submit; custody `notext.consent` (version contract,
+  logout clears); sweep guards extended (consent writer family, legal prose).
+- **Task 249 (front-end)** landed: AccountDangerZone on /harness/settings —
+  JSON export download + typed-confirmed account deletion with the full
+  local cleanup.
+- **Tasks 248 + 249 (backend)** executed directly in /mount/notext-node
+  (owner authorization) on `feat/c86304a6-consent-record`: migration 0007,
+  consent persistence (GitHub state / dev-login / guest body),
+  POST /api/me/consent, DELETE /api/me {confirm} (full DeleteAgent cascade),
+  GET /api/me/export, swagger. go test + go vet green. Owner approved the landing ('лей',
+  2026-12-18): squash-landed into notext-node's `dev` (`b139880`),
+  branches deleted, tasks 248/249 closed. **The compliance P0 batch
+  (246-249) is COMPLETE end-to-end.**

@@ -14,7 +14,16 @@ body {
 }
 
 body {
-  background: var(--color-bg);
+  /* §SITE BACKGROUND (owner directive 2026-12-09): the whole site's body
+   * background is the CHAT canvas color — the notext harness's
+   * --bg-canvas (#0d1117), declared globally on :root by
+   * tokens-notext.css (imported from the root layout). The old charcoal
+   * --color-bg (#1a1c20) showed through on every surface that doesn't
+   * paint its own page background (e.g. the login screen, gated bleak
+   * routes) and no longer matches the chat. The landing keeps its
+   * scoped hero-matched page background (§4.22.F — unchanged); the
+   * harness shell paints the same --bg-canvas. */
+  background: var(--bg-canvas, var(--color-bg));
   color: var(--color-text);
   font-family: var(--font-body);
   /* Concept §4: wide letter-spacing on body copy */

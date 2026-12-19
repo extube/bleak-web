@@ -3,10 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#1A1C20" />
-    <link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
+    <!-- §SITE BACKGROUND (owner directive 2026-12-09): the browser chrome
+      (the top area behind the notch/URL bar and the bottom bar on iPhone
+      Safari) paints from theme-color — it must be the CHAT canvas
+      (#0d1117, the site background; the old charcoal left the chrome a
+      visibly different shade). Keep in sync with --bg-canvas in
+      tokens-notext.css. -->
+    <meta name="theme-color" content="#0D1117" />
+    <link rel="icon" href="%sveltekit.assets%/favicon.png" type="image/png" />
     <link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="%sveltekit.assets%/icons/icon.svg" />
+    <link rel="apple-touch-icon" href="%sveltekit.assets%/icons/icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     %sveltekit.head%
