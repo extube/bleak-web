@@ -20,7 +20,7 @@
  * via the owning module (agentTokens.ts); tokens are never logged, never
  * in URLs, never in error copy. No polling primitive here (TZ §I7).
  */
-import { writable } from 'svelte/store';
+import { writable, get } from 'svelte/store';
 import type { AskSessionSummary, A2aTask } from '@bleak/api-client/notext';
 import { notext } from './api';
 import { getAgentToken } from './agentTokens';
@@ -177,10 +177,26 @@ export async function loadSessions(
       })
     );
     if (currentSlug !== agent.slug) return;
+    // THE FLICKER GUARD (2026-12-19 owner report): a silent refresh that
+    // comes back EMPTY (a hub hiccup / restart / a lagging replica —
+    // dialogues are archived, they don't vanish server-side) must not
+    // wipe an open list: the empty store would flip the ?chat= deep link
+    // to the intro for one poll cycle. Keep the last-known list; the
+    // next poll re-syncs. A FRESH load still renders the truth.
+    if (options.silent === true && grouped.length === 0 && get(sessions).length > 0) {
+      sessionsStatus.set('ready');
+      return;
+    }
     sessions.set(newestFirst(grouped));
     sessionsStatus.set('ready');
   } catch {
     if (currentSlug !== agent.slug) return;
+    // the same guard for a THROWN silent poll (a transient network /
+    // RPC failure): keep the last-known list, surface the error status
+    if (options.silent === true && get(sessions).length > 0) {
+      sessionsStatus.set('error');
+      return;
+    }
     sessions.set([]);
     sessionsStatus.set('error');
   }

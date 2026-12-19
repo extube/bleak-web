@@ -190,6 +190,10 @@
   let consentNeeded = $state(false);
   let poller: Poller | null = null;
   let loadedAgentId: string | null = null;
+  /** The open dialogue's contextId (the transcript effect's guard) —
+   * declared BEFORE the activeChatId derivation: an OPEN dialogue stays
+   * open even while the sessions list reloads (the flicker guard). */
+  let loadedChatId = $state<string | null>(null);
 
   /** The consent gate's continue: the acceptance is recorded by the
    * gate itself; re-run this boot (the guest POST now carries the
@@ -283,8 +287,14 @@
   }
 
   const routeChat = $derived(page.url.searchParams.get('chat'));
+  // THE FLICKER GUARD (2026-12-19 owner report): the ?chat= deep link is
+  // the dialogue handle — validated against the sessions list, but an
+  // OPEN dialogue (loadedChatId) stays open even while the list reloads
+  // or a hiccup momentarily drops the row. The intro only wins when
+  // there is genuinely no ?chat= (the new-chat view).
   const activeChatId = $derived(
-    routeChat !== null && $sessions.some((entry) => entry.id === routeChat)
+    routeChat !== null &&
+      ($sessions.some((entry) => entry.id === routeChat) || loadedChatId === routeChat)
       ? routeChat
       : null
   );
@@ -321,7 +331,7 @@
 
   let turns = $state<TranscriptTurn[]>([]);
   let transcriptError = $state(false);
-  let loadedChatId = $state<string | null>(null);
+  // loadedChatId is declared at the top (the flicker guard above)
 
   /** Map one A2A history entry (wire Message: role + parts + metadata, no
    * id) to an AskMessage row (`${taskId}-${index}` — stable per task). */
@@ -401,6 +411,28 @@
   });
 
   // --- the optimistic pendingUser driver ---------------------------------
+
+  // THE GUEST LANDS DIRECTLY IN THE DIALOG (owner directive 2026-12-15,
+  // completed 2026-12-19): a guest has NO sidebar to pick a dialogue
+  // from — re-entering /harness without ?chat= used to strand them on
+  // the intro between visits. Auto-open the NEWEST dialogue once per
+  // mount; an explicit "New dialogue" click (the nav item, the same
+  // mount) keeps the intro — the once-flag blocks the re-open.
+  let guestAutoOpened = false;
+  $effect(() => {
+    const current = agent;
+    if (!ready || current === null || $session?.guest !== true) return;
+    if (routeChat !== null || pendingUser !== null || busy) return;
+    if ($sessionsStatus !== 'ready' || $sessions.length === 0) return;
+    if (guestAutoOpened) return;
+    guestAutoOpened = true;
+    const newest = $sessions[0];
+    if (newest === undefined) return;
+    // eslint-disable-next-line svelte/no-navigation-without-resolve
+    void goto(`${resolve('/harness')}?chat=${encodeURIComponent(newest.id)}`, {
+      replaceState: true
+    });
+  });
 
   let pendingUser = $state<string | null>(null);
   let pendingChatId = $state<string | null>(null);
