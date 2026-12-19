@@ -37,6 +37,16 @@ docs/logs/
 # Design reference images — kept locally in docs/refs/, not committed
 docs/refs/*.png
 
+# Root media scratch — images/videos moved out of the repo root (owner
+# directive 2026-12-19: kept locally in temp/, never committed)
+/temp/
+*.mov
+
+# Local runtime DB copies — never committed (owner directive 2026-12-19)
+/bleak-node.db
+/bleak-node.db-shm
+/bleak-node.db-wal
+
 # Helper service runtime state (code -> room mapping DB)
 data/
 helper.db
