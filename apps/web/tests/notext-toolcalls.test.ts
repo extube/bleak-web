@@ -7,10 +7,10 @@
  * fallback rows. Pure module — no transport, no i18n.
  */
 import { describe, expect, it } from 'vitest';
-import type { ChatMessage } from '@bleak/api-client/notext';
+import type { AskMessage } from '@bleak/api-client/notext';
 import { buildTranscript, truncateSummary, type TranscriptTurn } from '../src/lib/notext/toolcalls';
 
-function msg(overrides: Partial<ChatMessage>): ChatMessage {
+function msg(overrides: Partial<AskMessage>): AskMessage {
   return {
     id: `m${Math.random().toString(36).slice(2, 8)}`,
     role: 'user',

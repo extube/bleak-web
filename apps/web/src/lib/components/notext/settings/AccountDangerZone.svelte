@@ -18,7 +18,7 @@
   import { notext } from '#lib/notext/api';
   import { logoutSession } from '#lib/notext/session';
   import { clearAllAgentTokens } from '#lib/notext/agentTokens';
-  import { clearChats } from '#lib/notext/chatState';
+  import { clearSessions } from '#lib/notext/chatState';
 
   interface Props {
     login: string;
@@ -118,7 +118,7 @@
       dialogOpen = false;
       clearAllAgentTokens();
       await logoutSession();
-      clearChats();
+      clearSessions();
       void goto(resolve('/'));
     } catch {
       deleteError = true;

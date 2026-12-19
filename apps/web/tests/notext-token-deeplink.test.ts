@@ -130,8 +130,8 @@ describe('the sidebar highlights Settings for both URLs', () => {
   const shellProps = {
     user: USER,
     hasAgent: true,
-    chats: [],
-    chatsStatus: 'ready' as const,
+    sessions: [],
+    sessionsStatus: 'ready' as const,
     activeChatId: null,
     onselect: vi.fn(),
     ondelete: vi.fn(),

@@ -1,26 +1,29 @@
 <script lang="ts">
   /**
-   * SessionListItem (DESIGN §10, §3.1): one saved-session row — title
+   * SessionListItem (DESIGN §10, §3.1): one saved-dialogue row — title
    * (single-line ellipsis) + `last_message` preview (tertiary, ellipsis),
-   * the active session highlighted (bg overlay + 2px left accent edge +
+   * the active dialogue highlighted (bg overlay + 2px left accent edge +
    * aria-current), hover reveals the session-delete action (always visible
    * on touch, `hover: none`). Clicking navigates to `/harness?chat=<id>`
-   * (the layout owns the navigation). Copy from nt.shell.sessions.*.
+   * (the id is the dialogue's A2A contextId; the layout owns the
+   * navigation). Copy from nt.shell.sessions.*.
    */
-  import type { ChatSummary } from '@bleak/api-client/notext';
+  import type { AskSessionSummary } from '@bleak/api-client/notext';
   import { locale, translate } from '#lib/i18n/locale';
 
   interface Props {
-    chat: ChatSummary;
+    session: AskSessionSummary;
     active: boolean;
     onselect: (id: string) => void;
     ondelete: (id: string) => void;
   }
 
-  let { chat, active, onselect, ondelete }: Props = $props();
+  let { session, active, onselect, ondelete }: Props = $props();
 
-  const title = $derived(chat.title && chat.title !== '' ? chat.title : chat.id);
-  const preview = $derived(chat.last_message ?? '');
+  const title = $derived(
+    session.title && session.title !== '' ? session.title : session.id
+  );
+  const preview = $derived(session.last_message ?? '');
   const deleteLabel = $derived(translate($locale, 'nt.shell.sessions.delete', { title }));
 </script>
 
@@ -30,7 +33,7 @@
     class="row"
     class:active
     aria-current={active ? 'true' : undefined}
-    onclick={() => onselect(chat.id)}
+    onclick={() => onselect(session.id)}
   >
     <span class="title">{title}</span>
     {#if preview !== ''}
@@ -44,7 +47,7 @@
     title={deleteLabel}
     onclick={(event) => {
       event.stopPropagation();
-      ondelete(chat.id);
+      ondelete(session.id);
     }}
   >
     <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">

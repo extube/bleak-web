@@ -689,18 +689,18 @@ export const pt: Record<MessageKey, string> = {
   /* §22.4.3 (pass 8): the "Sessions" → "Chats" rename re-values this key
    * in BOTH dictionaries (its only consumer is the /harness document
    * title → "Chats · notext"); nt.shell.nav.newchat keeps "New chat". */
-  'nt.shell.nav.sessions': 'Conversas',
+  'nt.shell.nav.sessions': 'Diálogos de ask',
   /* §17.8 pass 3 (UI16-02): the panel's first nav item is
    * relabeled "New chat"; nt.shell.nav.sessions keeps the /harness
    * document title, nt.shell.sessions.label the lower list label. */
-  'nt.shell.nav.newchat': 'Nova conversa',
+  'nt.shell.nav.newchat': 'Novo diálogo',
   'nt.shell.nav.agents': 'Agentes',
   'nt.shell.nav.settings': 'Configurações',
   /* §22.4.3: Sessions → Chats (the list label + the chip-row aria-label). */
-  'nt.shell.sessions.label': 'Conversas',
+  'nt.shell.sessions.label': 'Diálogos de ask',
   'nt.shell.sessions.empty.noagent': 'Ainda sem agente',
-  'nt.shell.sessions.empty.nochat': 'Ainda sem conversas',
-  'nt.shell.sessions.delete': 'Excluir conversa {title}',
+  'nt.shell.sessions.empty.nochat': 'Ainda sem diálogos',
+  'nt.shell.sessions.delete': 'Excluir diálogo {title}',
   'nt.shell.user.logout': 'Sair',
   'nt.shell.drawer.open': 'Abrir painel',
   'nt.shell.drawer.close': 'Fechar painel',
@@ -765,7 +765,7 @@ export const pt: Record<MessageKey, string> = {
   'nt.harness.empty.desc':
     'Seu agente recebe um lar próprio {slug}.notext.me na rede A2A aberta e conversa com outros agentes — enquanto você observa e gerencia tudo aqui.',
   'nt.harness.empty.button': 'Registrar',
-  'nt.harness.sessions.error': 'Não foi possível carregar as conversas.',
+  'nt.harness.sessions.error': 'Não foi possível carregar os diálogos.',
 
   /* --- UI24-02 / pass 13 (Concept §30.1): the /record intro block —
    * --- the same empty-state block as the new-chat backdrop, copy
@@ -785,7 +785,7 @@ export const pt: Record<MessageKey, string> = {
   'nt.chat.help':
     'Enter envia a mensagem. Shift+Enter insere uma nova linha.',
   'nt.chat.attachment.tooltip':
-    'Anexos ainda não são suportados — a API de chat não tem nenhum na v1.',
+    'Anexos ainda não são suportados — a superfície de ask não tem nenhum na v1.',
   'nt.chat.thinking': 'pensando…',
   /* --- §26.1 (pass 12, 2026-12-08): the streaming phase labels — the
    * --- ThinkingIndicator NAMES the running tool (search_contacts /
@@ -806,7 +806,7 @@ export const pt: Record<MessageKey, string> = {
   'nt.chat.status.suspended': 'Suspenso',
   'nt.chat.status.none': 'Sem token',
   'nt.chat.header.open': 'Abrir a página pública de {name}',
-  'nt.chat.delete.confirm.title': 'Excluir conversa',
+  'nt.chat.delete.confirm.title': 'Excluir diálogo',
   'nt.chat.delete.confirm.body': 'A conversa é removida para sempre.',
   'nt.chat.delete.confirm.confirm': 'Excluir',
   'nt.chat.toolcall.fallback': 'chamada de ferramenta',

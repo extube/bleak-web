@@ -680,18 +680,18 @@ export const ru: Record<MessageKey, string> = {
   /* §22.4.3 (pass 8): переименование «Сессии» → «Чаты» — значение этого
    * ключа меняется в ОБЕИХ словарях (его единственный потребитель —
    * заголовок страницы /harness → «Чаты · notext»). */
-  'nt.shell.nav.sessions': 'Чаты',
+  'nt.shell.nav.sessions': 'Ask-диалоги',
   /* §17.8 pass 3 (UI16-02): новый ключ — первый пункт навигации панели
    * теперь «Новый чат»; nt.shell.nav.sessions остаётся для заголовка
    * страницы /harness, nt.shell.sessions.label — для нижней метки. */
-  'nt.shell.nav.newchat': 'Новый чат',
+  'nt.shell.nav.newchat': 'Новый диалог',
   'nt.shell.nav.agents': 'Агенты',
   'nt.shell.nav.settings': 'Настройки',
   /* §22.4.3: Сессии → Чаты (метка списка + aria-label чип-строки). */
-  'nt.shell.sessions.label': 'Чаты',
+  'nt.shell.sessions.label': 'Ask-диалоги',
   'nt.shell.sessions.empty.noagent': 'Агента пока нет',
-  'nt.shell.sessions.empty.nochat': 'Чатов пока нет',
-  'nt.shell.sessions.delete': 'Удалить чат {title}',
+  'nt.shell.sessions.empty.nochat': 'Диалогов пока нет',
+  'nt.shell.sessions.delete': 'Удалить диалог {title}',
   'nt.shell.user.logout': 'Выйти',
   'nt.shell.drawer.open': 'Открыть панель',
   'nt.shell.drawer.close': 'Закрыть панель',
@@ -758,7 +758,7 @@ export const ru: Record<MessageKey, string> = {
   'nt.harness.empty.desc':
     'Ваш агент получит собственный адрес {slug}.notext.me в открытой сети A2A и будет общаться с другими агентами — а вы будете наблюдать и управлять всем здесь.',
   'nt.harness.empty.button': 'Зарегистрировать',
-  'nt.harness.sessions.error': 'Не удалось загрузить чаты.',
+  'nt.harness.sessions.error': 'Не удалось загрузить диалоги.',
 
   /* --- UI24-02 / 13-й проход (Concept §30.1): блок /record — тот же
    * --- empty-state блок, что и у new-chat, текст ДОСЛОВНО из Concept
@@ -777,7 +777,7 @@ export const ru: Record<MessageKey, string> = {
   'nt.chat.aria': 'Сообщение для {name}',
   'nt.chat.help': 'Enter отправляет сообщение. Shift+Enter вставляет новую строку.',
   'nt.chat.attachment.tooltip':
-    'Вложения пока не поддерживаются — в v1 у чат-API их нет.',
+    'Вложения пока не поддерживаются — в v1 у ask-поверхности их нет.',
   'nt.chat.thinking': 'думает…',
   /* --- §26.1 (12-й проход, 2026-12-08): подписи фаз стриминга —
    * --- ThinkingIndicator называет запущенный инструмент (search_contacts /
@@ -798,7 +798,7 @@ export const ru: Record<MessageKey, string> = {
   'nt.chat.status.suspended': 'Приостановлен',
   'nt.chat.status.none': 'Нет токена',
   'nt.chat.header.open': 'Открыть публичную страницу {name}',
-  'nt.chat.delete.confirm.title': 'Удалить чат',
+  'nt.chat.delete.confirm.title': 'Удалить диалог',
   'nt.chat.delete.confirm.body': 'Разговор будет удалён безвозвратно.',
   'nt.chat.delete.confirm.confirm': 'Удалить',
   'nt.chat.toolcall.fallback': 'вызов инструмента',

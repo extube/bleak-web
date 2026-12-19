@@ -108,8 +108,7 @@ describe('a11y §7: the contrast pairings hold (computed, not asserted)', () => 
 const NOTEXT_ROOTS = [
   'src/lib/components/notext',
   'src/routes/login',
-  'src/routes/harness',
-  'src/routes/harness-old'
+  'src/routes/harness'
 ];
 
 function collect(dir: string): string[] {
@@ -177,7 +176,7 @@ describe('a11y §7: keyboard-complete harness walk (component level)', () => {
   });
 
   it('the transcript is role="log" (polite) — new turns announce once', () => {
-    // covered end-to-end in notext-sessions-page (log region + announcement);
+    // covered end-to-end by the harness suites (log region + announcement);
     // here the MECHANISM is pinned: the component carries the role
     const src = readFileSync(
       join(WEB_ROOT, 'src/lib/components/notext/sessions/Transcript.svelte'),

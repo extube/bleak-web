@@ -1,39 +1,36 @@
 <script lang="ts">
   /**
-   * /harness — the chat template WITH THE REAL API INTERACTIONS (owner
-   * directive 2026-12-10): the same interactions as /harness, in the
-   * template design (no left panel). The machinery is PORTED from the
-   * harness Sessions page (routes/harness/+page.svelte — the reference):
+   * /harness — the ask-dialogue surface WITH THE REAL A2A INTERACTIONS
+   * (2026-12-19: the /api chat surface is gone — every dialogue rides the
+   * A2A private `ask` skill, the a2h_ token is the credential):
    *
    * - the boot: ensureSessionOrGuest (init + the AUTO-GUEST + the health
    *   probe) → the agent resolution
-   *   (activeAgent) → loadChats + the 15s chats Poller (visibility-aware);
+   *   (activeAgent) → loadSessions + the 15s sessions Poller (visibility-
+   *   aware);
    * - the states: boot / sign-in (no session — a card linking to
    *   /login?next=%2Fharness; the login's safeNext whitelist carries
    *   /harness) / A (no agent → the register card) / C (the dialog) /
    *   list-error;
-   * - the LEFT PANEL (2026-12-10 owner request): the harness shell's
-   *   session sidebar — the harness shell's own HarnessSidebar (the shared
-   *   SessionList rows): desktop ≥768px an in-flow 240px column with
-   *   the persisted open/closed preference (the SAME notext.sidebar
-   *   key as the harness shell, lib/notext/sidebar); below 768px the
-   *   off-canvas drawer + scrim (the §14.2.3 pattern, Esc + focus
-   *   trap). Select → ?chat=, "New chat" → the no-param view, delete →
-   *   the kit ConfirmDialog (the harness's nt.chat.delete.confirm.*
-   *   copy); the ?chat= deep link and the ?chat=-less new-chat view
-   *   stay.
+   * - the LEFT PANEL: the harness shell's session sidebar (the shared
+   *   SessionList rows over the A2A contexts): desktop ≥768px an in-flow
+   *   240px column with the persisted open/closed preference (the SAME
+   *   notext.sidebar key as the harness shell, lib/notext/sidebar); below
+   *   768px the off-canvas drawer + scrim (the §14.2.3 pattern, Esc +
+   *   focus trap). Select → ?chat= (the contextId deep link), "New chat"
+   *   → the no-param view (a fresh context is created by OMITTING
+   *   contextId on the first send), delete → the kit ConfirmDialog → the
+   *   LOCAL hide (tasks are archived — no DELETE surface).
    * - the send: STREAM-FIRST (§26.1) with the ONE sync fallback —
-   *   postChatStream (the a2h_ agent surface since the 2026-12-15
-   *   restructure) → phase/delta feed the
-   *   pending bubble → done swaps via the reload machinery; an error
-   *   frame inline + the reload; a START failure → ONE postChatMessage
-   *   fallback. The state rides the MODULE-SCOPED stream store
-   *   (lib/notext/stream.ts — the switch-away survival).
-   * - createFirst: POST chats {title ~48} → the stream send → refetch →
-   *   the session is active (lands on ?chat= only when still here).
-   * - the chats: the ?chat= deep link; NO ?chat= → the NEW-CHAT view
-   *   (owner directive 2026-12-09); the chip row switches + deletes
-   *   (confirm-guarded).
+   *   askStream (POST /a2a/{slug} message/stream, metadata skill:"ask")
+   *   → phase/delta feed the pending bubble → done swaps via the reload
+   *   machinery and CAPTURES THE CONTEXTID (the dialogue handle); an
+   *   error frame inline + the reload; a START failure → ONE askSync
+   *   fallback (message/send). The state rides the MODULE-SCOPED stream
+   *   store (lib/notext/stream.ts — the switch-away survival).
+   * - the transcript: the context's tasks (tasks/list) merged in
+   *   chronological order — each task's full history (tasks/get,
+   *   historyLength omitted = all) is one exchange.
    * - the quota: GET /api/me's usage block → the AgentHeader's burned-
    *   limit bar + the attention line (the live countdown) on quota
    *   errors; refreshed after every send completion.
@@ -69,19 +66,22 @@
   import ConsentGate from '#lib/components/notext/consent/ConsentGate.svelte';
   import { activeAgent, initActiveAgent, setActiveAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
-  import { NotextApiError, NotextNetworkError } from '@bleak/api-client/notext';
+  import {
+    NotextApiError,
+    NotextNetworkError,
+    type AskMessage
+  } from '@bleak/api-client/notext';
   import { getAgentToken } from '#lib/notext/agentTokens';
   import { agentAddressUrl } from '#lib/config';
   import { MODE } from '#lib/notext/flags';
   import { startAppHeight } from '#lib/notext/appHeight';
   import {
-    chats,
-    chatsStatus,
-    refreshChats,
-    loadChats,
-    createChatSession,
-    deleteChatSession,
-    clearChats
+    sessions,
+    sessionsStatus,
+    loadSessions,
+    hideSession,
+    clearSessions,
+    type AgentRef
   } from '#lib/notext/chatState';
   import { readSidebarPref, writeSidebarPref } from '#lib/notext/sidebar';
   import HarnessSidebar from '#lib/components/notext/shell/HarnessSidebar.svelte';
@@ -207,7 +207,7 @@
       } else {
         initActiveAgent();
         if (poller === null) {
-          poller = new Poller({ intervalMs: 15000, tick: refreshChatsIfVisible });
+          poller = new Poller({ intervalMs: 15000, tick: refreshSessionsIfVisible });
           poller.start();
           document.addEventListener('visibilitychange', onVisibility);
         }
@@ -216,9 +216,11 @@
     })();
   }
 
-  async function refreshChatsIfVisible(): Promise<void> {
+  async function refreshSessionsIfVisible(): Promise<void> {
     if (document.visibilityState !== 'visible') return;
-    await refreshChats();
+    const ref = currentAgentRef();
+    if (ref === null) return;
+    await loadSessions(ref, { silent: true });
   }
 
   function onVisibility(): void {
@@ -256,7 +258,7 @@
     ready = true;
     // the 15s session-list poll while the tab is visible
     if (poller === null) {
-      poller = new Poller({ intervalMs: 15000, tick: refreshChatsIfVisible });
+      poller = new Poller({ intervalMs: 15000, tick: refreshSessionsIfVisible });
       poller.start();
       document.addEventListener('visibilitychange', onVisibility);
     }
@@ -273,9 +275,18 @@
     agent?.name && agent.name !== '' ? agent.name : (agent?.slug ?? '')
   );
 
+  /** The AgentRef the A2A surface needs (token per agent id, tenant per
+   * slug) — read at call time (the poll tick / the send flight). */
+  function currentAgentRef(): AgentRef | null {
+    const current = agent;
+    return current !== null ? { id: current.id, slug: current.slug } : null;
+  }
+
   const routeChat = $derived(page.url.searchParams.get('chat'));
   const activeChatId = $derived(
-    routeChat !== null && $chats.some((chat) => chat.id === routeChat) ? routeChat : null
+    routeChat !== null && $sessions.some((entry) => entry.id === routeChat)
+      ? routeChat
+      : null
   );
 
   const stage = $derived.by<
@@ -286,31 +297,60 @@
     if (consentNeeded) return 'consent';
     if ($session === null) return 'sign-in';
     if (agent === null) return 'A';
-    if ($chatsStatus === 'loading') return 'boot';
-    if ($chatsStatus === 'error' && $chats.length === 0 && routeChat === null) {
+    if ($sessionsStatus === 'loading') return 'boot';
+    if ($sessionsStatus === 'error' && $sessions.length === 0 && routeChat === null) {
       return 'list-error';
     }
     return 'C';
   });
 
-  // active agent → the chats load (re-runs after register / switch)
+  // active agent → the dialogues load (re-runs after register / switch)
   $effect(() => {
-    const id = agent?.id ?? null;
-    if (!ready || id === null || id === loadedAgentId) return;
-    loadedAgentId = id;
-    setActiveAgent(id);
-    void loadChats(id);
+    const current = agent;
+    if (!ready || current === null || current.id === loadedAgentId) return;
+    loadedAgentId = current.id;
+    setActiveAgent(current.id);
+    void loadSessions({ id: current.id, slug: current.slug });
   });
 
   // --- the transcript ----------------------------------------------------
+  // A2A (2026-12-19): a dialogue = one contextId; each send is one task.
+  // The transcript is the context's tasks (tasks/list, newest first) read
+  // CHRONOLOGICALLY — every task's full history (tasks/get, historyLength
+  // omitted = all) mapped to AskMessage rows and merged in task order.
 
   let turns = $state<TranscriptTurn[]>([]);
   let transcriptError = $state(false);
   let loadedChatId = $state<string | null>(null);
 
-  async function loadTranscript(chatId: string): Promise<void> {
+  /** Map one A2A history entry (wire Message: role + parts + metadata, no
+   * id) to an AskMessage row (`${taskId}-${index}` — stable per task). */
+  function mapHistory(taskId: string, history: Array<{
+    role?: string;
+    parts?: Array<{ kind?: string; text?: string }>;
+    metadata?: Record<string, unknown> | null;
+  }>): AskMessage[] {
+    return history.map((entry, index) => {
+      const text = (entry.parts ?? [])
+        .filter((part) => part.kind === 'text' && typeof part.text === 'string')
+        .map((part) => part.text ?? '')
+        .join('\n')
+        .trim();
+      return {
+        id: `${taskId}-${index}`,
+        role: entry.role === 'agent' ? 'agent' : 'user',
+        content: text,
+        ...(entry.metadata !== undefined && entry.metadata !== null
+          ? { metadata: JSON.stringify(entry.metadata) }
+          : {})
+      } satisfies AskMessage;
+    });
+  }
+
+  async function loadTranscript(contextId: string): Promise<void> {
     if (agent === null) return;
     const token = getAgentToken(agent.id);
+    const slug = agent.slug;
     if (token === null) {
       turns = [];
       transcriptError = true;
@@ -318,19 +358,28 @@
     }
     transcriptError = false;
     try {
-      const detail = await notext.getChat(agent.id, chatId, token);
-      if (loadedChatId !== chatId) return; // switched away mid-flight
-      turns = buildTranscript(detail.messages);
+      const list = await notext.listAskTasks(slug, token, contextId, 100);
+      const tasks = [...(list.tasks ?? [])].reverse(); // chronological
+      const merged: AskMessage[] = [];
+      const details = await Promise.all(
+        tasks.map((task) => notext.getAskTask(slug, token, task.id).catch(() => null))
+      );
+      for (const task of details) {
+        if (task === null) continue;
+        merged.push(...mapHistory(task.id, task.history ?? []));
+      }
+      if (loadedChatId !== contextId) return; // switched away mid-flight
+      turns = buildTranscript(merged);
       if (
         pendingUser !== null &&
-        pendingChatId === chatId &&
+        pendingChatId === contextId &&
         turns.some((turn) => turn.kind === 'user' && turn.content === pendingUser)
       ) {
         pendingUser = null;
         pendingChatId = null;
       }
     } catch {
-      if (loadedChatId !== chatId) return;
+      if (loadedChatId !== contextId) return;
       turns = [];
       transcriptError = true;
     }
@@ -356,7 +405,7 @@
   let pendingUser = $state<string | null>(null);
   let pendingChatId = $state<string | null>(null);
 
-  // --- the new-chat intro backdrop (the harness-old empty state) ----------
+  // --- the new-chat intro backdrop (the empty-state caption block) --------
 
   // §20.3/§22.4.4: the caption's head/lead/outro parts (the {question}
   // slot lives in the component — ONE random pick per mount, rotating
@@ -380,7 +429,7 @@
   const pendingAgent = $derived.by<{ text: string | null; label: string | null } | null>(() => {
     const stream = $streamState;
     if (!stream.sending) return null;
-    if (stream.chatId !== null && activeChatId !== null && stream.chatId !== activeChatId) {
+    if (stream.contextId !== null && activeChatId !== null && stream.contextId !== activeChatId) {
       return null; // switched away mid-stream
     }
     const key = stream.phase !== null ? PHASE_KEYS[stream.phase] : undefined;
@@ -549,8 +598,9 @@
   const cancelLabel = $derived(translate($locale, 'nt.common.cancel'));
 
   function requestDelete(id: string): void {
-    const chat = get(chats).find((entry) => entry.id === id);
-    const title = chat?.title && chat.title !== '' ? chat.title : id;
+    const entry = get(sessions).find((session) => session.id === id);
+    const title =
+      entry?.title && entry.title !== '' ? entry.title : id;
     pendingDelete = { id, title };
   }
 
@@ -559,12 +609,11 @@
     const currentAgent = agent;
     pendingDelete = null;
     if (pending === null || currentAgent === null) return;
+    // A2A: tasks are archived — no DELETE surface. The dialogue is hidden
+    // LOCALLY (the poller's refetch respects the hidden set for the
+    // page's lifetime; a reload lists it again — honest limitation).
     const wasActive = routeChat === pending.id;
-    try {
-      await deleteChatSession(currentAgent.id, pending.id);
-    } catch {
-      return; // the refetched list still shows the row — honest failure
-    }
+    hideSession({ id: currentAgent.id, slug: currentAgent.slug }, pending.id);
     if (wasActive) {
       // next newest becomes active (no ?chat= → the new-chat view)
       void goto(resolve('/harness'), { replaceState: true });
@@ -574,7 +623,7 @@
   /** The panel's user chip logout (the harness shell's handler). */
   async function logout(): Promise<void> {
     await logoutSession();
-    clearChats();
+    clearSessions();
     loadedAgentId = null;
     void goto(resolve('/'));
   }
@@ -629,14 +678,30 @@
       : ''
   );
 
+  /**
+   * The A2A ask-failure classification (2026-12-19): the ask loop surfaces
+   * everything as the internal RPC code — the distinguishing signal is the
+   * MESSAGE ("daily token quota exceeded — renews at midnight UTC" /
+   * "LLM reply failed: …" / "model returned an empty reply"). Transport
+   * failures keep the HTTP mapping (401 → the token banner).
+   */
+  function classifyAskFailure(message: string): 'llm' | 'quota' | null {
+    if (/daily token quota exceeded/i.test(message)) return 'quota';
+    if (/LLM reply failed|model returned an empty reply|model is unreachable/i.test(message)) {
+      return 'llm';
+    }
+    return null;
+  }
+
   function mapSendError(error: unknown): 'llm' | 'token' | 'quota' | 'generic' {
     if (error instanceof NotextApiError) {
-      if (error.code === 'quota_exceeded') return 'quota';
-      if (error.status === 502) return 'llm';
       if (error.status === 401) {
         connection = 'invalid';
         return 'token';
       }
+      const byMessage = classifyAskFailure(error.message);
+      if (byMessage !== null) return byMessage;
+      if (error.status === 502) return 'llm';
       errorDetail = error.message;
       return 'generic';
     }
@@ -645,31 +710,43 @@
   }
 
   type DeliverOutcome =
-    | { kind: 'done' }
-    | { kind: 'error-frame'; code: string; message: string }
-    | { kind: 'fallback-ok' }
-    | { kind: 'failed'; error: unknown };
+    | { kind: 'done'; contextId: string; taskId: string | null }
+    | { kind: 'error-frame'; code: string; message: string; contextId: string | null }
+    | { kind: 'fallback-ok'; contextId: string; taskId: string | null }
+    | { kind: 'failed'; error: unknown; contextId: string | null };
 
+  /**
+   * The stream-first deliver (DESIGN §26.1, the A2A ask surface):
+   * askStream → phase/delta feed the pending bubble; the `done` task
+   * carries the dialogue's contextId (the fresh flight's handle). ONE
+   * askSync fallback on a START failure (non-2xx / not-SSE) or a drop
+   * before done — no retry loops.
+   */
   async function deliver(
-    agentId: string,
-    chatId: string,
+    agentSlug: string,
+    agentToken: string,
     message: string,
-    agentToken: string
+    contextId: string | undefined
   ): Promise<DeliverOutcome> {
     let finished = false;
     let appErrorCode: string | null = null;
     let appErrorMessage = '';
+    /** The done-task capture — a holder object (a `let x: T | null = null`
+     * would flow-narrow to `never`: TS can't see the callback assignment). */
+    const captured: { contextId?: string; taskId?: string } = {};
     let failedKind: 'llm' | 'token' | 'quota' | 'generic' = 'generic';
     try {
-      await notext.postChatStream(agentId, chatId, message, agentToken, {
+      await notext.askStream(agentSlug, agentToken, message, contextId, {
         onPhase: (tool) => {
           streamPhase(tool);
         },
         onDelta: (text) => {
           streamDelta(text);
         },
-        onDone: () => {
+        onDone: (task) => {
           finished = true;
+          captured.contextId = task.contextId;
+          captured.taskId = task.id;
         },
         onError: (code, message) => {
           appErrorCode = code;
@@ -680,21 +757,33 @@
       // START failure or a drop before done — the ONE sync fallback below
     }
     let outcome: DeliverOutcome;
-    if (finished) {
-      outcome = { kind: 'done' };
+    if (finished && captured.contextId !== undefined) {
+      outcome = {
+        kind: 'done',
+        contextId: captured.contextId,
+        taskId: captured.taskId ?? null
+      };
     } else if (appErrorCode !== null) {
-      outcome = { kind: 'error-frame', code: appErrorCode, message: appErrorMessage };
+      outcome = {
+        kind: 'error-frame',
+        code: appErrorCode,
+        message: appErrorMessage,
+        contextId: contextId ?? null
+      };
     } else {
       try {
-        await notext.postChatMessage(agentId, chatId, message, agentToken);
-        outcome = { kind: 'fallback-ok' };
+        const task = await notext.askSync(agentSlug, agentToken, message, contextId);
+        outcome = { kind: 'fallback-ok', contextId: task.contextId, taskId: task.id };
       } catch (error) {
-        outcome = { kind: 'failed', error };
+        outcome = { kind: 'failed', error, contextId: contextId ?? null };
         failedKind = mapSendError(error);
       }
     }
     streamFinished.set({
-      chatId,
+      contextId:
+        outcome.kind === 'done' || outcome.kind === 'fallback-ok'
+          ? outcome.contextId
+          : contextId ?? null,
       outcome: outcome.kind,
       ...(outcome.kind === 'error-frame' ? { code: outcome.code, message: outcome.message } : {}),
       ...(outcome.kind === 'failed' ? { kind: failedKind } : {})
@@ -704,32 +793,33 @@
 
   $effect(() => {
     const fin: StreamFinished | null = $streamFinished;
-    if (fin === null || fin.chatId !== activeChatId) return;
+    if (fin === null) return;
+    // The fresh-dialogue flight (contextId null) handles its own reload —
+    // the context only exists once `done` arrived. The effect serves the
+    // ACTIVE dialogue (including the switched-back-while-streaming case).
+    if (fin.contextId === null || fin.contextId !== activeChatId) return;
     streamFinished.set(null);
     void refreshQuotaUsage();
     if (fin.outcome === 'error-frame') {
+      const byMessage = classifyAskFailure(fin.message ?? '');
       sendError =
-        fin.code === 'quota_exceeded'
-          ? 'quota'
-          : fin.code === 'llm_unavailable' || fin.code === 'llm_error'
-            ? 'llm'
-            : 'generic';
+        byMessage === 'quota' ? 'quota' : byMessage === 'llm' ? 'llm' : 'generic';
       errorDetail = fin.message ?? '';
       pendingUser = null;
       pendingChatId = null;
-      void loadTranscript(fin.chatId).catch(() => {});
-      void refreshChats().catch(() => {});
+      void loadTranscript(fin.contextId).catch(() => {});
+      void refreshSessionsIfVisible();
       return;
     }
     if (fin.outcome === 'failed') {
       sendError = fin.kind ?? 'generic';
       pendingUser = null;
       pendingChatId = null;
-      void loadTranscript(fin.chatId).catch(() => {});
+      void loadTranscript(fin.contextId).catch(() => {});
       return;
     }
-    void loadTranscript(fin.chatId);
-    void refreshChats();
+    void loadTranscript(fin.contextId);
+    void refreshSessionsIfVisible();
   });
 
   async function send(message: string): Promise<void> {
@@ -738,8 +828,9 @@
       await createFirst(message);
       return;
     }
-    const chatId = activeChatId;
-    const token = getAgentToken(agent.id);
+    const currentAgent = agent;
+    const contextId = activeChatId;
+    const token = getAgentToken(currentAgent.id);
     if (token === null) {
       connection = 'none';
       sendError = 'token';
@@ -749,41 +840,31 @@
     errorDetail = '';
     lastSent = message;
     pendingUser = message;
-    pendingChatId = chatId;
+    pendingChatId = contextId;
     streamBegin();
-    streamStart(chatId);
-    const outcome = await deliver(agent.id, chatId, message, token);
-    if (outcome.kind === 'done') {
-      await loadTranscript(chatId);
-      await refreshChats();
+    streamStart(contextId);
+    const outcome = await deliver(currentAgent.slug, token, message, contextId);
+    if (outcome.kind === 'done' || outcome.kind === 'fallback-ok') {
+      await loadTranscript(outcome.contextId);
+      await refreshSessionsIfVisible();
       composerValue = '';
       lastSent = null;
       pendingUser = null;
       pendingChatId = null;
     } else if (outcome.kind === 'error-frame') {
+      const byMessage = classifyAskFailure(outcome.message);
       sendError =
-        outcome.code === 'quota_exceeded'
-          ? 'quota'
-          : outcome.code === 'llm_unavailable' || outcome.code === 'llm_error'
-            ? 'llm'
-            : 'generic';
+        byMessage === 'quota' ? 'quota' : byMessage === 'llm' ? 'llm' : 'generic';
       errorDetail = outcome.message;
       pendingUser = null;
       pendingChatId = null;
-      await loadTranscript(chatId).catch(() => {});
-      await refreshChats().catch(() => {});
-    } else if (outcome.kind === 'fallback-ok') {
-      await loadTranscript(chatId);
-      await refreshChats();
-      composerValue = '';
-      lastSent = null;
-      pendingUser = null;
-      pendingChatId = null;
+      await loadTranscript(contextId).catch(() => {});
+      await refreshSessionsIfVisible();
     } else {
       sendError = mapSendError(outcome.error);
       pendingUser = null;
       pendingChatId = null;
-      await loadTranscript(chatId).catch(() => {});
+      await loadTranscript(contextId).catch(() => {});
     }
     streamEnd();
   }
@@ -793,53 +874,59 @@
     void send(lastSent);
   }
 
+  /**
+   * The fresh-dialogue flight: NO server call up front (a context is
+   * created by OMITTING contextId) — the stream's `done` task carries the
+   * new contextId, which is captured into the session state (the list
+   * refresh rides the poll) and the page lands on ?chat=<contextId>.
+   */
   async function createFirst(message: string): Promise<void> {
     if (agent === null || busy) return;
-    const token = getAgentToken(agent.id);
+    const currentAgent = agent;
+    const token = getAgentToken(currentAgent.id);
     if (token === null) {
       connection = 'none';
       sendError = 'token';
       return;
     }
-    const currentAgent = agent;
     sendError = null;
     errorDetail = '';
     lastSent = message;
     pendingUser = message;
     pendingChatId = null;
     streamBegin();
-    const title = message.trim().slice(0, 48);
+    let freshContext: string | null = null;
     try {
-      const created = await createChatSession(currentAgent.id, title);
-      pendingChatId = created.chat_id;
-      streamStart(created.chat_id);
-      const outcome = await deliver(currentAgent.id, created.chat_id, message, token);
-      let posted = outcome.kind === 'done' || outcome.kind === 'fallback-ok';
-      if (outcome.kind === 'error-frame') {
+      const outcome = await deliver(currentAgent.slug, token, message, undefined);
+      if (outcome.kind === 'done' || outcome.kind === 'fallback-ok') {
+        freshContext = outcome.contextId;
+        pendingChatId = freshContext;
+        streamStart(freshContext);
+      } else if (outcome.kind === 'error-frame') {
+        const byMessage = classifyAskFailure(outcome.message);
         sendError =
-          outcome.code === 'quota_exceeded'
-            ? 'quota'
-            : outcome.code === 'llm_unavailable' || outcome.code === 'llm_error'
-              ? 'llm'
-              : 'generic';
+          byMessage === 'quota' ? 'quota' : byMessage === 'llm' ? 'llm' : 'generic';
         errorDetail = outcome.message;
-      } else if (outcome.kind === 'failed') {
+      } else {
         sendError = mapSendError(outcome.error);
       }
-      if (!posted) {
-        pendingUser = null;
-        pendingChatId = null;
-      }
-      await refreshChats();
-      if (posted) {
+      await refreshSessionsIfVisible();
+      if (freshContext !== null) {
+        // the transcript refetch clears the pending bubble via the
+        // pendingUser check (the persisted turn replaces it)
+        await loadTranscript(freshContext);
         composerValue = '';
         lastSent = null;
-      }
-      if (page.url.pathname === '/harness' && page.url.searchParams.get('chat') === null) {
-        // eslint-disable-next-line svelte/no-navigation-without-resolve
-        await goto(`${resolve('/harness')}?chat=${encodeURIComponent(created.chat_id)}`, {
-          replaceState: true
-        });
+        if (page.url.pathname === '/harness' && page.url.searchParams.get('chat') === null) {
+          // eslint-disable-next-line svelte/no-navigation-without-resolve
+          await goto(`${resolve('/harness')}?chat=${encodeURIComponent(freshContext)}`, {
+            replaceState: true
+          });
+        }
+      } else {
+        // the flight failed — the pending bubble goes
+        pendingUser = null;
+        pendingChatId = null;
       }
     } catch (error) {
       sendError = mapSendError(error);
@@ -908,7 +995,7 @@
       message={listErrorText}
       retryLabel={translate($locale, 'nt.common.retry')}
       onretry={() => {
-        if (agent !== null) void loadChats(agent.id);
+        if (agent !== null) void loadSessions({ id: agent.id, slug: agent.slug });
       }}
     />
   </section>
@@ -944,8 +1031,8 @@
         open={sidebarOpen}
         user={$session?.user ?? null}
         hasAgent
-        chats={$chats}
-        chatsStatus={$chatsStatus}
+        sessions={$sessions}
+        sessionsStatus={$sessionsStatus}
         {activeChatId}
         onselect={selectChat}
         ondelete={requestDelete}
@@ -966,7 +1053,7 @@
           />
         </div>
         <div class="messages" bind:this={messagesEl} role="log" aria-live="polite">
-        <!-- the New-chat intro backdrop (the harness-old empty state):
+        <!-- the New-chat intro backdrop (the empty-state caption block):
              mascot + caption with the rotating example questions; the
              clicked question is sent verbatim (the createFirst flight).
              The overlay is absolute z-2 INSIDE the isolated .messages —
@@ -1130,8 +1217,8 @@
      * coords) + `height: --app-height` (visualViewport.height — the
      * EXACT visible px). The box no longer depends on ANY
      * containing-block semantics: identical rendering absolute or
-     * fixed, keyboard or not; --app-kb stays for the harness-old
-     * level-2 composer. */
+     * fixed, keyboard or not; --app-kb stays reserved for level-2
+     * composer surfaces. */
     position: absolute;
     left: 0;
     right: 0;

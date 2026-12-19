@@ -1,11 +1,10 @@
 /**
- * /harness — the chat template WITH THE REAL API INTERACTIONS (owner
- * directive 2026-12-10): the template design (the keyboard-proven fixed
- * surface) + the harness Sessions page's machinery, ported. Source pins
- * only (happy-dom computes no layout); the owner's device is the
- * behavioral oracle. The behavioral coverage for the ported machinery
- * lives in the harness suites (notext-sessions-page.test.ts — the same
- * code paths).
+ * /harness — the ask-dialogue template WITH THE REAL A2A INTERACTIONS
+ * (2026-12-19: the /api chat surface is gone — the A2A private `ask`
+ * skill): the template design (the keyboard-proven fixed surface) + the
+ * ask machinery (stream-first, the ONE sync fallback, the context deep
+ * link). Source pins only (happy-dom computes no layout); the owner's
+ * device is the behavioral oracle.
  */
 import { readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
@@ -51,7 +50,7 @@ describe('/harness — the template with the real API interactions', () => {
     expect(rule).toMatch(/touch-action:\s*pan-y/);
   });
 
-  it('the boot: init + the 2026-12-15 AUTO-GUEST (task 247: the consent gate precedes the guest POST) + the health probe split + initActiveAgent + the 15s chats Poller + the agent → loadChats wiring', () => {
+  it('the boot: init + the 2026-12-15 AUTO-GUEST (task 247: the consent gate precedes the guest POST) + the health probe split + initActiveAgent + the 15s sessions Poller + the agent → loadSessions wiring', () => {
     const src = source(PAGE);
     expect(src).toMatch(/await initSession\(\)/);
     expect(src).toMatch(/hasCurrentConsent\(\)/);
@@ -59,9 +58,9 @@ describe('/harness — the template with the real API interactions', () => {
     expect(src).toMatch(/'consent'/);
     expect(src).toMatch(/NotextNetworkError/);
     expect(src).toMatch(/initActiveAgent\(\)/);
-    expect(src).toMatch(/new Poller\(\{ intervalMs: 15000, tick: refreshChatsIfVisible \}\)/);
-    expect(src).toMatch(/setActiveAgent\(id\)/);
-    expect(src).toMatch(/void loadChats\(id\)/);
+    expect(src).toMatch(/new Poller\(\{ intervalMs: 15000, tick: refreshSessionsIfVisible \}\)/);
+    expect(src).toMatch(/setActiveAgent\(current\.id\)/);
+    expect(src).toMatch(/void loadSessions\(\{ id: current\.id, slug: current\.slug \}\)/);
   });
 
   it('the states: boot / boot-error / sign-in (the /login?next=%2Fharness card) / A (the register card) / list-error / C', () => {
@@ -74,24 +73,24 @@ describe('/harness — the template with the real API interactions', () => {
     expect(src).toMatch(/'list-error'/);
   });
 
-  it('the send: STREAM-FIRST with the ONE sync fallback — postChatStream + postChatMessage, the module-scoped stream store, createFirst, retry', () => {
+  it('the send: STREAM-FIRST with the ONE sync fallback — askStream (POST /a2a/{slug} message/stream) + askSync, the module-scoped stream store, the fresh-dialogue flight, retry', () => {
     const src = source(PAGE);
-    expect(src).toMatch(/notext\.postChatStream\(agentId, chatId, message,/);
-    expect(src).toMatch(/notext\.postChatMessage\(agentId, chatId, message, agentToken\)/);
+    expect(src).toMatch(/notext\.askStream\(agentSlug, agentToken, message, contextId,/);
+    expect(src).toMatch(/notext\.askSync\(agentSlug, agentToken, message, contextId\)/);
     expect(src).toMatch(/streamBegin\(\)/);
-    expect(src).toMatch(/streamStart\(chatId\)/);
+    expect(src).toMatch(/streamStart\(contextId\)/);
     expect(src).toMatch(/streamFinished\.set\(/);
-    expect(src).toMatch(/await createChatSession\(currentAgent\.id, title\)/);
-    expect(src).toMatch(/message\.trim\(\)\.slice\(0, 48\)/);
-    expect(src).toMatch(/function retry\(\)/);
-    // the create flow lands on ?chat= only while still on /harness
+    // the fresh dialogue is created by OMITTING contextId — no server call
+    // up front; the done task carries the new contextId (captured in-page)
+    expect(src).toMatch(/deliver\(currentAgent\.slug, token, message, undefined\)/);
     expect(src).toMatch(/page\.url\.pathname === '\/harness'/);
   });
 
-  it('the transcript: getChat → buildTranscript, the user/agent turns via MessageTurn, the tool rows via ToolCallRow, the pending streaming bubble', () => {
+  it('the transcript: the A2A context merge — listAskTasks + getAskTask (full history per task), the mapped AskMessage rows via buildTranscript, the user/agent turns via MessageTurn, the tool rows via ToolCallRow, the pending streaming bubble', () => {
     const src = source(PAGE);
-    expect(src).toMatch(/notext\.getChat\(agent\.id, chatId, token\)/);
-    expect(src).toMatch(/buildTranscript\(detail\.messages\)/);
+    expect(src).toMatch(/notext\.listAskTasks\(slug, token, contextId, 100\)/);
+    expect(src).toMatch(/notext\.getAskTask\(slug, token, task\.id\)/);
+    expect(src).toMatch(/buildTranscript\(merged\)/);
     expect(src).toMatch(/<MessageTurn kind="user" content=\{turn\.content\} \/>/);
     expect(src).toMatch(/<MessageTurn kind="agent" content=\{turn\.content\} \/>/);
     expect(src).toMatch(/<ToolCallRow\s+summary=\{call\.summary\}/);
@@ -147,7 +146,8 @@ describe('/harness — the template with the real API interactions', () => {
     expect(src).toMatch(/resolve\('\/harness'\)\}\??chat=/);
     expect(src).toMatch(/function requestDelete\(id: string\)/);
     expect(src).toMatch(/async function confirmDelete\(\)/);
-    expect(src).toMatch(/deleteChatSession\(currentAgent\.id, pending\.id\)/);
+    // the delete is the LOCAL hide (A2A tasks are archived — no DELETE surface)
+    expect(src).toMatch(/hideSession\(\{ id: currentAgent\.id, slug: currentAgent\.slug \}, pending\.id\)/);
     expect(src).toMatch(/nt\.chat\.delete\.confirm\.title/);
     // the drawer a11y: Esc + the focus trap + the mobile scrim
     expect(src).toMatch(/function onPageKeydown\(event: KeyboardEvent\)/);
@@ -158,7 +158,7 @@ describe('/harness — the template with the real API interactions', () => {
     expect(scrim).toMatch(/display:\s*none/);
   });
 
-  it('the NEW-CHAT INTRO (2026-12-10 owner request): the harness-old empty state — mascot + caption with the rotating example questions, UNDER the composer (z-order)', () => {
+  it('the NEW-CHAT INTRO (2026-12-10 owner request): the empty-state caption block — mascot + caption with the rotating example questions, UNDER the composer (z-order)', () => {
     const src = source(PAGE);
     // the shared component + the caption parts
     expect(src).toMatch(

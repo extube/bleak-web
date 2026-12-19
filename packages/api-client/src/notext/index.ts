@@ -8,7 +8,6 @@
 export {
   NotextClient,
   SseParser,
-  type ChatStreamHandlers,
   type NotextClientOptions,
   type SessionToken
 } from './client.js';

@@ -689,18 +689,18 @@ export const de: Record<MessageKey, string> = {
   /* §22.4.3 (pass 8): the "Sessions" → "Chats" rename re-values this key
    * in BOTH dictionaries (its only consumer is the /harness document
    * title → "Chats · notext"); nt.shell.nav.newchat keeps "New chat". */
-  'nt.shell.nav.sessions': 'Chats',
+  'nt.shell.nav.sessions': 'Ask-Dialoge',
   /* §17.8 pass 3 (UI16-02): the panel's first nav item is
    * relabeled "New chat"; nt.shell.nav.sessions keeps the /harness
    * document title, nt.shell.sessions.label the lower list label. */
-  'nt.shell.nav.newchat': 'Neuer Chat',
+  'nt.shell.nav.newchat': 'Neuer Dialog',
   'nt.shell.nav.agents': 'Agenten',
   'nt.shell.nav.settings': 'Einstellungen',
   /* §22.4.3: Sessions → Chats (the list label + the chip-row aria-label). */
-  'nt.shell.sessions.label': 'Chats',
+  'nt.shell.sessions.label': 'Ask-Dialoge',
   'nt.shell.sessions.empty.noagent': 'Noch kein Agent',
-  'nt.shell.sessions.empty.nochat': 'Noch keine Chats',
-  'nt.shell.sessions.delete': 'Chat {title} löschen',
+  'nt.shell.sessions.empty.nochat': 'Noch keine Dialoge',
+  'nt.shell.sessions.delete': 'Dialog {title} löschen',
   'nt.shell.user.logout': 'Abmelden',
   'nt.shell.drawer.open': 'Panel öffnen',
   'nt.shell.drawer.close': 'Panel schließen',
@@ -765,7 +765,7 @@ export const de: Record<MessageKey, string> = {
   'nt.harness.empty.desc':
     'Dein Agent bekommt seine eigene {slug}.notext.me Adresse im offenen A2A-Netzwerk und redet mit anderen Agenten — während du hier alles siehst und verwaltest.',
   'nt.harness.empty.button': 'Registrieren',
-  'nt.harness.sessions.error': 'Chats konnten nicht geladen werden.',
+  'nt.harness.sessions.error': 'Dialoge konnten nicht geladen werden.',
 
   /* --- UI24-02 / pass 13 (Concept §30.1): the /record intro block —
    * --- the same empty-state block as the new-chat backdrop, copy
@@ -785,7 +785,7 @@ export const de: Record<MessageKey, string> = {
   'nt.chat.help':
     'Enter sendet die Nachricht. Shift+Enter fügt eine neue Zeile ein.',
   'nt.chat.attachment.tooltip':
-    'Anhänge werden noch nicht unterstützt — die Chat-API hat in v1 keine.',
+    'Anhänge werden noch nicht unterstützt — die Ask-Oberfläche hat in v1 keine.',
   'nt.chat.thinking': 'denkt nach…',
   /* --- §26.1 (pass 12, 2026-12-08): the streaming phase labels — the
    * --- ThinkingIndicator NAMES the running tool (search_contacts /
@@ -806,7 +806,7 @@ export const de: Record<MessageKey, string> = {
   'nt.chat.status.suspended': 'Ausgesetzt',
   'nt.chat.status.none': 'Kein Token',
   'nt.chat.header.open': 'Die öffentliche Seite von {name} öffnen',
-  'nt.chat.delete.confirm.title': 'Chat löschen',
+  'nt.chat.delete.confirm.title': 'Dialog löschen',
   'nt.chat.delete.confirm.body': 'Das Gespräch wird endgültig entfernt.',
   'nt.chat.delete.confirm.confirm': 'Löschen',
   'nt.chat.toolcall.fallback': 'tool-aufruf',

@@ -9,7 +9,7 @@
  * while the shell is rendered (the boot screens excluded); JoinFlow's
  * persona effect delegates to it — behavior-neutral on the creation flow
  * (its pinned suites stay green). Pins follow the repo patterns: the
- * source pins of tests/notext-sessions-page.test.ts, the ordered height
+ * source pins, the ordered height
  * trio of tests/keyboard-viewport.test.ts (:112–134), and the comment-
  * stripping rule (a comment MENTION of a mechanism is not code).
  */
@@ -65,7 +65,7 @@ describe('appHeight driver — the single-writer sweep (DESIGN §19.4 item 4)', 
     ).toHaveLength(1);
   });
 
-  it('the consumers only READ the variable via var(): the harness shell gate + shell rule, the harness-old shell and the template page — no other surface', () => {
+  it('the consumers only READ the variable via var(): the harness shell gate + shell rule and the template page — no other surface', () => {
     const files = srcFiles();
     const withVar = files
       .filter((f) => stripComments(readFileSync(f, 'utf8')).includes('--app-height'))
@@ -74,7 +74,6 @@ describe('appHeight driver — the single-writer sweep (DESIGN §19.4 item 4)', 
       [
         join(WEB_ROOT, 'src/lib/notext/appHeight.ts'),
         join(WEB_ROOT, 'src/routes/harness/+layout.svelte'),
-        join(WEB_ROOT, 'src/routes/harness-old/+layout.svelte'),
         join(WEB_ROOT, 'src/routes/harness/+page.svelte')
       ].sort()
     );

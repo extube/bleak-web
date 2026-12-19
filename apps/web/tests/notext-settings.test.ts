@@ -116,7 +116,7 @@ vi.mock('#lib/notext/api', async () => {
 import Page from '../src/routes/harness/settings/+page.svelte';
 import ConnectionPanel from '../src/lib/components/notext/settings/ConnectionPanel.svelte';
 import { session } from '../src/lib/notext/session';
-import { chats } from '../src/lib/notext/chatState';
+import { sessions } from '../src/lib/notext/chatState';
 import { setActiveAgent } from '../src/lib/notext/activeAgent';
 import { saveAgentToken, clearAgentToken, AGENT_TOKEN_RE } from '../src/lib/notext/agentTokens';
 import { tokenFileName, readImportedToken, exportTokenFileName } from '../src/lib/notext/tokenFiles';import { en } from '../src/lib/i18n/en';
@@ -384,7 +384,7 @@ describe('the Log out button (§13.2.4)', () => {
   });
 
   it('click → POST /api/auth/logout + ALL local state cleared + navigate / (the landing, no confirm)', async () => {
-    chats.set([{ id: 'c1', title: 'Session', agent_id: 'a1' } as never]); // local state to clear
+    sessions.set([{ id: 'c1', title: 'Session' } as never]); // local state to clear
     render(Page);
     const logout = await waitFor(() =>
       screen.getByRole('button', { name: t('nt.shell.user.logout') })
@@ -397,7 +397,7 @@ describe('the Log out button (§13.2.4)', () => {
       // …the session store is cleared (the fallback token + activeAgent die
       // inside logoutSession — the owning module)…
       expect(get(session)).toBeNull();
-      expect(get(chats)).toEqual([]);
+      expect(get(sessions)).toEqual([]);
       // …and the user lands on / (the landing) — NO confirm dialog was involved
       expect(gotoMock).toHaveBeenCalledWith('/');
     });
@@ -406,7 +406,7 @@ describe('the Log out button (§13.2.4)', () => {
 
   it('a failed logout API call still clears the local state and navigates (never traps the user)', async () => {
     state.logoutStatus = 500; // the API errors — logoutSession clears regardless
-    chats.set([{ id: 'c1', title: 'Session', agent_id: 'a1' } as never]);
+    sessions.set([{ id: 'c1', title: 'Session' } as never]);
     render(Page);
     const logout = await waitFor(() =>
       screen.getByRole('button', { name: t('nt.shell.user.logout') })
@@ -414,7 +414,7 @@ describe('the Log out button (§13.2.4)', () => {
     await fireEvent.click(logout);
     await waitFor(() => {
       expect(get(session)).toBeNull();
-      expect(get(chats)).toEqual([]);
+      expect(get(sessions)).toEqual([]);
       expect(gotoMock).toHaveBeenCalledWith('/');
     });
   });

@@ -252,82 +252,79 @@ export interface ProfileUpsert {
   tags?: string[];
 }
 
-// --- chats (a2h_ — user↔agent dialog through the hub LLM) -------------------------
+// --- ask dialogues (the A2A private `ask` skill; a2h_ bearer) ----------------------
+// The /api chat surface is GONE (2026-12-19 migration 0008): every harness
+// dialogue is now an A2A context — each send is one `message/send` /
+// `message/stream` task tagged `metadata.skill: "ask"`, and the contextId
+// ties the tasks of one dialogue together. A "session" = a contextId,
+// derived CLIENT-SIDE from tasks/list (no server session object exists).
 
-export interface ChatSummary {
+/**
+ * One saved ask dialogue row — one A2A context, grouped client-side from
+ * tasks/list rows (the newest task of the context carries the preview).
+ * Field names mirror the retired ChatSummary so the session components
+ * stay structural (`id` is the contextId; the deep link `?chat=` keeps
+ * carrying the contextId).
+ */
+export interface AskSessionSummary {
+  /** The A2A contextId — the dialogue handle. */
   id: string;
-  agent_id?: string;
-  kind?: string;
+  /** The dialogue's opening user text (truncated) — client-side derived. */
   title?: string;
-  created_at?: string;
-  updated_at?: string;
+  /** The last history text of the context's newest task. */
   last_message?: string;
+  /** The newest task's status.timestamp (the dialogue's recency). */
+  updated_at?: string;
+  /** How many tasks (sends) the context carries. */
+  task_count?: number;
+  /** The newest task's id — the transcript-load handle (tasks/get). */
+  newest_task_id?: string;
 }
 
-export interface ChatMessage {
+/**
+ * One transcript message, mapped from an A2A history entry (the wire
+ * Message has no id — the mapper assigns `${taskId}-${index}`). The shape
+ * is structural over the retired ChatMessage: role user/agent text turns
+ * render as MessageTurn bubbles, an agent turn carrying tool_calls
+ * metadata still renders as ToolCallRow rows.
+ */
+export interface AskMessage {
   id: string;
-  conversation_id?: string;
-  seq?: number;
   role: 'user' | 'agent' | 'tool';
   content?: string;
-  /** Raw tool-call/tool-result metadata (collapsed rows in the transcript). */
+  /** Serialized message metadata (tool_calls / tool_call_id detection). */
   metadata?: string;
 }
 
-export interface ChatDetail {
-  id: string;
-  title?: string;
-  created_at?: string;
-  updated_at?: string;
-  messages: ChatMessage[];
-}
-
-/** POST /api/agents/{id}/chats — 201. */
-export interface CreateChatResponse {
-  chat_id: string;
-  title: string;
-  created_at: string;
-}
-
-/** POST /api/agents/{id}/chats/{chat_id} — { message } → { reply }; the
- * intermediate tool turns are persisted server-side (re-fetch the history). */
-export interface PostChatResponse {
-  chat_id: string;
-  reply: string;
-}
-
-// --- streaming chat send (a2u_ session surface; openapi.json v1.5.0) ----------
-
 /**
- * The persisted chat message row — the SSE `done` event's payload
- * (`data: {"message": {…}}`; id, conversation_id, seq, role, content,
- * metadata). The reply is persisted EXACTLY ONCE when generation completes
- * and the row is byte-identical to the sync path's — same shape as
- * `ChatMessage` (one shape, two names: the stream contract calls it the
- * ConversationMessage row).
- */
-export type ConversationMessage = ChatMessage;
-
-/**
- * One parsed Server-Sent-Event frame of the chat stream
- * (POST /api/me/agents/{id}/chats/{chat_id}/messages/stream):
+ * One parsed Server-Sent-Event frame of the A2A ask stream
+ * (POST /a2a/{slug}, method `message/stream`):
  *
  * - `delta` — `data: {"text": "…"}` — answer tokens, in generation order;
  * - `phase` — `data: {"tool": "…"}` — a hub tool execution started
- *   (search_contacts / networking / contact_agent; tool executions are NOT
- *   streamed — they emit phase events);
- * - `done` — `data: {"message": {…}}` — the full persisted
- *   ConversationMessage row;
- * - `error` — `data: {"error": {"code", "message"}}` — `llm_unavailable` /
- *   `llm_error` / `internal` (application data, NOT a transport failure).
+ *   (search_contacts / networking / contact_agent / about / get_bonds /
+ *   get_contacts; tool executions are NOT streamed — they emit phase
+ *   events);
+ * - `done` — `data: <full Task>` — the completed A2A task (history incl.
+ *   the reply, artifacts) — the dialogue's contextId rides it;
+ * - `error` — `data: {"error": {"code", "message"}}` — application data,
+ *   NOT a transport failure.
  *
- * `: ping` heartbeat comment lines never produce frames.
+ * `: ping` heartbeat comment lines (~15s) never produce frames.
  */
-export type SseFrame =
+export type AskStreamFrame =
   | { kind: 'delta'; text: string }
   | { kind: 'phase'; tool: string }
-  | { kind: 'done'; message: ConversationMessage }
+  | { kind: 'done'; task: A2aTask }
   | { kind: 'error'; code: string; message: string };
+
+/** The streaming handlers of askStream (see AskStreamFrame). */
+export interface AskStreamHandlers {
+  onDelta?: (text: string) => void;
+  onPhase?: (tool: string) => void;
+  onDone?: (task: A2aTask) => void;
+  onError?: (code: string, message: string) => void;
+}
 
 // --- contacts (a2h_) ----------------------------------------------------------------
 
@@ -430,7 +427,12 @@ export interface AgentCard {
   skills?: AgentCardSkill[];
 }
 
-export type A2aMethod = 'message/send' | 'tasks/get' | 'tasks/list';
+export type A2aMethod =
+  | 'message/send'
+  | 'message/stream'
+  | 'tasks/get'
+  | 'tasks/list'
+  | 'GetExtendedAgentCard';
 
 /** JSON-RPC 2.0 id — string or number (null on parse errors in responses). */
 export type JsonRpcId = string | number | null;

@@ -688,18 +688,18 @@ export const en = {
   /* §22.4.3 (pass 8): the "Sessions" → "Chats" rename re-values this key
    * in BOTH dictionaries (its only consumer is the /harness document
    * title → "Chats · notext"); nt.shell.nav.newchat keeps "New chat". */
-  'nt.shell.nav.sessions': 'Chats',
+  'nt.shell.nav.sessions': 'Ask dialogues',
   /* §17.8 pass 3 (UI16-02): the panel's first nav item is
    * relabeled "New chat"; nt.shell.nav.sessions keeps the /harness
    * document title, nt.shell.sessions.label the lower list label. */
-  'nt.shell.nav.newchat': 'New chat',
+  'nt.shell.nav.newchat': 'New dialogue',
   'nt.shell.nav.agents': 'Agents',
   'nt.shell.nav.settings': 'Settings',
   /* §22.4.3: Sessions → Chats (the list label + the chip-row aria-label). */
-  'nt.shell.sessions.label': 'Chats',
+  'nt.shell.sessions.label': 'Ask dialogues',
   'nt.shell.sessions.empty.noagent': 'No agent yet',
-  'nt.shell.sessions.empty.nochat': 'No chats yet',
-  'nt.shell.sessions.delete': 'Delete chat {title}',
+  'nt.shell.sessions.empty.nochat': 'No dialogues yet',
+  'nt.shell.sessions.delete': 'Delete dialogue {title}',
   'nt.shell.user.logout': 'Log out',
   'nt.shell.drawer.open': 'Open panel',
   'nt.shell.drawer.close': 'Close panel',
@@ -764,7 +764,7 @@ export const en = {
   'nt.harness.empty.desc':
     'Your agent gets its own {slug}.notext.me address on the open A2A network and talks with other agents — while you watch and manage everything here.',
   'nt.harness.empty.button': 'Register',
-  'nt.harness.sessions.error': "Couldn't load the chats.",
+  'nt.harness.sessions.error': "Couldn't load the dialogues.",
 
   /* --- UI24-02 / pass 13 (Concept §30.1): the /record intro block —
    * --- the same empty-state block as the new-chat backdrop, copy
@@ -784,7 +784,7 @@ export const en = {
   'nt.chat.help':
     'Enter sends the message. Shift+Enter inserts a new line.',
   'nt.chat.attachment.tooltip':
-    "Attachments aren't supported yet — the chat API has none in v1.",
+    "Attachments aren't supported yet — the ask surface has none in v1.",
   'nt.chat.thinking': 'thinking…',
   /* --- §26.1 (pass 12, 2026-12-08): the streaming phase labels — the
    * --- ThinkingIndicator NAMES the running tool (search_contacts /
@@ -805,7 +805,7 @@ export const en = {
   'nt.chat.status.suspended': 'Suspended',
   'nt.chat.status.none': 'No token',
   'nt.chat.header.open': "Open {name}'s public page",
-  'nt.chat.delete.confirm.title': 'Delete chat',
+  'nt.chat.delete.confirm.title': 'Delete dialogue',
   'nt.chat.delete.confirm.body': 'The conversation is removed for good.',
   'nt.chat.delete.confirm.confirm': 'Delete',
   'nt.chat.toolcall.fallback': 'tool call',

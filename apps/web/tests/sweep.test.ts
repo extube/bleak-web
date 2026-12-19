@@ -59,9 +59,6 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       // agents-online counter — the poster page polls nothing; the
       // previous 60 s stats Poller lived here until the 2026-12-12
       // video landing was replaced.
-      // the OLD harness shell + page (2026-12-10 swap): the layout's 15 s
-      // session-list poll stays. (sorted: harness-old < landing-old < harness)
-      'src/routes/harness-old/+layout.svelte',
       // TZ §8.2 (harness shell + sessions): the layout polls the saved-
       // sessions list at 15 s while the document is visible (paused
       // hidden) — the Poller lives in the route file, TZ §I7.
@@ -81,10 +78,8 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       // TZ §8.2 (harness shell + sessions): the layout's session-list
       // refresh — 15 s while visible, matching the DESIGN §4.3 cadence.
       'src/routes/harness/+layout.svelte': '15000',
-      // the /harness template page: the 15s chats-list poll, page-local.
-      'src/routes/harness/+page.svelte': '15000',
-      // the OLD harness shell: the 15 s session-list poll stays.
-      'src/routes/harness-old/+layout.svelte': '15000'
+      // the /harness template page: the 15s sessions-list poll, page-local.
+      'src/routes/harness/+page.svelte': '15000'
     };
     for (const [file, ms] of Object.entries(expected)) {
       const source = readFileSync(join(WEB_ROOT, file), 'utf8');
@@ -153,8 +148,7 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     (f) =>
       f.includes(`${sep}lib${sep}notext${sep}`) ||
       f.includes(`${sep}components${sep}notext${sep}`) ||
-      f.includes(`${sep}routes${sep}harness${sep}`) ||
-      f.includes(`${sep}routes${sep}harness-old${sep}`)
+      f.includes(`${sep}routes${sep}harness${sep}`)
   );
 
   /** Prose lines are allowed to name the rules — only call sites count. */
@@ -248,7 +242,6 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     const notextPollers = NOTEXT_WEB.filter((f) => /new\s+Poller\b/.test(readFileSync(f, 'utf8'))).map(rel);
     expect(notextPollers.sort()).toEqual([
       'src/lib/components/notext/sessions/ChatEmptyState.svelte',
-      'src/routes/harness-old/+layout.svelte',
       'src/routes/harness/+layout.svelte',
       'src/routes/harness/+page.svelte'
     ]);
@@ -287,13 +280,13 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     }
   });
 
-  it('the sendMessage token is absent from the notext client too (packages/api-client/src/notext — the method is postChatMessage)', () => {
+  it('the sendMessage token is absent from the notext client too (packages/api-client/src/notext — the sync ask sender is askSync, 2026-12-19)', () => {
     const offenders = API_NOTEXT_ABS.filter((f) =>
       /\bsendMessage\b/.test(withoutComments(readFileSync(f, 'utf8')))
     ).map(rel);
     expect(offenders, `sendMessage in: ${offenders.join(', ')}`).toEqual([]);
     const client = readFileSync(join(API_NOTEXT_ROOT, 'client.ts'), 'utf8');
-    expect(client).toMatch(/async\s+postChatMessage\s*\(/);
+    expect(client).toMatch(/async\s+askSync\s*\(/);
   });
 
   /* -------------------------------------------------------------- */
@@ -524,10 +517,10 @@ describe('sweep: the Network-block retention boundary (Concept §19.1, DESIGN §
     expect(importers, `a2aView imported by UI sources: ${importers.join(', ')}`).toEqual([]);
   });
 
-  it('the network i18n family and the tasks/list transport tokens appear NOWHERE in src (§20.6 AC 1)', () => {
+  it('the network i18n family appears NOWHERE in src (§20.6 AC 1); the A2A tasks-list RPC is the SANCTIONED ask transport since 2026-12-19 (the /api chat surface is gone — the harness pages may name it)', () => {
     const offenders = ALL_SOURCE.filter((f) => {
       const src = readFileSync(f, 'utf8');
-      return /nt\.agents\.network/.test(src) || /tasks\/list/.test(src);
+      return /nt\.agents\.network/.test(src);
     }).map(rel);
     expect(offenders, `network tokens left in: ${offenders.join(', ')}`).toEqual([]);
     // …and the 19 keys are absent from BOTH dictionaries (the §20.5 delta)

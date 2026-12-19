@@ -1,11 +1,12 @@
 /**
- * notext-client STREAM tests (DESIGN §26.1, openapi.json v1.5.0) — the SSE
- * chat-send surface: the hand-rolled SseParser (all four frame kinds,
+ * notext-client STREAM tests (DESIGN §26.1 + the A2A surface) — the SSE
+ * ask-send surface: the hand-rolled SseParser (all four frame kinds,
  * heartbeat-only chunks, CRLF/LF splits across chunk boundaries, error
- * frames) and the postChatStream sender (START-failure status codes +
- * content-type guard, the a2u_ Authorization attachment, the drop-before-
- * done NetworkError, `{message}` body). The sync sender and its tests
- * (notext-client.test.ts) stay byte-identical — this is a separate file.
+ * frames) and the askStream sender (START-failure status codes +
+ * content-type guard, the a2h_ Authorization attachment, the drop-before-
+ * done NetworkError, the JSON-RPC `message/stream` envelope with the
+ * ask-skill message). The sync sender and its tests
+ * (notext-client.test.ts) are separate — the ONE-fallback pair.
  *
  * Log hygiene: the sender has no console output and never logs bodies or
  * tokens — pinned at source level below (the §5/§2.3 discipline extended
@@ -16,15 +17,15 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NotextClient, NotextNetworkError, SseParser } from '../src/notext/client.js';
-import type { SseFrame } from '../src/notext/types.js';
+import type { AskStreamFrame } from '../src/notext/types.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 // --- the parser -------------------------------------------------------------
 
-const frames = (chunks: string[]): SseFrame[] => {
+const frames = (chunks: string[]): AskStreamFrame[] => {
   const parser = new SseParser();
-  const out: SseFrame[] = [];
+  const out: AskStreamFrame[] = [];
   for (const chunk of chunks) out.push(...parser.push(chunk));
   out.push(...parser.end());
   return out;
@@ -44,10 +45,10 @@ describe('SseParser — the four frame kinds', () => {
     ]);
   });
 
-  it('done carries the full ConversationMessage row', () => {
-    const row = { id: 'm4', conversation_id: 'c1', seq: 4, role: 'agent', content: 'Hi', metadata: '' };
-    expect(frames([`event: done\ndata: ${JSON.stringify({ message: row })}\n\n`])).toEqual([
-      { kind: 'done', message: row }
+  it('done carries the full A2A Task (id + status; the contextId rides it)', () => {
+    const task = { id: 't9', contextId: 'c1', status: { state: 'completed', timestamp: 't' } };
+    expect(frames([`event: done\ndata: ${JSON.stringify(task)}\n\n`])).toEqual([
+      { kind: 'done', task }
     ]);
   });
 
@@ -159,39 +160,63 @@ const sseResponse = (chunks: string[], opts?: { errorAfter?: boolean }): Respons
   });
 };
 
+const DONE_TASK = { id: 't9', contextId: 'cx1', status: { state: 'completed', timestamp: 't' } };
+
 const DELTA_OK = [
   'event: phase\ndata: {"tool":"search_contacts"}\n\n',
   ': ping\n\n',
   'event: delta\ndata: {"text":"Hi"}\n\n',
-  'event: done\ndata: {"message":{"id":"m4","seq":4,"role":"agent","content":"Hi"}}\n\n'
+  `event: done\ndata: ${JSON.stringify(DONE_TASK)}\n\n`
 ];
 
-describe('postChatStream — the sender', () => {
-  it('POSTs {message} to /api/agents/{id}/chats/{chat_id}/messages/stream (the a2h_ agent surface, 2026-12-15) and dispatches every frame kind', async () => {
+describe('askStream — the sender', () => {
+  it('POSTs the JSON-RPC message/stream envelope to /a2a/{slug} (the ask-skill message, metadata skill:"ask") and dispatches every frame kind', async () => {
     const rec = recordingFetch(() => sseResponse(DELTA_OK));
     const c = new NotextClient({ fetch: rec.fetchImpl });
-    const seen: SseFrame[] = [];
-    await c.postChatStream('a1', 'c1', 'hello', '', {
+    const seen: AskStreamFrame[] = [];
+    await c.askStream('ada', 'a2h_tok', 'hello', undefined, {
       onPhase: (tool) => seen.push({ kind: 'phase', tool }),
       onDelta: (text) => seen.push({ kind: 'delta', text }),
-      onDone: (message) => seen.push({ kind: 'done', message })
+      onDone: (task) => seen.push({ kind: 'done', task })
     });
-    expect(rec.calls[0]?.url).toBe('/api/agents/a1/chats/c1/messages/stream');
+    expect(rec.calls[0]?.url).toBe('/a2a/ada');
     expect(rec.calls[0]?.method).toBe('POST');
-    expect(rec.calls[0]?.body).toBe('{"message":"hello"}');
+    expect(JSON.parse(rec.calls[0]?.body ?? '{}')).toEqual({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'message/stream',
+      params: {
+        message: {
+          role: 'agent',
+          parts: [{ kind: 'text', text: 'hello' }],
+          metadata: { skill: 'ask' }
+        }
+      }
+    });
     expect(seen).toEqual([
       { kind: 'phase', tool: 'search_contacts' },
       { kind: 'delta', text: 'Hi' },
-      { kind: 'done', message: { id: 'm4', seq: 4, role: 'agent', content: 'Hi' } }
+      { kind: 'done', task: DONE_TASK }
     ]);
+  });
+
+  it('a contextId continues the dialogue (rides params.message.contextId); a fresh flight omits it', async () => {
+    const rec = recordingFetch(() => sseResponse(DELTA_OK));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    await c.askStream('ada', 'a2h_tok', 'm', 'cx7', {});
+    const withContext = JSON.parse(rec.calls[0]?.body ?? '{}');
+    expect(withContext.params.message.contextId).toBe('cx7');
+    await c.askStream('ada', 'a2h_tok', 'm', undefined, {});
+    const fresh = JSON.parse(rec.calls[1]?.body ?? '{}');
+    expect('contextId' in fresh.params.message).toBe(false);
   });
 
   it('attaches the a2h_ Bearer and omits the header for an empty token', async () => {
     const rec = recordingFetch(() => sseResponse(DELTA_OK));
     const c = new NotextClient({ fetch: rec.fetchImpl });
-    await c.postChatStream('a1', 'c1', 'm', 'a2h_agent', {});
+    await c.askStream('ada', 'a2h_agent', 'm', undefined, {});
     expect(rec.calls[0]?.headers['Authorization']).toBe('Bearer a2h_agent');
-    await c.postChatStream('a1', 'c1', 'm', '', {});
+    await c.askStream('ada', '', 'm', undefined, {});
     expect(rec.calls[1]?.headers['Authorization']).toBeUndefined();
   });
 
@@ -203,7 +228,7 @@ describe('postChatStream — the sender', () => {
       })
     );
     const c = new NotextClient({ fetch: rec.fetchImpl });
-    await expect(c.postChatStream('a1', 'c1', 'm', '', {})).rejects.toMatchObject({
+    await expect(c.askStream('ada', 'a2h_tok', 'm', undefined, {})).rejects.toMatchObject({
       name: 'NotextApiError',
       status: 401,
       code: 'unauthorized'
@@ -213,13 +238,13 @@ describe('postChatStream — the sender', () => {
   it('START failure — 2xx WITHOUT the SSE content type throws not_event_stream (the fallback signal)', async () => {
     const rec = recordingFetch(
       () =>
-        new Response(JSON.stringify({ chat_id: 'c1', reply: 'blob' }), {
+        new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32003, message: 'internal' } }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' }
         })
     );
     const c = new NotextClient({ fetch: rec.fetchImpl });
-    await expect(c.postChatStream('a1', 'c1', 'm', '', {})).rejects.toMatchObject({
+    await expect(c.askStream('ada', 'a2h_tok', 'm', undefined, {})).rejects.toMatchObject({
       name: 'NotextApiError',
       status: 200,
       code: 'not_event_stream'
@@ -229,9 +254,9 @@ describe('postChatStream — the sender', () => {
   it('a connection drop before done throws NotextNetworkError (frames delivered so far stay dispatched)', async () => {
     const rec = recordingFetch(() => sseResponse([DELTA_OK[0] as string], { errorAfter: true }));
     const c = new NotextClient({ fetch: rec.fetchImpl });
-    const seen: SseFrame[] = [];
+    const seen: AskStreamFrame[] = [];
     await expect(
-      c.postChatStream('a1', 'c1', 'm', '', {
+      c.askStream('ada', 'a2h_tok', 'm', undefined, {
         onPhase: (tool) => seen.push({ kind: 'phase', tool })
       })
     ).rejects.toBeInstanceOf(NotextNetworkError);
@@ -240,26 +265,26 @@ describe('postChatStream — the sender', () => {
 
   it('an error frame is APPLICATION data — the promise resolves, onError carries code+message', async () => {
     const rec = recordingFetch(() =>
-      sseResponse(['event: error\ndata: {"error":{"code":"llm_error","message":"empty"}}\n\n'])
+      sseResponse(['event: error\ndata: {"error":{"code":"internal","message":"LLM reply failed"}}\n\n'])
     );
     const c = new NotextClient({ fetch: rec.fetchImpl });
     const errors: Array<{ code: string; message: string }> = [];
     let doneSeen = false;
-    await c.postChatStream('a1', 'c1', 'm', '', {
+    await c.askStream('ada', 'a2h_tok', 'm', undefined, {
       onDone: () => {
         doneSeen = true;
       },
       onError: (code, message) => errors.push({ code, message })
     });
-    expect(errors).toEqual([{ code: 'llm_error', message: 'empty' }]);
+    expect(errors).toEqual([{ code: 'internal', message: 'LLM reply failed' }]);
     expect(doneSeen).toBe(false);
   });
 
-  it('URL-encodes the agent id and chat id in the stream path', async () => {
+  it('URL-encodes the agent slug in the A2A path', async () => {
     const rec = recordingFetch(() => sseResponse(DELTA_OK));
     const c = new NotextClient({ fetch: rec.fetchImpl });
-    await c.postChatStream('a b', 'c/d', 'm', '', {});
-    expect(rec.calls[0]?.url).toBe('/api/agents/a%20b/chats/c%2Fd/messages/stream');
+    await c.askStream('a b', 'a2h_tok', 'm', undefined, {});
+    expect(rec.calls[0]?.url).toBe('/a2a/a%20b');
   });
 });
 
@@ -271,7 +296,7 @@ describe('stream sender log hygiene (Concept §5/§2.3 — extended to the strea
     expect(src).not.toMatch(/console\.(log|debug|info|warn|error|trace|dir)\(/);
     // the stream sender's handlers dispatch frames — they never stringify
     // the session token or the request body into any logging path
-    const streamSection = src.slice(src.indexOf('async postChatStream'));
+    const streamSection = src.slice(src.indexOf('async askStream'));
     expect(streamSection).not.toMatch(/console\./);
   });
 });

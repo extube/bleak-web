@@ -279,43 +279,81 @@ describe('agent surface (a2h_ bearer required)', () => {
     expect(rec.calls[3]?.method).toBe('DELETE');
   });
 
-  it('chats: list unwrap, create 201, history, post {message}→{reply}, delete 204', async () => {
+  it('ask: askSync posts the JSON-RPC message/send ask envelope with the a2h_ Bearer; listAskTasks/getAskTask unwrap the A2A results', async () => {
     const rec = recordingFetch((r) => {
-      if (r.method === 'GET' && r.url.endsWith('/chats')) {
-        return ok({ chats: [{ id: 'c1', title: 'T', last_message: 'hi' }] });
-      }
-      if (r.method === 'POST' && r.url.endsWith('/chats')) return created({ chat_id: 'c2', title: 'N', created_at: 't' });
-      if (r.method === 'POST' && r.url.includes('/chats/c1')) return ok({ chat_id: 'c1', reply: 'hello' });
-      if (r.method === 'GET' && r.url.includes('/chats/c1')) {
-        return ok({
-          id: 'c1',
-          title: 'T',
-          messages: [{ id: 'm1', role: 'user', content: 'hi', seq: 1 }]
-        });
+      if (r.url.endsWith('/a2a/ada')) {
+        const body = JSON.parse(r.body ?? '{}') as {
+          id?: unknown;
+          method?: string;
+          params?: { message?: { contextId?: string; metadata?: { skill?: string } }; id?: string };
+        };
+        if (body.method === 'message/send') {
+          return ok({
+            jsonrpc: '2.0',
+            id: body.id,
+            result: { id: 't1', contextId: body.params?.message?.contextId ?? 'cx-new', status: { state: 'completed' } }
+          });
+        }
+        if (body.method === 'tasks/list') {
+          return ok({ jsonrpc: '2.0', id: body.id, result: { tasks: [{ id: 't1', contextId: 'cx1', status: { state: 'completed' } }], nextCursor: null } });
+        }
+        if (body.method === 'tasks/get') {
+          return ok({
+            jsonrpc: '2.0',
+            id: body.id,
+            result: {
+              id: body.params?.id,
+              contextId: 'cx1',
+              status: { state: 'completed' },
+              history: [{ role: 'user', parts: [{ kind: 'text', text: 'hi' }] }]
+            }
+          });
+        }
+        return ok({ jsonrpc: '2.0', id: body.id, error: { code: -32601, message: 'no method' } });
       }
       return noContent();
     });
     const c = new NotextClient({ fetch: rec.fetchImpl });
-    const chats = await c.listChats('a1', 'a2h_tok');
-    expect(chats[0]?.last_message).toBe('hi');
-    const createdChat = await c.createChat('a1', undefined, 'a2h_tok');
-    expect(createdChat.chat_id).toBe('c2');
-    const detail = await c.getChat('a1', 'c1', 'a2h_tok');
-    expect(detail.messages[0]?.role).toBe('user');
-    const posted = await c.postChatMessage('a1', 'c1', 'hi', 'a2h_tok');
-    expect(posted.reply).toBe('hello');
-    await c.deleteChat('a1', 'c1', 'a2h_tok');
-    expect(rec.calls.at(-1)?.method).toBe('DELETE');
+    // the sync ask send: the a2h_ Bearer rides the envelope request
+    const task = await c.askSync('ada', 'a2h_tok', 'hi', 'cx1');
+    expect(task.id).toBe('t1');
+    expect(task.contextId).toBe('cx1');
+    expect(rec.calls[0]?.headers['Authorization']).toBe('Bearer a2h_tok');
+    const sent = JSON.parse(rec.calls[0]?.body ?? '{}');
+    expect(sent.method).toBe('message/send');
+    expect(sent.params.message.metadata).toEqual({ skill: 'ask' });
+    expect(sent.params.message.parts).toEqual([{ kind: 'text', text: 'hi' }]);
+    // the fresh flight omits the contextId
+    const fresh = await c.askSync('ada', 'a2h_tok', 'hi');
+    expect(fresh.contextId).toBe('cx-new');
+    expect('contextId' in JSON.parse(rec.calls[1]?.body ?? '{}').params.message).toBe(false);
+    // the history surface
+    const list = await c.listAskTasks('ada', 'a2h_tok');
+    expect(list.tasks).toHaveLength(1);
+    const detail = await c.getAskTask('ada', 'a2h_tok', 't1');
+    expect(detail.history?.[0]?.role).toBe('user');
+  });
+
+  it('ask: an A2A RPC error body throws NotextApiError with the a2a_ code prefix', async () => {
+    const rec = recordingFetch(() =>
+      ok({ jsonrpc: '2.0', id: 1, error: { code: -32004, message: 'unauthorized: a valid a2h_ bearer token is required' } })
+    );
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    await expect(c.askSync('ada', 'bad', 'hi')).rejects.toMatchObject({
+      name: 'NotextApiError',
+      code: 'a2a_-32004'
+    });
   });
 
   it('chats/profiles: hub nil-slice `null` lists coalesce to [] (fresh agent)', async () => {
     // Regression (2026-12-04): a brand-new agent made GET …/chats answer
     // {"chats":null}; the raw unwrap returned null and the harness store
     // crashed on the spread → "Не удалось загрузить сессии". The client
-    // must coalesce `null` to an empty array instead.
+    // must coalesce `null` to an empty array instead. (The chats surface
+    // is gone with the 2026-12-19 A2A pivot — the pin survives on
+    // profiles; A2A tasks/list builds its rows with make() — never nil.)
     const rec = recordingFetch(() => ok({ chats: null, profiles: null }));
     const c = new NotextClient({ fetch: rec.fetchImpl });
-    await expect(c.listChats('a1', 'a2h_tok')).resolves.toEqual([]);
     await expect(c.listProfiles('a1', 'a2h_tok')).resolves.toEqual([]);
   });
 

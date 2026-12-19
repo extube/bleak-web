@@ -4,24 +4,24 @@
    * agent — newest first (chatState's newestFirst), each row a
    * SessionListItem. Presentational: the layout owns the data + navigation.
    */
-  import type { ChatSummary } from '@bleak/api-client/notext';
+  import type { AskSessionSummary } from '@bleak/api-client/notext';
   import SessionListItem from './SessionListItem.svelte';
 
   interface Props {
-    chats: ChatSummary[];
+    sessions: AskSessionSummary[];
     activeChatId: string | null;
     onselect: (id: string) => void;
     ondelete: (id: string) => void;
   }
 
-  let { chats, activeChatId, onselect, ondelete }: Props = $props();
+  let { sessions, activeChatId, onselect, ondelete }: Props = $props();
 </script>
 
 <ul class="list">
-  {#each chats as chat (chat.id)}
+  {#each sessions as session (session.id)}
     <SessionListItem
-      chat={chat}
-      active={chat.id === activeChatId}
+      session={session}
+      active={session.id === activeChatId}
       onselect={onselect}
       ondelete={ondelete}
     />

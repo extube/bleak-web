@@ -21,7 +21,7 @@
    * renders a "Log in" button instead of the UserChip (opens /login;
    * after login the safeNext default returns to /harness).
    */
-  import type { ChatSummary, NotextUser } from '@bleak/api-client/notext';
+  import type { AskSessionSummary, NotextUser } from '@bleak/api-client/notext';
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import { locale, translate } from '#lib/i18n/locale';
@@ -33,8 +33,9 @@
     open?: boolean;
     user: NotextUser | null;
     hasAgent: boolean;
-    chats: ChatSummary[];
-    chatsStatus: 'idle' | 'loading' | 'ready' | 'error';
+    /** The saved ask dialogues (A2A contexts, chatState grouping). */
+    sessions: AskSessionSummary[];
+    sessionsStatus: 'idle' | 'loading' | 'ready' | 'error';
     activeChatId: string | null;
     onselect: (id: string) => void;
     ondelete: (id: string) => void;
@@ -49,8 +50,8 @@
     open = true,
     user,
     hasAgent,
-    chats,
-    chatsStatus,
+    sessions,
+    sessionsStatus,
     activeChatId,
     onselect,
     ondelete,
@@ -211,18 +212,18 @@
       <p class="area-label">{listLabel}</p>
       {#if !hasAgent}
         <p class="muted">{noAgent}</p>
-      {:else if chats.length === 0 && chatsStatus === 'loading'}
+      {:else if sessions.length === 0 && sessionsStatus === 'loading'}
         <div class="skeleton" aria-hidden="true">
           <span class="ghost"></span>
           <span class="ghost"></span>
           <span class="ghost"></span>
         </div>
-      {:else if chats.length === 0 && chatsStatus === 'error'}
+      {:else if sessions.length === 0 && sessionsStatus === 'error'}
         <p class="muted">{listError}</p>
-      {:else if chats.length === 0}
+      {:else if sessions.length === 0}
         <p class="muted">{noChats}</p>
       {:else}
-        <SessionList {chats} {activeChatId} {onselect} {ondelete} />
+        <SessionList {sessions} {activeChatId} {onselect} {ondelete} />
       {/if}
     </div>
   {/if}

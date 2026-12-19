@@ -689,18 +689,18 @@ export const ja: Record<MessageKey, string> = {
   /* §22.4.3 (pass 8): the "Sessions" → "Chats" rename re-values this key
    * in BOTH dictionaries (its only consumer is the /harness document
    * title → "Chats · notext"); nt.shell.nav.newchat keeps "New chat". */
-  'nt.shell.nav.sessions': 'チャット',
+  'nt.shell.nav.sessions': 'askダイアログ',
   /* §17.8 pass 3 (UI16-02): the panel's first nav item is
    * relabeled "New chat"; nt.shell.nav.sessions keeps the /harness
    * document title, nt.shell.sessions.label the lower list label. */
-  'nt.shell.nav.newchat': '新規チャット',
+  'nt.shell.nav.newchat': '新規ダイアログ',
   'nt.shell.nav.agents': 'エージェント',
   'nt.shell.nav.settings': '設定',
   /* §22.4.3: Sessions → Chats (the list label + the chip-row aria-label). */
-  'nt.shell.sessions.label': 'チャット',
+  'nt.shell.sessions.label': 'askダイアログ',
   'nt.shell.sessions.empty.noagent': 'まだエージェントがありません',
-  'nt.shell.sessions.empty.nochat': 'まだチャットがありません',
-  'nt.shell.sessions.delete': 'チャット「{title}」を削除',
+  'nt.shell.sessions.empty.nochat': 'まだダイアログがありません',
+  'nt.shell.sessions.delete': 'ダイアログ「{title}」を削除',
   'nt.shell.user.logout': 'ログアウト',
   'nt.shell.drawer.open': 'パネルを開く',
   'nt.shell.drawer.close': 'パネルを閉じる',
@@ -765,7 +765,7 @@ export const ja: Record<MessageKey, string> = {
   'nt.harness.empty.desc':
     'エージェントはオープンなA2Aネットワーク上に{slug}.notext.meの専用アドレスを取得し、他のエージェントと話します — あなたはここで全体を見て管理できます。',
   'nt.harness.empty.button': '登録',
-  'nt.harness.sessions.error': 'チャットを読み込めませんでした。',
+  'nt.harness.sessions.error': 'ダイアログを読み込めませんでした。',
 
   /* --- UI24-02 / pass 13 (Concept §30.1): the /record intro block —
    * --- the same empty-state block as the new-chat backdrop, copy
@@ -785,7 +785,7 @@ export const ja: Record<MessageKey, string> = {
   'nt.chat.help':
     'Enterで送信。Shift+Enterで改行します。',
   'nt.chat.attachment.tooltip':
-    '添付ファイルはまだ未対応です — チャットAPIのv1にはありません。',
+    '添付ファイルはまだ未対応です — askサーフェスのv1にはありません。',
   'nt.chat.thinking': '考え中…',
   /* --- §26.1 (pass 12, 2026-12-08): the streaming phase labels — the
    * --- ThinkingIndicator NAMES the running tool (search_contacts /
@@ -806,7 +806,7 @@ export const ja: Record<MessageKey, string> = {
   'nt.chat.status.suspended': '停止中',
   'nt.chat.status.none': 'トークンなし',
   'nt.chat.header.open': '{name}の公開ページを開く',
-  'nt.chat.delete.confirm.title': 'チャットを削除',
+  'nt.chat.delete.confirm.title': 'ダイアログを削除',
   'nt.chat.delete.confirm.body': '会話は完全に削除されます。',
   'nt.chat.delete.confirm.confirm': '削除',
   'nt.chat.toolcall.fallback': 'ツール呼び出し',

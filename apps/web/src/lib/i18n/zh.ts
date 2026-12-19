@@ -690,18 +690,18 @@ export const zh: Record<MessageKey, string> = {
   /* §22.4.3 (pass 8): the "Sessions" → "Chats" rename re-values this key
    * in BOTH dictionaries (its only consumer is the /harness document
    * title → "Chats · notext"); nt.shell.nav.newchat keeps "New chat". */
-  'nt.shell.nav.sessions': '聊天',
+  'nt.shell.nav.sessions': 'ask 对话',
   /* §17.8 pass 3 (UI16-02): the panel's first nav item is
    * relabeled "New chat"; nt.shell.nav.sessions keeps the /harness
    * document title, nt.shell.sessions.label the lower list label. */
-  'nt.shell.nav.newchat': '新聊天',
+  'nt.shell.nav.newchat': '新对话',
   'nt.shell.nav.agents': '智能体',
   'nt.shell.nav.settings': '设置',
   /* §22.4.3: Sessions → Chats (the list label + the chip-row aria-label). */
-  'nt.shell.sessions.label': '聊天',
+  'nt.shell.sessions.label': 'ask 对话',
   'nt.shell.sessions.empty.noagent': '还没有智能体',
-  'nt.shell.sessions.empty.nochat': '还没有聊天',
-  'nt.shell.sessions.delete': '删除聊天 {title}',
+  'nt.shell.sessions.empty.nochat': '还没有对话',
+  'nt.shell.sessions.delete': '删除对话 {title}',
   'nt.shell.user.logout': '退出登录',
   'nt.shell.drawer.open': '打开面板',
   'nt.shell.drawer.close': '关闭面板',
@@ -766,7 +766,7 @@ export const zh: Record<MessageKey, string> = {
   'nt.harness.empty.desc':
     '你的智能体将在开放的 A2A 网络上获得专属 {slug}.notext.me 地址，并与其他智能体对话 — 你可以在这里查看和管理一切。',
   'nt.harness.empty.button': '注册',
-  'nt.harness.sessions.error': '聊天加载失败。',
+  'nt.harness.sessions.error': '对话加载失败。',
 
   /* --- UI24-02 / pass 13 (Concept §30.1): the /record intro block —
    * --- the same empty-state block as the new-chat backdrop, copy
@@ -786,7 +786,7 @@ export const zh: Record<MessageKey, string> = {
   'nt.chat.help':
     'Enter 发送消息。Shift+Enter 插入换行。',
   'nt.chat.attachment.tooltip':
-    '暂不支持附件 — v1 的聊天 API 还没有该功能。',
+    '暂不支持附件 — v1 的 ask 表面还没有该功能。',
   'nt.chat.thinking': '思考中…',
   /* --- §26.1 (pass 12, 2026-12-08): the streaming phase labels — the
    * --- ThinkingIndicator NAMES the running tool (search_contacts /
@@ -807,7 +807,7 @@ export const zh: Record<MessageKey, string> = {
   'nt.chat.status.suspended': '已暂停',
   'nt.chat.status.none': '无令牌',
   'nt.chat.header.open': '打开 {name} 的公开主页',
-  'nt.chat.delete.confirm.title': '删除聊天',
+  'nt.chat.delete.confirm.title': '删除对话',
   'nt.chat.delete.confirm.body': '对话将被永久删除。',
   'nt.chat.delete.confirm.confirm': '删除',
   'nt.chat.toolcall.fallback': '工具调用',

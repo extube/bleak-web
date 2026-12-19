@@ -177,8 +177,8 @@ describe('guest UI surface (source pins)', () => {
     const src = source('src/routes/harness/+page.svelte');
     expect(src).toMatch(/hasCurrentConsent\(\)/);
     expect(src).toMatch(/guestLogin\(\)/);
-    // the send rides the agent surface: the sandbox agent's own token
-    expect(src).toMatch(/postChatStream\(agentId, chatId, message, agentToken,/);
+    // the send rides the agent surface (A2A): the sandbox agent's own token
+    expect(src).toMatch(/askStream\(agentSlug, agentToken, message, contextId,/);
   });
 
   it('the shell boot: auto-guest + the guest route policy (register → /record, token → settings) — task 247: the consent gate precedes the guest POST', () => {
@@ -245,9 +245,10 @@ describe('guest UI surface (source pins)', () => {
     expect(page).toMatch(/guest=\{\$session\?\.guest === true\}/);
   });
 
-  it('the api-client: the stream is the agent surface; guestLogin posts /api/auth/guest', () => {
+  it('the api-client: the ask stream is the agent A2A surface; guestLogin posts /api/auth/guest', () => {
     const src = source('../../packages/api-client/src/notext/client.ts');
-    expect(src).toMatch(/\/api\/agents\/\$\{encodeURIComponent\(agentId\)\}\/chats\//);
+    expect(src).toMatch(/\/a2a\/\$\{encodeURIComponent\(agentSlug\)\}/);
+    expect(src).not.toMatch(/\/api\/agents\/\$\{encodeURIComponent\(agentId\)\}\/chats\//);
     expect(src).not.toMatch(/\/api\/me\/agents\/\$\{encodeURIComponent\(agentId\)\}\/chats\//);
     expect(src).toMatch(/async guestLogin\(consent\?:/);
     expect(src).toMatch(/'POST', '\/api\/auth\/guest'/);

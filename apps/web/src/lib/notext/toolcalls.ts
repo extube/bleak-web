@@ -16,7 +16,7 @@
  * Pure module: no transport, no i18n, no stores — the component layer
  * renders the turns (collapsed by default, ToolCallRow).
  */
-import type { ChatMessage } from '@bleak/api-client/notext';
+import type { AskMessage } from '@bleak/api-client/notext';
 
 /** One parsed tool call + the results grouped under it (turn order). */
 export interface ToolCallItem {
@@ -106,7 +106,7 @@ export function truncateSummary(value: string, limit: number = SUMMARY_ARGUMENTS
  * the matching call's row by `tool_call_id` (ids are unique per call); a
  * tool turn whose metadata doesn't yield an id lands as a fallback row.
  */
-export function buildTranscript(messages: ChatMessage[]): TranscriptTurn[] {
+export function buildTranscript(messages: AskMessage[]): TranscriptTurn[] {
   const turns: TranscriptTurn[] = [];
   const byCallId = new Map<string, ToolCallItem>();
   for (const message of messages) {

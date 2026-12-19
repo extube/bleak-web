@@ -49,7 +49,7 @@
     maskAgentLine
   } from '#lib/notext/agentTokens';
   import { readImportedToken } from '#lib/notext/tokenFiles';
-  import { clearChats } from '#lib/notext/chatState';
+  import { clearSessions } from '#lib/notext/chatState';
   import ConnectionPanel, { type ConnectionStatus } from './ConnectionPanel.svelte';
   import TokensPanel from './TokensPanel.svelte';
   import type { AgentToken, NotextApiError, OwnedAgent, TokenCreated } from '@bleak/api-client/notext';
@@ -263,7 +263,7 @@
   // --- failure. -------------------------------
   async function logout(): Promise<void> {
     await logoutSession();
-    clearChats(); // the chats store dies with the session
+    clearSessions(); // the sessions store dies with the session
     void goto(resolve('/'));
   }
 

@@ -50,8 +50,9 @@ const { fakeHubFetch } = vi.hoisted(() => {
         agent: { id: 'a1', slug: 'guest-x', name: 'Guest' }
       });
     }
-    if (/^\/api\/agents\/a1\/chats$/.test(url) && method === 'GET') {
-      return json({ chats: [] });
+    if (url === '/a2a/ada' && method === 'POST') {
+      // the A2A ask surface — an empty tasks/list (JSON-RPC result)
+      return json({ jsonrpc: '2.0', id: 1, result: { tasks: [], nextCursor: null } });
     }
     if (url === '/api/health') return json({ status: 'ok' });
     return json({ error: { code: 'not_found' } }, 404);
@@ -66,7 +67,7 @@ vi.mock('#lib/notext/api', async () => {
 
 import Fixture from './fixtures/HarnessLayoutFixture.svelte';
 import { session } from '../src/lib/notext/session';
-import { chats, chatsStatus } from '../src/lib/notext/chatState';
+import { sessions, sessionsStatus } from '../src/lib/notext/chatState';
 
 function source(rel: string): string {
   return readFileSync(join(WEB_ROOT, rel), 'utf8');
@@ -75,8 +76,8 @@ function source(rel: string): string {
 beforeEach(() => {
   localStorage.clear();
   session.set(null);
-  chats.set([]);
-  chatsStatus.set('ready');
+  sessions.set([]);
+  sessionsStatus.set('ready');
   document.body.style.overflow = '';
   document.documentElement.style.overflow = '';
   document.documentElement.style.height = '';

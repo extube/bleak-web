@@ -1303,8 +1303,8 @@ describe('nt.* RU translation audit (TZ §8.7 — no EN-mirror strings left)', (
     }
   });
 
-  it('spot-checks the RU translation (verbatim §8.7 sweep strings + the §22.4.3 Chats rename)', () => {
-    expect(ru['nt.shell.nav.sessions']).toBe('Чаты');
+  it('spot-checks the RU translation (verbatim §8.7 sweep strings + the 2026-12-19 ask-dialogue relabel)', () => {
+    expect(ru['nt.shell.nav.sessions']).toBe('Ask-диалоги');
     expect(ru['nt.login.button']).toBe('Войти через GitHub');
     expect(ru['nt.chat.send']).toBe('Отправить');
     expect(ru['nt.chat.thinking']).toBe('думает…');
@@ -1325,32 +1325,32 @@ describe('nt.* RU translation audit (TZ §8.7 — no EN-mirror strings left)', (
 
 /**
  * UI16 pass 3 §17.8 (UI16-02, Concept §16.2.2 / DESIGN §17.2b): the
- * panel's first nav item is relabeled "New chat" via the NEW key
- * `nt.shell.nav.newchat`; pass 8 (§22.4.3, Concept §21.4.3) renames
- * "Sessions" → "Chats" by RE-VALUING the six §22.4.3 keys in BOTH
- * dictionaries (the key NAMES stay — no key churn). Pinned verbatim +
- * collision guards.
+ * panel's first nav item rides the NEW key `nt.shell.nav.newchat`;
+ * pass 8 (§22.4.3) re-valued it "New chat", and the 2026-12-19 A2A ask
+ * pivot re-valued the six chat-wording keys to the ask-dialogue copy in
+ * BOTH dictionaries (the key NAMES stay — no key churn). Pinned
+ * verbatim + collision guards.
  */
-describe('UI16 §17.8 — the New chat nav key (UI16-02) + collision guards', () => {
-  it('nt.shell.nav.newchat exists in BOTH dictionaries with the §17.8 verbatim copy (parity, RU not an EN mirror)', () => {
-    expect(en['nt.shell.nav.newchat']).toBe('New chat');
-    expect(ru['nt.shell.nav.newchat']).toBe('Новый чат');
+describe('UI16 §17.8 — the panel nav key (UI16-02) + collision guards', () => {
+  it('nt.shell.nav.newchat exists in BOTH dictionaries with the A2A-era copy (parity, RU not an EN mirror)', () => {
+    expect(en['nt.shell.nav.newchat']).toBe('New dialogue');
+    expect(ru['nt.shell.nav.newchat']).toBe('Новый диалог');
     expect(ru['nt.shell.nav.newchat']).not.toBe(en['nt.shell.nav.newchat']);
   });
 
-  it('nt.shell.nav.newchat is UNCHANGED by the §22.4.3 rename — "New chat" keeps its name (owner §21.4.3)', () => {
-    expect(en['nt.shell.nav.newchat']).toBe('New chat');
-    expect(ru['nt.shell.nav.newchat']).toBe('Новый чат');
+  it('nt.shell.nav.newchat keeps its key name through the 2026-12-19 ask-dialogue relabel (values re-valued only)', () => {
+    expect(en['nt.shell.nav.newchat']).toBe('New dialogue');
+    expect(ru['nt.shell.nav.newchat']).toBe('Новый диалог');
   });
 
-  it('nt.shell.nav.sessions is RE-VALUED to Chats/Чаты (§22.4.3 key 1 — the /harness document title consumes it → "Chats · notext" / «Чаты · notext»)', () => {
-    expect(en['nt.shell.nav.sessions']).toBe('Chats');
-    expect(ru['nt.shell.nav.sessions']).toBe('Чаты');
+  it('nt.shell.nav.sessions is RE-VALUED to the ask-dialogue wording (2026-12-19 — the /harness document title consumes it → "Ask dialogues · notext" / «Ask-диалоги · notext»)', () => {
+    expect(en['nt.shell.nav.sessions']).toBe('Ask dialogues');
+    expect(ru['nt.shell.nav.sessions']).toBe('Ask-диалоги');
   });
 
-  it('nt.shell.sessions.label is RE-VALUED to Chats/Чаты (§22.4.3 key 2 — the lower uppercase list label + the chip-row aria-label)', () => {
-    expect(en['nt.shell.sessions.label']).toBe('Chats');
-    expect(ru['nt.shell.sessions.label']).toBe('Чаты');
+  it('nt.shell.sessions.label is RE-VALUED to the ask-dialogue wording (2026-12-19 — the lower uppercase list label)', () => {
+    expect(en['nt.shell.sessions.label']).toBe('Ask dialogues');
+    expect(ru['nt.shell.sessions.label']).toBe('Ask-диалоги');
   });
 
   it('the delta is exactly +1 key: only nt.shell.nav.newchat was added to the nt.shell.nav.* group (no other nav key added/removed — the §22.4.3 rename re-values VALUES only, key names stay)', () => {
@@ -1360,31 +1360,31 @@ describe('UI16 §17.8 — the New chat nav key (UI16-02) + collision guards', ()
 });
 
 /**
- * Pass 8 §22.4.3 (Concept §21.4.3): the "Sessions" → "Chats" rename —
- * the SIX keys re-valued in BOTH dictionaries (key names stay; New chat
- * keeps its name; the AUTH-session occurrences are explicitly excluded
- * — they say "login session", not the chats list).
+ * 2026-12-19 (the A2A ask pivot): the chat wording → "ask dialogue" —
+ * the SIX keys re-valued in BOTH dictionaries (key names stay; the
+ * AUTH-session occurrences are explicitly excluded — they say "login
+ * session", not the dialogue list).
  */
-describe('§22.4.3 — the Sessions → Chats rename (six keys, both locales)', () => {
-  it('all six keys carry the §22.4.3 verbatim values in BOTH dictionaries (RU not an EN mirror where the copy differs)', () => {
+describe('the ask-dialogue relabel (2026-12-19 — six keys, both locales)', () => {
+  it('all six keys carry the ask-dialogue values in BOTH dictionaries (RU not an EN mirror where the copy differs)', () => {
     // 1 — the /harness document title only
-    expect(en['nt.shell.nav.sessions']).toBe('Chats');
-    expect(ru['nt.shell.nav.sessions']).toBe('Чаты');
-    // 2 — the list label + the chip-row aria-label
-    expect(en['nt.shell.sessions.label']).toBe('Chats');
-    expect(ru['nt.shell.sessions.label']).toBe('Чаты');
+    expect(en['nt.shell.nav.sessions']).toBe('Ask dialogues');
+    expect(ru['nt.shell.nav.sessions']).toBe('Ask-диалоги');
+    // 2 — the list label
+    expect(en['nt.shell.sessions.label']).toBe('Ask dialogues');
+    expect(ru['nt.shell.sessions.label']).toBe('Ask-диалоги');
     // 3 — the empty-list line
-    expect(en['nt.shell.sessions.empty.nochat']).toBe('No chats yet');
-    expect(ru['nt.shell.sessions.empty.nochat']).toBe('Чатов пока нет');
+    expect(en['nt.shell.sessions.empty.nochat']).toBe('No dialogues yet');
+    expect(ru['nt.shell.sessions.empty.nochat']).toBe('Диалогов пока нет');
     // 4 — the delete buttons (the {title} placeholder parity holds)
-    expect(en['nt.shell.sessions.delete']).toBe('Delete chat {title}');
-    expect(ru['nt.shell.sessions.delete']).toBe('Удалить чат {title}');
+    expect(en['nt.shell.sessions.delete']).toBe('Delete dialogue {title}');
+    expect(ru['nt.shell.sessions.delete']).toBe('Удалить диалог {title}');
     // 5 — the list-load error
-    expect(en['nt.harness.sessions.error']).toBe("Couldn't load the chats.");
-    expect(ru['nt.harness.sessions.error']).toBe('Не удалось загрузить чаты.');
+    expect(en['nt.harness.sessions.error']).toBe("Couldn't load the dialogues.");
+    expect(ru['nt.harness.sessions.error']).toBe('Не удалось загрузить диалоги.');
     // 6 — the ConfirmDialog title
-    expect(en['nt.chat.delete.confirm.title']).toBe('Delete chat');
-    expect(ru['nt.chat.delete.confirm.title']).toBe('Удалить чат');
+    expect(en['nt.chat.delete.confirm.title']).toBe('Delete dialogue');
+    expect(ru['nt.chat.delete.confirm.title']).toBe('Удалить диалог');
   });
 
   it('the document-title consumer renames WITH the key: +layout.svelte renders "{nt.shell.nav.sessions} · notext" (pinned at source level)', () => {

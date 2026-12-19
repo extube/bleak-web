@@ -40,12 +40,11 @@
   import ConsentGate from '#lib/components/notext/consent/ConsentGate.svelte';
   import { activeAgent, initActiveAgent, setActiveAgent } from '#lib/notext/activeAgent';
   import {
-    chats,
-    chatsStatus,
-    loadChats,
-    refreshChats,
-    deleteChatSession,
-    clearChats
+    sessions,
+    sessionsStatus,
+    loadSessions,
+    hideSession,
+    clearSessions
   } from '#lib/notext/chatState';
   import { notext } from '#lib/notext/api';
   import { NotextNetworkError } from '@bleak/api-client/notext';
@@ -221,7 +220,7 @@
   onDestroy(() => {
     poller?.stop();
     document.removeEventListener('visibilitychange', onVisibility);
-    clearChats();
+    clearSessions();
   });
 
   /**
@@ -288,30 +287,39 @@
     // Then the 15 s session-list poll while the tab is visible (paused
     // hidden):
     if (poller === null) {
-      poller = new Poller({ intervalMs: 15000, tick: refreshChatsIfVisible });
+      poller = new Poller({ intervalMs: 15000, tick: refreshSessionsIfVisible });
       poller.start();
       document.addEventListener('visibilitychange', onVisibility);
     }
   }
 
-  function refreshChatsIfVisible(): Promise<void> {
+  /** The AgentRef the A2A surface needs (token per agent id, tenant per
+   * slug) — read at tick time. */
+  function agentRef(): { id: string; slug: string } | null {
+    const current = agent;
+    return current !== null ? { id: current.id, slug: current.slug } : null;
+  }
+
+  function refreshSessionsIfVisible(): Promise<void> {
     // the template route polls its own list (page-local) — no double poll
     if (document.visibilityState !== 'visible' || isTemplateRoute) return Promise.resolve();
-    return refreshChats();
+    const ref = agentRef();
+    if (ref === null) return Promise.resolve();
+    return loadSessions(ref, { silent: true });
   }
 
   function onVisibility(): void {
     if (document.visibilityState === 'visible') void poller?.refresh();
   }
 
-  // active agent → the session list load (re-runs after register / switch:
+  // active agent → the dialogue list load (re-runs after register / switch:
   // the session store or the activeAgent store changed under it)
   $effect(() => {
-    const id = agent?.id ?? null;
-    if (!ready || id === null || id === loadedAgentId) return;
-    loadedAgentId = id;
-    setActiveAgent(id);
-    void loadChats(id);
+    const current = agent;
+    if (!ready || current === null || current.id === loadedAgentId) return;
+    loadedAgentId = current.id;
+    setActiveAgent(current.id);
+    void loadSessions({ id: current.id, slug: current.slug });
   });
 
   // --- §19.2 (DESIGN §19.2, Concept §18.2): the shared --app-height driver
@@ -348,8 +356,9 @@
   }
 
   function requestDelete(id: string): void {
-    const chat = get(chats).find((entry) => entry.id === id);
-    const title = chat?.title && chat.title !== '' ? chat.title : id;
+    const entry = get(sessions).find((session) => session.id === id);
+    const title =
+      entry?.title && entry.title !== '' ? entry.title : id;
     pendingDelete = { id, title };
   }
 
@@ -358,12 +367,11 @@
     const currentAgent = agent;
     pendingDelete = null;
     if (pending === null || currentAgent === null) return;
+    // A2A: tasks are archived — no DELETE surface. The dialogue is hidden
+    // LOCALLY (the poller's refetch respects the hidden set for the
+    // shell's lifetime; a reload lists it again — honest limitation).
     const wasActive = page.url.searchParams.get('chat') === pending.id;
-    try {
-      await deleteChatSession(currentAgent.id, pending.id);
-    } catch {
-      return; // the refetched list still shows the row — honest failure
-    }
+    hideSession({ id: currentAgent.id, slug: currentAgent.slug }, pending.id);
     if (wasActive) {
       // next newest becomes active (the page auto-selects it), or state B
       void goto(resolve('/harness'), { replaceState: true });
@@ -372,7 +380,7 @@
 
   async function logout(): Promise<void> {
     await logoutSession();
-    clearChats();
+    clearSessions();
     loadedAgentId = null;
     void goto(resolve('/'));
   }
@@ -413,8 +421,8 @@
       open={sidebarOpen}
       {user}
       {hasAgent}
-      chats={$chats}
-      chatsStatus={$chatsStatus}
+      sessions={$sessions}
+      sessionsStatus={$sessionsStatus}
       {activeChatId}
       onselect={selectChat}
       ondelete={requestDelete}

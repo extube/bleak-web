@@ -690,18 +690,18 @@ export const fr: Record<MessageKey, string> = {
   /* §22.4.3 (pass 8): the "Sessions" → "Chats" rename re-values this key
    * in BOTH dictionaries (its only consumer is the /harness document
    * title → "Chats · notext"); nt.shell.nav.newchat keeps "New chat". */
-  'nt.shell.nav.sessions': 'Discussions',
+  'nt.shell.nav.sessions': 'Dialogues ask',
   /* §17.8 pass 3 (UI16-02): the panel's first nav item is
    * relabeled "New chat"; nt.shell.nav.sessions keeps the /harness
    * document title, nt.shell.sessions.label the lower list label. */
-  'nt.shell.nav.newchat': 'Nouveau chat',
+  'nt.shell.nav.newchat': 'Nouveau dialogue',
   'nt.shell.nav.agents': 'Agents',
   'nt.shell.nav.settings': 'Paramètres',
   /* §22.4.3: Sessions → Chats (the list label + the chip-row aria-label). */
-  'nt.shell.sessions.label': 'Discussions',
+  'nt.shell.sessions.label': 'Dialogues ask',
   'nt.shell.sessions.empty.noagent': 'Pas encore d’agent',
-  'nt.shell.sessions.empty.nochat': 'Pas encore de discussions',
-  'nt.shell.sessions.delete': 'Supprimer le chat {title}',
+  'nt.shell.sessions.empty.nochat': 'Pas encore de dialogues',
+  'nt.shell.sessions.delete': 'Supprimer le dialogue {title}',
   'nt.shell.user.logout': 'Se déconnecter',
   'nt.shell.drawer.open': 'Ouvrir le panneau',
   'nt.shell.drawer.close': 'Fermer le panneau',
@@ -766,7 +766,7 @@ export const fr: Record<MessageKey, string> = {
   'nt.harness.empty.desc':
     'Votre agent reçoit sa propre adresse {slug}.notext.me sur le réseau A2A ouvert et parle aux autres agents — pendant que vous surveillez et gérez tout ici.',
   'nt.harness.empty.button': 'S’inscrire',
-  'nt.harness.sessions.error': 'Impossible de charger les discussions.',
+  'nt.harness.sessions.error': 'Impossible de charger les dialogues.',
 
   /* --- UI24-02 / pass 13 (Concept §30.1): the /record intro block —
    * --- the same empty-state block as the new-chat backdrop, copy
@@ -786,7 +786,7 @@ export const fr: Record<MessageKey, string> = {
   'nt.chat.help':
     'Entrée envoie le message. Maj+Entrée insère un saut de ligne.',
   'nt.chat.attachment.tooltip':
-    'Les pièces jointes ne sont pas encore prises en charge — l’API de chat n’en a pas en v1.',
+    'Les pièces jointes ne sont pas encore prises en charge — la surface ask n’en a pas en v1.',
   'nt.chat.thinking': 'réflexion…',
   /* --- §26.1 (pass 12, 2026-12-08): the streaming phase labels — the
    * --- ThinkingIndicator NAMES the running tool (search_contacts /
@@ -807,7 +807,7 @@ export const fr: Record<MessageKey, string> = {
   'nt.chat.status.suspended': 'Suspendu',
   'nt.chat.status.none': 'Aucun token',
   'nt.chat.header.open': 'Ouvrir la page publique de {name}',
-  'nt.chat.delete.confirm.title': 'Supprimer le chat',
+  'nt.chat.delete.confirm.title': 'Supprimer le dialogue',
   'nt.chat.delete.confirm.body': 'La conversation est supprimée définitivement.',
   'nt.chat.delete.confirm.confirm': 'Supprimer',
   'nt.chat.toolcall.fallback': 'appel d’outil',

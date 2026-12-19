@@ -22,7 +22,8 @@
  * - SESSION (management, `a2u_…` or the cookie): /api/me*, token lifecycle,
  *   agent delete — optional `sessionToken` (undefined ⇒ cookie auth);
  * - AGENT (`a2h_…`): the agent's own surface — files, profiles, prompt,
- *   chats, contacts — REQUIRED `agentToken` argument.
+ *   contacts, and the A2A ask dialogues (`askSync` / `askStream` /
+ *   `listAskTasks` / `getAskTask`) — REQUIRED `agentToken` argument.
  */
 import type {
   A2aMessageSendParams,
@@ -39,11 +40,9 @@ import type {
   AgentFile,
   AgentFileMeta,
   AgentToken,
+  AskStreamFrame,
+  AskStreamHandlers,
   ContactsResponse,
-  ConversationMessage,
-  CreateChatResponse,
-  ChatDetail,
-  ChatSummary,
   ContactInput,
   FileUpsert,
   GuestLoginResponse,
@@ -54,7 +53,6 @@ import type {
   OwnedAgent,
   OwnerContact,
   OwnerContactsResponse,
-  PostChatResponse,
   Profile,
   ProfileUpsert,
   PromptPreview,
@@ -63,7 +61,6 @@ import type {
   RenewTokenResponse,
   SessionResponse,
   SlugAvailableResponse,
-  SseFrame,
   Stats,
   StatsInteractions,
   TokenCreated
@@ -82,21 +79,6 @@ export interface NotextClientOptions {
 /** Token for the session-scoped management endpoints (a2u_ bearer fallback;
  * undefined ⇒ rely on the httpOnly `notext_session` cookie, same-origin). */
 export type SessionToken = string | undefined;
-
-/**
- * Streaming chat-send handlers (DESIGN §26.1): every frame kind lands in
- * exactly one callback; the promise resolves when the stream ends.
- */
-export interface ChatStreamHandlers {
-  /** `delta` — the next answer token(s), in generation order. */
-  onDelta?: (text: string) => void;
-  /** `phase` — a hub tool execution started (the tool name verbatim). */
-  onPhase?: (tool: string) => void;
-  /** `done` — the full persisted ConversationMessage row. */
-  onDone?: (message: ConversationMessage) => void;
-  /** `error` — the application-level failure code + message. */
-  onError?: (code: string, message: string) => void;
-}
 
 export class NotextClient {
   private readonly baseUrl: string;
@@ -173,19 +155,27 @@ export class NotextClient {
    * POST /a2a/{slug} — raw JSON-RPC 2.0 (message/send, tasks/get,
    * tasks/list). Returns the full response envelope; RPC-level errors are
    * NOT thrown (the `error` field is returned — A2A errors are data).
+   * `bearer` is the optional `Authorization: Bearer a2h_…` token — the
+   * private ask skill / message-stream / extended card require it.
    */
   async a2aRequest(
     slug: string,
     method: A2aMethod,
     params?: unknown,
-    id: JsonRpcId = 1
+    id: JsonRpcId = 1,
+    bearer?: string
   ): Promise<A2aResponse> {
-    return this.requestJson<A2aResponse>('POST', `/a2a/${encodeURIComponent(slug)}`, {
-      jsonrpc: '2.0',
-      id,
-      method,
-      ...(params !== undefined ? { params } : {})
-    });
+    return this.requestJson<A2aResponse>(
+      'POST',
+      `/a2a/${encodeURIComponent(slug)}`,
+      {
+        jsonrpc: '2.0',
+        id,
+        method,
+        ...(params !== undefined ? { params } : {})
+      },
+      bearer
+    );
   }
 
   /** Convenience: message/send → the task result, or throws on an RPC error. */
@@ -355,7 +345,7 @@ export class NotextClient {
    * GET /api/me/agents/{id}/tokens — the agent's active tokens, oldest
    * first; ids + creation dates only, no secrets (owner §24.3). The hub
    * can serialize an empty list as `null` (the nil Go slice → JSON null
-   * seen on the other list endpoints — see listChats), so coalesce.
+   * seen on the other list endpoints — see listAskTasks), so coalesce.
    */
   async listAgentTokens(agentId: string, sessionToken?: SessionToken): Promise<AgentToken[]> {
     const body = await this.requestJson<{ tokens: AgentToken[] }>(
@@ -364,7 +354,7 @@ export class NotextClient {
       undefined,
       sessionToken
     );
-    return body.tokens ?? []; // nil-slice tolerance (see listChats)
+    return body.tokens ?? []; // nil-slice tolerance (see listAskTasks)
   }
 
   /**
@@ -428,23 +418,67 @@ export class NotextClient {
     );
   }
 
-  // --- streaming chat send (a2h_ agent surface; 2026-12-15 restructure) ----------
+  // --- ask dialogues (the A2A surface; a2h_ bearer) --------------------------------
 
   /**
-   * POST /api/agents/{id}/chats/{chat_id}/messages/stream — the SSE chat
-   * send. AGENT surface (ALL chatting is the a2h_ surface since the
-   * 2026-12-15 restructure — the agent token is UI-independent):
-   * `Authorization: Bearer a2h_…` REQUIRED (the `agentToken` argument).
-   * Body `{message}`.
+   * Build the ask-skill message params of a JSON-RPC envelope:
+   * `{role:"agent", parts:[{kind:"text",text}], contextId?, metadata:{skill:"ask"}}`
+   * — `contextId` omitted starts a NEW dialogue, a returned contextId
+   * continues it (the backend then runs the ask loop over the context's
+   * persisted turns).
+   */
+  private askParams(message: string, contextId?: string): A2aMessageSendParams {
+    return {
+      message: {
+        role: 'agent',
+        parts: [{ kind: 'text', text: message }],
+        ...(contextId !== undefined ? { contextId } : {}),
+        metadata: { skill: 'ask' }
+      }
+    };
+  }
+
+  /**
+   * POST /a2a/{slug} `message/send` — the SYNC ask send (the ONE fallback
+   * of the stream-first harness). `Authorization: Bearer a2h_…` REQUIRED
+   * (the private ask skill gate — 401 missing/invalid, 403 suspended).
+   * Returns the completed A2A task (contextId, history incl. the reply).
+   * The task + the user turn are persisted server-side even on an error
+   * result — the caller refetches the dialogue from tasks/get after any
+   * outcome.
+   */
+  async askSync(
+    agentSlug: string,
+    token: string,
+    message: string,
+    contextId?: string,
+    id: JsonRpcId = 1
+  ): Promise<A2aTask> {
+    const response = await this.a2aRequest(
+      agentSlug,
+      'message/send',
+      this.askParams(message, contextId),
+      id,
+      token
+    );
+    return this.rpcResult<A2aTask>(response);
+  }
+
+  /**
+   * POST /a2a/{slug} `message/stream` — the SSE ask send (the stream-first
+   * path). AGENT surface: `Authorization: Bearer a2h_…` REQUIRED (the
+   * `agentToken` argument); the body is the JSON-RPC envelope with the
+   * ask-skill message.
    *
    * Frames are delivered through the handlers (`delta` / `phase` / `done` /
-   * `error` — see SseFrame); the promise RESOLVES when the stream ends. An
-   * `error` frame is application data, not a throw (llm_unavailable /
-   * llm_error / internal — the user turn is persisted, generation failed).
+   * `error` — see AskStreamFrame); the promise RESOLVES when the stream
+   * ends. An `error` frame is application data, not a throw (the user turn
+   * is persisted, generation failed). `done` carries the full Task — the
+   * caller captures its contextId (a fresh dialogue's handle).
    *
    * THROWS on:
-   * - a START failure — non-2xx (the plain-JSON 400/401/404 before the
-   *   stream opens, parsed like every endpoint) or a 2xx response whose
+   * - a START failure — non-2xx (the plain-JSON 401/403 before the stream
+   *   opens, parsed like every endpoint) or a 2xx response whose
    *   Content-Type is not `text/event-stream` (`not_event_stream`) — the
    *   caller maps any of these to the ONE sync fallback (DESIGN §26.1);
    * - a connection drop before `done` (NotextNetworkError from the read
@@ -455,26 +489,30 @@ export class NotextClient {
    * method has no console output and never logs bodies or tokens (the
    * sweep pin covers every debug path in this module).
    */
-  async postChatStream(
-    agentId: string,
-    chatId: string,
+  async askStream(
+    agentSlug: string,
+    token: string,
     message: string,
-    agentToken: string,
-    handlers: ChatStreamHandlers = {}
+    contextId: string | undefined,
+    handlers: AskStreamHandlers = {}
   ): Promise<void> {
-    const path = `/api/agents/${encodeURIComponent(agentId)}/chats/${encodeURIComponent(
-      chatId
-    )}/messages/stream`;
+    const path = `/a2a/${encodeURIComponent(agentSlug)}`;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (agentToken !== '') {
-      headers['Authorization'] = `Bearer ${agentToken}`;
+    if (token !== '') {
+      headers['Authorization'] = `Bearer ${token}`;
     }
+    const body = JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'message/stream',
+      params: this.askParams(message, contextId)
+    });
     let response: Response;
     try {
       response = await this.fetchImpl(`${this.baseUrl}${path}`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ message })
+        body
       });
     } catch (cause) {
       throw new NotextNetworkError(path, cause);
@@ -494,17 +532,17 @@ export class NotextClient {
         'the response is not text/event-stream'
       );
     }
-    const body = response.body;
-    if (body === null) {
+    const stream = response.body;
+    if (stream === null) {
       throw new NotextNetworkError(path, new Error('the response has no readable body'));
     }
-    const reader = body.getReader();
+    const reader = stream.getReader();
     const decoder = new TextDecoder();
     const parser = new SseParser();
-    const dispatch = (frame: SseFrame): void => {
+    const dispatch = (frame: AskStreamFrame): void => {
       if (frame.kind === 'delta') handlers.onDelta?.(frame.text);
       else if (frame.kind === 'phase') handlers.onPhase?.(frame.tool);
-      else if (frame.kind === 'done') handlers.onDone?.(frame.message);
+      else if (frame.kind === 'done') handlers.onDone?.(frame.task);
       else handlers.onError?.(frame.code, frame.message);
     };
     try {
@@ -556,7 +594,7 @@ export class NotextClient {
       undefined,
       agentToken
     );
-    return body.files ?? []; // nil-slice tolerance (see listChats)
+    return body.files ?? []; // nil-slice tolerance (see listAskTasks)
   }
 
   /** GET /api/agents/{id}/files/{path} — content included. */
@@ -617,7 +655,7 @@ export class NotextClient {
       undefined,
       agentToken
     );
-    return body.profiles ?? []; // nil-slice tolerance (see listChats)
+    return body.profiles ?? []; // nil-slice tolerance (see listAskTasks)
   }
 
   /** POST /api/agents/{id}/profiles — upsert (kind is a singleton), 201. */
@@ -634,75 +672,58 @@ export class NotextClient {
     );
   }
 
-  /** GET /api/agents/{id}/chats — sessions with last-message preview.
-   * The hub serializes an empty list as `null` (nil Go slice → JSON null,
-   * seen live 2026-12-04: fresh agent → {"chats":null}); coalesce so a
-   * brand-new agent gets an empty list, not a thrown unwrap. */
-  async listChats(agentId: string, agentToken: string): Promise<ChatSummary[]> {
-    const body = await this.requestJson<{ chats: ChatSummary[] }>(
-      'GET',
-      `/api/agents/${encodeURIComponent(agentId)}/chats`,
-      undefined,
-      agentToken
+  /**
+   * POST /a2a/{slug} `tasks/list` — the ask dialogue listing (the context
+   * grouping happens client-side, chatState). `contextId` filters one
+   * dialogue's tasks; cursor pagination (`pageSize` ≤ 100, server default
+   * 50). Rows carry {id, contextId, status{state,timestamp,message},
+   * artifacts} — NO history (the preview fetches ride getAskTask).
+   */
+  async listAskTasks(
+    agentSlug: string,
+    token: string,
+    contextId?: string,
+    pageSize = 50,
+    cursor?: string
+  ): Promise<A2aTaskList> {
+    const response = await this.a2aRequest(
+      agentSlug,
+      'tasks/list',
+      {
+        ...(contextId !== undefined ? { contextId } : {}),
+        pageSize,
+        ...(cursor !== undefined ? { cursor } : {})
+      } satisfies A2aTaskListParams,
+      1,
+      token
     );
-    return body.chats ?? [];
-  }
-
-  /** POST /api/agents/{id}/chats — new session, 201. */
-  async createChat(
-    agentId: string,
-    title: string | undefined,
-    agentToken: string
-  ): Promise<CreateChatResponse> {
-    return this.requestJson<CreateChatResponse>(
-      'POST',
-      `/api/agents/${encodeURIComponent(agentId)}/chats`,
-      { ...(title !== undefined ? { title } : {}) },
-      agentToken
-    );
-  }
-
-  /** GET /api/agents/{id}/chats/{chat_id} — history. */
-  async getChat(
-    agentId: string,
-    chatId: string,
-    agentToken: string
-  ): Promise<ChatDetail> {
-    return this.requestJson<ChatDetail>(
-      'GET',
-      `/api/agents/${encodeURIComponent(agentId)}/chats/${encodeURIComponent(chatId)}`,
-      undefined,
-      agentToken
-    );
+    return this.rpcResult<A2aTaskList>(response);
   }
 
   /**
-   * POST /api/agents/{id}/chats/{chat_id} — { message } → { reply }; tool
-   * turns were persisted server-side — refetch getChat for the full
-   * transcript. 502 codes: `llm_unavailable`, `llm_error`.
+   * POST /a2a/{slug} `tasks/get` — one task's full record. `historyLength`
+   * omitted = the FULL history (the server treats absent == all); N = the
+   * last N messages. The history is the task's OWN persisted turns
+   * ([user, …, agent] of that send) — a dialogue's transcript is the
+   * chronological merge of its tasks' histories.
    */
-  async postChatMessage(
-    agentId: string,
-    chatId: string,
-    message: string,
-    agentToken: string
-  ): Promise<PostChatResponse> {
-    return this.requestJson<PostChatResponse>(
-      'POST',
-      `/api/agents/${encodeURIComponent(agentId)}/chats/${encodeURIComponent(chatId)}`,
-      { message },
-      agentToken
+  async getAskTask(
+    agentSlug: string,
+    token: string,
+    taskId: string,
+    historyLength?: number
+  ): Promise<A2aTask> {
+    const response = await this.a2aRequest(
+      agentSlug,
+      'tasks/get',
+      {
+        id: taskId,
+        ...(historyLength !== undefined ? { historyLength } : {})
+      } satisfies A2aTaskGetParams,
+      1,
+      token
     );
-  }
-
-  /** DELETE /api/agents/{id}/chats/{chat_id} — close and remove (204). */
-  async deleteChat(agentId: string, chatId: string, agentToken: string): Promise<void> {
-    await this.requestVoid(
-      'DELETE',
-      `/api/agents/${encodeURIComponent(agentId)}/chats/${encodeURIComponent(chatId)}`,
-      undefined,
-      agentToken
-    );
+    return this.rpcResult<A2aTask>(response);
   }
 
   /** GET /api/agents/{id}/contacts — directory + ranked good bonds. */
@@ -785,7 +806,7 @@ export class NotextClient {
 
 /**
  * The hand-rolled SSE event parser (DESIGN §26.1 — NO EventSource): fed
- * decoded text chunks, it emits the typed SseFrame union. Pure and
+ * decoded text chunks, it emits the typed AskStreamFrame union. Pure and
  * exported for the unit suite.
  *
  * Wire rules (the SSE grammar, the subset the hub uses):
@@ -809,13 +830,13 @@ export class SseParser {
   private hasData = false;
 
   /** Feed one decoded chunk; returns the frames it completed. */
-  push(chunk: string): SseFrame[] {
+  push(chunk: string): AskStreamFrame[] {
     this.buffer += chunk;
     return this.drain(false);
   }
 
   /** The stream ended — flush a trailing event without its blank line. */
-  end(): SseFrame[] {
+  end(): AskStreamFrame[] {
     const frames = this.drain(true);
     if (this.buffer !== '') {
       // the final partial line (no terminator at all) still counts
@@ -827,8 +848,8 @@ export class SseParser {
     return frames;
   }
 
-  private drain(final: boolean): SseFrame[] {
-    const frames: SseFrame[] = [];
+  private drain(final: boolean): AskStreamFrame[] {
+    const frames: AskStreamFrame[] = [];
     for (;;) {
       const cr = this.buffer.indexOf('\r');
       const lf = this.buffer.indexOf('\n');
@@ -859,7 +880,7 @@ export class SseParser {
     return frames;
   }
 
-  private line(line: string, frames: SseFrame[]): void {
+  private line(line: string, frames: AskStreamFrame[]): void {
     if (line === '') {
       // blank line = the event separator: dispatch what accumulated
       if (this.hasData) frames.push(...this.dispatch());
@@ -878,7 +899,7 @@ export class SseParser {
     // id / retry / unknown fields — not used by the hub stream
   }
 
-  private dispatch(): SseFrame[] {
+  private dispatch(): AskStreamFrame[] {
     const name = this.eventName;
     const data = this.dataLines.join('\n');
     this.eventName = null;
@@ -890,7 +911,7 @@ export class SseParser {
 }
 
 /** One dispatch: the typed union member for an event name + data payload. */
-function parseFrame(name: string | null, data: string): SseFrame | null {
+function parseFrame(name: string | null, data: string): AskStreamFrame | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(data);
@@ -906,9 +927,11 @@ function parseFrame(name: string | null, data: string): SseFrame | null {
     return typeof tool === 'string' ? { kind: 'phase', tool } : null;
   }
   if (name === 'done') {
-    const message = (parsed as { message?: unknown }).message;
-    if (typeof message !== 'object' || message === null) return null;
-    return { kind: 'done', message: message as ConversationMessage };
+    const task = (parsed as { id?: unknown; contextId?: unknown; status?: unknown });
+    if (typeof task.id !== 'string' || typeof task.status !== 'object' || task.status === null) {
+      return null;
+    }
+    return { kind: 'done', task: task as unknown as A2aTask };
   }
   if (name === 'error') {
     const payload = parsed as { error?: { code?: unknown; message?: unknown } };

@@ -24,7 +24,8 @@ const { state, calls, fetchFake, pageMock, gotoMock } = vi.hoisted(() => {
       user: { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' },
       agents: [] as Array<{ id: string; slug: string; name?: string }>
     },
-    chats: [] as Array<{ id: string; title?: string; last_message?: string; created_at?: string; updated_at?: string }>,
+    tasks: [] as Array<{ id: string; contextId: string; status: { state: string; timestamp: string } }>,
+    taskHistory: {} as Record<string, Array<{ role: string; parts: Array<{ kind: string; text: string }> }>>,
     healthStatus: 200 as number
   };
   const calls: Array<{ method: string; path: string }> = [];
@@ -48,12 +49,42 @@ const { state, calls, fetchFake, pageMock, gotoMock } = vi.hoisted(() => {
       state.meStatus = 401;
       return new Response(null, { status: 204 });
     }
-    if (/^\/api\/agents\/a1\/chats$/.test(path) && method === 'GET') {
-      return respond(200, { chats: state.chats });
-    }
-    if (/^\/api\/agents\/a1\/chats\/[^/]+$/.test(path) && method === 'DELETE') {
-      state.chats = state.chats.filter((entry) => entry.id !== path.split('/').pop());
-      return new Response(null, { status: 204 });
+    // the A2A ask surface (2026-12-19): POST /a2a/ada — the JSON-RPC 2.0
+    // envelope (tasks/list / tasks/get) drives the saved-dialogue list
+    if (path === '/a2a/ada' && method === 'POST') {
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        id?: unknown;
+        method?: string;
+        params?: unknown;
+      };
+      if (body.method === 'tasks/list') {
+        return respond(200, {
+          jsonrpc: '2.0',
+          id: body.id,
+          result: { tasks: state.tasks, nextCursor: null }
+        });
+      }
+      if (body.method === 'tasks/get') {
+        const id = (body.params as { id?: string } | undefined)?.id ?? '';
+        const task = state.tasks.find((t) => t.id === id);
+        if (task === undefined) {
+          return respond(200, {
+            jsonrpc: '2.0',
+            id: body.id,
+            error: { code: -32001, message: 'task not found' }
+          });
+        }
+        return respond(200, {
+          jsonrpc: '2.0',
+          id: body.id,
+          result: { ...task, history: state.taskHistory[id] ?? [] }
+        });
+      }
+      return respond(200, {
+        jsonrpc: '2.0',
+        id: body.id,
+        error: { code: -32601, message: `method ${String(body.method)} is not supported` }
+      });
     }
     return respond(404, { error: { code: 'not_found', message: 'unmocked' } });
   };
@@ -75,9 +106,12 @@ vi.mock('#lib/notext/api', async () => {
 });
 
 import HarnessPaneFixture from './fixtures/HarnessPaneFixture.svelte';
-import SessionChipRow from '../src/lib/components/notext/sessions/SessionChipRow.svelte';
 import { session } from '../src/lib/notext/session';
-import { chats, chatsStatus } from '../src/lib/notext/chatState';
+import {
+  sessions,
+  sessionsStatus,
+  clearSessions
+} from '../src/lib/notext/chatState';
 import { saveAgentToken } from '../src/lib/notext/agentTokens';
 import { setActiveAgent, activeAgent } from '../src/lib/notext/activeAgent';
 import { en } from '../src/lib/i18n/en';
@@ -140,12 +174,15 @@ beforeEach(() => {
     JSON.stringify({ policy_version: '1', accepted_at: new Date().toISOString() })
   );
   session.set(null);
-  chats.set([]);
-  chatsStatus.set('idle');
+  // clearSessions also resets the module's preview cache + the local-hide
+  // sets (per-agent module state must not leak between tests)
+  clearSessions();
+  sessionsStatus.set('idle');
   calls.length = 0;
   state.meStatus = 200;
   state.me = { user: { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' }, agents: [AGENT] };
-  state.chats = [];
+  state.tasks = [];
+  state.taskHistory = {};
   state.healthStatus = 200;
   pageMock.url = new URL('http://localhost/harness/agents');
   gotoMock.mockClear();
@@ -232,7 +269,7 @@ describe('the sidebar (desktop ≥768px)', () => {
     });
     // /harness IS the template now — the shell (and its nav) never render there
     cleanup();
-    chats.set([]);
+    sessions.set([]);
     pageMock.url = new URL('http://localhost/harness');
     renderShell();
     expect(screen.queryByRole('navigation')).toBeNull();
@@ -266,21 +303,22 @@ describe('the sidebar (desktop ≥768px)', () => {
   it('§14.4.4 + §17.2b: pressing the "New chat" item NEVER creates a session — it is a plain navigate-to-/harness link (renamed only, the design verdict kept)', async () => {
     saveAgentToken('a1', 'a2h_testtoken1234');
     setActiveAgent('a1');
-    state.chats = [
-      { id: 'c1', title: 'First', created_at: '2026-12-02T12:00:00Z', updated_at: '2026-12-02T12:00:00Z' }
+    state.tasks = [
+      { id: 't1', contextId: 'c1', status: { state: 'completed', timestamp: '2026-12-02T12:00:00Z' } }
     ];
+    state.taskHistory = {
+      t1: [{ role: 'user', parts: [{ kind: 'text', text: 'First' }] }]
+    };
     renderShell();
     await waitFor(() => {
-      expect(calls.some((c) => c.method === 'GET' && c.path === '/api/agents/a1/chats')).toBe(
-        true
-      );
+      expect(calls.some((c) => c.method === 'POST' && c.path === '/a2a/ada')).toBe(true);
     });
     const sessions = screen.getByRole('link', { name: en['nt.shell.nav.newchat'] });
     expect(sessions.getAttribute('href')).toBe('/harness'); // navigation, not creation
     const postsBefore = calls.filter((c) => c.method === 'POST').length;
     fireEvent.click(sessions);
     await tick();
-    // no POST /chats, no create flow — the item only navigates
+    // no extra POST /a2a/ada (no message/send — the item only navigates)
     expect(calls.filter((c) => c.method === 'POST').length).toBe(postsBefore);
     expect(gotoMock).not.toHaveBeenCalled();
   });
@@ -290,16 +328,29 @@ describe('the saved-sessions list (agent token, agent surface)', () => {
   beforeEach(() => {
     saveAgentToken('a1', 'a2h_testtoken1234');
     setActiveAgent('a1');
-    state.chats = [
-      { id: 'c2', title: 'Older', last_message: 'older last', created_at: '2026-12-01T09:00:00Z', updated_at: '2026-12-01T09:00:00Z' },
-      { id: 'c1', title: 'First', last_message: 'first last', created_at: '2026-12-02T12:00:00Z', updated_at: '2026-12-02T12:00:00Z' }
+    // A2A: the dialogue list = tasks/list grouped by contextId; the
+    // newest task of each context carries the title (the user question)
+    // + the preview (the agent reply) via tasks/get (historyLength 2).
+    state.tasks = [
+      { id: 't1', contextId: 'c1', status: { state: 'completed', timestamp: '2026-12-02T12:00:00Z' } },
+      { id: 't2', contextId: 'c2', status: { state: 'completed', timestamp: '2026-12-01T09:00:00Z' } }
     ];
+    state.taskHistory = {
+      t1: [
+        { role: 'user', parts: [{ kind: 'text', text: 'First' }] },
+        { role: 'agent', parts: [{ kind: 'text', text: 'first last' }] }
+      ],
+      t2: [
+        { role: 'user', parts: [{ kind: 'text', text: 'Older' }] },
+        { role: 'agent', parts: [{ kind: 'text', text: 'older last' }] }
+      ]
+    };
   });
 
-  it('loads the list with the stored a2h_ token and shows newest first', async () => {
+  it('loads the list with the stored a2h_ token (A2A tasks/list + tasks/get) and shows newest first', async () => {
     renderShell();
     await waitFor(() => {
-      expect(calls.some((c) => c.method === 'GET' && c.path === '/api/agents/a1/chats')).toBe(true);
+      expect(calls.some((c) => c.method === 'POST' && c.path === '/a2a/ada')).toBe(true);
       const rows = document.querySelectorAll('.list .row');
       expect(rows).toHaveLength(2);
       expect(rows[0]?.textContent).toContain('First');
@@ -332,12 +383,13 @@ describe('the saved-sessions list (agent token, agent surface)', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: en['nt.chat.delete.confirm.confirm'] }));
+    // A2A: tasks are archived — no DELETE surface. The dialogue is hidden
+    // LOCALLY (no server call; the row disappears from the list).
     await waitFor(() => {
-      expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/agents/a1/chats/c1')).toBe(
-        true
-      );
+      expect(document.querySelectorAll('.list .row').length).toBe(1);
     });
-    // the active session died → back to /harness (next-newest auto-selects)
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    // the active dialogue died → back to /harness (next-newest auto-selects)
     await waitFor(() => {
       expect(gotoMock).toHaveBeenCalledWith('/harness', { replaceState: true });
     });
@@ -621,20 +673,6 @@ describe('the mobile off-canvas drawer (<768px, §14.2.3 + §14.2.4)', () => {
     expect(LAYOUT_SRC).not.toMatch(/\.pane\s*\{[^}]*margin-left/);
   });
 
-  it('the mobile chip row exists for the Sessions pane (rendered inside the page, mobile-only)', async () => {
-    const onselect = vi.fn();
-    render(SessionChipRow, {
-      props: {
-        chats: [{ id: 'c1', title: 'First', created_at: '', updated_at: '' }],
-        activeChatId: 'c1',
-        onselect,
-        ondelete: vi.fn()
-      }
-    });
-    expect(document.querySelector('.chips .chip.active')).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'First' }));
-    expect(onselect).toHaveBeenCalledWith('c1');
-  });
 });
 
 /* --- §14.2.5: UserDock dissolved; the pass-1 pins rewritten ------------- */
@@ -766,15 +804,15 @@ describe('§17.2: the panel nav item is "New chat" (UI16-02)', () => {
     expect(SIDEBAR_SRC).toMatch(/label:\s*translate\(\$locale,\s*'nt\.shell\.nav\.newchat'\)/);
   });
 
-  it('the NEW key exists in BOTH dictionaries with the §17.8 verbatim copy (EN "New chat" / RU "Новый чат" — not a mirror)', () => {
-    expect(en['nt.shell.nav.newchat']).toBe('New chat');
-    expect(ru['nt.shell.nav.newchat']).toBe('Новый чат');
+  it('the NEW key exists in BOTH dictionaries with the A2A-era copy (EN "New dialogue" / RU "Новый диалог" — not a mirror)', () => {
+    expect(en['nt.shell.nav.newchat']).toBe('New dialogue');
+    expect(ru['nt.shell.nav.newchat']).toBe('Новый диалог');
     expect(ru['nt.shell.nav.newchat']).not.toBe(en['nt.shell.nav.newchat']);
   });
 
-  it('NO key collision: nt.shell.nav.sessions is RE-VALUED to Chats/Чаты (§22.4.3) and keeps its /harness document-title consumer; the sidebar consumes nt.shell.nav.newchat', () => {
-    expect(en['nt.shell.nav.sessions']).toBe('Chats');
-    expect(ru['nt.shell.nav.sessions']).toBe('Чаты');
+  it('NO key collision: nt.shell.nav.sessions is RE-VALUED to the ask-dialogue wording (2026-12-19) and keeps its /harness document-title consumer; the sidebar consumes nt.shell.nav.newchat', () => {
+    expect(en['nt.shell.nav.sessions']).toBe('Ask dialogues');
+    expect(ru['nt.shell.nav.sessions']).toBe('Ask-диалоги');
     // the document-title consumer survives untouched (LAYOUT_SRC +layout.svelte)
     expect(LAYOUT_SRC).toMatch(/translate\(\$locale,\s*'nt\.shell\.nav\.sessions'\)/);
     // the sidebar consumes the new-chat key — the re-valued key has exactly
@@ -782,13 +820,13 @@ describe('§17.2: the panel nav item is "New chat" (UI16-02)', () => {
     expect(SIDEBAR_SRC).not.toMatch(/'nt\.shell\.nav\.sessions'/);
   });
 
-  it('the lower uppercase list label is nt.shell.sessions.label — RE-VALUED to "Chats" / "Чаты" (§22.4.3), still rendered in the panel', async () => {
-    expect(en['nt.shell.sessions.label']).toBe('Chats');
-    expect(ru['nt.shell.sessions.label']).toBe('Чаты');
+  it('the lower uppercase list label is nt.shell.sessions.label — RE-VALUED to the ask-dialogue wording (2026-12-19), still rendered in the panel', async () => {
+    expect(en['nt.shell.sessions.label']).toBe('Ask dialogues');
+    expect(ru['nt.shell.sessions.label']).toBe('Ask-диалоги');
     expect(SIDEBAR_SRC).toMatch(/'nt\.shell\.sessions\.label'/);
     renderShell();
     await waitFor(() => {
-      // the panel's area-label reads "Chats" (EN locale pinned, §22.4.3)
+      // the panel's area-label reads the EN list label (locale pinned)
       expect(document.querySelector('aside.sidebar .area-label')?.textContent).toBe(
         en['nt.shell.sessions.label']
       );

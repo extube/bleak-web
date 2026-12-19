@@ -33,22 +33,25 @@ import { writable } from 'svelte/store';
 export interface StreamState {
   /** A send (or create-first flight) is in flight — the module-scoped busy. */
   sending: boolean;
-  /** The chat the reply streams into; null until the session exists /
-   * when not streaming. */
-  chatId: string | null;
+  /** The dialogue (A2A context) the reply streams into; null until the
+   * context exists (the fresh-dialogue flight) / when not streaming. */
+  contextId: string | null;
   /** The running hub tool (the pending indicator's label source). */
   phase: string | null;
   /** The streamed plain text so far (monotonic append). */
   text: string;
 }
 
-const initial = (): StreamState => ({ sending: false, chatId: null, phase: null, text: '' });
+const initial = (): StreamState => ({ sending: false, contextId: null, phase: null, text: '' });
 
 export const streamState = writable<StreamState>(initial());
 
-/** The send machinery finished for a chat (every outcome; see above). */
+/** The send machinery finished for a dialogue (every outcome; see above).
+ * `contextId: null` = the fresh-dialogue flight (the context only exists
+ * once `done` arrives — the flight handles its own reload; the marker is
+ * consumed without a transcript refetch). */
 export interface StreamFinished {
-  chatId: string;
+  contextId: string | null;
   outcome: 'done' | 'error-frame' | 'fallback-ok' | 'failed';
   /** The application error code (error-frame only). */
   code?: string;
@@ -63,12 +66,13 @@ export const streamFinished = writable<StreamFinished | null>(null);
 
 /** A send begins (the composer's send or the create-first flow). */
 export function streamBegin(): void {
-  streamState.set({ sending: true, chatId: null, phase: null, text: '' });
+  streamState.set({ sending: true, contextId: null, phase: null, text: '' });
 }
 
-/** The stream target is known (the created / the active session). */
-export function streamStart(chatId: string): void {
-  streamState.update((s) => ({ ...s, chatId, phase: null, text: '' }));
+/** The stream target is known (the fresh context from `done` / the
+ * active dialogue). */
+export function streamStart(contextId: string): void {
+  streamState.update((s) => ({ ...s, contextId, phase: null, text: '' }));
 }
 
 /** A hub tool phase event (the delta clears it when text arrives). */
