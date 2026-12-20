@@ -43,7 +43,7 @@
     sessions,
     sessionsStatus,
     loadSessions,
-    hideSession,
+    deleteDialog,
     clearSessions
   } from '#lib/notext/chatState';
   import { notext } from '#lib/notext/api';
@@ -284,8 +284,10 @@
     // before pass 8 in this respect. The intro code stays in the repo
     // inert (the flag module no longer drives any navigation); the route
     // itself redirects to /harness (routes/harness/intro/+page.ts).
-    // Then the 15 s session-list poll while the tab is visible (paused
-    // hidden):
+    // Then the 15 s session-list refresh while the tab is visible (paused
+    // hidden) — the shell routes' list is the CLIENT-OWNED registry
+    // (owner directive 2026-12-20): a tick is a local re-read, no server
+    // traffic.
     if (poller === null) {
       poller = new Poller({ intervalMs: 15000, tick: refreshSessionsIfVisible });
       poller.start();
@@ -367,11 +369,11 @@
     const currentAgent = agent;
     pendingDelete = null;
     if (pending === null || currentAgent === null) return;
-    // A2A: tasks are archived — no DELETE surface. The dialogue is hidden
-    // LOCALLY (the poller's refetch respects the hidden set for the
-    // shell's lifetime; a reload lists it again — honest limitation).
+    // CLIENT-OWNED (owner directive 2026-12-20): the tombstone delete —
+    // the registry row + the transcript go (permanent on this device); a
+    // reload never resurrects the dialog. Server data untouched.
     const wasActive = page.url.searchParams.get('chat') === pending.id;
-    hideSession({ id: currentAgent.id, slug: currentAgent.slug }, pending.id);
+    deleteDialog({ id: currentAgent.id, slug: currentAgent.slug }, pending.id);
     if (wasActive) {
       // next newest becomes active (the page auto-selects it), or state B
       void goto(resolve('/harness'), { replaceState: true });

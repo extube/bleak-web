@@ -18,6 +18,7 @@
   import { notext } from '#lib/notext/api';
   import { logoutSession } from '#lib/notext/session';
   import { clearAllAgentTokens } from '#lib/notext/agentTokens';
+  import { clearDialogStore } from '#lib/notext/dialogStore';
   import { clearSessions } from '#lib/notext/chatState';
 
   interface Props {
@@ -117,6 +118,7 @@
       await notext.deleteMe('delete-account'); // NO bearer — the cookie flows
       dialogOpen = false;
       clearAllAgentTokens();
+      clearDialogStore(); // the client-owned dialog custody dies with the account
       await logoutSession();
       clearSessions();
       void goto(resolve('/'));

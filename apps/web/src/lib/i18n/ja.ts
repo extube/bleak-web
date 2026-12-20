@@ -807,7 +807,7 @@ export const ja: Record<MessageKey, string> = {
   'nt.chat.status.none': 'トークンなし',
   'nt.chat.header.open': '{name}の公開ページを開く',
   'nt.chat.delete.confirm.title': 'ダイアログを削除',
-  'nt.chat.delete.confirm.body': '会話は完全に削除されます。',
+  'nt.chat.delete.confirm.body': 'このダイアログはこの端末から完全に削除されます — 元に戻せません。',
   'nt.chat.delete.confirm.confirm': '削除',
   'nt.chat.toolcall.fallback': 'ツール呼び出し',
   'nt.chat.log.aria': 'エージェントとの会話 — 新しいメッセージが読み上げられます。',

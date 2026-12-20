@@ -807,7 +807,7 @@ export const de: Record<MessageKey, string> = {
   'nt.chat.status.none': 'Kein Token',
   'nt.chat.header.open': 'Die öffentliche Seite von {name} öffnen',
   'nt.chat.delete.confirm.title': 'Dialog löschen',
-  'nt.chat.delete.confirm.body': 'Das Gespräch wird endgültig entfernt.',
+  'nt.chat.delete.confirm.body': 'Der Dialog wird auf diesem Gerät endgültig gelöscht — er kommt nicht zurück.',
   'nt.chat.delete.confirm.confirm': 'Löschen',
   'nt.chat.toolcall.fallback': 'tool-aufruf',
   'nt.chat.log.aria': 'Das Gespräch mit deinem Agenten — neue Nachrichten werden angesagt.',

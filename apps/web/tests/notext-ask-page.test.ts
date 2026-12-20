@@ -1,11 +1,16 @@
 /**
- * /harness behavioral tests — the ask-page A2A wiring (2026-12-19):
- * the ?chat= deep link holds while the 15 s sessions poll refreshes (the
- * dialogue must NOT flicker to the intro when the list reloads), and the
- * transcript loads ONCE per open (no per-poll transcript refetch).
+ * /harness behavioral tests — the CLIENT-OWNED dialog surface (owner
+ * directive 2026-12-20): the dialog list + transcripts live in the
+ * localStorage registry (lib/notext/dialogStore) — the server task
+ * store is never the source of chat content. Pinned here: a seeded
+ * registry renders its transcript with ZERO server content fetches; the
+ * one-time migration seeds the registry from the server grouping and
+ * never consults the server for the list again; the ?chat= deep link
+ * validates against the REGISTRY.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 
 const { state, calls, fetchFake, pageMock, gotoMock } = vi.hoisted(() => {
   const state = {
@@ -92,38 +97,40 @@ vi.mock('#lib/notext/api', async () => {
 import Page from '../src/routes/harness/+page.svelte';
 import { session } from '../src/lib/notext/session';
 import { sessionsStatus, clearSessions } from '../src/lib/notext/chatState';
+import {
+  clearDialogStore,
+  hasRegistry,
+  listDialogs,
+  seedRegistry,
+  seedTranscript
+} from '../src/lib/notext/dialogStore';
 import { saveAgentToken } from '../src/lib/notext/agentTokens';
 import { setActiveAgent } from '../src/lib/notext/activeAgent';
 
-
 const AGENT = { id: 'a1', slug: 'ada', name: 'Ada' };
+const REF = { id: 'a1', slug: 'ada' };
 const CTX = 'c1';
 
-function seedDialog(): void {
-  state.tasks = [
-    { id: 't2', contextId: CTX, skillId: 'ask', status: { state: 'completed', timestamp: '2026-12-19T10:00:00Z' } },
-    { id: 't1', contextId: CTX, skillId: 'ask', status: { state: 'completed', timestamp: '2026-12-19T09:00:00Z' } }
-  ];
-  state.taskHistory = {
-    t1: [{ role: 'user', parts: [{ kind: 'text', text: 'hello' }] }],
-    t2: [
-      { role: 'user', parts: [{ kind: 'text', text: 'hello' }] },
-      { role: 'agent', parts: [{ kind: 'text', text: 'hi there' }] }
-    ]
-  };
+/** Seed the CLIENT-OWNED registry + transcript directly (the store is
+ * the source — no server involved). */
+function seedLocalDialog(): void {
+  seedRegistry(REF, [{ contextId: CTX, createdAt: 900, lastActivity: 2000, lastTaskId: 't2' }]);
+  seedTranscript(REF, CTX, [
+    { role: 'user', text: 'hello', at: 1000 },
+    { role: 'agent', text: 'hi there', at: 2000 }
+  ]);
 }
 
-/** The transcript batch = tasks/list(contextId) + the full tasks/get row. */
-const transcriptLists = (): number =>
-  calls.filter(
-    (c) =>
-      c.path === '/a2a/ada' &&
-      (c.body ?? '').includes('"tasks/list"') &&
-      (c.body ?? '').includes(`"contextId":"${CTX}"`)
-  ).length;
+const a2aCalls = (): Array<{ method: string; path: string; body?: string }> =>
+  calls.filter((c) => c.path === '/a2a/ada');
+const listCalls = (): number =>
+  a2aCalls().filter((c) => (c.body ?? '').includes('"tasks/list"')).length;
+const getTaskCalls = (): number =>
+  a2aCalls().filter((c) => (c.body ?? '').includes('"tasks/get"')).length;
 
 beforeEach(() => {
   localStorage.clear();
+  clearDialogStore();
   localStorage.setItem(
     'notext.consent',
     JSON.stringify({ policy_version: '1', accepted_at: new Date().toISOString() })
@@ -135,7 +142,8 @@ beforeEach(() => {
   state.meStatus = 200;
   state.me = { user: { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '', kind: 'github' }, agents: [AGENT] };
   state.healthStatus = 200;
-  seedDialog();
+  state.tasks = [];
+  state.taskHistory = {};
   pageMock.url = new URL(`http://localhost/harness?chat=${CTX}`);
   gotoMock.mockClear();
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -155,46 +163,79 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('/harness — the ?chat= deep link holds across the sessions poll', () => {
-  it('the dialogue stays open while the silent poll refreshes the list — no intro flash, no per-poll transcript refetch', async () => {
+describe('/harness — the client-owned dialog registry (2026-12-20)', () => {
+  it('a seeded registry renders the transcript + the list with ZERO server content fetches — the registry is the store (the old flicker-guard concern is structural now)', async () => {
     saveAgentToken('a1', 'a2h_testtoken1234');
     setActiveAgent('a1');
+    seedLocalDialog();
     render(Page);
-    // the boot: the transcript opens for ?chat=c1 (list + full history)
-    await waitFor(() => {
-      expect(transcriptLists()).toBe(1);
-    });
-    // the silent poll tick (the route Poller's tick = refreshSessionsIfVisible)
-    // — exported? no: drive the module the way the page does
-    const { loadSessions } = await import('../src/lib/notext/chatState');
-    for (let i = 0; i < 3; i += 1) {
-      await loadSessions({ id: AGENT.id, slug: AGENT.slug }, { silent: true });
-      await new Promise((r) => setTimeout(r, 5));
-    }
-    // the dialogue is STILL the active one and the transcript did NOT reload
-    expect(transcriptLists()).toBe(1);
-    // the sessions list still carries the dialogue (the poll re-listed it)
-    expect(document.querySelector('[role="log"]')?.textContent ?? '').toContain('hi there');
-  });
-
-  it('a FAILED silent poll keeps the last-known list (no empty-list flash)', async () => {
-    saveAgentToken('a1', 'a2h_testtoken1234');
-    setActiveAgent('a1');
-    render(Page);
+    // the transcript opens from the LOCAL store — no /a2a traffic at all
     await waitFor(() => {
       expect(document.querySelector('[role="log"]')?.textContent ?? '').toContain('hi there');
     });
-    // the hub hiccups: tasks/list comes back EMPTY (dialogues are archived —
-    // a real wipe never happens) → the old code wiped the store → the open
-    // dialogue flipped to the intro for one poll cycle
-    state.tasks = [];
+    expect(a2aCalls()).toEqual([]);
+    // the list is registry-backed too (the row renders in the sidebar)
+    expect(listDialogs(REF).map((row) => row.id)).toEqual([CTX]);
+    // repeated "poll-style" refreshes stay local and keep the dialog open
     const { loadSessions } = await import('../src/lib/notext/chatState');
-    await loadSessions({ id: AGENT.id, slug: AGENT.slug }, { silent: true });
-    // the open dialogue survives the hiccup (still rendered, still active)
+    for (let i = 0; i < 3; i += 1) {
+      await loadSessions(REF, { silent: true });
+    }
+    expect(a2aCalls()).toEqual([]);
     expect(document.querySelector('[role="log"]')?.textContent ?? '').toContain('hi there');
-    // and the RECOVERY poll re-syncs normally (the same list comes back)
-    seedDialog();
-    await loadSessions({ id: AGENT.id, slug: AGENT.slug }, { silent: true });
-    expect(document.querySelector('[role="log"]')?.textContent ?? '').toContain('hi there');
+  });
+
+  it('the ONE-TIME migration seeds the registry from the server grouping (tasks/list + ONE tasks/get per recent context) — then never again', async () => {
+    saveAgentToken('a1', 'a2h_testtoken1234');
+    setActiveAgent('a1');
+    // the legacy server truth: two ask tasks in one context (newest first)
+    state.tasks = [
+      { id: 't2', contextId: CTX, skillId: 'ask', status: { state: 'completed', timestamp: '2026-12-19T10:00:00Z' } },
+      { id: 't1', contextId: CTX, skillId: 'ask', status: { state: 'completed', timestamp: '2026-12-19T09:00:00Z' } }
+    ];
+    state.taskHistory = {
+      t2: [
+        { role: 'user', parts: [{ kind: 'text', text: 'hello' }] },
+        { role: 'agent', parts: [{ kind: 'text', text: 'hi there' }] }
+      ]
+    };
+    expect(hasRegistry(REF)).toBe(false);
+    render(Page);
+    // the migration ran: the registry exists and the transcript was
+    // seeded from the newest task's FULL history (the reply renders)
+    await waitFor(() => {
+      expect(hasRegistry(REF)).toBe(true);
+      expect(document.querySelector('[role="log"]')?.textContent ?? '').toContain('hi there');
+    });
+    expect(listCalls()).toBe(1); // ONE tasks/list pass
+    expect(getTaskCalls()).toBe(1); // ONE tasks/get for the context
+    // the list row carries the derived title + preview (zero further fetches)
+    const rows = listDialogs(REF);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.title).toBe('hello');
+    expect(rows[0]?.last_message).toBe('hi there');
+    // "never again": a fresh list load reads the REGISTRY — no server calls
+    calls.length = 0;
+    clearSessions();
+    sessionsStatus.set('idle');
+    const { loadSessions } = await import('../src/lib/notext/chatState');
+    await loadSessions(REF);
+    expect(a2aCalls()).toEqual([]);
+    expect(listDialogs(REF)).toHaveLength(1);
+  });
+
+  it('the ?chat= deep link validates against the REGISTRY — an unknown id never opens a dialog', async () => {
+    saveAgentToken('a1', 'a2h_testtoken1234');
+    setActiveAgent('a1');
+    seedLocalDialog();
+    pageMock.url = new URL('http://localhost/harness?chat=ghost-id');
+    render(Page);
+    await waitFor(() => {
+      // the boot settles (the registry list loaded)
+      expect(get(sessionsStatus)).toBe('ready');
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    // no transcript for an id the registry doesn't know — the intro view
+    expect(document.querySelector('[role="log"]')?.textContent ?? '').not.toContain('hi there');
   });
 });

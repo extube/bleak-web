@@ -808,7 +808,7 @@ export const zh: Record<MessageKey, string> = {
   'nt.chat.status.none': '无令牌',
   'nt.chat.header.open': '打开 {name} 的公开主页',
   'nt.chat.delete.confirm.title': '删除对话',
-  'nt.chat.delete.confirm.body': '对话将被永久删除。',
+  'nt.chat.delete.confirm.body': '对话将在此设备上永久删除 — 不会恢复。',
   'nt.chat.delete.confirm.confirm': '删除',
   'nt.chat.toolcall.fallback': '工具调用',
   'nt.chat.log.aria': '与你的智能体的对话 — 新消息会自动播报。',

@@ -288,6 +288,91 @@ describe('askStream — the sender', () => {
   });
 });
 
+// --- the stateless dialog stream (owner directive 2026-12-20) ------------
+
+describe('dialogStream — the stateless dialog send rides the SAME stream machine', () => {
+  it('POSTs the message/stream envelope WITHOUT a skill field; metadata.history = the prior turns, contextId rides through; frames dispatch identically', async () => {
+    const rec = recordingFetch(() => sseResponse(DELTA_OK));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const seen: AskStreamFrame[] = [];
+    await c.dialogStream(
+      'ada',
+      'a2h_tok',
+      'follow-up',
+      [
+        { role: 'user', text: 'prior question' },
+        { role: 'agent', text: 'prior answer' }
+      ],
+      'dlg-9',
+      { onDelta: (text) => seen.push({ kind: 'delta', text }) }
+    );
+    expect(JSON.parse(rec.calls[0]?.body ?? '{}')).toEqual({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'message/stream',
+      params: {
+        message: {
+          role: 'agent',
+          parts: [{ kind: 'text', text: 'follow-up' }],
+          contextId: 'dlg-9',
+          metadata: {
+            history: [
+              { role: 'user', text: 'prior question' },
+              { role: 'agent', text: 'prior answer' }
+            ]
+          }
+        }
+      }
+    });
+    expect('skill' in JSON.parse(rec.calls[0]?.body ?? '{}').params.message.metadata).toBe(false);
+    expect(seen).toEqual([{ kind: 'delta', text: 'Hi' }]);
+  });
+
+  it('a fresh dialog: metadata.history [] and no contextId', async () => {
+    const rec = recordingFetch(() => sseResponse(DELTA_OK));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    await c.dialogStream('ada', 'a2h_tok', 'first', [], undefined, {});
+    const sent = JSON.parse(rec.calls[0]?.body ?? '{}');
+    expect(sent.params.message.metadata).toEqual({ history: [] });
+    expect('contextId' in sent.params.message).toBe(false);
+  });
+
+  it('the START-failure / drop semantics are identical (the ONE sync fallback signals)', async () => {
+    const rec = recordingFetch(() => sseResponse([DELTA_OK[0] as string], { errorAfter: true }));
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    await expect(
+      c.dialogStream('ada', 'a2h_tok', 'm', [], undefined, {})
+    ).rejects.toBeInstanceOf(NotextNetworkError);
+  });
+
+  it('the done task carries the response history ([user, agent]) — the caller extracts the reply from it', async () => {
+    const doneTask = {
+      id: 't2',
+      contextId: 'dlg-9',
+      status: { state: 'completed', timestamp: 't' },
+      history: [
+        { role: 'user', parts: [{ kind: 'text', text: 'q' }] },
+        { role: 'agent', parts: [{ kind: 'text', text: 'a' }] }
+      ]
+    };
+    const rec = recordingFetch(() =>
+      sseResponse([`event: done\ndata: ${JSON.stringify(doneTask)}\n\n`])
+    );
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    let reply: string | null = null;
+    await c.dialogStream('ada', 'a2h_tok', 'q', [], 'dlg-9', {
+      onDone: (task) => {
+        const last = task.history?.[task.history.length - 1];
+        reply =
+          last?.role === 'agent'
+            ? (last.parts ?? []).filter((p) => p.kind === 'text').map((p) => p.text ?? '').join('\n')
+            : null;
+      }
+    });
+    expect(reply).toBe('a');
+  });
+});
+
 // --- log hygiene ---------------------------------------------------------------
 
 describe('stream sender log hygiene (Concept §5/§2.3 — extended to the stream path)', () => {

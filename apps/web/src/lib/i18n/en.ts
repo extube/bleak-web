@@ -806,7 +806,7 @@ export const en = {
   'nt.chat.status.none': 'No token',
   'nt.chat.header.open': "Open {name}'s public page",
   'nt.chat.delete.confirm.title': 'Delete dialogue',
-  'nt.chat.delete.confirm.body': 'The conversation is removed for good.',
+  'nt.chat.delete.confirm.body': 'The dialogue is deleted for good on this device — it will not come back.',
   'nt.chat.delete.confirm.confirm': 'Delete',
   'nt.chat.toolcall.fallback': 'tool call',
   'nt.chat.log.aria': 'The conversation with your agent — new messages are announced.',

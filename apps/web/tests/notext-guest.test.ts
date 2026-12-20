@@ -178,7 +178,7 @@ describe('guest UI surface (source pins)', () => {
     expect(src).toMatch(/hasCurrentConsent\(\)/);
     expect(src).toMatch(/guestLogin\(\)/);
     // the send rides the agent surface (A2A): the sandbox agent's own token
-    expect(src).toMatch(/askStream\(agentSlug, agentToken, message, contextId,/);
+    expect(src).toMatch(/dialogStream\(agentSlug, agentToken, message, history, contextId,/);
   });
 
   it('the shell boot: auto-guest + the guest route policy (register → /record, token → settings) — task 247: the consent gate precedes the guest POST', () => {

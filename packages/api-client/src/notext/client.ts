@@ -26,6 +26,7 @@
  *   `listAskTasks` / `getAskTask`) — REQUIRED `agentToken` argument.
  */
 import type {
+  A2aHistoryEntry,
   A2aMessageSendParams,
   A2aMethod,
   A2aResponse,
@@ -439,6 +440,29 @@ export class NotextClient {
   }
 
   /**
+   * Build the STATELESS dialog-turn params (owner directive 2026-12-20,
+   * the two-owner split — the client owns the transcript): a message
+   * WITHOUT any skill field that carries the ENTIRE prior transcript as
+   * `metadata.history` — oldest first, EXCLUDING the current message; an
+   * empty `[]` opens a new dialog (the server's stateless gate requires
+   * the key present). `contextId` = the client-generated dialog id.
+   */
+  private dialogParams(
+    message: string,
+    history: A2aHistoryEntry[],
+    contextId?: string
+  ): A2aMessageSendParams {
+    return {
+      message: {
+        role: 'agent',
+        parts: [{ kind: 'text', text: message }],
+        ...(contextId !== undefined ? { contextId } : {}),
+        metadata: { history }
+      }
+    };
+  }
+
+  /**
    * POST /a2a/{slug} `message/send` — the SYNC ask send (the ONE fallback
    * of the stream-first harness). `Authorization: Bearer a2h_…` REQUIRED
    * (the private ask skill gate — 401 missing/invalid, 403 suspended).
@@ -496,6 +520,88 @@ export class NotextClient {
     contextId: string | undefined,
     handlers: AskStreamHandlers = {}
   ): Promise<void> {
+    await this.streamEnvelope(
+      agentSlug,
+      'message/stream',
+      this.askParams(message, contextId),
+      token,
+      handlers
+    );
+  }
+
+  /**
+   * POST /a2a/{slug} `message/send` — the STATELESS dialog sync send (the
+   * ONE fallback of the stream-first harness; owner directive 2026-12-20).
+   * `Authorization: Bearer a2h_…` REQUIRED. The message carries NO skill
+   * field — `metadata.history` is the ENTIRE prior transcript (oldest
+   * first, EXCLUDING the current message; `[]` opens a new dialog) and
+   * `contextId` is the client-generated dialog id. The server persists
+   * nothing content-bearing: the reply comes back in the completed
+   * task's `history` ([user question, agent reply], built in memory).
+   */
+  async dialogSync(
+    agentSlug: string,
+    token: string,
+    message: string,
+    history: A2aHistoryEntry[],
+    contextId?: string,
+    id: JsonRpcId = 1
+  ): Promise<A2aTask> {
+    const response = await this.a2aRequest(
+      agentSlug,
+      'message/send',
+      this.dialogParams(message, history, contextId),
+      id,
+      token
+    );
+    return this.rpcResult<A2aTask>(response);
+  }
+
+  /**
+   * POST /a2a/{slug} `message/stream` — the STATELESS dialog stream send
+   * (the stream-first path). Same envelope rules as `dialogSync` (no
+   * skill, `metadata.history` always present, `contextId` = the client
+   * dialog id); frames and START-failure semantics are EXACTLY the
+   * ask-skill stream's (see `askStream`) — the `done` task's `history`
+   * carries [user, agent] and the caller takes the agent reply from it.
+   */
+  async dialogStream(
+    agentSlug: string,
+    token: string,
+    message: string,
+    history: A2aHistoryEntry[],
+    contextId: string | undefined,
+    handlers: AskStreamHandlers = {}
+  ): Promise<void> {
+    await this.streamEnvelope(
+      agentSlug,
+      'message/stream',
+      this.dialogParams(message, history, contextId),
+      token,
+      handlers
+    );
+  }
+
+  /**
+   * The shared stream transport (the ask-skill and the stateless dialog
+   * send ride the SAME machine — one code path, one set of semantics):
+   * POST the JSON-RPC envelope, read the SSE body with the hand-rolled
+   * parser, dispatch the frames through the handlers. THROWS on a START
+   * failure (non-2xx / not-SSE) or a connection drop before `done` —
+   * the caller's ONE-fallback signals.
+   *
+   * NO EventSource (it cannot POST or carry headers); the body is read via
+   * ReadableStream + the hand-rolled SseParser below. Log hygiene: this
+   * method has no console output and never logs bodies or tokens (the
+   * sweep pin covers every debug path in this module).
+   */
+  private async streamEnvelope(
+    agentSlug: string,
+    method: A2aMethod,
+    params: A2aMessageSendParams,
+    token: string,
+    handlers: AskStreamHandlers
+  ): Promise<void> {
     const path = `/a2a/${encodeURIComponent(agentSlug)}`;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token !== '') {
@@ -504,8 +610,8 @@ export class NotextClient {
     const body = JSON.stringify({
       jsonrpc: '2.0',
       id: 1,
-      method: 'message/stream',
-      params: this.askParams(message, contextId)
+      method,
+      params
     });
     let response: Response;
     try {

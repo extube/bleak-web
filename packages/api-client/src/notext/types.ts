@@ -495,6 +495,20 @@ export interface A2aMessageSendParams {
   message: A2aMessage;
 }
 
+/**
+ * One prior-dialogue turn carried in `metadata.history` — the STATELESS
+ * dialog turn (owner directive 2026-12-20, the two-owner split): the
+ * client owns the transcript and sends the ENTIRE prior exchange with
+ * every dialog send, oldest first, EXCLUDING the current message (an
+ * empty `[]` opens a new dialog). The server keeps no message content
+ * for these turns — the reply is built in memory and returned in the
+ * task's `history` ([user question, agent reply]).
+ */
+export interface A2aHistoryEntry {
+  role: 'user' | 'agent';
+  text: string;
+}
+
 export interface A2aTaskGetParams {
   id: string;
   /** 0 = full history; >0 = trim (server semantics). */

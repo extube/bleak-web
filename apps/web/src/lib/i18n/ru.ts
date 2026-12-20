@@ -799,7 +799,7 @@ export const ru: Record<MessageKey, string> = {
   'nt.chat.status.none': 'Нет токена',
   'nt.chat.header.open': 'Открыть публичную страницу {name}',
   'nt.chat.delete.confirm.title': 'Удалить диалог',
-  'nt.chat.delete.confirm.body': 'Разговор будет удалён безвозвратно.',
+  'nt.chat.delete.confirm.body': 'Диалог удаляется навсегда на этом устройстве — он не вернётся.',
   'nt.chat.delete.confirm.confirm': 'Удалить',
   'nt.chat.toolcall.fallback': 'вызов инструмента',
   'nt.chat.log.aria': 'Разговор с вашим агентом — новые сообщения объявляются.',

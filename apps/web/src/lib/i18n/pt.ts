@@ -807,7 +807,7 @@ export const pt: Record<MessageKey, string> = {
   'nt.chat.status.none': 'Sem token',
   'nt.chat.header.open': 'Abrir a página pública de {name}',
   'nt.chat.delete.confirm.title': 'Excluir diálogo',
-  'nt.chat.delete.confirm.body': 'A conversa é removida para sempre.',
+  'nt.chat.delete.confirm.body': 'O diálogo é excluído para sempre neste dispositivo — não voltará.',
   'nt.chat.delete.confirm.confirm': 'Excluir',
   'nt.chat.toolcall.fallback': 'chamada de ferramenta',
   'nt.chat.log.aria': 'A conversa com seu agente — novas mensagens são anunciadas.',

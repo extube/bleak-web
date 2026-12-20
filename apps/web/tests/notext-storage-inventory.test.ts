@@ -28,6 +28,7 @@ import {
 import { readSidebarPref, writeSidebarPref } from '../src/lib/notext/sidebar';
 import { saveRegisterDraft } from '../src/lib/notext/registerDraft';
 import { markIntroSeen } from '../src/lib/notext/introSeen';
+import { seedRegistry, seedTranscript, clearDialogStore } from '../src/lib/notext/dialogStore';
 
 const a2u = (): string => `a2u_${'x'.repeat(43)}`;
 const a2h = (): string => `a2h_${'x'.repeat(43)}`;
@@ -43,20 +44,26 @@ function storageKeys(): string[] {
 
 beforeEach(() => {
   localStorage.clear();
+  clearDialogStore(); // the dialogStore mirror must not leak between tests
   activeAgent.set(null);
 });
 
 describe('notext storage-key inventory (TZ §I4 — the family is exactly these keys)', () => {
-  it('writing all six stores yields exactly notext.session / notext.agentToken.* / notext.activeAgent / notext.sidebar / notext.registerDraft / notext.introSeen.* (§18.6b added the draft custody; §22.6 added the per-user intro flag)', () => {
+  it('writing all the stores yields exactly notext.session / notext.agentToken.* / notext.activeAgent / notext.sidebar / notext.registerDraft / notext.introSeen.* / the client-owned dialog custody (§18.6b added the draft custody; §22.6 added the per-user intro flag; owner directive 2026-12-20 added the per-agent notext.ask.dialogs.v1.* + notext.ask.transcripts.v1.* pair)', () => {
     expect(storeSessionToken(a2u())).toBe(true);
     expect(saveAgentToken('a1', a2h())).toBe(true);
     setActiveAgent('a1');
     writeSidebarPref('open');
     saveRegisterDraft({ slug: 'ada', name: '', description: '', files: { 'SOUL.md': null, 'SKILL.md': null, 'IDENTITY.md': null } });
     markIntroSeen('u1');
+    // the client-owned dialog custody (dialogStore, versioned v1 keys)
+    seedRegistry({ id: 'a1', slug: 'ada' }, [{ contextId: 'c1', createdAt: 1, lastActivity: 2 }]);
+    seedTranscript({ id: 'a1', slug: 'ada' }, 'c1', [{ role: 'user', text: 'q', at: 1 }]);
     expect(storageKeys().filter((k) => k.startsWith('notext.'))).toEqual([
       'notext.activeAgent',
       'notext.agentToken.a1',
+      'notext.ask.dialogs.v1.a1',
+      'notext.ask.transcripts.v1.a1',
       'notext.introSeen.u1',
       'notext.registerDraft',
       'notext.session',

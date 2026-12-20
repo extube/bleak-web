@@ -347,6 +347,80 @@ describe('agent surface (a2h_ bearer required)', () => {
     });
   });
 
+  // --- the STATELESS dialog turn (owner directive 2026-12-20) -----------
+
+  it('dialogSync: posts the stateless dialog envelope — NO skill field, metadata.history = the prior turns oldest-first (EXCLUDING the current message), contextId rides through', async () => {
+    const rec = recordingFetch(() =>
+      ok({
+        jsonrpc: '2.0',
+        id: 1,
+        result: {
+          id: 't9',
+          contextId: 'dlg-1',
+          status: { state: 'completed', timestamp: '2026-12-20T10:00:00Z' },
+          history: [
+            { role: 'user', parts: [{ kind: 'text', text: 'prior question' }] },
+            { role: 'agent', parts: [{ kind: 'text', text: 'prior answer' }] },
+            { role: 'user', parts: [{ kind: 'text', text: 'new question' }] },
+            { role: 'agent', parts: [{ kind: 'text', text: 'the fresh reply' }] }
+          ]
+        }
+      })
+    );
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    const task = await c.dialogSync(
+      'ada',
+      'a2h_tok',
+      'new question',
+      [
+        { role: 'user', text: 'prior question' },
+        { role: 'agent', text: 'prior answer' }
+      ],
+      'dlg-1'
+    );
+    expect(rec.calls[0]?.headers['Authorization']).toBe('Bearer a2h_tok');
+    const sent = JSON.parse(rec.calls[0]?.body ?? '{}');
+    expect(sent.method).toBe('message/send');
+    expect(sent.params.message.role).toBe('agent');
+    expect(sent.params.message.parts).toEqual([{ kind: 'text', text: 'new question' }]);
+    expect(sent.params.message.contextId).toBe('dlg-1');
+    // NO skill field — a dialog turn is a plain persona message
+    expect('skill' in sent.params.message.metadata).toBe(false);
+    // the WHOLE prior transcript, oldest first — the current message is NOT in it
+    expect(sent.params.message.metadata).toEqual({
+      history: [
+        { role: 'user', text: 'prior question' },
+        { role: 'agent', text: 'prior answer' }
+      ]
+    });
+    // the reply is EXTRACTED BY THE CALLER from the response history —
+    // the task (with the [user, agent] pair) passes through verbatim
+    expect(task.history?.map((entry) => entry.role)).toEqual(['user', 'agent', 'user', 'agent']);
+    expect(task.history?.[3]?.parts?.[0]?.text).toBe('the fresh reply');
+  });
+
+  it('dialogSync: a NEW dialog sends an EMPTY metadata.history ([]) and omits the contextId — the stateless gate requires the key present', async () => {
+    const rec = recordingFetch(() =>
+      ok({ jsonrpc: '2.0', id: 1, result: { id: 't1', contextId: 'cx-new', status: { state: 'completed' } } })
+    );
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    await c.dialogSync('ada', 'a2h_tok', 'first!', []);
+    const sent = JSON.parse(rec.calls[0]?.body ?? '{}');
+    expect(sent.params.message.metadata).toEqual({ history: [] });
+    expect('contextId' in sent.params.message).toBe(false);
+  });
+
+  it('dialogSync: an RPC error still throws with the a2a_ prefix (the ONE fallback maps it)', async () => {
+    const rec = recordingFetch(() =>
+      ok({ jsonrpc: '2.0', id: 1, error: { code: -32600, message: 'history metadata required' } })
+    );
+    const c = new NotextClient({ fetch: rec.fetchImpl });
+    await expect(c.dialogSync('ada', 'a2h_tok', 'm', [])).rejects.toMatchObject({
+      name: 'NotextApiError',
+      code: 'a2a_-32600'
+    });
+  });
+
   it('chats/profiles: hub nil-slice `null` lists coalesce to [] (fresh agent)', async () => {
     // Regression (2026-12-04): a brand-new agent made GET …/chats answer
     // {"chats":null}; the raw unwrap returned null and the harness store

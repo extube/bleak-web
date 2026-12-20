@@ -50,7 +50,7 @@ describe('/harness — the template with the real API interactions', () => {
     expect(rule).toMatch(/touch-action:\s*pan-y/);
   });
 
-  it('the boot: init + the 2026-12-15 AUTO-GUEST (task 247: the consent gate precedes the guest POST) + the health probe split + initActiveAgent + the 15s sessions Poller + the agent → loadSessions wiring', () => {
+  it('the boot: init + the 2026-12-15 AUTO-GUEST (task 247: the consent gate precedes the guest POST) + the health probe split + initActiveAgent + the agent → loadSessions wiring — and NO 15s sessions Poller (owner directive 2026-12-20: the dialog list lives in the client-owned registry, the registry IS the store)', () => {
     const src = source(PAGE);
     expect(src).toMatch(/await initSession\(\)/);
     expect(src).toMatch(/hasCurrentConsent\(\)/);
@@ -58,7 +58,8 @@ describe('/harness — the template with the real API interactions', () => {
     expect(src).toMatch(/'consent'/);
     expect(src).toMatch(/NotextNetworkError/);
     expect(src).toMatch(/initActiveAgent\(\)/);
-    expect(src).toMatch(/new Poller\(\{ intervalMs: 15000, tick: refreshSessionsIfVisible \}\)/);
+    expect(src).not.toMatch(/new Poller/);
+    expect(src).not.toMatch(/visibilitychange/);
     expect(src).toMatch(/setActiveAgent\(current\.id\)/);
     expect(src).toMatch(/void loadSessions\(\{ id: current\.id, slug: current\.slug \}\)/);
   });
@@ -73,24 +74,35 @@ describe('/harness — the template with the real API interactions', () => {
     expect(src).toMatch(/'list-error'/);
   });
 
-  it('the send: STREAM-FIRST with the ONE sync fallback — askStream (POST /a2a/{slug} message/stream) + askSync, the module-scoped stream store, the fresh-dialogue flight, retry', () => {
+  it('the send: STREAM-FIRST with the ONE sync fallback — dialogStream (POST /a2a/{slug} message/stream, NO skill, the WHOLE prior transcript as metadata.history) + dialogSync, the module-scoped stream store, the client-generated fresh-dialog id, retry', () => {
     const src = source(PAGE);
-    expect(src).toMatch(/notext\.askStream\(agentSlug, agentToken, message, contextId,/);
-    expect(src).toMatch(/notext\.askSync\(agentSlug, agentToken, message, contextId\)/);
+    expect(src).toMatch(
+      /notext\.dialogStream\(agentSlug, agentToken, message, history, contextId,/
+    );
+    expect(src).toMatch(/notext\.dialogSync\(agentSlug, agentToken, message, history, contextId\)/);
     expect(src).toMatch(/streamBegin\(\)/);
     expect(src).toMatch(/streamStart\(contextId\)/);
     expect(src).toMatch(/streamFinished\.set\(/);
-    // the fresh dialogue is created by OMITTING contextId — no server call
-    // up front; the done task carries the new contextId (captured in-page)
-    expect(src).toMatch(/deliver\(currentAgent\.slug, token, message, undefined\)/);
+    // the fresh dialog id is created CLIENT-SIDE (createDialog) and rides
+    // the request as the contextId — the response's contextId confirms it
+    expect(src).toMatch(/const dialogId = createDialog\(ref\)/);
+    expect(src).toMatch(/deliver\(currentAgent\.slug, token, message, \[\], dialogId\)/);
     expect(src).toMatch(/page\.url\.pathname === '\/harness'/);
+    // the LOCAL append happens FIRST, the reply is appended from the
+    // response history; a failed send rolls the optimistic append back
+    expect(src).toMatch(/appendMessage\(ref, contextId, \{ role: 'user', text: message, at: Date\.now\(\) \}\)/);
+    expect(src).toMatch(/role: 'agent',\s*\n\s*text: outcome\.reply,/);
+    expect(src).toMatch(/removeLastMessage\(ref, contextId, 'user'\)/);
   });
 
-  it('the transcript: the A2A context merge — listAskTasks + getAskTask (full history per task), the mapped AskMessage rows via buildTranscript, the user/agent turns via MessageTurn, the tool rows via ToolCallRow, the pending streaming bubble', () => {
+  it('the transcript: the LOCAL transcript store is the ONLY content source — getTranscript → AskMessage rows via buildTranscript, the user/agent turns via MessageTurn, the tool rows via ToolCallRow, the pending streaming bubble — NO tasks/list content fetch', () => {
     const src = source(PAGE);
-    expect(src).toMatch(/notext\.listAskTasks\(slug, token, contextId, 100\)/);
-    expect(src).toMatch(/notext\.getAskTask\(slug, token, task\.id\)/);
+    expect(src).toMatch(/import \{\s*\n\s*appendMessage,\s*\n\s*createDialog,\s*\n\s*getTranscript,\s*\n\s*removeLastMessage\s*\n\s*\} from '#lib\/notext\/dialogStore';/);
+    expect(src).toMatch(/getTranscript\(ref, contextId\)/);
     expect(src).toMatch(/buildTranscript\(merged\)/);
+    expect(src).not.toMatch(/notext\.listAskTasks/);
+    expect(src).not.toMatch(/notext\.getAskTask/);
+    expect(src).not.toMatch(/notext\.askStream|notext\.askSync/);
     expect(src).toMatch(/<MessageTurn kind="user" content=\{turn\.content\} \/>/);
     expect(src).toMatch(/<MessageTurn kind="agent" content=\{turn\.content\} \/>/);
     expect(src).toMatch(/<ToolCallRow\s+summary=\{call\.summary\}/);
@@ -146,8 +158,9 @@ describe('/harness — the template with the real API interactions', () => {
     expect(src).toMatch(/resolve\('\/harness'\)\}\??chat=/);
     expect(src).toMatch(/function requestDelete\(id: string\)/);
     expect(src).toMatch(/async function confirmDelete\(\)/);
-    // the delete is the LOCAL hide (A2A tasks are archived — no DELETE surface)
-    expect(src).toMatch(/hideSession\(\{ id: currentAgent\.id, slug: currentAgent\.slug \}, pending\.id\)/);
+    // the delete is the TOMBSTONE delete (registry + transcript —
+    // permanent on this device; owner directive 2026-12-20)
+    expect(src).toMatch(/deleteDialog\(\{ id: currentAgent\.id, slug: currentAgent\.slug \}, pending\.id\)/);
     expect(src).toMatch(/nt\.chat\.delete\.confirm\.title/);
     // the drawer a11y: Esc + the focus trap + the mobile scrim
     expect(src).toMatch(/function onPageKeydown\(event: KeyboardEvent\)/);
