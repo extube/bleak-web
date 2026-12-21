@@ -43,7 +43,7 @@ export const cookiesRu: LegalDoc = {
       items: [
         'notext_session — авторизация в Сервисе (httpOnly); срок хранения: срок жизни сессии (cookie сессии);',
         'notext_oauth_state — подписанное CSRF-состояние входа через GitHub; срок хранения: 10 минут, удаляется после входа;',
-        'notext_guest — привязка гостевого устройства к одной гостевой учётной записи; срок хранения: срок жизни гостевого доступа.'
+        'notext_demo — привязка демо-устройства к одной демо-учётной записи; срок хранения: срок жизни демо-доступа.'
       ]
     },
     { kind: 'p', text: 'Функциональное хранение реализуется через localStorage браузера:' },
@@ -141,7 +141,7 @@ export const cookiesEn: LegalDoc = {
       items: [
         'notext_session — Service authentication (httpOnly); retention: the session lifetime (session cookie);',
         'notext_oauth_state — the signed CSRF state of the GitHub sign-in; retention: 10 minutes, cleared after sign-in;',
-        'notext_guest — binds the guest device to one guest account; retention: the guest lifetime.'
+        'notext_demo — binds the demo device to one demo account; retention: the demo lifetime.'
       ]
     },
     { kind: 'p', text: 'Functional storage is implemented via the browser localStorage:' },

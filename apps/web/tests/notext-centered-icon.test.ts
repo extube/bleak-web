@@ -41,8 +41,8 @@ function source(relativePath: string): string {
   return readFileSync(join(WEB_ROOT, relativePath), 'utf8');
 }
 
-const AGENTS_PAGE = 'src/routes/harness/agents/+page.svelte';
-const SETTINGS_PAGE = 'src/routes/harness/settings/+page.svelte';
+const AGENTS_PAGE = 'src/routes/profile/agent/+page.svelte';
+const SETTINGS_PAGE = 'src/routes/profile/+page.svelte';
 const SETTINGS_VIEW = 'src/lib/components/notext/settings/SettingsView.svelte';
 const RECORD_PAGE = 'src/routes/record/+page.svelte';
 const AGENT_HEADER = 'src/lib/components/notext/sessions/AgentHeader.svelte';
@@ -162,8 +162,20 @@ describe('§23.4 + §26.5 — the three pages center their whole column through 
       return /\.page\s*\{[^}]*margin-inline:\s*auto/.test(src);
     }).map((f) => relative(WEB_ROOT, f).split(sep).join('/'));
     expect(centered.sort()).toEqual([
-      'src/routes/harness/agents/+page.svelte',
-      'src/routes/harness/settings/+page.svelte',
+      'src/routes/docs/+page.svelte',
+      'src/routes/profile/+page.svelte',
+      'src/routes/profile/account/+page.svelte',
+      'src/routes/profile/account/agent/[id]/contacts/+page.svelte',
+      'src/routes/profile/account/agent/[id]/md/+page.svelte',
+      'src/routes/profile/account/agent/[id]/name/+page.svelte',
+      'src/routes/profile/account/more/+page.svelte',
+      'src/routes/profile/account/passkeys/+page.svelte',
+      'src/routes/profile/account/tokens/+page.svelte',
+      'src/routes/profile/agent/+page.svelte',
+      'src/routes/profile/data/+page.svelte',
+      'src/routes/profile/help/+page.svelte',
+      'src/routes/profile/help/faq/+page.svelte',
+      'src/routes/profile/share/+page.svelte',
       'src/routes/record/+page.svelte'
     ]);
   });

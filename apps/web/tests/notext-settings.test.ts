@@ -113,7 +113,8 @@ vi.mock('#lib/notext/api', async () => {
   return { notext: new Client({ fetch: fetchFake as typeof fetch }) };
 });
 
-import Page from '../src/routes/harness/settings/+page.svelte';
+import Page from '../src/routes/profile/account/tokens/+page.svelte';
+import SettingsView from '#lib/components/notext/settings/SettingsView.svelte';
 import ConnectionPanel from '../src/lib/components/notext/settings/ConnectionPanel.svelte';
 import { session } from '../src/lib/notext/session';
 import { sessions } from '../src/lib/notext/chatState';
@@ -253,6 +254,10 @@ describe('tokenFiles (§18.3 — pure helpers, no storage, no network)', () => {
 /* ------------------------------------------------------------------ */
 
 describe('UI26-02 §26.3.1 — the Settings block-description footers', () => {
+  // NAV REFACTOR (owner directive 2026-12-21): the tokens page mounts the
+  // shared view with sessionExit OFF (the Log out button lives in the
+  // /profile hub's exit block) — the logout-row footer renders in the
+  // full view, which these pins exercise directly.
   const FOOTERS: Array<[string, string]> = [
     ['#tokens', 'nt.settings.tokens.desc'],
     ['#connection', 'nt.settings.connection.desc'],
@@ -260,7 +265,7 @@ describe('UI26-02 §26.3.1 — the Settings block-description footers', () => {
   ];
 
   it('every Settings block (Tokens, Connection, the logout row) carries the verbatim description footer as its LAST child — muted small text, no interactive elements (purely additive: existing content precedes it, geometry pinned)', async () => {
-    render(Page);
+    render(SettingsView);
     await waitFor(() => screen.getByText(t('nt.settings.tokens.title')));
     for (const [shell, key] of FOOTERS) {
       const block = document.querySelector(shell) as HTMLElement;
@@ -285,7 +290,7 @@ describe('UI26-02 §26.3.1 — the Settings block-description footers', () => {
 
   it('the §26.3.1 footers carry the verbatim RU copy (UI26-02 §26.4 — RU mirrors §26.3 exactly)', async () => {
     setLocale('ru');
-    render(Page);
+    render(SettingsView);
     await waitFor(() => screen.getByText(ru['nt.settings.tokens.title']));
     for (const [shell, key] of FOOTERS) {
       const footer = document.querySelector(`${shell} > p.block-desc`);
@@ -370,7 +375,7 @@ describe('connection panel (200/401/403/none + triggers; the Ping re-check)', ()
 
 describe('the Log out button (§13.2.4)', () => {
   it('renders at the bottom of the column (below the connection panel) with the nt.shell.user.logout label', async () => {
-    render(Page);
+    render(SettingsView);
     const logout = await waitFor(() =>
       screen.getByRole('button', { name: t('nt.shell.user.logout') })
     );
@@ -385,7 +390,7 @@ describe('the Log out button (§13.2.4)', () => {
 
   it('click → POST /api/auth/logout + ALL local state cleared + navigate / (the landing, no confirm)', async () => {
     sessions.set([{ id: 'c1', title: 'Session' } as never]); // local state to clear
-    render(Page);
+    render(SettingsView);
     const logout = await waitFor(() =>
       screen.getByRole('button', { name: t('nt.shell.user.logout') })
     );
@@ -407,7 +412,7 @@ describe('the Log out button (§13.2.4)', () => {
   it('a failed logout API call still clears the local state and navigates (never traps the user)', async () => {
     state.logoutStatus = 500; // the API errors — logoutSession clears regardless
     sessions.set([{ id: 'c1', title: 'Session' } as never]);
-    render(Page);
+    render(SettingsView);
     const logout = await waitFor(() =>
       screen.getByRole('button', { name: t('nt.shell.user.logout') })
     );

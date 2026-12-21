@@ -907,8 +907,11 @@ describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
   });
 
   it('no user-visible "persona" / "персона" remains in any dictionary value', () => {
-    // Word-boundary match: "Personal" (EN) is a different word and stays.
-    // The harness re-content exception (DESIGN §6.1, TZ §8.6): the notext
+    // Word-boundary match: "Personal" (EN) is a different word and stays;
+    // the same boundary on the RU side — "персональных" (the legal
+    // personal-data phrase, e.g. the consent gate's "обработку
+    // персональных данных", owner copy 2026-12-21) is a different word
+    // and stays. The harness re-content exception (DESIGN §6.1, TZ §8.6): the notext
     // landing's register-pill copy "PERSONA FILES • LIVE SLUG CHECK" is
     // the owner-approved §6.1 verbatim string — the notext product DOES
     // have persona files (SOUL / SKILL / IDENTITY), so the bleak-era word
@@ -936,10 +939,15 @@ describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
       .filter(([key, value]) => !sanctioned.has(key) && /\bpersonas?\b/i.test(value))
       .map(([, value]) => value);
     const ruHits = Object.entries(ru)
-      .filter(([key, value]) => !sanctioned.has(key) && /персона/i.test(value))
+      .filter(
+        ([key, value]) =>
+          !sanctioned.has(key) && /(?<![а-яё])персона(?![а-яё])/i.test(value)
+      )
       .map(([, value]) => value);
     expect(enHits, `EN values still say persona: ${enHits.join(' | ')}`).toEqual([]);
     expect(ruHits, `RU values still say персона: ${ruHits.join(' | ')}`).toEqual([]);
+    // the personal-data legal phrase is NOT the banned concept word
+    expect(ru['nt.consent.checkbox']).toContain('персональных');
     // the sanctioned exceptions are exactly the §6.1 pill + the §13.4.2
     // register helper + the §25.1 card title + the UI26-02 (§26.2.1)
     // verbatim footers (the §13.1.5 prompt pair is REMOVED, §26.2.2)

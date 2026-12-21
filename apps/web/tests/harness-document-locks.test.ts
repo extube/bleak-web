@@ -36,18 +36,18 @@ const { fakeHubFetch } = vi.hoisted(() => {
     if (url === '/api/me' && method === 'GET') {
       if (!hubState.token) return json({ error: { code: 'unauthorized' } }, 401);
       return json({
-        user: { id: 'u1', login: 'guest-x', name: 'Guest', kind: 'guest' },
-        agents: [{ id: 'a1', slug: 'guest-x', name: 'Guest', status: 'active', public_url: 'u' }],
+        user: { id: 'u1', login: 'demo-x', name: 'Demo', kind: 'demo' },
+        agents: [{ id: 'a1', slug: 'demo-x', name: 'Demo', status: 'active', public_url: 'u' }],
         usage: null
       });
     }
-    if (url === '/api/auth/guest' && method === 'POST') {
-      hubState.token = 'a2u_guest1';
+    if (url === '/api/auth/demo' && method === 'POST') {
+      hubState.token = 'a2u_demo1';
       return json({
         token: hubState.token,
-        user: { id: 'u1', login: 'guest-x', name: 'Guest', kind: 'guest' },
+        user: { id: 'u1', login: 'demo-x', name: 'Demo', kind: 'demo' },
         agent_token: 'a2h_sandboxtoken1234',
-        agent: { id: 'a1', slug: 'guest-x', name: 'Guest' }
+        agent: { id: 'a1', slug: 'demo-x', name: 'Demo' }
       });
     }
     if (url === '/a2a/ada' && method === 'POST') {

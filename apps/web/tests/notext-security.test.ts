@@ -106,7 +106,7 @@ vi.mock('#lib/notext/api', async () => {
   return { notext: new Client({ fetch: fetchFake as typeof fetch }) };
 });
 
-import Page from '../src/routes/harness/settings/+page.svelte';
+import Page from '../src/routes/profile/account/tokens/+page.svelte';
 import TokensPanel from '../src/lib/components/notext/settings/TokensPanel.svelte';
 import { session } from '../src/lib/notext/session';
 import { setActiveAgent } from '../src/lib/notext/activeAgent';
@@ -1011,7 +1011,7 @@ describe('the Tokens block on /harness/settings', () => {
     render(Page);
     await waitFor(() => {
       expect(get(session)).toBeNull();
-      expect(gotoMock).toHaveBeenCalledWith('/login?next=%2Fharness%2Fsettings');
+      expect(gotoMock).toHaveBeenCalledWith('/login?next=%2Fprofile%2Faccount%2Ftokens');
     });
   });
 

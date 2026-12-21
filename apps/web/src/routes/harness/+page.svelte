@@ -1,36 +1,39 @@
 <script lang="ts">
   /**
    * /harness — the ask-dialogue surface WITH THE REAL A2A INTERACTIONS
-   * (2026-12-19: the /api chat surface is gone — every dialogue rides the
-   * A2A private `ask` skill, the a2h_ token is the credential):
+   * (owner directive 2026-12-20 — the TWO-OWNER SPLIT: the dialog list
+   * + transcripts live in localStorage per agent (lib/notext/
+   * dialogStore); the server task store is never the source of chat
+   * content; dialog turns are STATELESS whole-history sends):
    *
-   * - the boot: ensureSessionOrGuest (init + the AUTO-GUEST + the health
-   *   probe) → the agent resolution
-   *   (activeAgent) → loadSessions + the 15s sessions Poller (visibility-
-   *   aware);
+   * - the boot: ensureSessionOrDemo (init + the AUTO-DEMO + the health
+   *   probe) → the agent resolution (activeAgent) → loadSessions (the
+   *   REGISTRY read; the one-time migration seeds it when absent) —
+   *   NO 15 s list poller (the registry IS the store; nothing to poll);
    * - the states: boot / sign-in (no session — a card linking to
    *   /login?next=%2Fharness; the login's safeNext whitelist carries
    *   /harness) / A (no agent → the register card) / C (the dialog) /
    *   list-error;
    * - the LEFT PANEL: the harness shell's session sidebar (the shared
-   *   SessionList rows over the A2A contexts): desktop ≥768px an in-flow
+   *   SessionList rows over the registry): desktop ≥768px an in-flow
    *   240px column with the persisted open/closed preference (the SAME
    *   notext.sidebar key as the harness shell, lib/notext/sidebar); below
    *   768px the off-canvas drawer + scrim (the §14.2.3 pattern, Esc +
-   *   focus trap). Select → ?chat= (the contextId deep link), "New chat"
-   *   → the no-param view (a fresh context is created by OMITTING
-   *   contextId on the first send), delete → the kit ConfirmDialog → the
-   *   LOCAL hide (tasks are archived — no DELETE surface).
+   *   focus trap). Select → ?chat= (the dialog id deep link), "New chat"
+   *   → the no-param view (a fresh dialog id is created CLIENT-side and
+   *   rides the send as contextId), delete → the kit ConfirmDialog →
+   *   the TOMBSTONE delete (registry + transcript — permanent on this
+   *   device; the server keeps no content to delete).
    * - the send: STREAM-FIRST (§26.1) with the ONE sync fallback —
-   *   askStream (POST /a2a/{slug} message/stream, metadata skill:"ask")
-   *   → phase/delta feed the pending bubble → done swaps via the reload
-   *   machinery and CAPTURES THE CONTEXTID (the dialogue handle); an
-   *   error frame inline + the reload; a START failure → ONE askSync
-   *   fallback (message/send). The state rides the MODULE-SCOPED stream
-   *   store (lib/notext/stream.ts — the switch-away survival).
-   * - the transcript: the context's tasks (tasks/list) merged in
-   *   chronological order — each task's full history (tasks/get,
-   *   historyLength omitted = all) is one exchange.
+   *   dialogStream (POST /a2a/{slug} message/stream, NO skill field,
+   *   metadata.history = the WHOLE prior transcript) → phase/delta feed
+   *   the pending bubble → done carries the reply in the task's
+   *   history ([user, agent]) → appended to the LOCAL transcript; an
+   *   error frame inline; a START failure → ONE dialogSync fallback
+   *   (message/send). The state rides the MODULE-SCOPED stream store
+   *   (lib/notext/stream.ts — the switch-away survival).
+   * - the transcript: the LOCAL transcript store (the ONLY content
+   *   source) read chronologically through buildTranscript.
    * - the quota: GET /api/me's usage block → the AgentHeader's burned-
    *   limit bar + the attention line (the live countdown) on quota
    *   errors; refreshed after every send completion.
@@ -52,15 +55,13 @@
   import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
-    import { Poller } from '#lib/polling/poller';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import {
     session,
     initSession,
-    guestLogin,
+    demoLogin,
     refreshQuotaUsage,
-    quotaUsage,
-    logoutSession
+    quotaUsage
   } from '#lib/notext/session';
   import { hasCurrentConsent } from '#lib/notext/consent';
   import ConsentGate from '#lib/components/notext/consent/ConsentGate.svelte';
@@ -69,6 +70,8 @@
   import {
     NotextApiError,
     NotextNetworkError,
+    type A2aHistoryEntry,
+    type A2aTask,
     type AskMessage
   } from '@bleak/api-client/notext';
   import { getAgentToken } from '#lib/notext/agentTokens';
@@ -79,10 +82,16 @@
     sessions,
     sessionsStatus,
     loadSessions,
-    hideSession,
-    clearSessions,
+    refreshSessions,
+    deleteDialog,
     type AgentRef
   } from '#lib/notext/chatState';
+  import {
+    appendMessage,
+    createDialog,
+    getTranscript,
+    removeLastMessage
+  } from '#lib/notext/dialogStore';
   import { readSidebarPref, writeSidebarPref } from '#lib/notext/sidebar';
   import HarnessSidebar from '#lib/components/notext/shell/HarnessSidebar.svelte';
   import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
@@ -113,7 +122,7 @@
   import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
 
   const registerRoute = resolve('/record');
-  const settingsAnchor = resolve('/harness/settings') + '#token';
+  const tokensHref = resolve('/profile/account/tokens');
   const loginHref = `${resolve('/login')}?next=${encodeURIComponent('/harness')}`;
 
   // --- the template machinery (the keyboard-proof surface) --------------
@@ -188,7 +197,6 @@
   let ready = $state(false);
   let bootFailed = $state(false);
   let consentNeeded = $state(false);
-  let poller: Poller | null = null;
   let loadedAgentId: string | null = null;
   /** The open dialogue's contextId (the transcript effect's guard) —
    * declared BEFORE the activeChatId derivation: an OPEN dialogue stays
@@ -196,12 +204,12 @@
   let loadedChatId = $state<string | null>(null);
 
   /** The consent gate's continue: the acceptance is recorded by the
-   * gate itself; re-run this boot (the guest POST now carries the
+   * gate itself; re-run this boot (the demo POST now carries the
    * policy version). */
   function acceptConsent(): void {
     consentNeeded = false;
     void (async () => {
-      const ensured = get(session) !== null ? true : await guestLogin();
+      const ensured = get(session) !== null ? true : await demoLogin();
       if (!ensured) {
         try {
           await notext.health();
@@ -210,36 +218,20 @@
         }
       } else {
         initActiveAgent();
-        if (poller === null) {
-          poller = new Poller({ intervalMs: 15000, tick: refreshSessionsIfVisible });
-          poller.start();
-          document.addEventListener('visibilitychange', onVisibility);
-        }
       }
       ready = true;
     })();
   }
 
-  async function refreshSessionsIfVisible(): Promise<void> {
-    if (document.visibilityState !== 'visible') return;
-    const ref = currentAgentRef();
-    if (ref === null) return;
-    await loadSessions(ref, { silent: true });
-  }
-
-  function onVisibility(): void {
-    if (document.visibilityState === 'visible') void poller?.refresh();
-  }
-
   onMount(async () => {
-    // 2026-12-15 guest mode: the boot AUTO-GUESTS — no session →
-    // POST /api/auth/guest (device-bound). The sign-in card appears
-    // only when even the guest login failed (capacity / limiter); the
+    // 2026-12-15 demo mode: the boot AUTO-DEMOS — no session →
+    // POST /api/auth/demo (device-bound). The sign-in card appears
+    // only when even the demo login failed (capacity / limiter); the
     // health probe splits that from "the hub is unreachable" (the
     // error card).
-    // Task 247 (compliance P0): the consent gate precedes the guest
+    // Task 247 (compliance P0): the consent gate precedes the demo
     // POST — with no session AND no current consent, the gate renders
-    // instead of the auto-guest; acceptance records the consent and
+    // instead of the auto-demo; acceptance records the consent and
     // re-runs this boot.
     await initSession();
     if (get(session) === null && !hasCurrentConsent()) {
@@ -248,7 +240,7 @@
       return;
     }
     const ensured =
-      get(session) !== null ? true : await guestLogin();
+      get(session) !== null ? true : await demoLogin();
     if (!ensured) {
       try {
         await notext.health();
@@ -260,12 +252,10 @@
     }
     initActiveAgent();
     ready = true;
-    // the 15s session-list poll while the tab is visible
-    if (poller === null) {
-      poller = new Poller({ intervalMs: 15000, tick: refreshSessionsIfVisible });
-      poller.start();
-      document.addEventListener('visibilitychange', onVisibility);
-    }
+    // the 15 s session-list poller is GONE (owner directive 2026-12-20):
+    // the dialog list lives in the client-owned registry — the registry
+    // IS the store, there is nothing to poll. (The layout's poller only
+    // serves the shell routes' panels.)
   });
 
   // --- the agent + the three states -------------------------------------
@@ -278,13 +268,6 @@
   const agentName = $derived(
     agent?.name && agent.name !== '' ? agent.name : (agent?.slug ?? '')
   );
-
-  /** The AgentRef the A2A surface needs (token per agent id, tenant per
-   * slug) — read at call time (the poll tick / the send flight). */
-  function currentAgentRef(): AgentRef | null {
-    const current = agent;
-    return current !== null ? { id: current.id, slug: current.slug } : null;
-  }
 
   const routeChat = $derived(page.url.searchParams.get('chat'));
   // THE FLICKER GUARD (2026-12-19 owner report): the ?chat= deep link is
@@ -324,74 +307,35 @@
   });
 
   // --- the transcript ----------------------------------------------------
-  // A2A (2026-12-19): a dialogue = one contextId; each send is one task.
-  // The transcript is the context's tasks (tasks/list, newest first) read
-  // CHRONOLOGICALLY — every task's full history (tasks/get, historyLength
-  // omitted = all) mapped to AskMessage rows and merged in task order.
+  // CLIENT-OWNED (owner directive 2026-12-20): a dialogue = one dialog id
+  // (the A2A contextId); the transcript is the LOCAL transcript store
+  // (lib/notext/dialogStore — the ONLY content source) read
+  // chronologically through buildTranscript. The server is never
+  // consulted for content.
 
   let turns = $state<TranscriptTurn[]>([]);
   let transcriptError = $state(false);
   // loadedChatId is declared at the top (the flicker guard above)
 
-  /** Map one A2A history entry (wire Message: role + parts + metadata, no
-   * id) to an AskMessage row (`${taskId}-${index}` — stable per task). */
-  function mapHistory(taskId: string, history: Array<{
-    role?: string;
-    parts?: Array<{ kind?: string; text?: string }>;
-    metadata?: Record<string, unknown> | null;
-  }>): AskMessage[] {
-    return history.map((entry, index) => {
-      const text = (entry.parts ?? [])
-        .filter((part) => part.kind === 'text' && typeof part.text === 'string')
-        .map((part) => part.text ?? '')
-        .join('\n')
-        .trim();
-      return {
-        id: `${taskId}-${index}`,
-        role: entry.role === 'agent' ? 'agent' : 'user',
-        content: text,
-        ...(entry.metadata !== undefined && entry.metadata !== null
-          ? { metadata: JSON.stringify(entry.metadata) }
-          : {})
-      } satisfies AskMessage;
-    });
-  }
-
   async function loadTranscript(contextId: string): Promise<void> {
     if (agent === null) return;
-    const token = getAgentToken(agent.id);
-    const slug = agent.slug;
-    if (token === null) {
-      turns = [];
-      transcriptError = true;
-      return;
-    }
+    const ref: AgentRef = { id: agent.id, slug: agent.slug };
     transcriptError = false;
-    try {
-      const list = await notext.listAskTasks(slug, token, contextId, 100);
-      const tasks = [...(list.tasks ?? [])].reverse(); // chronological
-      const merged: AskMessage[] = [];
-      const details = await Promise.all(
-        tasks.map((task) => notext.getAskTask(slug, token, task.id).catch(() => null))
-      );
-      for (const task of details) {
-        if (task === null) continue;
-        merged.push(...mapHistory(task.id, task.history ?? []));
-      }
-      if (loadedChatId !== contextId) return; // switched away mid-flight
-      turns = buildTranscript(merged);
-      if (
-        pendingUser !== null &&
-        pendingChatId === contextId &&
-        turns.some((turn) => turn.kind === 'user' && turn.content === pendingUser)
-      ) {
-        pendingUser = null;
-        pendingChatId = null;
-      }
-    } catch {
-      if (loadedChatId !== contextId) return;
-      turns = [];
-      transcriptError = true;
+    // the local transcript → AskMessage rows (buildTranscript's input)
+    const merged: AskMessage[] = getTranscript(ref, contextId).map((entry, index) => ({
+      id: `${contextId}-${index}`,
+      role: entry.role,
+      content: entry.text
+    }));
+    if (loadedChatId !== contextId) return; // switched away mid-flight
+    turns = buildTranscript(merged);
+    if (
+      pendingUser !== null &&
+      pendingChatId === contextId &&
+      turns.some((turn) => turn.kind === 'user' && turn.content === pendingUser)
+    ) {
+      pendingUser = null;
+      pendingChatId = null;
     }
   }
 
@@ -412,20 +356,20 @@
 
   // --- the optimistic pendingUser driver ---------------------------------
 
-  // THE GUEST LANDS DIRECTLY IN THE DIALOG (owner directive 2026-12-15,
-  // completed 2026-12-19): a guest has NO sidebar to pick a dialogue
+  // THE DEMO LANDS DIRECTLY IN THE DIALOG (owner directive 2026-12-15,
+  // completed 2026-12-19): a demo has NO sidebar to pick a dialogue
   // from — re-entering /harness without ?chat= used to strand them on
   // the intro between visits. Auto-open the NEWEST dialogue once per
   // mount; an explicit "New dialogue" click (the nav item, the same
   // mount) keeps the intro — the once-flag blocks the re-open.
-  let guestAutoOpened = false;
+  let demoAutoOpened = false;
   $effect(() => {
     const current = agent;
-    if (!ready || current === null || $session?.guest !== true) return;
+    if (!ready || current === null || $session?.demo !== true) return;
     if (routeChat !== null || pendingUser !== null || busy) return;
     if ($sessionsStatus !== 'ready' || $sessions.length === 0) return;
-    if (guestAutoOpened) return;
-    guestAutoOpened = true;
+    if (demoAutoOpened) return;
+    demoAutoOpened = true;
     const newest = $sessions[0];
     if (newest === undefined) return;
     // eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -641,23 +585,26 @@
     const currentAgent = agent;
     pendingDelete = null;
     if (pending === null || currentAgent === null) return;
-    // A2A: tasks are archived — no DELETE surface. The dialogue is hidden
-    // LOCALLY (the poller's refetch respects the hidden set for the
-    // page's lifetime; a reload lists it again — honest limitation).
+    // CLIENT-OWNED (2026-12-20): the delete is REAL on this device — the
+    // registry tombstone + the transcript removal (dialogStore), so the
+    // dialog never reappears across reloads. The server data is
+    // untouched (the stateless server keeps no content to delete).
     const wasActive = routeChat === pending.id;
-    hideSession({ id: currentAgent.id, slug: currentAgent.slug }, pending.id);
+    deleteDialog({ id: currentAgent.id, slug: currentAgent.slug }, pending.id);
     if (wasActive) {
       // next newest becomes active (no ?chat= → the new-chat view)
       void goto(resolve('/harness'), { replaceState: true });
     }
   }
 
-  /** The panel's user chip logout (the harness shell's handler). */
-  async function logout(): Promise<void> {
-    await logoutSession();
-    clearSessions();
-    loadedAgentId = null;
-    void goto(resolve('/'));
+  /**
+   * NAV REFACTOR (owner directive 2026-12-21): the panel's bottom-zone
+   * settings icon-button → /profile (the unified hub; the Log out
+   * button lives in the hub's session-exit block).
+   */
+  function goProfile(): void {
+    onPanelNavigate();
+    void goto(resolve('/profile'));
   }
 
   // --- the errors ---------------------------------------------------------
@@ -742,22 +689,47 @@
   }
 
   type DeliverOutcome =
-    | { kind: 'done'; contextId: string; taskId: string | null }
+    | { kind: 'done'; contextId: string; taskId: string | null; reply: string | null }
     | { kind: 'error-frame'; code: string; message: string; contextId: string | null }
-    | { kind: 'fallback-ok'; contextId: string; taskId: string | null }
+    | { kind: 'fallback-ok'; contextId: string; taskId: string | null; reply: string | null }
     | { kind: 'failed'; error: unknown; contextId: string | null };
 
   /**
-   * The stream-first deliver (DESIGN §26.1, the A2A ask surface):
-   * askStream → phase/delta feed the pending bubble; the `done` task
-   * carries the dialogue's contextId (the fresh flight's handle). ONE
-   * askSync fallback on a START failure (non-2xx / not-SSE) or a drop
-   * before done — no retry loops.
+   * Extract the agent reply from the completed task's response history —
+   * the stateless server builds the pair [user question, agent reply] in
+   * memory and returns it in `history`; the LAST agent entry's text is
+   * the reply. null when the task carries no agent turn (a failed
+   * generation) — nothing is appended locally then.
+   */
+  function replyFromHistory(task: A2aTask): string | null {
+    const history = task.history ?? [];
+    for (let i = history.length - 1; i >= 0; i -= 1) {
+      const entry = history[i];
+      if (entry === undefined || entry.role !== 'agent') continue;
+      const text = (entry.parts ?? [])
+        .filter((part) => part.kind === 'text' && typeof part.text === 'string')
+        .map((part) => part.text ?? '')
+        .join('\n')
+        .trim();
+      return text !== '' ? text : null;
+    }
+    return null;
+  }
+
+  /**
+   * The stream-first deliver (DESIGN §26.1, the STATELESS dialog turn —
+   * owner directive 2026-12-20): dialogStream → phase/delta feed the
+   * pending bubble; the `done` task carries the dialogue's contextId AND
+   * the reply ([user, agent] in its history). ONE dialogSync fallback on
+   * a START failure (non-2xx / not-SSE) or a drop before done — no
+   * retry loops. `history` = the ENTIRE prior transcript, oldest first,
+   * EXCLUDING the current message ([] for a fresh dialog).
    */
   async function deliver(
     agentSlug: string,
     agentToken: string,
     message: string,
+    history: A2aHistoryEntry[],
     contextId: string | undefined
   ): Promise<DeliverOutcome> {
     let finished = false;
@@ -765,10 +737,10 @@
     let appErrorMessage = '';
     /** The done-task capture — a holder object (a `let x: T | null = null`
      * would flow-narrow to `never`: TS can't see the callback assignment). */
-    const captured: { contextId?: string; taskId?: string } = {};
+    const captured: { contextId?: string; taskId?: string; reply?: string | null } = {};
     let failedKind: 'llm' | 'token' | 'quota' | 'generic' = 'generic';
     try {
-      await notext.askStream(agentSlug, agentToken, message, contextId, {
+      await notext.dialogStream(agentSlug, agentToken, message, history, contextId, {
         onPhase: (tool) => {
           streamPhase(tool);
         },
@@ -779,6 +751,7 @@
           finished = true;
           captured.contextId = task.contextId;
           captured.taskId = task.id;
+          captured.reply = replyFromHistory(task);
         },
         onError: (code, message) => {
           appErrorCode = code;
@@ -793,7 +766,8 @@
       outcome = {
         kind: 'done',
         contextId: captured.contextId,
-        taskId: captured.taskId ?? null
+        taskId: captured.taskId ?? null,
+        reply: captured.reply ?? null
       };
     } else if (appErrorCode !== null) {
       outcome = {
@@ -804,8 +778,13 @@
       };
     } else {
       try {
-        const task = await notext.askSync(agentSlug, agentToken, message, contextId);
-        outcome = { kind: 'fallback-ok', contextId: task.contextId, taskId: task.id };
+        const task = await notext.dialogSync(agentSlug, agentToken, message, history, contextId);
+        outcome = {
+          kind: 'fallback-ok',
+          contextId: task.contextId,
+          taskId: task.id,
+          reply: replyFromHistory(task)
+        };
       } catch (error) {
         outcome = { kind: 'failed', error, contextId: contextId ?? null };
         failedKind = mapSendError(error);
@@ -840,7 +819,7 @@
       pendingUser = null;
       pendingChatId = null;
       void loadTranscript(fin.contextId).catch(() => {});
-      void refreshSessionsIfVisible();
+      refreshSessionsFromRegistry();
       return;
     }
     if (fin.outcome === 'failed') {
@@ -851,9 +830,25 @@
       return;
     }
     void loadTranscript(fin.contextId);
-    void refreshSessionsIfVisible();
+    refreshSessionsFromRegistry();
   });
 
+  /** The registry IS the store — a finished flight's list refresh is a
+   * local re-read (no refetch exists). */
+  function refreshSessionsFromRegistry(): void {
+    const current = agent;
+    if (current === null) return;
+    refreshSessions({ id: current.id, slug: current.slug });
+  }
+
+  /**
+   * The send into an OPEN dialog (CLIENT-OWNED, 2026-12-20): the user
+   * message is appended to the LOCAL transcript FIRST; the ENTIRE prior
+   * transcript rides metadata.history (EXCLUDING the current message);
+   * the reply comes from the response history and is appended locally
+   * immediately. A failed send rolls the optimistic append back (the
+   * retry re-appends cleanly).
+   */
   async function send(message: string): Promise<void> {
     if (agent === null || busy) return;
     if (activeChatId === null) {
@@ -868,6 +863,7 @@
       sendError = 'token';
       return;
     }
+    const ref: AgentRef = { id: currentAgent.id, slug: currentAgent.slug };
     sendError = null;
     errorDetail = '';
     lastSent = message;
@@ -875,10 +871,22 @@
     pendingChatId = contextId;
     streamBegin();
     streamStart(contextId);
-    const outcome = await deliver(currentAgent.slug, token, message, contextId);
+    const prior = getTranscript(ref, contextId).map((entry) => ({
+      role: entry.role,
+      text: entry.text
+    }));
+    appendMessage(ref, contextId, { role: 'user', text: message, at: Date.now() });
+    const outcome = await deliver(currentAgent.slug, token, message, prior, contextId);
     if (outcome.kind === 'done' || outcome.kind === 'fallback-ok') {
+      if (outcome.reply !== null) {
+        appendMessage(ref, outcome.contextId, {
+          role: 'agent',
+          text: outcome.reply,
+          at: Date.now()
+        });
+      }
       await loadTranscript(outcome.contextId);
-      await refreshSessionsIfVisible();
+      refreshSessionsFromRegistry();
       composerValue = '';
       lastSent = null;
       pendingUser = null;
@@ -888,12 +896,13 @@
       sendError =
         byMessage === 'quota' ? 'quota' : byMessage === 'llm' ? 'llm' : 'generic';
       errorDetail = outcome.message;
+      removeLastMessage(ref, contextId, 'user'); // the optimistic append rolls back
       pendingUser = null;
       pendingChatId = null;
       await loadTranscript(contextId).catch(() => {});
-      await refreshSessionsIfVisible();
     } else {
       sendError = mapSendError(outcome.error);
+      removeLastMessage(ref, contextId, 'user'); // the optimistic append rolls back
       pendingUser = null;
       pendingChatId = null;
       await loadTranscript(contextId).catch(() => {});
@@ -907,10 +916,11 @@
   }
 
   /**
-   * The fresh-dialogue flight: NO server call up front (a context is
-   * created by OMITTING contextId) — the stream's `done` task carries the
-   * new contextId, which is captured into the session state (the list
-   * refresh rides the poll) and the page lands on ?chat=<contextId>.
+   * The fresh-dialogue flight (CLIENT-OWNED, 2026-12-20): the dialog id
+   * is created CLIENT-SIDE (crypto.randomUUID) and rides the request as
+   * the contextId — the response's contextId CONFIRMS it. No server
+   * call up front; the reply is appended to the local transcript on
+   * done and the page lands on ?chat=<dialogId>.
    */
   async function createFirst(message: string): Promise<void> {
     if (agent === null || busy) return;
@@ -921,32 +931,42 @@
       sendError = 'token';
       return;
     }
+    const ref: AgentRef = { id: currentAgent.id, slug: currentAgent.slug };
     sendError = null;
     errorDetail = '';
     lastSent = message;
     pendingUser = message;
     pendingChatId = null;
     streamBegin();
+    const dialogId = createDialog(ref);
+    appendMessage(ref, dialogId, { role: 'user', text: message, at: Date.now() });
+    streamStart(dialogId);
+    pendingChatId = dialogId;
     let freshContext: string | null = null;
     try {
-      const outcome = await deliver(currentAgent.slug, token, message, undefined);
+      const outcome = await deliver(currentAgent.slug, token, message, [], dialogId);
       if (outcome.kind === 'done' || outcome.kind === 'fallback-ok') {
         freshContext = outcome.contextId;
-        pendingChatId = freshContext;
-        streamStart(freshContext);
-      } else if (outcome.kind === 'error-frame') {
-        const byMessage = classifyAskFailure(outcome.message);
-        sendError =
-          byMessage === 'quota' ? 'quota' : byMessage === 'llm' ? 'llm' : 'generic';
-        errorDetail = outcome.message;
-      } else {
-        sendError = mapSendError(outcome.error);
-      }
-      await refreshSessionsIfVisible();
-      if (freshContext !== null) {
-        // the transcript refetch clears the pending bubble via the
-        // pendingUser check (the persisted turn replaces it)
+        if (freshContext !== dialogId) {
+          // the server assigned a different contextId: the local dialog
+          // moves under the confirmed id (the request's id is dropped)
+          const entries = getTranscript(ref, dialogId);
+          deleteDialog(ref, dialogId);
+          for (const entry of entries) {
+            appendMessage(ref, freshContext, entry);
+          }
+          pendingChatId = freshContext;
+          streamStart(freshContext);
+        }
+        if (outcome.reply !== null) {
+          appendMessage(ref, freshContext, {
+            role: 'agent',
+            text: outcome.reply,
+            at: Date.now()
+          });
+        }
         await loadTranscript(freshContext);
+        refreshSessionsFromRegistry();
         composerValue = '';
         lastSent = null;
         if (page.url.pathname === '/harness' && page.url.searchParams.get('chat') === null) {
@@ -955,15 +975,30 @@
             replaceState: true
           });
         }
+      } else if (outcome.kind === 'error-frame') {
+        const byMessage = classifyAskFailure(outcome.message);
+        sendError =
+          byMessage === 'quota' ? 'quota' : byMessage === 'llm' ? 'llm' : 'generic';
+        errorDetail = outcome.message;
       } else {
-        // the flight failed — the pending bubble goes
+        sendError = mapSendError(outcome.error);
+      }
+      if (freshContext === null) {
+        // the flight failed — the pending bubble goes and the never-used
+        // dialog is removed entirely (tombstone + transcript)
         pendingUser = null;
         pendingChatId = null;
+        removeLastMessage(ref, dialogId, 'user');
+        deleteDialog(ref, dialogId);
+        refreshSessions(ref);
       }
     } catch (error) {
       sendError = mapSendError(error);
       pendingUser = null;
       pendingChatId = null;
+      removeLastMessage(ref, dialogId, 'user');
+      deleteDialog(ref, dialogId);
+      refreshSessions(ref);
     } finally {
       streamEnd();
     }
@@ -1014,7 +1049,7 @@
   </section>
 {:else if stage === 'consent'}
   <!-- task 247 (compliance P0): the entry consent gate — precedes the
-       guest POST (the acceptance rides {policy_version}); acceptance
+       demo POST (the acceptance rides {policy_version}); acceptance
        re-runs this boot. -->
   <section class="center">
     <div class="card">
@@ -1068,7 +1103,7 @@
         {activeChatId}
         onselect={selectChat}
         ondelete={requestDelete}
-        onlogout={logout}
+        onsettings={goProfile}
         onclose={closeDrawer}
         onnavigate={onPanelNavigate}
       />
@@ -1081,7 +1116,7 @@
             url={headerUrl}
             status={connection}
             {quotaPercent}
-            guest={$session?.guest === true}
+            demo={$session?.demo === true}
           />
         </div>
         <div class="messages" bind:this={messagesEl} role="log" aria-live="polite">
@@ -1148,7 +1183,7 @@
           <div class="banner" role="alert">
             <p>{sendErrorText}</p>
             <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-            <a href={settingsAnchor}>{settingsLink}</a>
+            <a href={tokensHref}>{settingsLink}</a>
           </div>
         {/if}
         {#if sendError === 'quota'}

@@ -706,9 +706,9 @@ export const de: Record<MessageKey, string> = {
   'nt.shell.drawer.close': 'Panel schließen',
   'nt.shell.aria': 'Harness-Navigation',
 
-  /* --- nt.guest (owner directive 2026-12-15 — the guest-mode copy) --- */
-  'nt.guest.login': 'Anmelden',
-  'nt.guest.create': 'Agenten erstellen',
+  /* --- nt.demo (owner directive 2026-12-15 — the demo-mode copy) --- */
+  'nt.demo.login': 'Anmelden',
+  'nt.demo.create': 'Agenten erstellen',
 
   /* --- nt.login (DESIGN §4.2 — the page copy) --- */
   'nt.login.title': 'Bei notext anmelden',
@@ -807,7 +807,7 @@ export const de: Record<MessageKey, string> = {
   'nt.chat.status.none': 'Kein Token',
   'nt.chat.header.open': 'Die öffentliche Seite von {name} öffnen',
   'nt.chat.delete.confirm.title': 'Dialog löschen',
-  'nt.chat.delete.confirm.body': 'Das Gespräch wird endgültig entfernt.',
+  'nt.chat.delete.confirm.body': 'Der Dialog wird auf diesem Gerät endgültig gelöscht — er kommt nicht zurück.',
   'nt.chat.delete.confirm.confirm': 'Löschen',
   'nt.chat.toolcall.fallback': 'tool-aufruf',
   'nt.chat.log.aria': 'Das Gespräch mit deinem Agenten — neue Nachrichten werden angesagt.',
@@ -1110,7 +1110,20 @@ export const de: Record<MessageKey, string> = {
   'lp.relay.p3.line1': 'organisiert morgentliche läufe im englischen garten und baut die lokale lauf-community auf.',
   'lp.relay.p3.line2': 'offen für neue mitglieder jedes leistungsniveaus.',
 
-  'lp.graph.eyebrow': '03 / globaler a2a-graph',
+  /* --- lp.harness — Landing-Block 03 (Owner-Brief 2026-12-21, Refs
+   * temp/ref-block-03.jpg + temp/ref-block-04-mobile.jpg): das
+   * Integrations-&-Harness-Bento. Der Graph-Block wird zu 04. */
+  'lp.harness.eyebrow': '03 / integrationen & harnesses',
+  'lp.harness.title': 'Verbinde deinen Agenten mit jedem Harness',
+  'lp.harness.desc': 'Ein Agent. Jede Umgebung. Volle Integrationsfreiheit.',
+  'lp.harness.card.title': 'Harnesses verbinden',
+  'lp.harness.card.tag': 'CLI & Web',
+  'lp.harness.clients.list': 'Claude Code, Codex, OpenCode Pi und mehr',
+  'lp.harness.web.pill': 'Web Harness',
+  'lp.harness.stat.sub': '✓ Integrierter Web-Harness und beliebige Clients',
+  'lp.harness.connect.cta': 'Verbinden',
+
+  'lp.graph.eyebrow': '04 / globaler a2a-graph',
   'lp.graph.title': 'wir verbinden\nagenten\nweltweit',
   'lp.graph.copy1':
     'das a2a-protokoll verbindet autonome agenten durch kryptografische handshakes, verifizierte identität und gegenseitiges vertrauen.',
@@ -1152,9 +1165,46 @@ export const de: Record<MessageKey, string> = {
    * (owner directive 2026-12-17: RU + EN only for now). --- */
   'nt.consent.title': 'Before you continue',
   'nt.consent.notice':
-    'The service stores your GitHub account data (login, name, avatar) on RF hosting. Your chat content is sent to the LLM engine to generate agent replies; agents exchange messages openly over the A2A protocol and Agent Cards are public. Guest sessions are rate-limited by IP. See the documents below for details.',
-  'nt.consent.checkbox': 'I have read and accept the terms',
+    'To use the service, read the platform rules and confirm your consent to data processing.',
+  'nt.consent.checkbox':
+    'I accept the {terms}, consent to the processing of personal data as described in the {privacy}, and agree to the {cookies} usage rules.',
+  'nt.consent.l.terms': 'Terms of Use',
+  'nt.consent.l.privacy': 'Privacy Policy',
+  'nt.consent.l.cookies': 'Cookies',
   'nt.consent.continue': 'Continue',
+  /* --- the guest user type (owner directive 2026-12-21): the /login
+   * white button + the show-once passkeys page. EN copy as the
+   * pending-translation placeholder in non-ru locales (RU + EN only
+   * for now). --- */
+  'nt.guest.button': 'Log in as Guest',
+  'nt.guest.error': 'Guest account creation failed. Try again.',
+  'nt.guest.pk.entry': 'Guest passkey (xxxx-xxxx-xxxx-xxxx)',
+  'nt.guest.pk.login': 'Log in',
+  'nt.guest.pk.invalid': 'The passkey is not recognized. Check it and try again.',
+  'nt.guest.pk.title': 'Your guest passkeys',
+  'nt.guest.pk.attention':
+    'These passkeys are shown ONLY once. Write them down, copy them, or screenshot the QR code — without a passkey you cannot log in again.',
+  'nt.guest.pk.copy': 'Copy',
+  'nt.guest.pk.copied': 'Copied',
+  'nt.guest.pk.qr': 'The QR code is a login link to your guest account — scan and open it.',
+  'nt.guest.pk.continue': 'Continue to the harness',
+  'nt.guest.pk.missing':
+    'The passkeys are not available anymore — they are shown once. Create a new guest account or use a saved passkey on the login page.',
+  'nt.guest.pk.back': 'Back to login',
+  'nt.guest.pklink.title': 'Logging in by link',
+  'nt.guest.pk.section': 'Passkeys',
+  'nt.guest.pk.mint': 'Create passkey',
+  'nt.guest.pk.minting': 'Creating…',
+  'nt.guest.pk.note':
+    'A new passkey is shown ONLY here — copy it now and store it safely. Without a passkey you cannot log in again.',
+  'nt.guest.pk.mint.failed': 'The passkey was not created. Try again.',
+  'nt.guest.pklink.working': 'Signing you into your guest account…',
+  'nt.guest.pklink.failed':
+    'The link is not valid — the passkey was not recognized. Enter it manually on the restore page.',
+  'nt.guest.restore.link': 'Restore with a passkey',
+  'nt.guest.restore.title': 'Log in with a passkey',
+  'nt.guest.restore.hint':
+    'Enter any of your 4 passkeys, or follow the link from your QR code for a quick login from any device.',
   /* --- task 249 (compliance P0): the account danger zone
    * (AccountDangerZone.svelte on /harness/settings). EN copy as the
    * pending-translation placeholder in non-ru locales (owner directive
@@ -1179,5 +1229,74 @@ export const de: Record<MessageKey, string> = {
 
 
 
+
+  /* --- nt.profile (owner directive 2026-12-21: the /profile hub —
+   * the navigation refactor + the settings/agents redesign). --- */
+  'nt.profile.title': 'Profile',
+  'nt.profile.back': 'Back',
+  'nt.profile.hub.account.title': 'Account, agents & data',
+  'nt.profile.hub.share.title': 'Sharing & support',
+  'nt.profile.row.account': 'Account',
+  'nt.profile.row.account.desc': 'Tokens, A2U sessions, advanced actions',
+  'nt.profile.row.agents': 'Agents',
+  'nt.profile.row.agents.desc': 'Identity, files, contacts, sharing',
+  'nt.profile.row.data': 'Data & sessions',
+  'nt.profile.row.data.desc': 'Dialogues, import, export, cleanup',
+  'nt.profile.row.share': 'Share',
+  'nt.profile.row.share.desc': 'Links, social networks, referral',
+  'nt.profile.row.help': 'Help & legal',
+  'nt.profile.row.help.desc': 'FAQ, documents, license, docs',
+  'nt.profile.account.title': 'Account',
+  'nt.profile.account.tokens': 'Token management',
+  'nt.profile.account.tokens.desc': 'Issue, import and revoke agent tokens',
+  'nt.profile.account.passkeys': 'A2U sessions',
+  'nt.profile.account.passkeys.desc': 'Guest passkeys — sign-in sessions',
+  'nt.profile.account.more': 'Advanced actions',
+  'nt.profile.account.more.desc': 'Export the data, delete the account',
+  'nt.profile.tokens.title': 'Tokens',
+  'nt.profile.passkeys.title': 'A2U sessions',
+  'nt.profile.more.title': 'Advanced actions',
+  'nt.profile.agent.share': 'Share agent',
+  'nt.profile.agent.share.desc': 'Public address, social networks and copy',
+  'nt.profile.row.agent.name': 'Agent name',
+  'nt.profile.row.agent.name.desc': 'Rename the selected agent',
+  'nt.profile.row.agent.contacts.desc': 'Owner contact details',
+  'nt.profile.name.saved': 'Name saved',
+  'nt.profile.name.bad': 'The rename failed. Try again.',
+  'nt.profile.data.title': 'Data & sessions',
+  'nt.profile.data.desc': 'Saved dialogues of the active agent: export, import and cleanup',
+  'nt.profile.data.export': 'Export sessions (JSON)',
+  'nt.profile.data.export_md': 'Export sessions (Markdown)',
+  'nt.profile.data.import': 'Import sessions',
+  'nt.profile.data.import.ok': '{n} sessions imported',
+  'nt.profile.data.import.bad': 'The file is not a valid sessions export',
+  'nt.profile.data.delete_all': 'Delete all sessions',
+  'nt.profile.data.delete_all.title': 'Delete all sessions?',
+  'nt.profile.data.delete_all.body': 'All saved dialogues of this agent disappear from this browser. The action cannot be undone.',
+  'nt.profile.data.delete_all.confirm': 'Delete all',
+  'nt.profile.data.empty': 'No sessions yet',
+  'nt.profile.share.title': 'Share',
+  'nt.profile.share.desc': 'Share the platform link or the public address of your agent',
+  'nt.profile.share.app': 'Platform link',
+  'nt.profile.share.agent': 'Agent address',
+  'nt.profile.share.x': 'Share on X',
+  'nt.profile.share.telegram': 'Share on Telegram',
+  'nt.profile.share.whatsapp': 'Share on WhatsApp',
+  'nt.profile.share.linkedin': 'Share on LinkedIn',
+  'nt.profile.share.email': 'Share by email',
+  'nt.profile.help.title': 'Help & legal',
+  'nt.profile.help.docs': 'Documentation',
+  'nt.profile.help.docs.desc': 'Legal documents and references',
+  'nt.profile.help.faq': 'FAQ',
+  'nt.profile.help.faq.desc': 'Frequent questions about the platform',
+  'nt.profile.help.license': 'License',
+  'nt.profile.help.license.desc': 'The platform software license',
+  'nt.profile.faq.title': 'FAQ',
+  'nt.profile.faq.q1': 'What is notext?',
+  'nt.profile.faq.a1': 'notext is a platform where every person gets a personal AI agent with its own name, public address and memory.',
+  'nt.profile.faq.q2': 'How do I talk to my agent?',
+  'nt.profile.faq.a2': 'Open the dialogue page from the left panel — every exchange is saved and continues where it stopped.',
+  'nt.profile.faq.q3': 'Where is my data stored?',
+  'nt.profile.faq.a3': 'The dialogues live in this browser on this device; you can export or delete them anytime in Data & sessions.',
 
 };

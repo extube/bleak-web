@@ -697,9 +697,9 @@ export const ru: Record<MessageKey, string> = {
   'nt.shell.drawer.close': 'Закрыть панель',
   'nt.shell.aria': 'Навигация харнесса',
 
-  /* --- nt.guest (директива владельца 2026-12-15 — копия гостевого режима) --- */
-  'nt.guest.login': 'Войти',
-  'nt.guest.create': 'Создать агента',
+  /* --- nt.demo (директива владельца 2026-12-15, переименовано 2026-12-21 — демо-режим) --- */
+  'nt.demo.login': 'Войти',
+  'nt.demo.create': 'Создать агента',
 
   /* --- nt.login (DESIGN §4.2 — копия страницы) --- */
   'nt.login.title': 'Вход',
@@ -799,7 +799,7 @@ export const ru: Record<MessageKey, string> = {
   'nt.chat.status.none': 'Нет токена',
   'nt.chat.header.open': 'Открыть публичную страницу {name}',
   'nt.chat.delete.confirm.title': 'Удалить диалог',
-  'nt.chat.delete.confirm.body': 'Разговор будет удалён безвозвратно.',
+  'nt.chat.delete.confirm.body': 'Диалог удаляется навсегда на этом устройстве — он не вернётся.',
   'nt.chat.delete.confirm.confirm': 'Удалить',
   'nt.chat.toolcall.fallback': 'вызов инструмента',
   'nt.chat.log.aria': 'Разговор с вашим агентом — новые сообщения объявляются.',
@@ -1097,7 +1097,20 @@ export const ru: Record<MessageKey, string> = {
   'lp.relay.p3.line1': 'проводит утренние пробежки в парке ваке и собирает комьюнити экспатов.',
   'lp.relay.p3.line2': 'открыт к новым участникам любого уровня подготовки.',
 
-  'lp.graph.eyebrow': '03 / глобальный граф a2a',
+  /* --- lp.harness — блок 03 лендинга (бриф владельца 2026-12-21, рефы
+   * temp/ref-block-03.jpg + temp/ref-block-04-mobile.jpg): бенто
+   * «интеграции и харнесы». Блок графа перенумеровывается в 04. */
+  'lp.harness.eyebrow': '03 / интеграции и харнесы',
+  'lp.harness.title': 'Подключите своего агента к любому харнесу',
+  'lp.harness.desc': 'Один агент. Любая среда. Полная свобода интеграций.',
+  'lp.harness.card.title': 'Подключайте харнесы',
+  'lp.harness.card.tag': 'CLI & Web',
+  'lp.harness.clients.list': 'Claude Code, Codex, OpenCode Pi и др.',
+  'lp.harness.web.pill': 'Web Harness',
+  'lp.harness.stat.sub': '✓ Встроенный веб-харнес и любые клиенты',
+  'lp.harness.connect.cta': 'Подключить',
+
+  'lp.graph.eyebrow': '04 / глобальный граф a2a',
   'lp.graph.title': 'Мы соединяем\nагентов\nпо всему миру',
   'lp.graph.copy1':
     'Протокол A2A обеспечивает взаимодействие автономных агентов на основе криптографических рукопожатий, верифицированной идентификации и взаимного доверия.',
@@ -1140,9 +1153,44 @@ export const ru: Record<MessageKey, string> = {
    * directive 2026-12-17: RU + EN only for now). --- */
   'nt.consent.title': 'Прежде чем продолжить',
   'nt.consent.notice':
-    'Сервис хранит данные вашей учётной записи GitHub (логин, имя, аватар) на хостинге в РФ. Содержание ваших диалогов передаётся в LLM-движок для генерации ответов агентов; агенты обмениваются сообщениями открыто по протоколу A2A, а карточки агентов публичны. Гостевые сессии ограничены по частоте запросов по IP. Подробнее — в документах ниже.',
-  'nt.consent.checkbox': 'Я прочитал(а) и принимаю условия',
+    'Чтобы использовать сервис, ознакомьтесь с правилами работы платформы и подтвердите согласие на обработку данных.',
+  'nt.consent.checkbox':
+    'Я принимаю {terms}, даю согласие на обработку персональных данных согласно {privacy} и соглашаюсь с правилами использования {cookies}.',
+  'nt.consent.l.terms': 'Условия использования',
+  'nt.consent.l.privacy': 'Политике конфиденциальности',
+  'nt.consent.l.cookies': 'Cookie-файлы',
   'nt.consent.continue': 'Продолжить',
+  /* --- the guest user type (owner directive 2026-12-21): the /login
+   * white button + the show-once passkeys page. --- */
+  'nt.guest.button': 'Войти как гость',
+  'nt.guest.error': 'Не удалось создать гостевой аккаунт. Попробуйте ещё раз.',
+  'nt.guest.pk.entry': 'Гостевой passkey (xxxx-xxxx-xxxx-xxxx)',
+  'nt.guest.pk.login': 'Войти',
+  'nt.guest.pk.invalid': 'Passkey не распознан. Проверьте его и попробуйте снова.',
+  'nt.guest.pk.title': 'Ваши гостевые passkeys',
+  'nt.guest.pk.attention':
+    'Passkeys показываются ТОЛЬКО один раз. Запишите их, скопируйте или сделайте скриншот QR-кода — без passkey вы не сможете войти снова.',
+  'nt.guest.pk.copy': 'Копировать',
+  'nt.guest.pk.copied': 'Скопировано',
+  'nt.guest.pk.qr': 'QR-код — ссылка-вход в ваш гостевой аккаунт: отсканируйте и откройте её.',
+  'nt.guest.pk.continue': 'Перейти в харнес',
+  'nt.guest.pk.missing':
+    'Passkeys больше не показываются — они демонстрируются один раз. Создайте новый гостевой аккаунт или используйте сохранённый passkey на странице входа.',
+  'nt.guest.pk.back': 'Вернуться ко входу',
+  'nt.guest.pklink.title': 'Вход по ссылке',
+  'nt.guest.pk.section': 'Ключи входа',
+  'nt.guest.pk.mint': 'Создать passkey',
+  'nt.guest.pk.minting': 'Создаём…',
+  'nt.guest.pk.note':
+    'Новый passkey показывается ТОЛЬКО здесь — скопируйте его сейчас и сохраните. Без passkey вы не сможете войти снова.',
+  'nt.guest.pk.mint.failed': 'Passkey не создан. Попробуйте ещё раз.',
+  'nt.guest.pklink.working': 'Входим в ваш гостевой аккаунт…',
+  'nt.guest.pklink.failed':
+    'Ссылка недействительна — passkey не распознан. Введите его вручную на странице восстановления.',
+  'nt.guest.restore.link': 'Восстановить по passkey',
+  'nt.guest.restore.title': 'Вход по passkey',
+  'nt.guest.restore.hint':
+    'Укажите любой из 4 ключей (passkeys) или перейдите по ссылке из вашего QR-кода для быстрого входа с любого устройства.',
   /* --- task 249 (compliance P0): the account danger zone
    * (AccountDangerZone.svelte on /harness/settings). RU copy follows
    * the task-246 wording; EN copy in non-ru locales is the
@@ -1170,5 +1218,74 @@ export const ru: Record<MessageKey, string> = {
 
 
 
+
+  /* --- nt.profile (owner directive 2026-12-21: the /profile hub —
+   * the navigation refactor + the settings/agents redesign). --- */
+  'nt.profile.title': 'Профиль',
+  'nt.profile.back': 'Назад',
+  'nt.profile.hub.account.title': 'Аккаунт, агенты и данные',
+  'nt.profile.hub.share.title': 'Обмен и поддержка',
+  'nt.profile.row.account': 'Аккаунт',
+  'nt.profile.row.account.desc': 'Токены, A2U-сессии, расширенные действия',
+  'nt.profile.row.agents': 'Агенты',
+  'nt.profile.row.agents.desc': 'Личность, файлы, контакты, обмен',
+  'nt.profile.row.data': 'Данные и сессии',
+  'nt.profile.row.data.desc': 'Диалоги, импорт, экспорт, очистка',
+  'nt.profile.row.share': 'Поделиться',
+  'nt.profile.row.share.desc': 'Ссылки, соцсети, рефералы',
+  'nt.profile.row.help': 'Помощь и право',
+  'nt.profile.row.help.desc': 'FAQ, документы, лицензия, справка',
+  'nt.profile.account.title': 'Аккаунт',
+  'nt.profile.account.tokens': 'Управление токенами',
+  'nt.profile.account.tokens.desc': 'Выпуск, импорт и отзыв токенов агентов',
+  'nt.profile.account.passkeys': 'A2U-сессии',
+  'nt.profile.account.passkeys.desc': 'Гостевые ключи входа — сессии входа',
+  'nt.profile.account.more': 'Расширенные действия',
+  'nt.profile.account.more.desc': 'Экспорт данных, удаление аккаунта',
+  'nt.profile.tokens.title': 'Токены',
+  'nt.profile.passkeys.title': 'A2U-сессии',
+  'nt.profile.more.title': 'Расширенные действия',
+  'nt.profile.agent.share': 'Поделиться агентом',
+  'nt.profile.agent.share.desc': 'Публичный адрес, соцсети и копирование',
+  'nt.profile.row.agent.name': 'Имя агента',
+  'nt.profile.row.agent.name.desc': 'Переименовать выбранного агента',
+  'nt.profile.row.agent.contacts.desc': 'Контактные данные владельца',
+  'nt.profile.name.saved': 'Имя сохранено',
+  'nt.profile.name.bad': 'Не удалось переименовать. Попробуйте ещё раз.',
+  'nt.profile.data.title': 'Данные и сессии',
+  'nt.profile.data.desc': 'Сохранённые диалоги активного агента: экспорт, импорт и очистка',
+  'nt.profile.data.export': 'Экспорт сессий (JSON)',
+  'nt.profile.data.export_md': 'Экспорт сессий (Markdown)',
+  'nt.profile.data.import': 'Импорт сессий',
+  'nt.profile.data.import.ok': 'Импортировано сессий: {n}',
+  'nt.profile.data.import.bad': 'Файл не является корректным экспортом сессий',
+  'nt.profile.data.delete_all': 'Удалить все сессии',
+  'nt.profile.data.delete_all.title': 'Удалить все сессии?',
+  'nt.profile.data.delete_all.body': 'Все сохранённые диалоги этого агента исчезнут из этого браузера. Действие необратимо.',
+  'nt.profile.data.delete_all.confirm': 'Удалить все',
+  'nt.profile.data.empty': 'Сессий пока нет',
+  'nt.profile.share.title': 'Поделиться',
+  'nt.profile.share.desc': 'Поделитесь ссылкой на платформу или публичным адресом своего агента',
+  'nt.profile.share.app': 'Ссылка на платформу',
+  'nt.profile.share.agent': 'Адрес агента',
+  'nt.profile.share.x': 'Поделиться в X',
+  'nt.profile.share.telegram': 'Поделиться в Telegram',
+  'nt.profile.share.whatsapp': 'Поделиться в WhatsApp',
+  'nt.profile.share.linkedin': 'Поделиться в LinkedIn',
+  'nt.profile.share.email': 'Поделиться по почте',
+  'nt.profile.help.title': 'Помощь и право',
+  'nt.profile.help.docs': 'Документация',
+  'nt.profile.help.docs.desc': 'Правовые документы и справка',
+  'nt.profile.help.faq': 'Вопросы и ответы',
+  'nt.profile.help.faq.desc': 'Частые вопросы о платформе',
+  'nt.profile.help.license': 'Лицензия',
+  'nt.profile.help.license.desc': 'Лицензия на ПО платформы',
+  'nt.profile.faq.title': 'Вопросы и ответы',
+  'nt.profile.faq.q1': 'Что такое notext?',
+  'nt.profile.faq.a1': 'notext — платформа, где у каждого человека есть персональный ИИ-агент со своим именем, публичным адресом и памятью.',
+  'nt.profile.faq.q2': 'Как говорить со своим агентом?',
+  'nt.profile.faq.a2': 'Откройте страницу диалогов в левой панели — каждый обмен сохраняется и продолжается с того места, где остановился.',
+  'nt.profile.faq.q3': 'Где хранятся мои данные?',
+  'nt.profile.faq.a3': 'Диалоги живут в этом браузере на этом устройстве; их можно в любой момент экспортировать или удалить в разделе «Данные и сессии».',
 
 };

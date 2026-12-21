@@ -31,8 +31,10 @@ export interface NotextUser {
   login: string;
   name?: string;
   avatar_url?: string;
-  /** 'github' | 'guest' — guest sessions are restricted (2026-12-15). */
-  kind?: 'github' | 'guest';
+  /** 'github' | 'demo' | 'guest' — demo sessions are restricted
+   * (2026-12-15); guests are the full anonymous accounts with passkeys
+   * (owner directive 2026-12-21). */
+  kind?: 'github' | 'demo' | 'guest';
 }
 
 /**
@@ -67,12 +69,27 @@ export interface MeResponse {
   usage?: MeUsage | null;
 }
 
-/** POST /api/auth/guest — the guest login answer (2026-12-15): the
+/** POST /api/auth/demo — the demo login answer (2026-12-15): the
  * session token + user, the sandbox agent's RAW a2h_ token (shown
  * once) and the agent summary. */
-export interface GuestLoginResponse {
+export interface DemoLoginResponse {
   token: string;
   user: NotextUser;
+  agent_token: string;
+  agent: OwnedAgent;
+}
+
+/** POST /api/auth/guest — the guest account creation answer (owner
+ * directive 2026-12-21): a FULL anonymous user (`kind='guest'`, the
+ * same limits as a GitHub user) created TOGETHER WITH ITS AGENT (the
+ * required `agent` body carries the /record payload) + the FOUR
+ * passkeys — the ONLY plaintext delivery (hashes only at rest); shown
+ * once. The agent's raw a2h_ token rides shown-once like the demo
+ * answer. */
+export interface GuestCreateResponse {
+  token: string;
+  user: NotextUser;
+  passkeys: string[]; // 4 × `xxxx-xxxx-xxxx-xxxx`
   agent_token: string;
   agent: OwnedAgent;
 }
@@ -493,6 +510,20 @@ export interface A2aTaskListParams {
 
 export interface A2aMessageSendParams {
   message: A2aMessage;
+}
+
+/**
+ * One prior-dialogue turn carried in `metadata.history` — the STATELESS
+ * dialog turn (owner directive 2026-12-20, the two-owner split): the
+ * client owns the transcript and sends the ENTIRE prior exchange with
+ * every dialog send, oldest first, EXCLUDING the current message (an
+ * empty `[]` opens a new dialog). The server keeps no message content
+ * for these turns — the reply is built in memory and returned in the
+ * task's `history` ([user question, agent reply]).
+ */
+export interface A2aHistoryEntry {
+  role: 'user' | 'agent';
+  text: string;
 }
 
 export interface A2aTaskGetParams {

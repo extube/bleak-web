@@ -2318,7 +2318,7 @@ Owner statements (this session, root relayed into the record):
   footer + /login legal links re-pointed. The RU verbatim is an owner-review
   DRAFT (the approval gate stays; translations beyond EN are deferred).
 - **Task 247** landed (`83ffe1b`): ConsentGate before every account-creating
-  request — /login (GitHub `?consent=` / dev-login body), the guest auto-boot
+  request — /login (GitHub `?consent=` / dev-login body), the demo auto-boot
   POST body, the /record submit; custody `notext.consent` (version contract,
   logout clears); sweep guards extended (consent writer family, legal prose).
 - **Task 249 (front-end)** landed: AccountDangerZone on /harness/settings —
@@ -2326,7 +2326,7 @@ Owner statements (this session, root relayed into the record):
   local cleanup.
 - **Tasks 248 + 249 (backend)** executed directly in /mount/notext-node
   (owner authorization) on `feat/c86304a6-consent-record`: migration 0007,
-  consent persistence (GitHub state / dev-login / guest body),
+  consent persistence (GitHub state / dev-login / demo body),
   POST /api/me/consent, DELETE /api/me {confirm} (full DeleteAgent cascade),
   GET /api/me/export, swagger. go test + go vet green. Owner approved the landing ('лей',
   2026-12-18): squash-landed into notext-node's `dev` (`b139880`),

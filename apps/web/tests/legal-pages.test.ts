@@ -45,8 +45,8 @@ function text(docName: LegalDocName, locale: string): string {
 }
 
 describe('legal registry: the language rule (owner directive 2026-12-17)', () => {
-  it('three documents at dedicated paths', () => {
-    expect([...LEGAL_DOC_NAMES]).toEqual(['privacy', 'terms', 'cookies']);
+  it('four documents at dedicated paths (the license joins with the /profile/help block, owner directive 2026-12-21)', () => {
+    expect([...LEGAL_DOC_NAMES]).toEqual(['privacy', 'terms', 'cookies', 'license']);
     for (const name of LEGAL_DOC_NAMES) {
       expect(isLegalDocName(name)).toBe(true);
     }
@@ -106,7 +106,7 @@ describe('privacy policy: the owner verbatim (task 252, 2026-12-18)', () => {
     for (const key of [
       'notext_session',
       'notext_oauth_state',
-      'notext_guest',
+      'notext_demo',
       'bleak.locale',
       'notext.activeAgent',
       'notext.registerDraft',

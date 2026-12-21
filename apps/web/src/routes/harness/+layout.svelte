@@ -4,8 +4,8 @@
    * (240px in-flow drawer at ≥768px — default open, persisted via
    * `notext.sidebar`; an off-canvas scrim drawer below 768px — always
    * starts closed) + a spacious pane. The layout owns the harness entry
-   * sequence — `ensureSessionOrGuest()` once per entry (init + the
-   * 2026-12-15 AUTO-GUEST) + the guard
+   * sequence — `ensureSessionOrDemo()` once per entry (init + the
+   * 2026-12-15 AUTO-DEMO) + the guard
    * (unauthenticated /harness/* → /login?next=…), the active-agent
    * resolution, the saved-sessions list of the active agent, session
    * switching/deleting and the 15 s session-list Poller (visible-tab
@@ -32,8 +32,7 @@
   import {
     session,
     initSession,
-    guestLogin,
-    logoutSession,
+    demoLogin,
     requireSessionOrRedirect
   } from '#lib/notext/session';
   import { hasCurrentConsent } from '#lib/notext/consent';
@@ -43,7 +42,7 @@
     sessions,
     sessionsStatus,
     loadSessions,
-    hideSession,
+    deleteDialog,
     clearSessions
   } from '#lib/notext/chatState';
   import { notext } from '#lib/notext/api';
@@ -72,7 +71,7 @@
   let booted = $state(false);
   let bootFailed = $state(false);
   /** task 247 (compliance P0): the boot's consent gate state — true when
-   * the harness entry needs the consent BEFORE the guest POST. */
+   * the harness entry needs the consent BEFORE the demo POST. */
   let consentNeeded = $state(false);
   let loadedAgentId = $state<string | null>(null);
   let pendingDelete = $state<{ id: string; title: string } | null>(null);
@@ -231,12 +230,12 @@
    */
   async function boot(): Promise<void> {
     bootFailed = false;
-    // 2026-12-15 guest mode: the boot AUTO-GUESTS — no session →
-    // POST /api/auth/guest (device-bound); the sign-in card appears
-    // only when even the guest login failed.
-    // Task 247 (compliance P0): the consent gate precedes the guest
+    // 2026-12-15 demo mode: the boot AUTO-DEMOS — no session →
+    // POST /api/auth/demo (device-bound); the sign-in card appears
+    // only when even the demo login failed.
+    // Task 247 (compliance P0): the consent gate precedes the demo
     // POST — with no session AND no current consent, the gate renders
-    // instead of the auto-guest; acceptance records the consent and
+    // instead of the auto-demo; acceptance records the consent and
     // re-runs the boot (the POST then carries {policy_version}).
     await initSession();
     if (get(session) === null && !hasCurrentConsent()) {
@@ -244,7 +243,7 @@
       return;
     }
     const ensured =
-      get(session) !== null ? true : await guestLogin();
+      get(session) !== null ? true : await demoLogin();
     const returnPath = page.url.pathname + page.url.search;
     if (!ensured || get(session) === null) {
       // The session is unusable — distinguish "unauthenticated" (the
@@ -261,17 +260,17 @@
       requireSessionOrRedirect(returnPath);
       return;
     }
-    // The guest route policy: guests own the sandbox agent already —
-    // register/token pages are not theirs (the agents/settings pages
-    // render the guest states instead). register → the /record
-    // create-agent flow; token → the settings guest state.
-    if (get(session)?.guest === true) {
+    // The demo route policy: demos own the sandbox agent already —
+    // register/token pages are not theirs (the profile pages render
+    // the demo states instead). register → the /record
+    // create-agent flow; token → the profile tokens demo state.
+    if (get(session)?.demo === true) {
       if (page.url.pathname === resolve('/harness/register')) {
         void goto(resolve('/record'));
         return;
       }
       if (page.url.pathname === resolve('/harness/token')) {
-        void goto(resolve('/harness/settings'));
+        void goto(resolve('/profile/account/tokens'));
         return;
       }
     }
@@ -284,8 +283,10 @@
     // before pass 8 in this respect. The intro code stays in the repo
     // inert (the flag module no longer drives any navigation); the route
     // itself redirects to /harness (routes/harness/intro/+page.ts).
-    // Then the 15 s session-list poll while the tab is visible (paused
-    // hidden):
+    // Then the 15 s session-list refresh while the tab is visible (paused
+    // hidden) — the shell routes' list is the CLIENT-OWNED registry
+    // (owner directive 2026-12-20): a tick is a local re-read, no server
+    // traffic.
     if (poller === null) {
       poller = new Poller({ intervalMs: 15000, tick: refreshSessionsIfVisible });
       poller.start();
@@ -347,7 +348,7 @@
     return startAppHeight({ panCompensation: false });
   });
 
-  // --- session switching / deletion / logout --------------------------------
+  // --- session switching / deletion / settings navigation --------------------
 
   function selectChat(id: string): void {
     onShellNavigate();
@@ -367,22 +368,25 @@
     const currentAgent = agent;
     pendingDelete = null;
     if (pending === null || currentAgent === null) return;
-    // A2A: tasks are archived — no DELETE surface. The dialogue is hidden
-    // LOCALLY (the poller's refetch respects the hidden set for the
-    // shell's lifetime; a reload lists it again — honest limitation).
+    // CLIENT-OWNED (owner directive 2026-12-20): the tombstone delete —
+    // the registry row + the transcript go (permanent on this device); a
+    // reload never resurrects the dialog. Server data untouched.
     const wasActive = page.url.searchParams.get('chat') === pending.id;
-    hideSession({ id: currentAgent.id, slug: currentAgent.slug }, pending.id);
+    deleteDialog({ id: currentAgent.id, slug: currentAgent.slug }, pending.id);
     if (wasActive) {
       // next newest becomes active (the page auto-selects it), or state B
       void goto(resolve('/harness'), { replaceState: true });
     }
   }
 
-  async function logout(): Promise<void> {
-    await logoutSession();
-    clearSessions();
-    loadedAgentId = null;
-    void goto(resolve('/'));
+  /**
+   * NAV REFACTOR (owner directive 2026-12-21): the sidebar's bottom-zone
+   * settings icon-button → /profile (the unified hub; the Log out button
+   * lives in the hub's session-exit block).
+   */
+  function goProfile(): void {
+    onShellNavigate();
+    void goto(resolve('/profile'));
   }
 </script>
 
@@ -402,7 +406,7 @@
   </div>
 {:else if consentNeeded}
   <!-- task 247 (compliance P0): the entry consent gate — precedes the
-       guest POST (the acceptance rides {policy_version}); acceptance
+       demo POST (the acceptance rides {policy_version}); acceptance
        re-runs the boot. -->
   <div class="boot">
     <ConsentGate onaccept={() => { consentNeeded = false; void boot(); }} />
@@ -426,7 +430,7 @@
       {activeChatId}
       onselect={selectChat}
       ondelete={requestDelete}
-      onlogout={logout}
+      onsettings={goProfile}
       onclose={closeDrawer}
       onnavigate={onShellNavigate}
     />

@@ -59,13 +59,13 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
       // agents-online counter — the poster page polls nothing; the
       // previous 60 s stats Poller lived here until the 2026-12-12
       // video landing was replaced.
-      // TZ §8.2 (harness shell + sessions): the layout polls the saved-
-      // sessions list at 15 s while the document is visible (paused
-      // hidden) — the Poller lives in the route file, TZ §I7.
+      // TZ §8.2 (harness shell): the layout refreshes the shell routes'
+      // saved-dialogue list at 15 s while the document is visible
+      // (paused hidden) — the Poller lives in the route file, TZ §I7.
+      // Owner directive 2026-12-20: the /harness template page polls
+      // NOTHING — the dialog list lives in the client-owned registry
+      // (lib/notext/dialogStore); the registry IS the store.
       'src/routes/harness/+layout.svelte',
-      // the /harness template page (2026-12-10, the /viewchat sandbox
-      // promoted): the 15s chats-list poll, page-local.
-      'src/routes/harness/+page.svelte',
       // the RETIRED v1 landing (2026-12-12, kept verbatim at
       // /landing-old): its 60 s stats poll is kept byte-verbatim with
       // the page.
@@ -73,13 +73,11 @@ describe('sweep: polling etiquette (DESIGN §2.2, ARCHITECTURE §5)', () => {
     ]);
   });
 
-  it('poll cadences match the §2.2 table (15s harness shell + template; the 2026-12-15 editorial landing polls nothing)', () => {
+  it('poll cadences match the §2.2 table (15s harness shell; the 2026-12-15 editorial landing polls nothing; the 2026-12-20 template page polls nothing — the registry is the store)', () => {
     const expected: Record<string, string> = {
-      // TZ §8.2 (harness shell + sessions): the layout's session-list
+      // TZ §8.2 (harness shell): the layout's session-list
       // refresh — 15 s while visible, matching the DESIGN §4.3 cadence.
-      'src/routes/harness/+layout.svelte': '15000',
-      // the /harness template page: the 15s sessions-list poll, page-local.
-      'src/routes/harness/+page.svelte': '15000'
+      'src/routes/harness/+layout.svelte': '15000'
     };
     for (const [file, ms] of Object.entries(expected)) {
       const source = readFileSync(join(WEB_ROOT, file), 'utf8');
@@ -177,7 +175,7 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     expect(offenders, `console.* in: ${offenders.join(', ')}`).toEqual([]);
   });
 
-  it('the notext storage writers are EXACTLY agentTokens.ts + activeAgent.ts + sidebar.ts + registerDraft.ts + introSeen.ts — the family is notext.session / notext.agentToken.* / notext.activeAgent / notext.sidebar / notext.registerDraft / notext.introSeen.* (TZ §I4 + DESIGN §14.2.2; §14.4.1 retired the onboarding module and its notext.onboarded.* key; §18.6b added the /record draft custody; §22.6 added the per-user intro flag)', () => {
+  it('the notext storage writers are EXACTLY agentTokens.ts + activeAgent.ts + sidebar.ts + registerDraft.ts + introSeen.ts + dialogStore.ts — the family is notext.session / notext.agentToken.* / notext.activeAgent / notext.sidebar / notext.registerDraft / notext.introSeen.* / the client-owned dialog custody (TZ §I4 + DESIGN §14.2.2; §14.4.1 retired the onboarding module and its notext.onboarded.* key; §18.6b added the /record draft custody; §22.6 added the per-user intro flag; owner directive 2026-12-20 added the notext.ask.* dialog registry + transcripts)', () => {
     // no notext component or harness route touches storage directly
     const storageTouchers = NOTEXT_WEB.filter((f) => !f.includes(`${sep}lib${sep}notext${sep}`))
       .filter((f) => /localStorage|sessionStorage/.test(withoutComments(readFileSync(f, 'utf8'))))
@@ -191,6 +189,9 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
       'src/lib/notext/activeAgent.ts',
       'src/lib/notext/agentTokens.ts',
       'src/lib/notext/consent.ts',
+      // the client-owned dialog custody (owner directive 2026-12-20):
+      // notext.ask.dialogs.v1.<agentId> + notext.ask.transcripts.v1.<agentId>
+      'src/lib/notext/dialogStore.ts',
       'src/lib/notext/introSeen.ts',
       'src/lib/notext/registerDraft.ts',
       'src/lib/notext/sidebar.ts'
@@ -238,12 +239,11 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     expect(offenders, `hardcoded hex in notext components: ${offenders.join(', ')}`).toEqual([]);
   });
 
-  it('the only notext Pollers are the harness layout route poller (TZ §I7) and the pinned ChatEmptyState rotation (DESIGN §22.4.1 — the 10 s question rotation is a local Poller in the component, sanctioned)', () => {
+  it('the only notext Pollers are the harness layout route poller (TZ §I7) and the pinned ChatEmptyState rotation (DESIGN §22.4.1 — the 10 s question rotation is a local Poller in the component, sanctioned). The template page polls NOTHING (2026-12-20: the client-owned registry is the store)', () => {
     const notextPollers = NOTEXT_WEB.filter((f) => /new\s+Poller\b/.test(readFileSync(f, 'utf8'))).map(rel);
     expect(notextPollers.sort()).toEqual([
       'src/lib/components/notext/sessions/ChatEmptyState.svelte',
-      'src/routes/harness/+layout.svelte',
-      'src/routes/harness/+page.svelte'
+      'src/routes/harness/+layout.svelte'
     ]);
   });
 
@@ -715,8 +715,11 @@ describe('sweep: the legacy-name removal (Concept §24.1+§25, DESIGN §23.1)', 
   // the audit-trail records (verification docs + bug/CI records) document
   // the removal itself — they legitimately carry the removed name (the
   // §23.1 category: Concept §24's own spec text and DESIGN §23's historical
-  // lines are excluded the same way)
-  const SKIP_FILES = /^(AGENTS\.md|Makefile|tasks\.db.*|\.env|.*\.log|.*\.db.*|docs[/\\]sessions[/\\].*|docs[/\\]Concept\.md|docs[/\\]DESIGN\.md|docs[/\\]verification-v[^/\\]*\.md|docs[/\\]bugs[/\\][^/\\]*\.md)$/;
+  // lines are excluded the same way). .gitignore is the devops/local-
+  // environment custody too: its entries name the IGNORED local files
+  // (the colloquial runtime-DB copies, owner directive 2026-12-19) —
+  // paths, not product naming.
+  const SKIP_FILES = /^(AGENTS\.md|Makefile|tasks\.db.*|\.env|.*\.log|.*\.db.*|\.gitignore|docs[/\\]sessions[/\\].*|docs[/\\]Concept\.md|docs[/\\]DESIGN\.md|docs[/\\]verification-v[^/\\]*\.md|docs[/\\]bugs[/\\][^/\\]*\.md)$/;
 
   // assembled from fragments: the sweep pin must not contain its own target
   const TARGET = new RegExp(['bleak', '-[_ ]?', 'node'].join(''), 'i');

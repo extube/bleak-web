@@ -1,7 +1,9 @@
 <script lang="ts">
   /**
-   * Landing block 03 — the A2A Global Orbital Graph (owner brief
-   * 2026-12-16 + owner follow-up: ref landing-reference-block-03.jpg):
+   * Landing block 04 — the A2A Global Orbital Graph (owner brief
+   * 2026-12-16 + owner follow-up: ref landing-reference-block-03.jpg;
+   * renumbered 03 → 04 when the harness bento became block 03,
+   * owner brief 2026-12-21):
    * a full-height editorial poster with four concentric light-stone
    * orbital rings, and
    * 7 (mobile) / 8 (desktop) circular agent badges ORBITING their

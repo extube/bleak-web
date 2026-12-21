@@ -5,7 +5,7 @@
  * the checkbox NOT pre-checked, Continue disabled until checked, the
  * acceptance records {policy_version, accepted_at} and fires onaccept,
  * the three documents link to /docs/<name>/<locale> in new tabs;
- * (c) the session integration — the guest login carries
+ * (c) the session integration — the demo login carries
  * {policy_version} when the gate was passed and nothing otherwise,
  * logout clears the consent; (d) the wiring of the three flows
  * (source assertions for the route files); (e) the i18n keys exist in
@@ -122,21 +122,21 @@ describe('ConsentGate', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* (c) the session integration: guest payload + logout clearing        */
+/* (c) the session integration: demo payload + logout clearing        */
 /* ------------------------------------------------------------------ */
 
-const guestCalls: unknown[] = [];
+const demoCalls: unknown[] = [];
 vi.mock('#lib/notext/api', async () => {
   const { NotextClient: Client } = await import('@bleak/api-client/notext');
   const fetchFake = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
-    if (url.includes('/api/auth/guest')) {
-      guestCalls.push(init?.body === undefined ? undefined : JSON.parse(String(init.body)));
+    if (url.includes('/api/auth/demo')) {
+      demoCalls.push(init?.body === undefined ? undefined : JSON.parse(String(init.body)));
       return new Response(
         JSON.stringify({
           token: 'a2u_g1',
-          user: { id: 'ug', login: 'guest-1', name: 'Guest', avatar_url: '', kind: 'guest' },
-          agent: { id: 'ag1', slug: 'guest-1-agent', token: 'a2h_g1' }
+          user: { id: 'ug', login: 'demo-1', name: 'Demo', avatar_url: '', kind: 'demo' },
+          agent: { id: 'ag1', slug: 'demo-1-agent', token: 'a2h_g1' }
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
@@ -144,7 +144,7 @@ vi.mock('#lib/notext/api', async () => {
     if (url.includes('/api/me')) {
       return new Response(
         JSON.stringify({
-          user: { id: 'ug', login: 'guest-1', name: 'Guest', avatar_url: '', kind: 'guest' },
+          user: { id: 'ug', login: 'demo-1', name: 'Demo', avatar_url: '', kind: 'demo' },
           agents: [],
           usage: null
         }),
@@ -159,26 +159,26 @@ vi.mock('#lib/notext/api', async () => {
   return { notext: new Client({ fetch: fetchFake }) };
 });
 
-import { guestLogin, logoutSession } from '../src/lib/notext/session';
+import { demoLogin, logoutSession } from '../src/lib/notext/session';
 
 describe('session integration', () => {
-  it('the guest login carries {policy_version} AFTER the gate was passed', async () => {
+  it('the demo login carries {policy_version} AFTER the gate was passed', async () => {
     saveConsent();
-    guestCalls.length = 0;
-    const ok = await guestLogin();
+    demoCalls.length = 0;
+    const ok = await demoLogin();
     expect(ok).toBe(true);
-    expect(guestCalls.length).toBe(1);
-    expect(guestCalls[0]).toEqual({ policy_version: POLICY_VERSION });
+    expect(demoCalls.length).toBe(1);
+    expect(demoCalls[0]).toEqual({ policy_version: POLICY_VERSION });
     clearConsent();
     localStorage.clear();
   });
 
-  it('without consent the guest POST carries NO payload (client-side gate still works)', async () => {
+  it('without consent the demo POST carries NO payload (client-side gate still works)', async () => {
     clearConsent();
-    guestCalls.length = 0;
-    await guestLogin();
-    expect(guestCalls.length).toBe(1);
-    expect(guestCalls[0]).toBeUndefined();
+    demoCalls.length = 0;
+    await demoLogin();
+    expect(demoCalls.length).toBe(1);
+    expect(demoCalls[0]).toBeUndefined();
   });
 
   it('logout clears the consent record (the next entry re-passes the gate)', async () => {
@@ -208,7 +208,7 @@ describe('wiring: the gate precedes every account-creating request', () => {
     expect(src).toContain('notext.devLogin(login, consentGiven ? POLICY_VERSION : undefined)');
   });
 
-  it('/harness (layout + template page): the gate precedes the auto-guest POST', () => {
+  it('/harness (layout + template page): the gate precedes the auto-demo POST', () => {
     const layout = readFileSync(join(WEB_ROOT, 'src/routes/harness/+layout.svelte'), 'utf8');
     expect(layout).toContain('hasCurrentConsent()');
     expect(layout).toContain('ConsentGate');
@@ -249,11 +249,24 @@ describe('i18n: the consent keys in all 8 dictionaries', () => {
 
   it('all consent keys present everywhere (ru RU copy, others EN placeholders)', () => {
     for (const [code, dict] of Object.entries(DICTS)) {
-      for (const key of KEYS) {
+      for (const key of [...KEYS, 'nt.consent.l.terms', 'nt.consent.l.privacy', 'nt.consent.l.cookies']) {
         expect(dict[key as keyof typeof dict], `dict ${code} key ${key}`).toBeTruthy();
       }
     }
     expect(ru['nt.consent.title']).toContain('Прежде');
+    // 2026-12-21 owner copy: the notice + the checkbox with the three
+    // {terms}/{privacy}/{cookies} link placeholders.
+    expect(ru['nt.consent.notice']).toContain('ознакомьтесь с правилами');
+    expect(ru['nt.consent.checkbox']).toContain('{terms}');
+    expect(ru['nt.consent.checkbox']).toContain('{privacy}');
+    expect(ru['nt.consent.checkbox']).toContain('{cookies}');
+    expect(ru['nt.consent.l.terms']).toBe('Условия использования');
     expect(en['nt.consent.title']).toBe('Before you continue');
+    expect(en['nt.consent.checkbox']).toContain('{terms}');
+    for (const code of ['fr', 'de', 'es', 'pt', 'zh', 'ja'] as const) {
+      expect(DICTS[code]['nt.consent.notice'], `placeholder copy in ${code}`).toBe(
+        en['nt.consent.notice']
+      );
+    }
   });
 });

@@ -26,6 +26,7 @@
  *   `listAskTasks` / `getAskTask`) — REQUIRED `agentToken` argument.
  */
 import type {
+  A2aHistoryEntry,
   A2aMessageSendParams,
   A2aMethod,
   A2aResponse,
@@ -45,7 +46,8 @@ import type {
   ContactsResponse,
   ContactInput,
   FileUpsert,
-  GuestLoginResponse,
+  DemoLoginResponse,
+  GuestCreateResponse,
   Health,
   JsonRpcId,
   MeResponse,
@@ -69,6 +71,20 @@ import { NotextApiError, NotextNetworkError } from './errors.js';
 
 export * from './types.js';
 export { NotextApiError, NotextNetworkError } from './errors.js';
+
+/** The ACTIVE stream aborters (the teardown hook — owner directive
+ * 2026-12-21): every in-flight stream registers its AbortController
+ * here. `abortActiveStreams()` kills them all — a logout must not leave
+ * a stream running whose deltas would bleed into the NEXT session's
+ * chat view (the reported demo-placeholder bug). */
+const activeStreams = new Set<AbortController>();
+
+/** Abort every in-flight A2A stream (the ask-skill and the dialog send
+ * ride the same machine). Idempotent; safe at any time. */
+export function abortActiveStreams(): void {
+  for (const ac of activeStreams) ac.abort();
+  activeStreams.clear();
+}
 
 export interface NotextClientOptions {
   /** Empty (default) = same-origin relative paths. */
@@ -204,21 +220,49 @@ export class NotextClient {
   }
 
   /**
-   * POST /api/auth/guest — guest login (2026-12-15). No body, no auth:
-   * the hub issues a REAL session for a guest user (kind 'guest') and
-   * auto-provisions their ONE hidden sandbox agent ("Guest"). The
+   * POST /api/auth/demo — demo login (2026-12-15). No body, no auth:
+   * the hub issues a REAL session for a demo user (kind 'demo') and
+   * auto-provisions their ONE hidden sandbox agent ("Demo"). The
    * answer carries the session token, the user, the sandbox agent's
    * RAW a2h_ token (`agent_token` — shown-once convention; the client
    * stores it like any agent token) and the agent summary. Errors:
-   * 503 `guest_capacity` (the global guest cap) / 429 (the dedicated
-   * guest IP limiter). The httpOnly device cookie (`notext_guest`) is
+   * 503 `demo_capacity` (the global demo cap) / 429 (the dedicated
+   * demo IP limiter). The httpOnly device cookie (`notext_demo`) is
    * set by the hub — the browser reuses it automatically.
    */
-  /** POST /api/auth/guest — the entry consent (task 247, compliance P0)
+  /** POST /api/auth/demo — the entry consent (task 247, compliance P0)
    * rides in the body as {policy_version} when passed; the hub persists it
    * (task 248) and ignores an absent payload (pre-248 hubs included). */
-  async guestLogin(consent?: { policy_version: string }): Promise<GuestLoginResponse> {
-    return this.requestJson<GuestLoginResponse>('POST', '/api/auth/guest', consent);
+  async demoLogin(consent?: { policy_version: string }): Promise<DemoLoginResponse> {
+    return this.requestJson<DemoLoginResponse>('POST', '/api/auth/demo', consent);
+  }
+
+  /**
+   * POST /api/auth/guest — the guest user type (owner directive
+   * 2026-12-21): creates a FULL anonymous account (`kind='guest'`, the
+   * same limits as a GitHub user) TOGETHER WITH ITS AGENT — the
+   * REQUIRED `agent` body carries the /record form payload (the same
+   * validation as /api/me/agents; a guest never exists without an
+   * agent). The passkeys ride the answer in plaintext EXACTLY ONCE
+   * (hashes only at rest) — the client shows them once and never
+   * persists them; the agent's raw a2h_ token rides shown-once too.
+   * The entry consent rides in the body when passed (task 248).
+   */
+  async guestCreate(body: {
+    agent: RegisterRequest;
+    policy_version?: string;
+  }): Promise<GuestCreateResponse> {
+    return this.requestJson<GuestCreateResponse>('POST', '/api/auth/guest', body);
+  }
+
+  /**
+   * POST /api/auth/passkey — the guest passkey login (owner directive
+   * 2026-12-21): ONE passkey (`xxxx-xxxx-xxxx-xxxx`) resolves to its
+   * user and issues the standard session. Wrong passkey → 401
+   * invalid_passkey.
+   */
+  async passkeyLogin(passkey: string): Promise<SessionResponse> {
+    return this.requestJson<SessionResponse>('POST', '/api/auth/passkey', { passkey });
   }
 
   /** POST /api/auth/logout — 204; deletes the session, clears the cookie. */
@@ -318,6 +362,23 @@ export class NotextClient {
       sessionToken
     );
     return body.available;
+  }
+
+  /**
+   * POST /api/me/passkeys — the guest passkey MINT (owner directive
+   * 2026-12-21, session-scoped, guest-only): creates ONE new passkey
+   * and answers its plaintext EXACTLY ONCE (hashes only at rest) — the
+   * client shows it once with a copy action and never persists it.
+   * Guest-only (403 not_guest); the pool cap is 10 (409
+   * passkey_limit).
+   */
+  async createPasskey(sessionToken?: SessionToken): Promise<{ passkey: string }> {
+    return this.requestJson<{ passkey: string }>(
+      'POST',
+      '/api/me/passkeys',
+      undefined,
+      sessionToken
+    );
   }
 
   /** POST /api/me/agents/{id}/token/renew — new a2h_ token (old invalidated). */
@@ -439,6 +500,29 @@ export class NotextClient {
   }
 
   /**
+   * Build the STATELESS dialog-turn params (owner directive 2026-12-20,
+   * the two-owner split — the client owns the transcript): a message
+   * WITHOUT any skill field that carries the ENTIRE prior transcript as
+   * `metadata.history` — oldest first, EXCLUDING the current message; an
+   * empty `[]` opens a new dialog (the server's stateless gate requires
+   * the key present). `contextId` = the client-generated dialog id.
+   */
+  private dialogParams(
+    message: string,
+    history: A2aHistoryEntry[],
+    contextId?: string
+  ): A2aMessageSendParams {
+    return {
+      message: {
+        role: 'agent',
+        parts: [{ kind: 'text', text: message }],
+        ...(contextId !== undefined ? { contextId } : {}),
+        metadata: { history }
+      }
+    };
+  }
+
+  /**
    * POST /a2a/{slug} `message/send` — the SYNC ask send (the ONE fallback
    * of the stream-first harness). `Authorization: Bearer a2h_…` REQUIRED
    * (the private ask skill gate — 401 missing/invalid, 403 suspended).
@@ -496,35 +580,127 @@ export class NotextClient {
     contextId: string | undefined,
     handlers: AskStreamHandlers = {}
   ): Promise<void> {
+    await this.streamEnvelope(
+      agentSlug,
+      'message/stream',
+      this.askParams(message, contextId),
+      token,
+      handlers
+    );
+  }
+
+  /**
+   * POST /a2a/{slug} `message/send` — the STATELESS dialog sync send (the
+   * ONE fallback of the stream-first harness; owner directive 2026-12-20).
+   * `Authorization: Bearer a2h_…` REQUIRED. The message carries NO skill
+   * field — `metadata.history` is the ENTIRE prior transcript (oldest
+   * first, EXCLUDING the current message; `[]` opens a new dialog) and
+   * `contextId` is the client-generated dialog id. The server persists
+   * nothing content-bearing: the reply comes back in the completed
+   * task's `history` ([user question, agent reply], built in memory).
+   */
+  async dialogSync(
+    agentSlug: string,
+    token: string,
+    message: string,
+    history: A2aHistoryEntry[],
+    contextId?: string,
+    id: JsonRpcId = 1
+  ): Promise<A2aTask> {
+    const response = await this.a2aRequest(
+      agentSlug,
+      'message/send',
+      this.dialogParams(message, history, contextId),
+      id,
+      token
+    );
+    return this.rpcResult<A2aTask>(response);
+  }
+
+  /**
+   * POST /a2a/{slug} `message/stream` — the STATELESS dialog stream send
+   * (the stream-first path). Same envelope rules as `dialogSync` (no
+   * skill, `metadata.history` always present, `contextId` = the client
+   * dialog id); frames and START-failure semantics are EXACTLY the
+   * ask-skill stream's (see `askStream`) — the `done` task's `history`
+   * carries [user, agent] and the caller takes the agent reply from it.
+   */
+  async dialogStream(
+    agentSlug: string,
+    token: string,
+    message: string,
+    history: A2aHistoryEntry[],
+    contextId: string | undefined,
+    handlers: AskStreamHandlers = {}
+  ): Promise<void> {
+    await this.streamEnvelope(
+      agentSlug,
+      'message/stream',
+      this.dialogParams(message, history, contextId),
+      token,
+      handlers
+    );
+  }
+
+  /**
+   * The shared stream transport (the ask-skill and the stateless dialog
+   * send ride the SAME machine — one code path, one set of semantics):
+   * POST the JSON-RPC envelope, read the SSE body with the hand-rolled
+   * parser, dispatch the frames through the handlers. THROWS on a START
+   * failure (non-2xx / not-SSE) or a connection drop before `done` —
+   * the caller's ONE-fallback signals.
+   *
+   * NO EventSource (it cannot POST or carry headers); the body is read via
+   * ReadableStream + the hand-rolled SseParser below. Log hygiene: this
+   * method has no console output and never logs bodies or tokens (the
+   * sweep pin covers every debug path in this module).
+   */
+  private async streamEnvelope(
+    agentSlug: string,
+    method: A2aMethod,
+    params: A2aMessageSendParams,
+    token: string,
+    handlers: AskStreamHandlers
+  ): Promise<void> {
     const path = `/a2a/${encodeURIComponent(agentSlug)}`;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token !== '') {
       headers['Authorization'] = `Bearer ${token}`;
     }
+    // The teardown hook (owner directive 2026-12-21): the aborter rides
+    // the ACTIVE registry — abortActiveStreams() kills every in-flight
+    // stream (the read loop throws NotextNetworkError, the caller's
+    // existing ONE-fallback handles it; no stream survives a logout).
+    const ac = new AbortController();
+    activeStreams.add(ac);
     const body = JSON.stringify({
       jsonrpc: '2.0',
       id: 1,
-      method: 'message/stream',
-      params: this.askParams(message, contextId)
+      method,
+      params
     });
     let response: Response;
     try {
       response = await this.fetchImpl(`${this.baseUrl}${path}`, {
         method: 'POST',
         headers,
-        body
+        body,
+        signal: ac.signal
       });
     } catch (cause) {
+      activeStreams.delete(ac);
       throw new NotextNetworkError(path, cause);
     }
     // START failure: non-2xx plain-JSON errors (the stream has not opened)
     if (response.status < 200 || response.status >= 300) {
+      activeStreams.delete(ac);
       const text = await response.text().catch(() => '');
       throw parseApiError(response.status, path, text);
     }
     // START failure: the response is SSE ONLY when the content type says so
     const contentType = (response.headers.get('Content-Type') ?? '').toLowerCase();
     if (!contentType.includes('text/event-stream')) {
+      activeStreams.delete(ac);
       throw new NotextApiError(
         response.status,
         'not_event_stream',
@@ -534,6 +710,7 @@ export class NotextClient {
     }
     const stream = response.body;
     if (stream === null) {
+      activeStreams.delete(ac);
       throw new NotextNetworkError(path, new Error('the response has no readable body'));
     }
     const reader = stream.getReader();
@@ -557,6 +734,8 @@ export class NotextClient {
     } catch (cause) {
       // connection drop before `done` — the caller's ONE-fallback signal
       throw new NotextNetworkError(path, cause);
+    } finally {
+      activeStreams.delete(ac);
     }
   }
 

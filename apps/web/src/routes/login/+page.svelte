@@ -26,6 +26,7 @@
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
   import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
+  import GuestSignInButton from '#lib/components/notext/login/GuestSignInButton.svelte';
   import { notext } from '#lib/notext/api';
   import { saveAgentTokenPair, getAgentTokenPair } from '#lib/notext/agentTokens';
   import { loadDevLoginScreen, type DevAuthScreenComponent } from '#lib/notext/devLogin';
@@ -122,7 +123,7 @@
     poll: async () => {
       try {
         const me = await notext.me();
-        session.set({ user: me.user, agents: me.agents, viaFallbackToken: false, guest: false });
+        session.set({ user: me.user, agents: me.agents, viaFallbackToken: false, demo: false });
         void reuseOrMintLoginToken(me.agents); // §25.3 — best-effort, never blocks the routing
         return true;
       } catch {
@@ -147,8 +148,8 @@
    * honored as-is; an ABSENT or out-of-scope next falls to the
    * agent-aware default: a user with no agent is not registered yet —
    * they land on /record (the create-agent form), a registered user on
-   * /harness (the dialog). A guest session never reaches the
-   * authenticated branches: /login treats guests as unauthenticated
+   * /harness (the dialog). A demo session never reaches the
+   * authenticated branches: /login treats demos as unauthenticated
    * (the sign-in card shows — the upgrade path; the old
    * bounce-to-/harness swallowed the login page). */
   function postLoginTarget(): string {
@@ -187,6 +188,16 @@
    * only AFTER acceptance; the acceptance rides with the account-creating
    * request (the start URL `?consent=` param / the dev-login body). */
   let consentGiven = $state(hasCurrentConsent());
+
+  // --- the guest entry (owner directive 2026-12-21) ----------------------
+
+  /** The guest entry (owner directive 2026-12-21): the guest account is
+   * created TOGETHER WITH its agent — the user fills the /record form
+   * first and presses the white guest button THERE. This button opens
+   * /record (the guest path's start). */
+  function startGuest(): void {
+    void goto(resolve('/record'));
+  }
 
   function openGithubStartUrl(): string {
     return notext.githubStartUrl(consentGiven ? POLICY_VERSION : undefined);
@@ -240,10 +251,10 @@
   onMount(async () => {
     await refreshSession();
     // Already-authed arrival → immediate redirect (DESIGN §4.2) — but a
-    // GUEST session is NOT authenticated here (owner directive
-    // 2026-12-15): guests must see the GitHub sign-in card (the upgrade
+    // DEMO session is NOT authenticated here (owner directive
+    // 2026-12-15): demos must see the GitHub sign-in card (the upgrade
     // path); the old bounce-to-/harness swallowed the login page.
-    if (get(session) !== null && get(session)?.guest !== true) {
+    if (get(session) !== null && get(session)?.demo !== true) {
       // the agent-aware post-login destination (see postLoginTarget)
       // eslint-disable-next-line svelte/no-navigation-without-resolve
       void goto(postLoginTarget());
@@ -313,6 +324,20 @@
       <ConsentGate onaccept={() => (consentGiven = true)} />
     {:else}
       <GithubSignInButton onclick={start} />
+      <!-- Owner directive 2026-12-21: the guest entry — the WHITE button
+           below the GitHub-blue one (the same kit construction); creates
+           a FULL anonymous account with four passkeys (the show-once
+           page follows the adoption). -->
+      <div class="guest-zone">
+        <GuestSignInButton onclick={startGuest} disabled={$st.kind === 'waiting'} />
+        <!-- The passkey re-entry lives on its own page (owner directive
+             2026-12-21: only TWO buttons here) — this LINK opens
+             /login/restore (the typed passkey OR the QR screenshot). -->
+        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+        <a class="restore-link" href={resolve('/login/restore')}>
+          {translate($locale, 'nt.guest.restore.link' as MessageKey)}
+        </a>
+      </div>
     {/if}
   </div>
 
@@ -507,5 +532,33 @@
   .legal-row a:hover,
   .legal-row a:focus-visible {
     color: var(--text-primary);
+  }
+  /* --- the guest zone (owner directive 2026-12-21): the white guest
+   * button (SAME WIDTH as the GitHub one — the zone stretches to the
+   * card's full grid area; the card centers shrink-to-fit items) + the
+   * restore link (the passkey entry lives on its own page — only TWO
+   * buttons here). --- */
+  .guest-zone {
+    display: grid;
+    gap: var(--nt-space-2);
+    width: 100%;
+    justify-self: stretch;
+  }
+  .restore-link {
+    justify-self: center;
+    margin-top: var(--nt-space-4);
+    font-family: var(--nt-font-sans);
+    font-size: 12px;
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+  .restore-link:hover,
+  .restore-link:focus-visible {
+    color: var(--text-primary);
+  }
+  .restore-link:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
   }
 </style>

@@ -270,9 +270,9 @@ describe('§23.2 — the three compose sites consume the resolvers (source pins)
 });
 
 describe('§23.2 — the JSON view is UNCHANGED (the disclosed §23.2.5 interpretation)', () => {
-  it('the View JSON data path stays the same-origin client fetch: agents/+page.svelte wires loadCard={() => notext.agentCard(agentSlug)}', () => {
+  it('the View JSON data path stays the same-origin client fetch: profile/agent/+page.svelte wires loadCard={() => notext.agentCard(agentSlug)}', () => {
     const pageSrc = noComments(
-      readFileSync(join(WEB_ROOT, 'src/routes/harness/agents/+page.svelte'), 'utf8')
+      readFileSync(join(WEB_ROOT, 'src/routes/profile/agent/+page.svelte'), 'utf8')
     );
     expect(pageSrc).toMatch(/loadCard=\{\(\) => notext\.agentCard\(agentSlug\)\}/);
     // the page composes NO card URL of its own (the fetch goes through

@@ -129,13 +129,19 @@ const SIDEBAR_SRC = readFileSync(
   'utf8'
 );
 const LAYOUT_SRC = readFileSync(join(WEB_ROOT, 'src/routes/harness/+layout.svelte'), 'utf8');
-const AGENTS_PAGE_SRC = readFileSync(join(WEB_ROOT, 'src/routes/harness/agents/+page.svelte'), 'utf8');
+const AGENTS_PAGE_SRC = readFileSync(
+  join(WEB_ROOT, 'src/routes/profile/agent/+page.svelte'),
+  'utf8'
+);
 const SETTINGS_PAGE_SRC = readFileSync(
-  join(WEB_ROOT, 'src/routes/harness/settings/+page.svelte'),
+  join(WEB_ROOT, 'src/routes/profile/+page.svelte'),
   'utf8'
 );
 const REGISTER_PAGE_SRC = readFileSync(join(WEB_ROOT, 'src/routes/record/+page.svelte'), 'utf8');
-const TOKEN_PAGE_SRC = readFileSync(join(WEB_ROOT, 'src/routes/harness/token/+page.svelte'), 'utf8');
+const TOKEN_PAGE_SRC = readFileSync(
+  join(WEB_ROOT, 'src/routes/profile/account/tokens/+page.svelte'),
+  'utf8'
+);
 const SESSIONS_PAGE_SRC = readFileSync(join(WEB_ROOT, 'src/routes/harness/+page.svelte'), 'utf8');
 const DOCK_FILE = join(WEB_ROOT, 'src/lib/components/notext/shell/UserDock.svelte');
 
@@ -166,7 +172,7 @@ beforeEach(() => {
   // fixture user id).
   localStorage.setItem('notext.introSeen.u1', '1');
   // task 247 (compliance P0): the entry-consent gate — the shell suites
-  // exercise the POST-gate boot flows (auto-guest, the 401 redirect,
+  // exercise the POST-gate boot flows (auto-demo, the 401 redirect,
   // the health split), so the gate is pre-passed here; the gate itself
   // is tested in notext-consent.test.ts.
   localStorage.setItem(
@@ -240,34 +246,55 @@ describe('the guard (unauthenticated /harness/*)', () => {
 });
 
 describe('the sidebar (desktop ≥768px)', () => {
-  it('renders the three nav items with the labels + the user chip', async () => {
+  it('NAV REFACTOR (owner directive 2026-12-21): the panel keeps ONE nav item ("New dialogue") — the Agents and Settings items are GONE; the bottom zone is the UserChip with the settings icon-button (→ /profile)', async () => {
     renderShell();
     await waitFor(() => {
       expect(screen.getByRole('link', { name: en['nt.shell.nav.newchat'] })).toBeTruthy();
-      expect(screen.getByRole('link', { name: en['nt.shell.nav.agents'] })).toBeTruthy();
-      expect(screen.getByRole('link', { name: en['nt.shell.nav.settings'] })).toBeTruthy();
+      // the removed nav items: no links anywhere in the panel
+      expect(screen.queryByRole('link', { name: en['nt.shell.nav.agents'] })).toBeNull();
+      expect(
+        (document.querySelector('aside.sidebar') as HTMLElement).querySelectorAll('a.nav-item')
+      ).toHaveLength(1);
       expect(screen.getByText('octo')).toBeTruthy();
       // §18.4b: ONE UserChip in the panel at BOTH breakpoints — the
-      // bottom zone renders the same chip everywhere (a single logout)
+      // bottom zone renders the same chip everywhere (a single settings
+      // icon-button; the Log out button lives in the /profile hub)
       expect(
         within(document.querySelector('aside.sidebar') as HTMLElement).getAllByRole('button', {
-          name: en['nt.shell.user.logout']
+          name: en['nt.shell.nav.settings']
         })
       ).toHaveLength(1);
+      expect(
+        within(document.querySelector('aside.sidebar') as HTMLElement).queryAllByRole('button', {
+          name: en['nt.shell.user.logout']
+        })
+      ).toHaveLength(0);
       expect(
         document.querySelectorAll('aside.sidebar .user-block, aside.sidebar .chip-slot')
       ).toHaveLength(0);
     });
   });
 
-  it('active states: /harness/agents highlights Agents; /harness highlights nothing (the template route renders no shell)', async () => {
+  it('active states: the "New dialogue" item highlights ONLY on /harness; /harness/agents (the legacy redirect stub) and /profile highlight nothing', async () => {
+    // the template route renders no shell at all
+    pageMock.url = new URL('http://localhost/harness/agents');
     renderShell();
     await waitFor(() => {
       expect(
-        screen.getByRole('link', { name: en['nt.shell.nav.agents'] }).getAttribute('aria-current')
-      ).toBe('page');
+        screen.getByRole('link', { name: en['nt.shell.nav.newchat'] }).getAttribute('aria-current')
+      ).toBeNull();
     });
-    // /harness IS the template now — the shell (and its nav) never render there
+    // the management surface moved into /profile: the nav stays neutral there
+    cleanup();
+    sessions.set([]);
+    pageMock.url = new URL('http://localhost/profile');
+    renderShell();
+    await waitFor(() => {
+      expect(
+        screen.getByRole('link', { name: en['nt.shell.nav.newchat'] }).getAttribute('aria-current')
+      ).toBeNull();
+    });
+    // the template route /harness renders NO shell (the page is self-booting)
     cleanup();
     sessions.set([]);
     pageMock.url = new URL('http://localhost/harness');
@@ -275,13 +302,13 @@ describe('the sidebar (desktop ≥768px)', () => {
     expect(screen.queryByRole('navigation')).toBeNull();
   });
 
-  it('/harness/token highlights Settings (the deep link)', async () => {
+  it('NAV REFACTOR: the Settings/Token deep links are legacy (redirect stubs) — no nav item ever highlights on them', async () => {
     pageMock.url = new URL('http://localhost/harness/token');
     renderShell();
     await waitFor(() => {
-      expect(
-        screen.getByRole('link', { name: en['nt.shell.nav.settings'] }).getAttribute('aria-current')
-      ).toBe('page');
+      const items = document.querySelectorAll('aside.sidebar a.nav-item');
+      expect(items).toHaveLength(1);
+      expect(items[0]?.getAttribute('aria-current')).toBeNull();
     });
   });
 
@@ -428,8 +455,8 @@ describe('the saved-sessions list (agent token, agent surface)', () => {
   });
 });
 
-describe('the user chip logout', () => {
-  it('POST /api/auth/logout + clears notext.session + notext.activeAgent → / (the landing, the 2026-12-18 owner directive)', async () => {
+describe('the user chip settings icon-button (NAV REFACTOR, owner directive 2026-12-21)', () => {
+  it('the bottom-zone button is the settings gear — click navigates to /profile; NO logout happens (the Log out button lives in the hub\'s session-exit block)', async () => {
     saveAgentToken('a1', 'a2h_testtoken1234');
     setActiveAgent('a1');
     renderShell();
@@ -438,16 +465,15 @@ describe('the user chip logout', () => {
     });
     const chipZone = document.querySelector('aside.sidebar .bottom') as HTMLElement;
     fireEvent.click(
-      within(chipZone).getAllByRole('button', { name: en['nt.shell.user.logout'] })[0]!
+      within(chipZone).getAllByRole('button', { name: en['nt.shell.nav.settings'] })[0]!
     );
     await waitFor(() => {
-      expect(calls.some((c) => c.method === 'POST' && c.path === '/api/auth/logout')).toBe(true);
-      expect(get(activeAgent)).toBeNull();
-      expect(gotoMock).toHaveBeenCalledWith('/');
+      expect(gotoMock).toHaveBeenCalledWith('/profile');
     });
     await tick();
-    expect(localStorage.getItem('notext.session')).toBeNull();
-    expect(localStorage.getItem('notext.activeAgent')).toBeNull();
+    // no logout ran — the session and the custody stay intact
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/auth/logout')).toBe(false);
+    expect(get(activeAgent)).toBe('a1');
   });
 });
 
@@ -650,29 +676,26 @@ describe('the mobile off-canvas drawer (<768px, §14.2.3 + §14.2.4)', () => {
     expect(document.activeElement).toBe(last);
   });
 
-  it('§18.4b the drawer bottom zone is the EXACT desktop UserChip at BOTH breakpoints: 24px avatar + the login nickname + the 28px ghost log-out — same component, no separate mobile block', async () => {
+  it('§18.4b the drawer bottom zone is the EXACT desktop UserChip at BOTH breakpoints: 24px avatar + the login nickname + the 28px ghost settings gear — same component, no separate mobile block', async () => {
     renderMobile();
     await waitFor(() => {
       expect(document.querySelector('aside.sidebar .chip')).not.toBeNull();
     });
-    // the chip structure: the nickname IS user.login, the logout sits at
-    // the chip's right end (the desktop UserChip markup, unmodified)
+    // the chip structure: the nickname IS user.login, the settings gear
+    // sits at the chip's right end (the desktop UserChip markup, unmodified)
     const chip = document.querySelector('aside.sidebar .chip') as HTMLElement;
     expect(chip.querySelector('.login')?.textContent).toBe('octo');
-    expect(within(chip).getByRole('button', { name: en['nt.shell.user.logout'] })).toBeTruthy();
+    expect(within(chip).getByRole('button', { name: en['nt.shell.nav.settings'] })).toBeTruthy();
     // the pass-4 §16.2 icon-only block and its breakpoint toggles are
     // DELETED — no residue in markup or styles (the same `UserChip`
-    // component renders at both breakpoints; the 2026-12-15 guest
+    // component renders at both breakpoints; the 2026-12-15 demo
     // branch renders the chip under `{:else if user !== null}` after
-    // the guest Log in link)
-    expect(SIDEBAR_SRC).toMatch(/\{:else if user !== null\}\s*\n\s*<UserChip \{user\} \{onlogout\} \/>/);
+    // the demo Log in link)
+    expect(SIDEBAR_SRC).toMatch(/\{:else if user !== null\}\s*\n\s*<UserChip \{user\} \{onsettings\} \/>/);
     expect(SIDEBAR_SRC).not.toMatch(/user-block|chip-slot|block-avatar|block-logout/);
-    // the retired avatar→Settings wiring is gone with the block
-    expect(SIDEBAR_SRC).not.toMatch(/onsettings/);
-    expect(LAYOUT_SRC).not.toMatch(/goSettings|onsettings/);
   });
 
-  it('the drawer UserChip reuses the SAME logout flow (instant, no confirm)', async () => {
+  it('the drawer UserChip reuses the SAME settings flow (→ /profile, no logout)', async () => {
     saveAgentToken('a1', 'a2h_testtoken1234');
     setActiveAgent('a1');
     renderMobile();
@@ -680,11 +703,11 @@ describe('the mobile off-canvas drawer (<768px, §14.2.3 + §14.2.4)', () => {
       expect(document.querySelector('aside.sidebar .chip')).not.toBeNull();
     });
     const chipZone = document.querySelector('aside.sidebar .bottom') as HTMLElement;
-    fireEvent.click(within(chipZone).getByRole('button', { name: en['nt.shell.user.logout'] }));
+    fireEvent.click(within(chipZone).getByRole('button', { name: en['nt.shell.nav.settings'] }));
     await waitFor(() => {
-      expect(calls.some((c) => c.method === 'POST' && c.path === '/api/auth/logout')).toBe(true);
-      expect(gotoMock).toHaveBeenCalledWith('/');
+      expect(gotoMock).toHaveBeenCalledWith('/profile');
     });
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/auth/logout')).toBe(false);
   });
 
   it('the mobile drawer does not reflow the content: the pane stays in place (fixed drawer + in-flow margins)', () => {
@@ -729,19 +752,17 @@ describe('global layout (§13.3.1 pane scroll + §14.2.1 margins)', () => {
   });
 
   it.each([
-    ['Agents', AGENTS_PAGE_SRC],
-    ['Settings', SETTINGS_PAGE_SRC],
-    ['Register', REGISTER_PAGE_SRC],
-    ['Token', TOKEN_PAGE_SRC]
+    ['Profile hub', SETTINGS_PAGE_SRC],
+    ['Agent hub', AGENTS_PAGE_SRC],
+    ['Tokens', TOKEN_PAGE_SRC]
   ])('the %s page content column carries 16px all round below 768px (§14.2.1)', (_name, src) => {
     expect(src).toMatch(/\.page\s*\{\s*\n\s*padding:\s*var\(--nt-space-4\);/);
   });
 
   it.each([
-    ['Agents', AGENTS_PAGE_SRC],
-    ['Settings', SETTINGS_PAGE_SRC],
-    ['Register', REGISTER_PAGE_SRC],
-    ['Token', TOKEN_PAGE_SRC]
+    ['Profile hub', SETTINGS_PAGE_SRC],
+    ['Agent hub', AGENTS_PAGE_SRC],
+    ['Tokens', TOKEN_PAGE_SRC]
   ])('the %s page gains the 64px left AND right + 32px top and bottom margins at ≥768px (§14.8 item 4)', (_name, src) => {
     expect(src).toMatch(
       /@media\s*\(min-width:\s*768px\)\s*\{\s*\.page\s*\{\s*\n\s*padding:\s*var\(--nt-space-6\)\s*var\(--nt-space-8\);/
@@ -749,12 +770,12 @@ describe('global layout (§13.3.1 pane scroll + §14.2.1 margins)', () => {
   });
 
   it.each([
-    ['Agents', AGENTS_PAGE_SRC],
-    ['Settings', SETTINGS_PAGE_SRC],
-    ['Register', REGISTER_PAGE_SRC]
+    ['Profile hub', SETTINGS_PAGE_SRC],
+    ['Agent hub', AGENTS_PAGE_SRC],
+    ['Tokens', TOKEN_PAGE_SRC]
   ])('the %s page title keeps the 32px gap below it (§13.3.2, on top of the §14.2.1 margins)', (_name, src) => {
     expect(src).toMatch(
-      /\.page-title\s*\{\s*\n\s*margin:\s*0 0 var\(--nt-space-6\);/
+      /\.page-title\s*\{[^}]*margin:\s*0 0 var\(--nt-space-6\);/
     );
   });
 
@@ -776,13 +797,13 @@ describe('global layout (§13.3.1 pane scroll + §14.2.1 margins)', () => {
     expect(LAYOUT_SRC.match(/:global\(\.page \.page-title\)/g)).toHaveLength(1);
   });
 
-  it('§18.4 the Agents and Settings title rows reserve the toggle slot EXACTLY like the Sessions header: the pages carry .page > .page-title so the SAME shell rule applies (closed state, both breakpoints)', () => {
-    // Sessions is the pattern (its .dialog .header is in the same group —
-    // pinned above); Agents + Settings ride the SAME mechanism + calc
-    for (const src of [AGENTS_PAGE_SRC, SETTINGS_PAGE_SRC]) {
-      expect(src).toMatch(/<h1 class="page-title">/);
+  it('§18.4 the profile pages ride the SAME shell clearance: every title row lives inside .page > .page-title (the shell shifts it right of the open toggle while the panel is closed, both breakpoints)', () => {
+    // the hub keeps the bare h1.page-title; the nested views carry the
+    // back icon-button INSIDE a div.page-title (the same rule target)
+    expect(SETTINGS_PAGE_SRC).toMatch(/<h1 class="page-title">/);
+    for (const src of [AGENTS_PAGE_SRC, TOKEN_PAGE_SRC]) {
+      expect(src).toMatch(/<div class="page-title">/);
       expect(src).toMatch(/\.page\s*\{\s*\n\s*padding:\s*var\(--nt-space-4\);/);
-      expect(src).toMatch(/\.page-title\s*\{\s*\n\s*margin:\s*0 0 var\(--nt-space-6\);/);
       // the pages add NO own toggle-slot reservation — the shell's
       // conditional rule is the only clearance (identical mechanism)
       expect(src).not.toMatch(/padding-left:\s*calc/);

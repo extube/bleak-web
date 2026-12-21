@@ -23,22 +23,27 @@ const POLL_INTERVAL_MS = 1500;
 const POLL_TIMEOUT_MS = 180_000;
 
 /** The return-path rule (DESIGN §1.1/§3.4, TZ §I6 + §18.6d): `next` is
- * accepted iff its path part matches `^/harness(/|$)` OR is the exact
- * literal `/record` (the §18.6 widening — one more validated literal,
- * still no open redirect) — query strings on the return path are dropped
- * (`/harness?chat=x` falls back to `/harness`), anything else defaults to
- * `/harness`. The legacy `/harness-old` alternative is GONE (owner
- * directive 2026-12-19 — the route was deleted, not migrated). */
+ * accepted iff its path part matches `^/harness(/|$)`, `^/profile(/|$)`
+ * (the 2026-12-21 /profile hub — the settings/agents successor) OR is
+ * the exact literal `/record` (the §18.6 widening — one more validated
+ * literal, still no open redirect) — query strings on the return path
+ * are dropped (`/harness?chat=x` falls back to `/harness`), anything
+ * else defaults to `/harness`. The legacy `/harness-old` alternative is
+ * GONE (owner directive 2026-12-19 — the route was deleted, not
+ * migrated). */
 const HARNESS_NEXT_RE = /^\/harness(\/|$)/;
+const PROFILE_NEXT_RE = /^\/profile(\/|$)/;
 const RECORD_NEXT = '/record';
 
-/** The harness route ids (no dynamic segments — v1 route tree). safeNext's
- * regex-validated output is always one of these; the union keeps
- * resolve()'s route-typing without widening it. `/harness/register` is the
- * §18.6f redirect stub; `/record` is the §18.6 validated return target.
- * `/harness/intro` joins as the §22.6 intro route — NOT a login `next`
- * target (safeNext never returns it; the union only keeps the route-tree
- * typing closed). */
+/** The harness/profile route ids (no dynamic segments — the v1 route
+ * tree). safeNext's regex-validated output is always one of these; the
+ * union keeps resolve()'s route-typing without widening it.
+ * `/harness/register` is the §18.6f redirect stub; `/record` is the
+ * §18.6 validated return target. `/harness/intro` joins as the §22.6
+ * intro route — NOT a login `next` target (safeNext never returns it;
+ * the union only keeps the route-tree typing closed). The profile tree
+ * joins as the 2026-12-21 hub (the /harness/settings+agents
+ * successor). */
 export type HarnessRoute =
   | '/harness'
   | '/harness/intro'
@@ -46,16 +51,28 @@ export type HarnessRoute =
   | '/harness/agents'
   | '/harness/settings'
   | '/harness/token'
+  | '/profile'
+  | '/profile/account'
+  | '/profile/account/tokens'
+  | '/profile/account/passkeys'
+  | '/profile/account/more'
+  | '/profile/agent'
+  | '/profile/data'
+  | '/profile/share'
+  | '/profile/help'
+  | '/profile/help/faq'
   | '/record';
 
 export function safeNext(value: string | null): string {
   const path = (value ?? '').split('?')[0] ?? '';
   if (HARNESS_NEXT_RE.test(path)) return path;
+  if (PROFILE_NEXT_RE.test(path)) return path;
   return path === RECORD_NEXT ? RECORD_NEXT : '/harness';
 }
 
 /** True when the RAW `?next=` value is ACCEPTED by safeNext — a harness
- * path (query dropped) or /record. The login page's agent-aware default
+ * path, a /profile path (query dropped) or /record. The login page's
+ * agent-aware default
  * (owner directive 2026-12-15: an unregistered user lands on /record)
  * applies only to ABSENT or out-of-scope values — safeNext's /harness
  * fallback for those must not mask the default. */
