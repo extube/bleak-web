@@ -24,11 +24,11 @@
    *     round 2026-12-21);
    *   • Y, the DARK FRAME structure (owner round 2026-12-21): an ink
    *     outer block reads as the border; inside it the CANVAS inner
-   *     block (rounded, the site's own background — owner round
-   *     2026-12-21) carries the "web harness" pill, the ↗ arrow and
-   *     the duotone side profile (the owner's pixel portrait,
-   *     multiplied over the canvas); the serif "100%" + the mono check
-   *     line sit directly ON the dark ground — no off-white half.
+   *     block (rounded, the site's own background) carries the "web
+   *     harness" pill, the ↗ arrow and the duotone side profile — and
+   *     OPENS /HARNESS ON CLICK (owner round 2026-12-21, resolved
+   *     route path); the serif "100%" + the mono check line sit
+   *     directly ON the dark ground — no off-white half.
    * Phone: the same structure stacks — full-width hero, the two sage
    * squares side by side, the dark-frame feature card full width.
    *
@@ -43,6 +43,7 @@
    * #5F8D65 / #F5F2F0 map onto the landing's --lp-ink / --lp-sage /
    * --lp-canvas family. Static block: no state, no observers.
    */
+  import { resolve } from '$app/paths';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   /* The duotone portrait: the owner's B/W pixel bust (temp/
    * guy-for-landing.png) — white ground multiplied over the sage card
@@ -96,6 +97,9 @@
    * harness (the page does not exist yet); it becomes the live link
    * when the docs route lands (owner round 2026-12-21) */
   const connectCta = $derived(t('lp.harness.connect.cta'));
+  /* the /harness deep link (owner round 2026-12-21) — the resolved
+   * route path for the clickable canvas inner block */
+  const harnessHref = resolve('/harness');
   /* the FUTURE /docs#connect-harness deep link (owner round
    * 2026-12-21) — a plain path constant, not resolve(): the /docs
    * root route does not exist yet (docs live at /docs/[name]/
@@ -176,18 +180,19 @@
       </article>
 
       <!-- bottom FULL-WIDTH — the dark frame structure (owner round
-           2026-12-21): an ink outer block (reads as a frame), the sage
-           inner block (rounded) carries the pill/arrow/portrait, and
+           2026-12-21): an ink outer block (reads as a frame), the
+           CANVAS inner block (rounded) carries the pill/arrow/portrait
+           and OPENS /HARNESS ON CLICK (owner round 2026-12-21), and
            the 100% + ✓ line sit directly ON the dark ground — no
            off-white half anymore -->
       <article class="bento-card feature">
-        <div class="feature-inner">
+        <a class="feature-inner" href={harnessHref} aria-label={webPill}>
           <div class="feature-bar">
             <span class="pill">{webPill}</span>
             <span class="arrow" aria-hidden="true">↗</span>
           </div>
           <img class="portrait" src={guyPortrait} alt="" aria-hidden="true" />
-        </div>
+        </a>
         <div class="feature-bot">
           <p class="stat">100<span class="pct">%</span></p>
           <p class="stat-sub">{statSub}</p>
@@ -463,7 +468,9 @@
   }
   .feature-inner {
     /* the site's own canvas inside the dark frame (owner round
-     * 2026-12-21): the beige ground carries pill/arrow/portrait */
+     * 2026-12-21): the beige ground carries pill/arrow/portrait — and
+     * the WHOLE block opens /harness on click (owner round
+     * 2026-12-21) */
     background: var(--lp-canvas);
     border-radius: 12px;
     padding: 14px 14px 0;
@@ -472,6 +479,16 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 140ms ease-out;
+  }
+  .feature-inner:hover {
+    background: color-mix(in srgb, var(--lp-canvas) 93%, var(--lp-ink));
+  }
+  .feature-inner:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--lp-sage) 60%, transparent);
   }
   .feature-bar {
     display: flex;
