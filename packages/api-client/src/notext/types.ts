@@ -77,6 +77,16 @@ export interface DemoLoginResponse {
   agent: OwnedAgent;
 }
 
+/** POST /api/auth/guest — the guest account creation answer (owner
+ * directive 2026-12-21): a FULL anonymous user (`kind='guest'`, the
+ * same limits as a GitHub user) + the FOUR passkeys — the ONLY
+ * plaintext delivery (hashes only at rest); shown once. */
+export interface GuestCreateResponse {
+  token: string;
+  user: NotextUser;
+  passkeys: string[]; // 4 × `xxxx-xxxx-xxxx-xxxx`
+}
+
 /** GET /api/auth/github/callback — JSON fallback body; the httpOnly
  * `notext_session` cookie is set alongside (the web prefers the cookie). */
 export interface SessionResponse {

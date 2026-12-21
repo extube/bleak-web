@@ -47,6 +47,7 @@ import type {
   ContactInput,
   FileUpsert,
   DemoLoginResponse,
+  GuestCreateResponse,
   Health,
   JsonRpcId,
   MeResponse,
@@ -220,6 +221,28 @@ export class NotextClient {
    * (task 248) and ignores an absent payload (pre-248 hubs included). */
   async demoLogin(consent?: { policy_version: string }): Promise<DemoLoginResponse> {
     return this.requestJson<DemoLoginResponse>('POST', '/api/auth/demo', consent);
+  }
+
+  /**
+   * POST /api/auth/guest — the guest user type (owner directive
+   * 2026-12-21): creates a FULL anonymous account (`kind='guest'`, the
+   * same limits as a GitHub user) with FOUR passkeys. The passkeys ride
+   * the answer in plaintext EXACTLY ONCE (hashes only at rest) — the
+   * client shows them once and never persists them. The entry consent
+   * rides in the body when passed (task 248).
+   */
+  async guestCreate(consent?: { policy_version: string }): Promise<GuestCreateResponse> {
+    return this.requestJson<GuestCreateResponse>('POST', '/api/auth/guest', consent);
+  }
+
+  /**
+   * POST /api/auth/passkey — the guest passkey login (owner directive
+   * 2026-12-21): ONE passkey (`xxxx-xxxx-xxxx-xxxx`) resolves to its
+   * user and issues the standard session. Wrong passkey → 401
+   * invalid_passkey.
+   */
+  async passkeyLogin(passkey: string): Promise<SessionResponse> {
+    return this.requestJson<SessionResponse>('POST', '/api/auth/passkey', { passkey });
   }
 
   /** POST /api/auth/logout — 204; deletes the session, clears the cookie. */

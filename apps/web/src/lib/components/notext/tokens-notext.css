@@ -31,6 +31,8 @@
   --accent-green-hover: #2ea043; /* the green fill's hover state (Concept §6) */
   --success-text: #3fb950; /* success text/states */
   --accent-blue: #4493f8; /* links, primary non-register actions, GitHub button, focus */
+  --guest-btn-bg: #ffffff; /* the /login WHITE guest button (owner directive 2026-12-21) */
+  --guest-btn-ink: #0d1117; /* the white button's label ink */
   --accent-purple: #bc8cff; /* agent identity: avatar rings, agent turns */
   --danger: #f85149; /* delete/revoke, destructive borders/text */
   --warning: #d29922; /* disabled-with-reason states, token-invalid status */

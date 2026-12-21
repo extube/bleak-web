@@ -1150,6 +1150,25 @@ export const zh: Record<MessageKey, string> = {
   'nt.consent.l.privacy': 'Privacy Policy',
   'nt.consent.l.cookies': 'Cookies',
   'nt.consent.continue': 'Continue',
+  /* --- the guest user type (owner directive 2026-12-21): the /login
+   * white button + the show-once passkeys page. EN copy as the
+   * pending-translation placeholder in non-ru locales (RU + EN only
+   * for now). --- */
+  'nt.guest.button': 'Log in as Guest',
+  'nt.guest.error': 'Guest account creation failed. Try again.',
+  'nt.guest.pk.entry': 'Guest passkey (xxxx-xxxx-xxxx-xxxx)',
+  'nt.guest.pk.login': 'Log in',
+  'nt.guest.pk.invalid': 'The passkey is not recognized. Check it and try again.',
+  'nt.guest.pk.title': 'Your guest passkeys',
+  'nt.guest.pk.attention':
+    'These passkeys are shown ONLY once. Write them down, copy them, or screenshot the QR code — without a passkey you cannot log in again.',
+  'nt.guest.pk.copy': 'Copy',
+  'nt.guest.pk.copied': 'Copied',
+  'nt.guest.pk.qr': 'The QR code contains all four passkeys.',
+  'nt.guest.pk.continue': 'Continue to the harness',
+  'nt.guest.pk.missing':
+    'The passkeys are not available anymore — they are shown once. Create a new guest account or use a saved passkey on the login page.',
+  'nt.guest.pk.back': 'Back to login',
   /* --- task 249 (compliance P0): the account danger zone
    * (AccountDangerZone.svelte on /harness/settings). EN copy as the
    * pending-translation placeholder in non-ru locales (owner directive

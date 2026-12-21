@@ -26,7 +26,9 @@
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
   import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
+  import GuestSignInButton from '#lib/components/notext/login/GuestSignInButton.svelte';
   import { notext } from '#lib/notext/api';
+  import { stageGuestPasskeys } from '#lib/notext/guestPasskeys';
   import { saveAgentTokenPair, getAgentTokenPair } from '#lib/notext/agentTokens';
   import { loadDevLoginScreen, type DevAuthScreenComponent } from '#lib/notext/devLogin';
   import { adoptSession, refreshSession, session } from '#lib/notext/session';
@@ -188,6 +190,57 @@
    * request (the start URL `?consent=` param / the dev-login body). */
   let consentGiven = $state(hasCurrentConsent());
 
+  // --- the guest entry (owner directive 2026-12-21) ----------------------
+
+  let guestWorking = $state(false);
+  let guestError = $state(false);
+
+  /** The guest account creation: POST /api/auth/guest (the consent
+   * rides, like every account-creating request) → the session is
+   * adopted → the four passkeys are STAGED in-memory (never persisted —
+   * the show-once custody) → the /login/guest page shows them once. */
+  async function startGuest(): Promise<void> {
+    guestWorking = true;
+    guestError = false;
+    try {
+      const res = await notext.guestCreate(
+        consentGiven ? { policy_version: POLICY_VERSION } : undefined
+      );
+      await adoptSession(res.token);
+      stageGuestPasskeys({ login: res.user.login, passkeys: res.passkeys });
+      await goto(resolve('/login/guest'));
+    } catch {
+      guestError = true;
+    } finally {
+      guestWorking = false;
+    }
+  }
+
+  /** The passkey re-entry: a returning guest logs in with ONE saved
+   * passkey — the standard session tail, the validated ?next= routing. */
+  let passkeyInput = $state('');
+  let passkeyWorking = $state(false);
+  let passkeyError = $state(false);
+
+  async function loginWithPasskey(event?: SubmitEvent): Promise<void> {
+    event?.preventDefault();
+    const pk = passkeyInput.trim();
+    if (!pk || passkeyWorking) return;
+    passkeyWorking = true;
+    passkeyError = false;
+    try {
+      const res = await notext.passkeyLogin(pk);
+      await adoptSession(res.token);
+      // the agent-aware post-login destination (see postLoginTarget)
+      // eslint-disable-next-line svelte/no-navigation-without-resolve
+      await goto(postLoginTarget());
+    } catch {
+      passkeyError = true;
+    } finally {
+      passkeyWorking = false;
+    }
+  }
+
   function openGithubStartUrl(): string {
     return notext.githubStartUrl(consentGiven ? POLICY_VERSION : undefined);
   }
@@ -313,6 +366,45 @@
       <ConsentGate onaccept={() => (consentGiven = true)} />
     {:else}
       <GithubSignInButton onclick={start} />
+      <!-- Owner directive 2026-12-21: the guest entry — the WHITE button
+           below the GitHub-blue one (the same kit construction); creates
+           a FULL anonymous account with four passkeys (the show-once
+           page follows the adoption). -->
+      <div class="guest-zone">
+        <GuestSignInButton onclick={startGuest} disabled={guestWorking || $st.kind === 'waiting'} />
+        {#if guestError}
+          <p class="guest-error" role="alert">
+            {translate($locale, 'nt.guest.error' as MessageKey)}
+          </p>
+        {/if}
+        <!-- The passkey re-entry: a returning guest logs in with ONE
+             saved passkey (nothing is persisted server-side beyond the
+             hashes). -->
+        <form
+          class="passkey"
+          onsubmit={(e) => {
+            e.preventDefault();
+            void loginWithPasskey(e);
+          }}
+        >
+          <input
+            class="passkey-input"
+            type="text"
+            autocomplete="off"
+            bind:value={passkeyInput}
+            placeholder={translate($locale, 'nt.guest.pk.entry' as MessageKey)}
+            aria-label={translate($locale, 'nt.guest.pk.entry' as MessageKey)}
+          />
+          <button class="passkey-go" type="submit" disabled={!passkeyInput.trim() || passkeyWorking}>
+            {translate($locale, 'nt.guest.pk.login' as MessageKey)}
+          </button>
+        </form>
+        {#if passkeyError}
+          <p class="passkey-error" role="alert">
+            {translate($locale, 'nt.guest.pk.invalid' as MessageKey)}
+          </p>
+        {/if}
+      </div>
     {/if}
   </div>
 
@@ -507,5 +599,63 @@
   .legal-row a:hover,
   .legal-row a:focus-visible {
     color: var(--text-primary);
+  }
+  /* --- the guest zone (owner directive 2026-12-21): the white guest
+   * button + the passkey re-entry form, below the GitHub button. --- */
+  .guest-zone {
+    display: grid;
+    gap: var(--nt-space-2);
+  }
+  .guest-error,
+  .passkey-error {
+    margin: 0;
+    font-family: var(--nt-font-sans);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--danger);
+  }
+  .passkey {
+    display: flex;
+    gap: var(--nt-space-2);
+  }
+  .passkey-input {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--nt-control-h);
+    border: 1px solid var(--border-default);
+    border-radius: var(--nt-radius-input);
+    padding: 0 var(--nt-space-3);
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--text-primary);
+    background: transparent;
+  }
+  .passkey-input:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 1px;
+  }
+  .passkey-go {
+    min-height: var(--nt-control-h);
+    border: 1px solid var(--border-default);
+    border-radius: var(--nt-radius-input);
+    padding: 0 var(--nt-space-4);
+    background: transparent;
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+  .passkey-go:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .passkey-go:not(:disabled):hover {
+    filter: brightness(1.05);
+  }
+  .passkey-go:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
   }
 </style>

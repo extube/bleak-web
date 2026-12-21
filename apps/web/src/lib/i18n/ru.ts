@@ -1147,6 +1147,23 @@ export const ru: Record<MessageKey, string> = {
   'nt.consent.l.privacy': 'Политике конфиденциальности',
   'nt.consent.l.cookies': 'Cookie-файлы',
   'nt.consent.continue': 'Продолжить',
+  /* --- the guest user type (owner directive 2026-12-21): the /login
+   * white button + the show-once passkeys page. --- */
+  'nt.guest.button': 'Войти как гость',
+  'nt.guest.error': 'Не удалось создать гостевой аккаунт. Попробуйте ещё раз.',
+  'nt.guest.pk.entry': 'Гостевой passkey (xxxx-xxxx-xxxx-xxxx)',
+  'nt.guest.pk.login': 'Войти',
+  'nt.guest.pk.invalid': 'Passkey не распознан. Проверьте его и попробуйте снова.',
+  'nt.guest.pk.title': 'Ваши гостевые passkeys',
+  'nt.guest.pk.attention':
+    'Passkeys показываются ТОЛЬКО один раз. Запишите их, скопируйте или сделайте скриншот QR-кода — без passkey вы не сможете войти снова.',
+  'nt.guest.pk.copy': 'Копировать',
+  'nt.guest.pk.copied': 'Скопировано',
+  'nt.guest.pk.qr': 'QR-код содержит все четыре passkeys.',
+  'nt.guest.pk.continue': 'Перейти в харнес',
+  'nt.guest.pk.missing':
+    'Passkeys больше не показываются — они демонстрируются один раз. Создайте новый гостевой аккаунт или используйте сохранённый passkey на странице входа.',
+  'nt.guest.pk.back': 'Вернуться ко входу',
   /* --- task 249 (compliance P0): the account danger zone
    * (AccountDangerZone.svelte on /harness/settings). RU copy follows
    * the task-246 wording; EN copy in non-ru locales is the
