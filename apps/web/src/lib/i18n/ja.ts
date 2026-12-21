@@ -1185,7 +1185,7 @@ export const ja: Record<MessageKey, string> = {
   'nt.guest.restore.link': 'Restore with a passkey',
   'nt.guest.restore.title': 'Log in with a passkey',
   'nt.guest.restore.hint':
-    'Enter one of your four passkeys and log in. (The QR from the creation page is a login LINK — open it on any device.)',
+    'Enter any of your 4 passkeys, or follow the link from your QR code for a quick login from any device.',
   /* --- task 249 (compliance P0): the account danger zone
    * (AccountDangerZone.svelte on /harness/settings). EN copy as the
    * pending-translation placeholder in non-ru locales (owner directive

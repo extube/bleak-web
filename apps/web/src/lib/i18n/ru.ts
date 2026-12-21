@@ -1177,7 +1177,7 @@ export const ru: Record<MessageKey, string> = {
   'nt.guest.restore.link': 'Восстановить по passkey',
   'nt.guest.restore.title': 'Вход по passkey',
   'nt.guest.restore.hint':
-    'Введите один из четырёх ваших passkeys и войдите. (QR-код со страницы создания — это ссылка-вход: откройте её на любом устройстве.)',
+    'Укажите любой из 4 ключей (passkeys) или перейдите по ссылке из вашего QR-кода для быстрого входа с любого устройства.',
   /* --- task 249 (compliance P0): the account danger zone
    * (AccountDangerZone.svelte on /harness/settings). RU copy follows
    * the task-246 wording; EN copy in non-ru locales is the
