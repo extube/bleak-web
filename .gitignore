@@ -48,8 +48,11 @@ docs/refs/*.png
 /bleak-node.db-wal
 
 # Helper service runtime state (code -> room mapping DB)
-data/
-helper.db
+# (anchored to the repo root 2026-12-21 — a bare `data/` also matched
+# apps/web/src/routes/profile/data/ and silently dropped that route's
+# +page.svelte from every clone and Docker build)
+/data/
+/helper.db
 
 # SvelteKit / Vite dev artifacts
 .svelte-kit/
