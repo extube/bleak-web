@@ -6,18 +6,24 @@
    * editorial header (mono eyebrow / serif uppercase headline / muted
    * serif subtitle — the same header typography as blocks 01–02).
    *
-   * PC (≥768px): three columns —
-   *   • left TALL card (ink): serif "connect harnesses" head, two thick
+   * PC (≥768px) — the owner structure (round 2026-12-21):
+   *   X 1        X = the ink hero card (left, spanning both rows)
+   *   X 2        1/2 = the stacked sage squares
+   *   Y Y        Y = the split feature card (full-width bottom row)
+   *   • X (ink): serif "connect harnesses" head, two thick
    *     diagonal sage stripes, "NOTEXT.ME" serif mark + mono tag;
-   *   • middle column: two stacked sage squares — the pixel robot
-   *     perched on the serif "harness." wordmark, and the mono pill
-   *     "any clients" + the client list;
-   *   • right TALL card, split: sage top half (duotone side profile —
-   *     the owner's pixel portrait, multiplied over sage — plus the
-   *     "web harness" pill and the ↗ arrow) over an off-white bottom
-   *     half with the serif "100%" stat and the mono check line.
-   * Phone: the same cards restack — full-width hero, the two sage
+   *   • 1: the pixel robot perched on the serif "harness." wordmark;
+   *   • 2: the mono pill "any clients" + the client list over the
+   *     Claude / OpenClaw / OpenCode pixel brand marks (owner round
+   *     2026-12-21);
+   *   • Y, NO dark border (owner round 2026-12-21): sage top half
+   *     (duotone side profile — the owner's pixel portrait, multiplied
+   *     over sage — plus the "web harness" pill and the ↗ arrow) over
+   *     an off-white bottom half with the serif "100%" stat and the
+   *     mono check line.
+   * Phone: the same structure stacks — full-width hero, the two sage
    * squares side by side, the split feature card full width.
+   * Cards ride TALLER than the first pass (owner round 2026-12-21).
    *
    * Palette discipline (§2.4): ONLY --lp-* tokens — the ref's #1C1C1C /
    * #5F8D65 / #F5F2F0 map onto the landing's --lp-ink / --lp-sage /
@@ -42,6 +48,63 @@
   const clientsList = $derived(t('lp.harness.clients.list'));
   const webPill = $derived(t('lp.harness.web.pill'));
   const statSub = $derived(t('lp.harness.stat.sub'));
+
+  /* The client brand marks (owner round 2026-12-21): hand-drawn pixel
+   * grids in the SAME technique as the robot — monochrome, canvas-fill
+   * on the sage card. `x` = one filled cell.
+   *   claude    — the radiating spark (8 rays through an open center)
+   *   openclaw  — the pincer: two tips, V opening, solid palm
+   *   opencode  — the terminal prompt ">_" */
+  const BRANDS: { key: string; grid: string[] }[] = [
+    {
+      key: 'claude',
+      grid: [
+        '.....x.....',
+        '.x...x...x.',
+        '..x..x..x..',
+        '...x.x.x...',
+        '....xxx....',
+        'xxxxxxxxxxx',
+        '....xxx....',
+        '...x.x.x...',
+        '..x..x..x..',
+        '.x...x...x.',
+        '.....x.....'
+      ]
+    },
+    {
+      key: 'openclaw',
+      grid: [
+        '...x...x...',
+        '..xx...xx..',
+        '.xx.....xx.',
+        '.xx.....xx.',
+        'xxx.....xxx',
+        'xxx.....xxx',
+        '.xxx...xxx.',
+        '.xxxx.xxxx.',
+        '.xxxxxxxxx.',
+        '.xxxxxxxxx.',
+        '..xxxxxxx..'
+      ]
+    },
+    {
+      key: 'opencode',
+      grid: [
+        '...........',
+        '.x.........',
+        '..x........',
+        '...x.......',
+        '....x......',
+        '...x.......',
+        '..x........',
+        '.x.........',
+        '...........',
+        '.xxxxxxx...',
+        '...........'
+      ]
+    }
+  ];
 </script>
 
 <section class="block">
@@ -96,6 +159,19 @@
       <article class="card mid-card mid-bot">
         <span class="pill">{clientsPill}</span>
         <p class="clients">{clientsList}</p>
+        <div class="brands" aria-hidden="true">
+          {#each BRANDS as brand (brand.key)}
+            <svg class="brand" viewBox="0 0 11 11">
+              {#each brand.grid as row, y (y)}
+                {#each row.split('') as ch, x (x)}
+                  {#if ch === 'x'}
+                    <rect x={x} y={y} width="1.02" height="1.02"></rect>
+                  {/if}
+                {/each}
+              {/each}
+            </svg>
+          {/each}
+        </div>
       </article>
 
       <!-- right TALL — split feature card -->
@@ -186,12 +262,12 @@
     grid-area: hero;
     background: var(--lp-ink);
     padding: 20px;
-    min-height: 280px;
+    min-height: 340px;
   }
   .mid-card {
     background: var(--lp-sage);
     padding: 16px;
-    min-height: 190px;
+    min-height: 230px;
   }
   .mid-top {
     grid-area: mid-top;
@@ -204,9 +280,12 @@
     justify-content: flex-start;
     gap: 12px;
   }
+  /* the split feature card carries NO dark border (owner round
+   * 2026-12-21): the sage/off-white halves read as the card edge */
   .feature {
     grid-area: feature;
-    min-height: 320px;
+    border: none;
+    min-height: 400px;
   }
 
   /* --- the ink hero card ------------------------------------------------ */
@@ -296,6 +375,20 @@
     color: var(--lp-canvas);
     overflow-wrap: anywhere;
   }
+  /* the client brand marks — pinned to the card's bottom edge */
+  .brands {
+    margin-top: auto;
+    padding-top: 14px;
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+  }
+  .brand {
+    width: 22px;
+    display: block;
+    fill: var(--lp-canvas);
+    shape-rendering: crispEdges;
+  }
 
   /* --- the split feature card ------------------------------------------- */
   .feature-top {
@@ -372,12 +465,18 @@
       font-size: 16px;
       line-height: 1.5;
     }
+    /* the owner structure (round 2026-12-21): X left (spanning the two
+     * stacked 1/2 squares), Y full-width below —
+     *   X 1        X = the ink hero card
+     *   X 2        1/2 = the two sage squares
+     *   Y Y        Y = the split feature card        */
     .bento {
-      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-columns: 1fr 1fr;
       grid-template-areas:
-        'hero mid-top feature'
-        'hero mid-bot feature';
-      grid-template-rows: 1fr 1fr;
+        'hero mid-top'
+        'hero mid-bot'
+        'feature feature';
+      grid-template-rows: 1fr 1fr auto;
       gap: 10px;
     }
     .card {
@@ -389,7 +488,9 @@
     }
     .mid-card {
       padding: 18px;
-      min-height: 0;
+      /* the height raise (owner round 2026-12-21): the two stacked
+       * squares set the grid's total — ≈ 500px tall × ~250px columns */
+      min-height: 245px;
     }
     .hero-head {
       font-size: 27px;
@@ -407,24 +508,40 @@
     .clients {
       font-size: 15px;
     }
+    .brands {
+      gap: 16px;
+      padding-top: 16px;
+    }
+    .brand {
+      width: 26px;
+    }
     .feature {
       min-height: 0;
     }
     .feature-top {
       padding: 16px 16px 0;
+      /* full-width Y row: the sage stage rides taller, the portrait
+       * stays a bounded centerpiece */
+      min-height: 300px;
     }
     .portrait {
-      width: 78%;
-      max-width: none;
-      margin-top: -4px;
+      width: auto;
+      max-width: 300px;
+      margin: -14px auto 0;
     }
     .feature-bot {
-      padding: 22px 20px 22px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 22px 24px;
     }
     .stat {
       font-size: 64px;
     }
     .stat-sub {
+      margin: 0;
+      max-width: 420px;
       font-size: 12px;
     }
   }
