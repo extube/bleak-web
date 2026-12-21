@@ -9,22 +9,30 @@
    * PC (≥768px) — the owner structure (round 2026-12-21):
    *   X 1        X = the ink hero card (left, spanning both rows)
    *   X 2        1/2 = the stacked sage squares
-   *   Y Y        Y = the split feature card (full-width bottom row)
-   *   • X (ink): serif "connect harnesses" head, two thick
-   *     diagonal sage stripes, "NOTEXT.ME" serif mark + mono tag;
-   *   • 1: the 2×2 client-icon photo square (claude-code, codex,
-   *     openclaw, pi — the /harness icons, owner round 2026-12-21) on
-   *     ink tiles — the robot + "harness." wordmark are OUT (owner
-   *     follow-up 2026-12-21);
+   *   Y Y        Y = the dark-frame feature card (full-width bottom row)
+   *   • X (ink): serif "connect harnesses" head, the 2×2 client-icon
+   *     photo square (claude-code, codex, openclaw, pi — the /harness
+   *     icons) on SAGE tiles (moved here instead of the diagonal
+   *     stripes, owner round 2026-12-21), "NOTEXT.ME" mark + mono tag;
+   *   • 1: THREE AGENTS FROM THE QUEUE (owner round 2026-12-21) — the
+   *     opening trio of the pixelAgents roster standing on their own
+   *     1px ground rule, idle-blinking;
    *   • 2: the mono pill "any clients" + the client list;
-   *   • Y: sage top half
-   *     (duotone side profile — the owner's pixel portrait, multiplied
-   *     over sage — plus the "web harness" pill and the ↗ arrow) over
-   *     an off-white bottom half with the serif "100%" stat and the
-   *     mono check line.
+   *   • Y, the DARK FRAME structure (owner round 2026-12-21): an ink
+   *     outer block reads as the border; inside it the sage inner
+   *     block (rounded) carries the "web harness" pill, the ↗ arrow
+   *     and the duotone side profile (the owner's pixel portrait,
+   *     multiplied over sage); the serif "100%" + the mono check line
+   *     sit directly ON the dark ground — no off-white half.
    * Phone: the same structure stacks — full-width hero, the two sage
-   * squares side by side, the split feature card full width.
-   * Cards ride TALLER than the first pass (owner round 2026-12-21).
+   * squares side by side, the dark-frame feature card full width.
+   *
+   * CLASS-NAME NOTE: the cards deliberately do NOT use the bare `card`
+   * class — base.css ships a GLOBAL `.card` utility (dark
+   * --color-surface background + 24px padding) that leaked onto the
+   * unscoped class and read as a "black border" around the bottom card
+   * (owner bug report temp/bug-example-11, 2026-12-21); `bento-card`
+   * cannot collide.
    *
    * Palette discipline (§2.4): ONLY --lp-* tokens — the ref's #1C1C1C /
    * #5F8D65 / #F5F2F0 map onto the landing's --lp-ink / --lp-sage /
@@ -37,8 +45,10 @@
   import guyPortrait from '#lib/assets/landing/harness-guy.png';
   /* The four client marks (owner round 2026-12-21, temp/harness/):
    * claude-code, codex, openclaw, pi — the /harness client icons,
-   * rendered as a 2×2 photo square in the top-right card on ink tiles
-   * (the pi mark is white-on-transparent — it needs the dark ground). */
+   * rendered as a 2×2 photo square on sage tiles INSIDE THE INK CARD
+   * (owner round 2026-12-21: moved out of the top-right block, in
+   * place of the diagonal stripes; the pi mark is white-on-
+   * transparent — the sage ground keeps it readable). */
   import claudeCodeIcon from '#lib/assets/landing/clients/claude-code.png';
   import codexIcon from '#lib/assets/landing/clients/codex.png';
   import openclawIcon from '#lib/assets/landing/clients/openclaw-color.png';
@@ -49,6 +59,19 @@
     { key: 'codex', src: codexIcon },
     { key: 'openclaw', src: openclawIcon },
     { key: 'pi', src: piIcon }
+  ];
+
+  /* The top-right block: THREE AGENTS FROM THE QUEUE (owner round
+   * 2026-12-21) — the opening trio of the desktop panorama roster
+   * (pixelAgents DESKTOP_QUEUE), rendered standing on their own 1px
+   * ground rule inside the sage card, idle-blinking via PixelAgent. */
+  import PixelAgent from './PixelAgent.svelte';
+  import { SPRITES, type Placement } from './pixelAgents';
+
+  const QUEUE_AGENTS: Placement[] = [
+    { sprite: 'crt', facing: 1 },
+    { sprite: 'pup', facing: 1 },
+    { sprite: 'dish', facing: 1 }
   ];
 
   function t(key: MessageKey): string {
@@ -75,22 +98,10 @@
     </p>
 
     <div class="bento">
-      <!-- left TALL — the ink hero card -->
-      <article class="card hero-card">
+      <!-- left TALL — the ink hero card; the 2×2 client icon square
+           lives HERE (owner round 2026-12-21), in place of the stripes -->
+      <article class="bento-card hero-card">
         <h3 class="hero-head">{cardTitle}</h3>
-        <svg class="stripes" viewBox="0 0 120 120" aria-hidden="true">
-          <line x1="30" y1="95" x2="78" y2="25" class="stripe"></line>
-          <line x1="52" y1="103" x2="100" y2="33" class="stripe"></line>
-        </svg>
-        <footer class="hero-foot">
-          <span class="hero-mark">NOTEXT<span class="me">.ME</span></span>
-          <span class="hero-tag">{cardTag}</span>
-        </footer>
-      </article>
-
-      <!-- top-right square — the 2×2 client icon photo square
-           (owner round 2026-12-21; the robot + wordmark are OUT) -->
-      <article class="card mid-card mid-top">
         <div class="clients-grid" aria-hidden="true">
           {#each CLIENT_ICONS as icon (icon.key)}
             <span class="client-tile">
@@ -98,16 +109,62 @@
             </span>
           {/each}
         </div>
+        <footer class="hero-foot">
+          <span class="hero-mark">NOTEXT<span class="me">.ME</span></span>
+          <span class="hero-tag">{cardTag}</span>
+        </footer>
       </article>
 
-      <article class="card mid-card mid-bot">
+      <!-- top-right square — THREE AGENTS FROM THE QUEUE (owner round
+           2026-12-21): the opening trio of the queue roster standing on
+           their own 1px ground rule, idle-blinking -->
+      <article class="bento-card mid-card mid-top">
+        <div class="agents" aria-hidden="true">
+          <div class="agents-row agents-m">
+            {#each QUEUE_AGENTS as a, i (i)}
+              <span class="agents-slot">
+                <PixelAgent
+                  sprite={SPRITES[a.sprite]}
+                  facing={a.facing}
+                  scale={3}
+                  delay={i * 0.83}
+                  dur={3.4 + i * 0.55}
+                  tickDelay={i * 0.41}
+                />
+              </span>
+            {/each}
+          </div>
+          <div class="agents-row agents-d">
+            {#each QUEUE_AGENTS as a, i (i)}
+              <span class="agents-slot">
+                <PixelAgent
+                  sprite={SPRITES[a.sprite]}
+                  facing={a.facing}
+                  scale={4}
+                  delay={i * 0.83}
+                  dur={3.4 + i * 0.55}
+                  tickDelay={i * 0.41}
+                  tip={SPRITES[a.sprite].role}
+                />
+              </span>
+            {/each}
+          </div>
+          <div class="agents-ground"></div>
+        </div>
+      </article>
+
+      <article class="bento-card mid-card mid-bot">
         <span class="pill">{clientsPill}</span>
         <p class="clients">{clientsList}</p>
       </article>
 
-      <!-- right TALL — split feature card -->
-      <article class="card feature">
-        <div class="feature-top">
+      <!-- bottom FULL-WIDTH — the dark frame structure (owner round
+           2026-12-21): an ink outer block (reads as a frame), the sage
+           inner block (rounded) carries the pill/arrow/portrait, and
+           the 100% + ✓ line sit directly ON the dark ground — no
+           off-white half anymore -->
+      <article class="bento-card feature">
+        <div class="feature-inner">
           <div class="feature-bar">
             <span class="pill">{webPill}</span>
             <span class="arrow" aria-hidden="true">↗</span>
@@ -183,7 +240,7 @@
   }
   /* NO dark borders anywhere (owner round 2026-12-21: the ink card
    * included — the blocks read by their fills, not outlines) */
-  .card {
+  .bento-card {
     box-sizing: border-box;
     border: none;
     border-radius: 16px;
@@ -230,18 +287,6 @@
     letter-spacing: -0.01em;
     color: var(--lp-canvas);
   }
-  .stripes {
-    width: 58%;
-    margin: auto;
-    display: block;
-    flex: 1;
-    min-height: 0;
-  }
-  .stripe {
-    stroke: var(--lp-sage);
-    stroke-width: 13;
-    stroke-linecap: round;
-  }
   .hero-foot {
     display: flex;
     align-items: baseline;
@@ -267,14 +312,15 @@
     white-space: nowrap;
   }
 
-  /* --- the sage squares ------------------------------------------------- */
-  /* --- the top-right square: the 2×2 client icon photos --------------- */
-  /* the 2×2 photo square: the /harness client icons on ink tiles —
-   * dark grounds keep the colorful marks AND the white-on-transparent
-   * pi glyph readable on the sage card */
+  /* --- the ink hero card's 2×2 client icon square (moved here,
+   * owner round 2026-12-21) --------------------------------------------- */
+  /* the icons sit DIRECTLY on the ink card — TRANSPARENT tile grounds
+   * (owner round 2026-12-21): the colorful marks read on the dark
+   * fill, and the white-on-transparent pi glyph shows white */
   .clients-grid {
     width: 100%;
-    max-width: 200px;
+    max-width: 210px;
+    margin: auto;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
@@ -282,7 +328,7 @@
   .client-tile {
     aspect-ratio: 1;
     border-radius: 12px;
-    background: var(--lp-ink);
+    background: transparent;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -293,6 +339,31 @@
     height: 58%;
     object-fit: contain;
     display: block;
+  }
+
+  /* --- the top-right square: three agents from the queue --------------- */
+  .agents {
+    width: 100%;
+  }
+  .agents-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 14px;
+  }
+  /* two scale variants, switched by CSS (the AgentQueue pattern) */
+  .agents-d {
+    display: none;
+  }
+  .agents-slot {
+    display: inline-flex;
+    flex: none;
+  }
+  /* the agents' own 1px ground rule — the queue's horizon, miniaturized */
+  .agents-ground {
+    height: 1px;
+    background: var(--lp-ink);
+    margin-top: 0;
   }
   .pill {
     align-self: flex-start;
@@ -316,15 +387,26 @@
     overflow-wrap: anywhere;
   }
 
-  /* --- the split feature card ------------------------------------------- */
-  .feature-top {
-    position: relative;
+  /* --- the bottom feature card — the DARK FRAME structure (owner
+   * round 2026-12-21): an ink outer block (reads as a border), the
+   * sage INNER block (rounded) carries the pill/arrow/portrait, and
+   * the 100% + ✓ line sit directly on the dark ground — no off-white
+   * half anymore --------------------------------------------------------- */
+  .feature {
+    grid-area: feature;
+    background: var(--lp-ink);
+    padding: 10px;
+    min-height: 400px;
+  }
+  .feature-inner {
     background: var(--lp-sage);
+    border-radius: 12px;
     padding: 14px 14px 0;
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
   }
   .feature-bar {
     display: flex;
@@ -338,8 +420,8 @@
     line-height: 1;
     color: var(--lp-canvas);
   }
-  /* the B/W pixel portrait multiplied over the sage card — the white
-   * ground dissolves into sage, the ink stays ink (sage duotone) */
+  /* the B/W pixel portrait multiplied over the sage inner block — the
+   * white ground dissolves into sage, the ink stays ink (duotone) */
   .portrait {
     display: block;
     width: 74%;
@@ -348,9 +430,10 @@
     mix-blend-mode: multiply;
     filter: grayscale(1) contrast(1.08);
   }
+  /* the stat rides ON the dark frame — canvas ink on ink, the sage %
+   * accent carries the brand color (no off-white background) */
   .feature-bot {
-    background: var(--lp-chip-bg);
-    padding: 18px 18px 20px;
+    padding: 16px 10px 10px;
   }
   .stat {
     margin: 0;
@@ -359,7 +442,7 @@
     font-size: 52px;
     line-height: 1;
     letter-spacing: -0.02em;
-    color: var(--lp-ink);
+    color: var(--lp-canvas);
   }
   .stat .pct {
     color: var(--lp-sage);
@@ -369,7 +452,7 @@
     font-family: var(--nt-font-mono);
     font-size: 11px;
     line-height: 1.5;
-    color: var(--lp-ink);
+    color: color-mix(in srgb, var(--lp-canvas) 78%, transparent);
   }
 
   /* --- desktop (≥768px) -------------------------------------------------- */
@@ -405,7 +488,7 @@
       grid-template-rows: 1fr 1fr auto;
       gap: 10px;
     }
-    .card {
+    .bento-card {
       border-radius: 18px;
     }
     .hero-card {
@@ -435,10 +518,29 @@
     .clients {
       font-size: 15px;
     }
+    /* the icon square, centered in the ink card */
+    .clients-grid {
+      max-width: 240px;
+      gap: 12px;
+    }
+    .client-tile {
+      border-radius: 14px;
+    }
+    /* the queue trio: scale 4 + hover role chips */
+    .agents-m {
+      display: none;
+    }
+    .agents-d {
+      display: flex;
+    }
+    .agents-row {
+      gap: 18px;
+    }
     .feature {
       min-height: 0;
+      padding: 12px;
     }
-    .feature-top {
+    .feature-inner {
       padding: 16px 16px 0;
       /* full-width Y row: the sage stage rides taller, the portrait
        * stays a bounded centerpiece */
@@ -454,7 +556,7 @@
       align-items: baseline;
       justify-content: space-between;
       gap: 24px;
-      padding: 22px 24px;
+      padding: 20px 14px 8px;
     }
     .stat {
       font-size: 64px;
