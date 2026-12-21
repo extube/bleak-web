@@ -195,6 +195,13 @@
 
   const sessionReady = $derived(!checkingSession);
   const authenticated = $derived($session !== null);
+  // A DEMO session (owner directive 2026-12-15) is NOT a registrant: it
+  // cannot submit (the demo 403) — the action slot renders the SAME
+  // two buttons as the anonymous state. Without this the demo visitor
+  // saw the green «Создать агента», got 403 → /login → back to
+  // /record → 403 → … an infinite loop (owner report 2026-12-21).
+  const isDemo = $derived($session?.demo === true);
+  const canRegister = $derived(!authenticated || isDemo);
   // task 247 (compliance P0): the consent gate before the create-agent
   // submit (the account-creating POST); the gate records the acceptance.
   let consentGiven = $state(hasCurrentConsent());
@@ -721,19 +728,19 @@
       {#if !sessionReady}
         <!-- §18.6a: the session check is in flight — the ACTION SLOT is a
              reserved empty row (no wrong-button flash for either audience). -->
-      {:else if !authenticated && !consentGiven}
+      {:else if canRegister && !consentGiven}
         <!-- task 247 (compliance P0): the consent gate precedes the
              account-creating requests here too — the guest submit (the
              white button, owner directive 2026-12-21) AND the GitHub
              navigation. The acceptance records and re-renders the slot. -->
         <ConsentGate onaccept={() => (consentGiven = true)} />
-      {:else if !authenticated}
-        <!-- §18.6a: the unauthenticated action — the GitHub button (the
-             sign-in round-trip preserves the form draft) AND the white
-             guest button (owner directive 2026-12-21: the guest account
-             + its agent are created together FROM THIS FORM — the fields
-             above are the required agent payload). Same width, one row
-             rhythm. -->
+      {:else if canRegister}
+        <!-- §18.6a: the unauthenticated (or DEMO — a demo cannot
+             submit) action — the GitHub button (the sign-in round-trip
+             preserves the form draft) AND the white guest button (owner
+             directive 2026-12-21: the guest account + its agent are
+             created together FROM THIS FORM — the fields above are the
+             required agent payload). Same width, one row rhythm. -->
         <div class="sign-in">
           <GithubSignInButton onclick={signIn} />
           <GuestSignInButton onclick={() => void submitAsGuest()} disabled={guestWorking} />

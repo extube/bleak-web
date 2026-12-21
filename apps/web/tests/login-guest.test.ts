@@ -250,7 +250,7 @@ describe('wiring: source assertions', () => {
 
   it('/login/guest: the QR encodes the LOGIN LINK (/login/passkey?p=…), not the raw passkeys', () => {
     const src = readFileSync(join(WEB_ROOT, 'src/routes/login/guest/+page.svelte'), 'utf8');
-    expect(src).toContain("resolve('/login/passkey')}?p=${encodeURIComponent(data.passkeys[0])");
+    expect(src).toContain("resolve('/login/passkey')}?p=${encodeURIComponent(data.passkeys[0] ?? '')");
     expect(src).toContain('QRCode.toString(link');
     expect(src).not.toContain("passkeys.join('\\n')");
   });
@@ -284,13 +284,19 @@ describe('wiring: source assertions', () => {
     expect(src).toContain('preSubmitFiles()');
     expect(src).toContain('applyRegistrationFailure(registrationFailure(error))');
     // the unauthenticated slot: the consent gate precedes BOTH buttons
-    expect(src).toContain('!authenticated && !consentGiven');
+    expect(src).toContain('canRegister && !consentGiven');
+    // the DEMO session sees the SAME slot (it cannot submit — the
+    // demo 403 used to loop /record → /login → /record → … forever)
+    expect(src).toContain('const isDemo = $derived($session?.demo === true)');
+    expect(src).toContain('const canRegister = $derived(!authenticated || isDemo)');
+    expect(src).toContain('canRegister && !consentGiven');
+    expect(src).toContain('{:else if canRegister}');
   });
 
   it('/login/guest: consume-once custody, the four copyable passkeys, ONE QR of all four, the agent-aware continue', () => {
     const src = readFileSync(join(WEB_ROOT, 'src/routes/login/guest/+page.svelte'), 'utf8');
     expect(src).toContain('consumeGuestPasskeys()');
-    expect(src).toContain("resolve('/login/passkey')}?p=${encodeURIComponent(data.passkeys[0])");
+    expect(src).toContain("resolve('/login/passkey')}?p=${encodeURIComponent(data.passkeys[0] ?? '')");
     expect(src).toContain('QRCode.toString(link');
     expect(src).not.toContain("passkeys.join('\\n')");
     expect(src).toContain('data.passkeys as passkey, i (i)');
