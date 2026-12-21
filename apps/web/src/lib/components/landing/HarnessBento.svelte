@@ -11,9 +11,10 @@
    *   X 2        1/2 = the stacked sage squares
    *   Y Y        Y = the dark-frame feature card (full-width bottom row)
    *   • X (ink): serif "connect harnesses" head, the 2×2 client-icon
-   *     photo square (claude-code, codex, openclaw, pi — the /harness
-   *     icons) on SAGE tiles (moved here instead of the diagonal
-   *     stripes, owner round 2026-12-21), "NOTEXT.ME" mark + mono tag;
+   *     photo square (claude-code, codex, opencode, pi — the /harness
+   *     icons) on transparent grounds (moved here instead of the
+   *     diagonal stripes, owner round 2026-12-21), "NOTEXT.ME" mark +
+   *     mono tag;
    *   • 1: THREE AGENTS FROM THE QUEUE (owner round 2026-12-21) — the
    *     opening trio of the pixelAgents roster standing on their own
    *     1px ground rule, idle-blinking;
@@ -45,20 +46,20 @@
    * dissolves into it, the ink stays ink (the ref's sage duotone). */
   import guyPortrait from '#lib/assets/landing/harness-guy.png';
   /* The four client marks (owner round 2026-12-21, temp/harness/):
-   * claude-code, codex, openclaw, pi — the /harness client icons,
-   * rendered as a 2×2 photo square on sage tiles INSIDE THE INK CARD
-   * (owner round 2026-12-21: moved out of the top-right block, in
-   * place of the diagonal stripes; the pi mark is white-on-
-   * transparent — the sage ground keeps it readable). */
+   * claude-code, codex, opencode, pi — the /harness client icons,
+   * rendered as a 2×2 photo square on transparent grounds INSIDE THE
+   * INK CARD (owner round 2026-12-21: moved out of the top-right block,
+   * in place of the diagonal stripes; openclaw swapped out for the
+   * opencode dark-square logo, owner round 2026-12-21). */
   import claudeCodeIcon from '#lib/assets/landing/clients/claude-code.png';
   import codexIcon from '#lib/assets/landing/clients/codex.png';
-  import openclawIcon from '#lib/assets/landing/clients/openclaw-color.png';
+  import opencodeIcon from '#lib/assets/landing/clients/opencode-logo-dark-square.png';
   import piIcon from '#lib/assets/landing/clients/pi-128px.png';
 
   const CLIENT_ICONS = [
     { key: 'claude', src: claudeCodeIcon },
     { key: 'codex', src: codexIcon },
-    { key: 'openclaw', src: openclawIcon },
+    { key: 'opencode', src: opencodeIcon },
     { key: 'pi', src: piIcon }
   ];
 
@@ -317,7 +318,12 @@
    * owner round 2026-12-21) --------------------------------------------- */
   /* the icons sit DIRECTLY on the ink card — TRANSPARENT tile grounds
    * (owner round 2026-12-21): the colorful marks read on the dark
-   * fill, and the white-on-transparent pi glyph shows white */
+   * fill, and the white-on-transparent pi glyph shows white.
+   * UNIFORM SIZING (owner round 2026-12-21): every mark's LARGEST
+   * dimension renders at the same 58% of its tile — the opencode
+   * dark-square plate is the reference (its content max-dim is exactly
+   * 58% at the base 58% width); claude/codex/pi carry per-icon widths
+   * so their opaque bounding boxes match it. */
   .clients-grid {
     width: 100%;
     max-width: 210px;
@@ -333,13 +339,26 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: hidden;
+    overflow: visible;
   }
   .client-tile img {
     width: 58%;
-    height: 58%;
-    object-fit: contain;
+    height: auto;
     display: block;
+  }
+  /* claude: a wide flat chip (content 0.76w × 0.47h) — widen so its
+   * LONG side hits the 58% line */
+  .client-tile:nth-child(1) img {
+    width: 77%;
+  }
+  /* codex: a round cloud (content 0.75 square) — same treatment */
+  .client-tile:nth-child(2) img {
+    width: 77%;
+  }
+  /* opencode: the reference plate — base 58% width, no override */
+  /* pi: a small square glyph (content 0.59) — widen to match */
+  .client-tile:nth-child(4) img {
+    width: 97%;
   }
 
   /* --- the top-right square: three agents from the queue --------------- */
