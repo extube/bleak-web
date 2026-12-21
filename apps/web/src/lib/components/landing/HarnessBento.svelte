@@ -582,7 +582,13 @@
         'hero mid-top'
         'hero mid-bot'
         'feature feature';
-      grid-template-rows: 1fr 1fr auto;
+      /* DEFINITE row heights (bug-example-13 fix): with `1fr` rows the
+       * icons' width-sized img boxes (up to ~364px tall square
+       * canvases) inflated every row — the whole top block ballooned
+       * with empty space. Fixed 155px rows keep the column compact
+       * (~322px) and the tiles LANDSCAPE — width > height (owner
+       * round 2026-12-21, pc only); the imgs size by HEIGHT below. */
+      grid-template-rows: 155px 155px auto;
       gap: 10px;
     }
     .bento-card {
@@ -593,28 +599,51 @@
       min-height: 0;
     }
     .mid-card {
-      /* the ~30% height cut (owner round 2026-12-21): the stacked
-       * column rides at ~310px total (was ~500px at the first raise,
-       * ~420px after the trim) — X and the tiles follow the 1fr rows */
-      padding: 14px 16px;
-      min-height: 145px;
+      /* the ~30% height cut + bug-example-13 fix: the rows are FIXED
+       * 155px — no min-height needed; compact the mid-bot content to
+       * fit its row */
+      padding: 12px 16px;
     }
     .mid-bot {
-      gap: 10px;
+      gap: 8px;
     }
     .hero-head {
       font-size: 27px;
     }
     .pill {
       font-size: 11.5px;
-      padding: 6px 14px;
+      padding: 5px 12px;
     }
     .clients {
-      font-size: 15px;
+      font-size: 14px;
     }
     .connect {
-      font-size: 12.5px;
-      padding: 8px 14px;
+      font-size: 12px;
+      padding: 7px 13px;
+    }
+    /* pc: the icons size by TILE HEIGHT (bug-example-13 fix) — their
+     * square canvases are 600×600, so a width-sized box inflates the
+     * row; a height-sized box (≤ 100% of the 155px row) cannot.
+     * Uniform content max-dims (≈ 90px), tiles landscape. */
+    .tile img {
+      width: auto;
+      height: 60%;
+    }
+    /* claude: a wide flat chip (content 0.76w × 0.47h) — tall box so
+     * its LONG side hits the ≈ 90px line */
+    .tile:nth-child(1) img {
+      height: 79%;
+    }
+    /* codex: a round cloud (content 0.75 square) — same treatment */
+    .tile:nth-child(2) img {
+      height: 79%;
+    }
+    /* opencode: content 0.8w × 1.0h — the base 60% box renders its
+     * height at ≈ 93px, the reference line */
+    /* pi: a small square glyph (content 0.59) — box 99% (152px, inside
+     * the 155px row) renders its content at ≈ 90px */
+    .tile:nth-child(4) img {
+      height: 99%;
     }
     /* the tiles FILL the top-right cell — no aspect ratio, the grid
      * row height rules (owner round 2026-12-21: no green container) */
