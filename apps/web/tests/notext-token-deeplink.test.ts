@@ -1,11 +1,11 @@
 /**
- * The /harness/token deep-link (TZ §8.5, DESIGN §4.6; §26.2 — the anchor
- * repoint): the token URL mounts the SAME SettingsView as
- * /harness/settings (no redirect, the URL preserved), scrolls the Tokens
- * block (#tokens) into view and focuses its Import action once; the
- * in-page anchors #tokens/#connection exist (the #token custody anchor
- * and the #subdomain anchor retired with the deleted panels); the
- * sidebar highlights Settings for both URLs.
+ * The legacy settings/token deep links (owner directive 2026-12-21 —
+ * the /profile hub): /harness/settings, /harness/token and
+ * /harness/agents are REDIRECT STUBS now — their load functions throw
+ * the SvelteKit redirect to the /profile equivalents; the token
+ * management renders at /profile/account/tokens (the shared
+ * SettingsView, session-exit block off — the Log out button lives in
+ * the /profile hub's exit block).
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
@@ -28,7 +28,7 @@ const { fetchFake, pageMock, gotoMock, replaceStateMock } = vi.hoisted(() => {
     return respond(404, { error: { code: 'not_found', message: 'unmocked' } });
   };
   const AGENT_MOCK = { id: 'a1', slug: 'ada', name: 'Ada' };
-  const pageMock = { url: new URL('http://localhost/harness/token') };
+  const pageMock = { url: new URL('http://localhost/profile/account/tokens') };
   const gotoMock = vi.fn();
   const replaceStateMock = vi.fn();
   return { fetchFake, pageMock, gotoMock, replaceStateMock, AGENT_MOCK };
@@ -42,9 +42,10 @@ vi.mock('#lib/notext/api', async () => {
   return { notext: new Client({ fetch: fetchFake as typeof fetch }) };
 });
 
-import TokenPage from '../src/routes/harness/token/+page.svelte';
-import SettingsPage from '../src/routes/harness/settings/+page.svelte';
-import HarnessSidebar from '../src/lib/components/notext/shell/HarnessSidebar.svelte';
+import * as SettingsRedirect from '../src/routes/harness/settings/+page.ts';
+import * as TokenRedirect from '../src/routes/harness/token/+page.ts';
+import * as AgentsRedirect from '../src/routes/harness/agents/+page.ts';
+import TokensPage from '../src/routes/profile/account/tokens/+page.svelte';
 import { session } from '../src/lib/notext/session';
 import { setActiveAgent } from '../src/lib/notext/activeAgent';
 import { saveAgentToken } from '../src/lib/notext/agentTokens';
@@ -58,103 +59,71 @@ setLocale('en');
 
 const USER = { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' };
 const AGENT = { id: 'a1', slug: 'ada', name: 'Ada', public_url: 'https://a2a.notext.me/ada' };
-const t = (key: keyof typeof en): string => en[key];
 
 beforeEach(() => {
   localStorage.clear();
-  saveAgentToken('a1', 'a2h_storedtoken1234567890');
+  saveAgentToken('a1', 'a2h_testtoken1234');
   session.set({ user: USER, agents: [AGENT], viaFallbackToken: false });
   setActiveAgent('a1');
-  gotoMock.mockReset();
-  replaceStateMock.mockReset();
+  pageMock.url = new URL('http://localhost/profile/account/tokens');
 });
 
 afterEach(() => {
   cleanup();
 });
 
-describe('/harness/token renders Settings (RENDER, not redirect)', () => {
-  it('mounts the SAME SettingsView content, keeps the URL, focuses the Tokens block Import action (§26.2 repoint)', async () => {
-    pageMock.url = new URL('http://localhost/harness/token');
-    render(TokenPage);
-    // the same shared view: the Tokens block first (and the other panels)
-    await waitFor(() => screen.getByText(t('nt.settings.tokens.title')));
-    expect(screen.getByText(t('nt.settings.connection.title'))).toBeTruthy();
-    // the removed "Agent token" panel and the Subdomain panel render
-    // nowhere (their anchors retired with them — §26.2/§23.3)
-    expect(screen.queryByText('Agent token')).toBeNull();
-    expect(screen.queryByText('Subdomain')).toBeNull();
-    expect(document.getElementById('subdomain')).toBeNull();
-    expect(document.getElementById('token')).toBeNull();
-    // the Tokens section is anchored on the page
-    expect(document.getElementById('tokens')).toBeTruthy();
-    // RENDER: no redirect machinery fired — the URL stays /harness/token
-    expect(pageMock.url.pathname).toBe('/harness/token');
-    expect(gotoMock).not.toHaveBeenCalled();
-    expect(replaceStateMock).not.toHaveBeenCalled();
-    // the deep-link moves focus to the Tokens block's Import action (the
-    // custody-restore path — the §26.2 repoint of the old Restore focus)
-    await waitFor(() => {
-      expect(document.activeElement?.id).toBe('nt-settings-tokens-import');
+/** The load functions throw the SvelteKit Redirect — classify it. */
+function redirectOf(load: () => unknown): { status: number; location: string } {
+  try {
+    load();
+  } catch (error) {
+    const e = error as { status?: number; location?: string; body?: { location?: string } };
+    return {
+      status: e.status ?? 0,
+      location: e.location ?? e.body?.location ?? ''
+    };
+  }
+  return { status: 0, location: '' };
+}
+
+describe('the legacy settings/token/agents routes are redirect stubs', () => {
+  it('/harness/settings → 308 /profile', () => {
+    expect(redirectOf(SettingsRedirect.load)).toEqual({ status: 308, location: '/profile' });
+  });
+
+  it('/harness/token → 308 /profile/account/tokens', () => {
+    expect(redirectOf(TokenRedirect.load)).toEqual({
+      status: 308,
+      location: '/profile/account/tokens'
     });
   });
 
-  it('the in-page anchors #tokens / #connection exist; #token and #subdomain are gone (§26.2/§23.3)', async () => {
-    pageMock.url = new URL('http://localhost/harness/token');
-    render(TokenPage);
-    await waitFor(() => screen.getByText(t('nt.settings.tokens.title')));
-    for (const id of ['tokens', 'connection']) {
-      expect(document.getElementById(id)).toBeTruthy();
+  it('/harness/agents → 308 /profile/agent', () => {
+    expect(redirectOf(AgentsRedirect.load)).toEqual({ status: 308, location: '/profile/agent' });
+  });
+
+  it('the redirect stubs carry NO page component — the old SettingsView mounts live on the profile routes only', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    for (const rel of [
+      'src/routes/harness/settings/+page.svelte',
+      'src/routes/harness/token/+page.svelte',
+      'src/routes/harness/agents/+page.svelte'
+    ]) {
+      expect(() => readFileSync(join(process.cwd(), 'apps/web', rel), 'utf8')).toThrow();
     }
-    // the retired anchors died with their panels — the deep-link is
-    // UNAFFECTED (it mounts SettingsView with focusToken → the #tokens
-    // scroll + the Import focus)
-    expect(document.getElementById('token')).toBeNull();
-    expect(document.getElementById('subdomain')).toBeNull();
   });
 });
 
-describe('/harness/settings mounts the same view without the deep-link focus', () => {
-  it('renders the identical panels; the Import action is NOT auto-focused', async () => {
-    pageMock.url = new URL('http://localhost/harness/settings');
-    render(SettingsPage);
-    await waitFor(() => screen.getByText(t('nt.settings.tokens.title')));
+describe('/profile/account/tokens renders the token management (the deep-link target)', () => {
+  it('mounts the shared SettingsView (the Tokens block + the connection), no session-exit block (the Log out button lives in the /profile hub)', async () => {
+    render(TokensPage);
+    await waitFor(() => screen.getByText(en['nt.settings.tokens.title']));
     expect(document.getElementById('tokens')).toBeTruthy();
-    expect(gotoMock).not.toHaveBeenCalled();
-    // no deep-link focus on the plain settings URL
-    expect(document.activeElement?.id).not.toBe('nt-settings-tokens-import');
-  });
-});
-
-describe('the sidebar highlights Settings for both URLs', () => {
-  const shellProps = {
-    user: USER,
-    hasAgent: true,
-    sessions: [],
-    sessionsStatus: 'ready' as const,
-    activeChatId: null,
-    onselect: vi.fn(),
-    ondelete: vi.fn(),
-    onlogout: vi.fn()
-  };
-
-  it('/harness/token → Settings carries aria-current="page"', async () => {
-    pageMock.url = new URL('http://localhost/harness/token');
-    render(HarnessSidebar, { props: shellProps });
-    await waitFor(() => {
-      expect(
-        screen.getByRole('link', { name: t('nt.shell.nav.settings') }).getAttribute('aria-current')
-      ).toBe('page');
-    });
-  });
-
-  it('/harness/settings → Settings carries aria-current="page"', async () => {
-    pageMock.url = new URL('http://localhost/harness/settings');
-    render(HarnessSidebar, { props: shellProps });
-    await waitFor(() => {
-      expect(
-        screen.getByRole('link', { name: t('nt.shell.nav.settings') }).getAttribute('aria-current')
-      ).toBe('page');
-    });
+    expect(document.getElementById('connection')).toBeTruthy();
+    // the session-exit block is OFF on the tokens page
+    expect(screen.queryByRole('button', { name: en['nt.shell.user.logout'] })).toBeNull();
+    // the account danger zone lives in /profile/account/more
+    expect(screen.queryByText(en['nt.account.danger.title'])).toBeNull();
   });
 });

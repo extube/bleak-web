@@ -66,8 +66,8 @@ const setVisibility = (value: string | null): void => {
 const RECORD_PAGE = 'src/routes/record/+page.svelte';
 const EMPTY_STATE = 'src/lib/components/notext/sessions/ChatEmptyState.svelte';
 const COPY_MODULE = 'src/lib/notext/recordBlockCopy.ts';
-const AGENTS_PAGE = 'src/routes/harness/agents/+page.svelte';
-const SETTINGS_PAGE = 'src/routes/harness/settings/+page.svelte';
+const AGENTS_PAGE = 'src/routes/profile/agent/+page.svelte';
+const SETTINGS_PAGE = 'src/routes/profile/+page.svelte';
 const CHATS_PAGE = 'src/routes/harness/+page.svelte';
 
 /** The Concept §30.1 verbatim copy (RU owner text; EN reference); the

@@ -131,7 +131,9 @@ describe('/harness — the template with the real API interactions', () => {
     expect(src).toMatch(/import HarnessSidebar from '#lib\/components\/notext\/shell\/HarnessSidebar\.svelte';/);
     expect(src).toMatch(/<HarnessSidebar/);
     expect(src).toMatch(/user=\{\$session\?\.user \?\? null\}/);
-    expect(src).toMatch(/onlogout=\{logout\}/);
+    // NAV REFACTOR (owner directive 2026-12-21): the bottom-zone button is
+    // the settings gear → /profile (the Log out button lives in the hub)
+    expect(src).toMatch(/onsettings=\{goProfile\}/);
     expect(src).toMatch(/import ConfirmDialog from '#lib\/components\/notext\/kit\/ConfirmDialog\.svelte';/);
     // the agents/settings SHAPE (2026-12-10 round): .red is a flex ROW —
     // the panel is FULL HEIGHT at the LEFT of the header; the header row
@@ -194,12 +196,13 @@ describe('/harness — the template with the real API interactions', () => {
     expect(composerRule).toMatch(/z-index:\s*3/);
   });
 
-  it('the quota + the error surfaces: the usage refresh after every completion, the attention line, the token banner (the Settings deep link into the old harness)', () => {
+  it('the quota + the error surfaces: the usage refresh after every completion, the attention line, the token banner (the deep link into the profile tokens surface)', () => {
     const src = source(PAGE);
     expect(src).toMatch(/void refreshQuotaUsage\(\)/);
     expect(src).toMatch(/nt\.chat\.error\.quota\.head/);
     expect(src).toMatch(/quotaMsLeft/);
-    expect(src).toMatch(/settingsAnchor = resolve\('\/harness\/settings'\) \+ '#token'/);
+    // the token banner deep-links the profile tokens surface now
+    expect(src).toMatch(/const tokensHref = resolve\('\/profile\/account\/tokens'\)/);
     expect(src).toMatch(/function retry\(\)/);
   });
 

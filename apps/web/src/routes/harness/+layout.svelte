@@ -33,7 +33,6 @@
     session,
     initSession,
     demoLogin,
-    logoutSession,
     requireSessionOrRedirect
   } from '#lib/notext/session';
   import { hasCurrentConsent } from '#lib/notext/consent';
@@ -262,16 +261,16 @@
       return;
     }
     // The demo route policy: demos own the sandbox agent already —
-    // register/token pages are not theirs (the agents/settings pages
-    // render the demo states instead). register → the /record
-    // create-agent flow; token → the settings demo state.
+    // register/token pages are not theirs (the profile pages render
+    // the demo states instead). register → the /record
+    // create-agent flow; token → the profile tokens demo state.
     if (get(session)?.demo === true) {
       if (page.url.pathname === resolve('/harness/register')) {
         void goto(resolve('/record'));
         return;
       }
       if (page.url.pathname === resolve('/harness/token')) {
-        void goto(resolve('/harness/settings'));
+        void goto(resolve('/profile/account/tokens'));
         return;
       }
     }
@@ -349,7 +348,7 @@
     return startAppHeight({ panCompensation: false });
   });
 
-  // --- session switching / deletion / logout --------------------------------
+  // --- session switching / deletion / settings navigation --------------------
 
   function selectChat(id: string): void {
     onShellNavigate();
@@ -380,11 +379,14 @@
     }
   }
 
-  async function logout(): Promise<void> {
-    await logoutSession();
-    clearSessions();
-    loadedAgentId = null;
-    void goto(resolve('/'));
+  /**
+   * NAV REFACTOR (owner directive 2026-12-21): the sidebar's bottom-zone
+   * settings icon-button → /profile (the unified hub; the Log out button
+   * lives in the hub's session-exit block).
+   */
+  function goProfile(): void {
+    onShellNavigate();
+    void goto(resolve('/profile'));
   }
 </script>
 
@@ -428,7 +430,7 @@
       {activeChatId}
       onselect={selectChat}
       ondelete={requestDelete}
-      onlogout={logout}
+      onsettings={goProfile}
       onclose={closeDrawer}
       onnavigate={onShellNavigate}
     />

@@ -65,9 +65,10 @@
   {/if}
   <span class="status">
     {#if status === 'invalid' || status === 'suspended'}
-      <!-- the #token anchor rides on a resolved route (Settings deep link) -->
+      <!-- the #tokens anchor rides on a resolved route (the profile
+           tokens deep link — the owner directive 2026-12-21) -->
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-      <a class="status-link" href={resolve('/harness/settings') + '#token'}>{statusLabel}</a>
+      <a class="status-link" href={resolve('/profile/account/tokens')}>{statusLabel}</a>
     {:else}
       <StatusChip status={status === 'connected' ? 'active' : status} label={statusLabel} />
     {/if}

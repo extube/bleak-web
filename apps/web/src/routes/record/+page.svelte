@@ -211,7 +211,7 @@
   const alreadyOwned = $derived(
     $session?.demo !== true && ($session?.agents?.length ?? 0) > 0
   );
-  const agentsHref = resolve('/harness/agents');
+  const agentsHref = resolve('/profile/agent');
   const dialogHref = resolve('/harness');
   const canSubmit = $derived(isSlugShapeValid(slug) && !submitting);
 

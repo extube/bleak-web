@@ -58,11 +58,17 @@
     /** /harness/token: scroll the Tokens block (#tokens) into view + focus
      * its Import action once; the URL stays as-is (RENDER, not redirect). */
     focusToken?: boolean;
+    /** The session-exit block (the Log out button + the account danger
+     * zone). ON by default; the /profile/account/tokens page mounts the
+     * view with it OFF — the Log out button lives in the /profile hub's
+     * session-exit block and the danger zone in /profile/account/more
+     * (owner directive 2026-12-21). */
+    sessionExit?: boolean;
   }
 
-  let { focusToken = false }: Props = $props();
+  let { focusToken = false, sessionExit = true }: Props = $props();
 
-  const RETURN_PATH = '/harness/settings';
+  const RETURN_PATH = '/profile/account/tokens';
   const registerHref = resolve('/record');
 
   // --- i18n -----------------------------------------------------------------
@@ -343,19 +349,21 @@
       {checkedAt}
       oncheck={() => void checkConnection(agent.id)}
     />
-    <div class="logout-row">
-      <button type="button" class="btn logout" aria-label={logoutLabel} onclick={() => void logout()}>
-        {logoutLabel}
-      </button>
-      <!-- UI26-02 (§26.3.1): the row's description footer — purely
-           additive, below the button -->
-      <p class="block-desc">{logoutDesc}</p>
-    </div>
-    <!-- task 249 (compliance P0): the account danger zone — the data
-         export + the irreversible account deletion (typed confirmation,
-         full local cleanup, landing redirect). -->
-    {#if $session !== null}
-      <AccountDangerZone login={$session.user?.login ?? ''} />
+    {#if sessionExit}
+      <div class="logout-row">
+        <button type="button" class="btn logout" aria-label={logoutLabel} onclick={() => void logout()}>
+          {logoutLabel}
+        </button>
+        <!-- UI26-02 (§26.3.1): the row's description footer — purely
+             additive, below the button -->
+        <p class="block-desc">{logoutDesc}</p>
+      </div>
+      <!-- task 249 (compliance P0): the account danger zone — the data
+           export + the irreversible account deletion (typed confirmation,
+           full local cleanup, landing redirect). -->
+      {#if $session !== null}
+        <AccountDangerZone login={$session.user?.login ?? ''} />
+      {/if}
     {/if}
   {/if}
 </div>

@@ -61,8 +61,7 @@
     initSession,
     demoLogin,
     refreshQuotaUsage,
-    quotaUsage,
-    logoutSession
+    quotaUsage
   } from '#lib/notext/session';
   import { hasCurrentConsent } from '#lib/notext/consent';
   import ConsentGate from '#lib/components/notext/consent/ConsentGate.svelte';
@@ -85,7 +84,6 @@
     loadSessions,
     refreshSessions,
     deleteDialog,
-    clearSessions,
     type AgentRef
   } from '#lib/notext/chatState';
   import {
@@ -124,7 +122,7 @@
   import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
 
   const registerRoute = resolve('/record');
-  const settingsAnchor = resolve('/harness/settings') + '#token';
+  const tokensHref = resolve('/profile/account/tokens');
   const loginHref = `${resolve('/login')}?next=${encodeURIComponent('/harness')}`;
 
   // --- the template machinery (the keyboard-proof surface) --------------
@@ -599,12 +597,14 @@
     }
   }
 
-  /** The panel's user chip logout (the harness shell's handler). */
-  async function logout(): Promise<void> {
-    await logoutSession();
-    clearSessions();
-    loadedAgentId = null;
-    void goto(resolve('/'));
+  /**
+   * NAV REFACTOR (owner directive 2026-12-21): the panel's bottom-zone
+   * settings icon-button → /profile (the unified hub; the Log out
+   * button lives in the hub's session-exit block).
+   */
+  function goProfile(): void {
+    onPanelNavigate();
+    void goto(resolve('/profile'));
   }
 
   // --- the errors ---------------------------------------------------------
@@ -1103,7 +1103,7 @@
         {activeChatId}
         onselect={selectChat}
         ondelete={requestDelete}
-        onlogout={logout}
+        onsettings={goProfile}
         onclose={closeDrawer}
         onnavigate={onPanelNavigate}
       />
@@ -1183,7 +1183,7 @@
           <div class="banner" role="alert">
             <p>{sendErrorText}</p>
             <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-            <a href={settingsAnchor}>{settingsLink}</a>
+            <a href={tokensHref}>{settingsLink}</a>
           </div>
         {/if}
         {#if sendError === 'quota'}

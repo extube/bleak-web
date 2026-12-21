@@ -1,5 +1,8 @@
 /**
- * /harness/agents page + component tests (TZ §8.4, DESIGN §4.5, §18.2; §26.2):
+ * /profile/agent page + sub-page tests (owner directive 2026-12-21 — the
+ * /profile hub absorbs the old /harness/agents surface; the files/contacts
+ * blocks moved to the /profile/account/agent/<id>/{md,contacts} sub-views)
+ * (TZ §8.4, DESIGN §4.5, §18.2; §26.2):
  * the editor save/delete rules (custom-only delete, protected-kind lock,
  * unsaved-changes guard), the identity edit PUT, the block-description
  * footers (§26.2.1 — verbatim copy, geometry pinned; the prompt-preview
@@ -221,7 +224,8 @@ const { state, calls, fetchFake, pageMock, gotoMock, replaceStateMock } = vi.hoi
     return respond(404, { error: { code: 'not_found', message: 'unmocked' } });
   };
 
-  const pageMock = { url: new URL('http://localhost/harness/agents') };
+  // the sub-pages resolve the agent from the <id> route param
+  const pageMock = { url: new URL('http://localhost/profile/agent'), params: { id: 'a1' } };
   const gotoMock = vi.fn();
   const replaceStateMock = vi.fn();
   const USER_MOCK = { id: 'u1', login: 'octo', name: 'Octo', avatar_url: '' };
@@ -236,7 +240,9 @@ vi.mock('#lib/notext/api', async () => {
   return { notext: new Client({ fetch: fetchFake as typeof fetch }) };
 });
 
-import Page from '../src/routes/harness/agents/+page.svelte';
+import Page from '../src/routes/profile/agent/+page.svelte';
+import FilesPage from '../src/routes/profile/account/agent/[id]/md/+page.svelte';
+import ContactsPage from '../src/routes/profile/account/agent/[id]/contacts/+page.svelte';
 import IdentityCard from '../src/lib/components/notext/agents/IdentityCard.svelte';
 import { session } from '../src/lib/notext/session';
 import { activeAgent as activeAgentStore, setActiveAgent } from '../src/lib/notext/activeAgent';
@@ -276,7 +282,8 @@ beforeEach(() => {
   state.contacts = [];
   state.contactsStatus = 200;
   state.contactWriteStatus = 201;
-  pageMock.url = new URL('http://localhost/harness/agents');
+  pageMock.url = new URL('http://localhost/profile/agent');
+  pageMock.params = { id: 'a1' };
 });
 
 afterEach(() => {
@@ -484,7 +491,7 @@ describe('page — identity card (§25.1 redesign)', () => {
 
 describe('page — agent files (editor rules)', () => {
   it('§13.1.1: the list EXCLUDES system prompt files (kind system + the prompts/system-*.md path backstop)', async () => {
-    render(Page);
+    render(FilesPage);
     await waitFor(() => screen.getByText('SOUL.md'));
     // the user's persona files render…
     expect(screen.getByText('IDENTITY.md')).toBeTruthy();
@@ -495,7 +502,7 @@ describe('page — agent files (editor rules)', () => {
   });
 
   it('lists the rows; expanding a protected row shows the lock hint, custom shows Delete', async () => {
-    render(Page);
+    render(FilesPage);
     await waitFor(() => screen.getByText('SOUL.md'));
     await fireEvent.click(screen.getByText('SOUL.md'));
     await waitFor(() => {
@@ -509,7 +516,7 @@ describe('page — agent files (editor rules)', () => {
   });
 
   it('Save PUTs the file with kind preserved (the agent token attached)', async () => {
-    render(Page);
+    render(FilesPage);
     await waitFor(() => screen.getByText('SOUL.md'));
     await fireEvent.click(screen.getByText('SOUL.md'));
     await waitFor(() => {
@@ -531,8 +538,8 @@ describe('page — agent files (editor rules)', () => {
   });
 
   it('§18.2c + §26.2.2: "New file" AND the prompt-preview button are deleted — the footer keeps NO interactive controls (the §26.2.1 description footer only)', async () => {
-    render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.files.title')));
+    render(FilesPage);
+    await waitFor(() => screen.getByText('SOUL.md'));
     // the buttons and their whole flows are gone
     expect(screen.queryByText('New file')).toBeNull();
     expect(screen.queryByText(t('nt.agents.files.save'))).toBeNull();
@@ -558,7 +565,7 @@ describe('page — agent files (editor rules)', () => {
   });
 
   it('custom-only Delete goes through the confirm dialog → DELETE', async () => {
-    render(Page);
+    render(FilesPage);
     await waitFor(() => screen.getByText('notes/custom.md'));
     await fireEvent.click(screen.getByText('notes/custom.md'));
     await waitFor(() => screen.getByText(t('nt.agents.files.delete')));
@@ -572,7 +579,7 @@ describe('page — agent files (editor rules)', () => {
   });
 
   it('the unsaved-changes guard: switching rows with a dirty editor asks first, then loads the other row', async () => {
-    render(Page);
+    render(FilesPage);
     await waitFor(() => screen.getByText('SOUL.md'));
     await fireEvent.click(screen.getByText('SOUL.md'));
     await waitFor(() => screen.getByLabelText('SOUL.md'));
@@ -593,18 +600,20 @@ describe('page — agent files (editor rules)', () => {
 /* ------------------------------------------------------------------ */
 
 describe('UI26-02 §26.2 — the agent-page block-description footers', () => {
-  /** The four §26.2.1 verbatim footers, keyed by the block shell. */
-  const FOOTERS: Array<[string, string]> = [
+  /** The §26.2.1 verbatim footers, keyed by the block shell — the
+   * selector/identity/danger blocks live on the /profile/agent hub, the
+   * files block on the /profile/account/agent/<id>/md sub-view. */
+  const HUB_FOOTERS: Array<[string, string]> = [
     ['.selector', 'nt.agents.selector.desc'],
     ['.card', 'nt.agents.identity.desc'],
-    ['.files', 'nt.agents.files.desc'],
     ['.danger', 'nt.agents.danger.desc']
   ];
+  const FILES_FOOTERS: Array<[string, string]> = [['.files', 'nt.agents.files.desc']];
 
   it('every block carries the verbatim §26.2.1 description footer as its LAST child — muted small text, no interactive elements (purely additive: title + content precede it, geometry pinned)', async () => {
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.files.title')));
-    for (const [shell, key] of FOOTERS) {
+    await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
+    for (const [shell, key] of HUB_FOOTERS) {
       const block = document.querySelector(shell) as HTMLElement;
       expect(block, `shell ${shell} renders`).toBeTruthy();
       const footer = block.querySelector(':scope > p.block-desc') as HTMLElement;
@@ -632,16 +641,28 @@ describe('UI26-02 §26.2 — the agent-page block-description footers', () => {
       (row as HTMLElement).compareDocumentPosition(selector.querySelector(':scope > p.block-desc') as Element) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+    // the FILES footer moved with the files surface (the md sub-view)
+    cleanup();
+    render(FilesPage);
+    await waitFor(() => screen.getByText('SOUL.md'));
+    for (const [shell, key] of FILES_FOOTERS) {
+      const block = document.querySelector(shell) as HTMLElement;
+      expect(block, `shell ${shell} renders`).toBeTruthy();
+      const footer = block.querySelector(':scope > p.block-desc') as HTMLElement;
+      expect(footer, `footer in ${shell}`).toBeTruthy();
+      expect(footer.textContent).toBe(t(key as keyof typeof en));
+      expect(Array.from(block.children).at(-1)).toBe(footer);
+      expect(footer.querySelectorAll('button, a, input')).toHaveLength(0);
+    }
   });
 
   it('the §26.2.1 footers carry the verbatim RU copy (UI26-02 §26.4 — RU mirrors §26.2 exactly)', async () => {
     setLocale('ru');
     render(Page);
-    await waitFor(() => screen.getByText(ru['nt.agents.files.title']));
+    await waitFor(() => screen.getByText(ru['nt.agents.identity.title']));
     const FOOTERS_RU: Array<[string, string, string]> = [
       ['.selector', 'nt.agents.selector.desc', 'ru'],
       ['.card', 'nt.agents.identity.desc', 'ru'],
-      ['.files', 'nt.agents.files.desc', 'ru'],
       ['.danger', 'nt.agents.danger.desc', 'ru']
     ];
     for (const [shell, key] of FOOTERS_RU) {
@@ -649,6 +670,13 @@ describe('UI26-02 §26.2 — the agent-page block-description footers', () => {
       expect(footer, `RU footer in ${shell}`).toBeTruthy();
       expect(footer?.textContent).toBe(ru[key as keyof typeof ru]);
     }
+    // the files footer on the md sub-view
+    cleanup();
+    render(FilesPage);
+    await waitFor(() => screen.getByText('SOUL.md'));
+    const filesFooter = document.querySelector('.files > p.block-desc');
+    expect(filesFooter, 'RU files footer').toBeTruthy();
+    expect(filesFooter?.textContent).toBe(ru['nt.agents.files.desc']);
     setLocale('en');
   });
 });
@@ -666,7 +694,7 @@ describe('UI26-02 §26.2.2 — the prompt-preview removal (sanctioned rewrite, t
     // the per-file loader prop STAYS (the file viewer's machinery)
     expect(personaSrc).toMatch(/loadFile/);
     const pageSrc = readFileSync(
-      join(WEB_ROOT, 'src/routes/harness/agents/+page.svelte'),
+      join(WEB_ROOT, 'src/routes/profile/account/agent/[id]/md/+page.svelte'),
       'utf8'
     );
     expect(pageSrc).not.toMatch(/import PromptPreviewModal/);
@@ -717,14 +745,17 @@ describe('page — network deleted (Concept §19.1, DESIGN §20.1 — negative p
     // persona files → danger zone (the network slot between the persona
     // block and the danger zone disappears)
     const pageSrc = readFileSync(
-      join(WEB_ROOT, 'src/routes/harness/agents/+page.svelte'),
+      join(WEB_ROOT, 'src/routes/profile/agent/+page.svelte'),
       'utf8'
     );
     expect(pageSrc).not.toMatch(/NetworkPanel/);
+    // the hub's panel order is pinned: selector → identity → the per-agent
+    // menu rows (the sub-view links) → danger zone (the files/contacts
+    // surfaces moved to the /profile/account/agent/<id> sub-views)
     const order = [
       '<AgentSelector',
       '<IdentityCard',
-      '<PersonaFiles',
+      '<BlockCard',
       '<DangerZone'
     ].map((needle) => pageSrc.indexOf(needle));
     for (const index of order) expect(index, 'all four panels render').toBeGreaterThan(-1);
@@ -757,7 +788,7 @@ describe('page — network deleted (Concept §19.1, DESIGN §20.1 — negative p
 
 describe('page — portability (§13.1.6 icon button, §18.2 export-only)', () => {
   it('§18.2a: exactly ONE icon button renders — Export — with its native-title tooltip (no import affordance anywhere)', async () => {
-    render(Page);
+    render(FilesPage);
     await waitFor(() => {
       const exportIcon = screen.getByRole('button', {
         name: t('nt.agents.portability.export')
@@ -797,7 +828,8 @@ describe('page — portability (§13.1.6 icon button, §18.2 export-only)', () =
 
   it('§18.2a: zero import affordance in EVERY render state — no-agent state and the token-degraded states too', async () => {
     // the no-agent state (§14.1.2): the panel is not rendered at all — no
-    // export button, no import button, no hidden file input
+    // export button, no import button, no hidden file input (the hub's
+    // no-agent card — the sub-views have no no-agent branch)
     session.set({ user: USER, agents: [], viaFallbackToken: false });
     render(Page);
     await waitFor(() => screen.getByText(t('nt.agents.no_agent')));
@@ -808,7 +840,7 @@ describe('page — portability (§13.1.6 icon button, §18.2 export-only)', () =
     // portability controls render there either
     session.set({ user: USER, agents: [AGENT], viaFallbackToken: false });
     state.agentStatus = 401;
-    render(Page);
+    render(FilesPage);
     await waitFor(() => {
       expect(screen.getAllByText(t('nt.agents.token.invalid')).length).toBeGreaterThan(0);
     });
@@ -833,7 +865,7 @@ describe('page — portability (§13.1.6 icon button, §18.2 export-only)', () =
     URL.revokeObjectURL = revokeSpy as typeof URL.revokeObjectURL;
 
     try {
-      render(Page);
+      render(FilesPage);
       const exportIcon = await screen.findByRole('button', {
         name: t('nt.agents.portability.export')
       });
@@ -872,7 +904,7 @@ describe('page — portability (§13.1.6 icon button, §18.2 export-only)', () =
       state.profileGate = new Promise<void>((resolve) => {
         gate.release = resolve;
       });
-      render(Page);
+      render(FilesPage);
       const exportIcon = await screen.findByRole('button', {
         name: t('nt.agents.portability.export')
       });
@@ -892,7 +924,7 @@ describe('page — portability (§13.1.6 icon button, §18.2 export-only)', () =
   });
 
   it('§18.9-5: bundle import has NO UI entry — the panel renders no file input and the import machinery is library-only (tests/notext-bundle.test.ts keeps it green)', async () => {
-    render(Page);
+    render(FilesPage);
     await waitFor(() => screen.getByText(t('nt.agents.files.title')));
     // no hidden .json input anywhere on the page (the old import opener)
     expect(document.querySelector('input[type="file"]')).toBeNull();
@@ -986,7 +1018,7 @@ describe('page — degradation', () => {
       expect(screen.getAllByText(t('nt.agents.token.invalid')).length).toBeGreaterThan(0);
     });
     const links = screen.getAllByText(t('nt.agents.token.settings'));
-    expect(links[0]?.getAttribute('href')).toBe('/harness/settings#token');
+    expect(links[0]?.getAttribute('href')).toBe('/profile/account/tokens');
     // the session-scoped panels still render (selector + danger; §20.1 —
     // the network panel is deleted); §13.1.6: the standalone portability
     // panel is gone — its icons live in the persona panel's header row,
@@ -1024,7 +1056,7 @@ describe('page — degradation', () => {
     await fireEvent.input(typed, { target: { value: 'ada' } });
     await fireEvent.click(within(dialog).getByRole('button', { name: t('nt.agents.danger.confirm_delete') }));
     await waitFor(() => {
-      expect(gotoMock).toHaveBeenCalledWith('/login?next=%2Fharness%2Fagents');
+      expect(gotoMock).toHaveBeenCalledWith('/login?next=%2Fprofile%2Fagent');
     });
   });
 });
@@ -1049,7 +1081,7 @@ describe('page — selector + ?agent= sync', () => {
     render(Page);
     await waitFor(() => {
       expect(localStorage.getItem('notext.activeAgent')).toBe('a1');
-      expect(replaceStateMock).toHaveBeenCalledWith('/harness/agents?agent=a1', {});
+      expect(replaceStateMock).toHaveBeenCalledWith('/profile/agent?agent=a1', {});
     });
   });
 });
@@ -1158,7 +1190,7 @@ describe('page — the owner-contacts block (the session surface)', () => {
 
   it('the block loads the contacts on mount and renders the row (kind badge + value) + the dotted + button + the desc footer', async () => {
     state.contacts = [{ id: 'c1', agent_id: 'a1', kind: 'email', value: 'owner@example.com' }];
-    render(Page);
+    render(ContactsPage);
     await waitFor(() => {
       expect(screen.getByText('owner@example.com')).toBeTruthy();
     });
@@ -1172,7 +1204,7 @@ describe('page — the owner-contacts block (the session surface)', () => {
   });
 
   it('add: type a value → the + button → POST …/contacts (cookie, no bearer) → the list refetches', async () => {
-    render(Page);
+    render(ContactsPage);
     await waitFor(() => {
       expect(document.querySelector('.add-row input')).toBeTruthy();
     });
@@ -1202,7 +1234,7 @@ describe('page — the owner-contacts block (the session surface)', () => {
 
   it('edit: pencil → change → Save → PUT …/contacts/{id} (cookie, no bearer) → the refetch shows the new value', async () => {
     state.contacts = [{ id: 'c1', agent_id: 'a1', kind: 'email', value: 'owner@example.com' }];
-    render(Page);
+    render(ContactsPage);
     await waitFor(() => {
       expect(screen.getByText('owner@example.com')).toBeTruthy();
     });
@@ -1224,7 +1256,7 @@ describe('page — the owner-contacts block (the session surface)', () => {
 
   it('delete: trash → DELETE …/contacts/{id} (cookie, no bearer, idempotent 204) → the refetch drops the row', async () => {
     state.contacts = [{ id: 'c1', agent_id: 'a1', kind: 'email', value: 'owner@example.com' }];
-    render(Page);
+    render(ContactsPage);
     await waitFor(() => {
       expect(screen.getByText('owner@example.com')).toBeTruthy();
     });
@@ -1240,7 +1272,7 @@ describe('page — the owner-contacts block (the session surface)', () => {
 
   it('a contacts LOAD failure renders the degraded block (the other-block pattern), the rest of the page intact', async () => {
     state.contactsStatus = 500;
-    render(Page);
+    render(ContactsPage);
     await waitFor(() => {
       expect(screen.getByText('contacts-down')).toBeTruthy();
     });

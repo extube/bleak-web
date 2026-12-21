@@ -188,9 +188,13 @@ describe('the guest passkey MINT (settings, owner directive 2026-12-21)', () => 
     expect(login.user.kind).toBe('guest');
   });
 
-  it('the settings page: the passkey card is guest-only, shown-once with the copy action', () => {
-    const src = readFileSync(join(WEB_ROOT, 'src/routes/harness/settings/+page.svelte'), 'utf8');
-    expect(src).toContain("$session?.user.kind === 'guest'");
+  it('the passkeys page: the passkey card is guest-only, shown-once with the copy action (NAV REFACTOR 2026-12-21 — /profile/account/passkeys)', () => {
+    const src = readFileSync(join(WEB_ROOT, 'src/routes/profile/account/passkeys/+page.svelte'), 'utf8');
+    // the page guard: non-guests are redirected back to /profile/account
+    expect(src).toContain("$session.user.kind !== 'guest'");
+    // the account menu row (the route/option) renders ONLY for the guest
+    const account = readFileSync(join(WEB_ROOT, 'src/routes/profile/account/+page.svelte'), 'utf8');
+    expect(account).toContain("$session?.user.kind === 'guest'");
     expect(src).toContain('notext.createPasskey()');
     // the shown-once discipline: the minted value is memory-only and
     // never persisted

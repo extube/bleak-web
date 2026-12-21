@@ -20,6 +20,14 @@
    * the chats persist server-side and TTL out) — and the bottom zone
    * renders a "Log in" button instead of the UserChip (opens /login;
    * after login the safeNext default returns to /harness).
+   *
+   * NAV REFACTOR (owner directive 2026-12-21): the Agents and Settings
+   * nav items are REMOVED from the top area — the whole management
+   * surface lives in the /profile hub now, and the panel's bottom zone
+   * renders a SETTINGS icon-button (the UserChip's gear, navigating to
+   * /profile) instead of the old Log out button (Log out moved into the
+   * hub's session-exit block). The panel keeps ONE nav item ("New
+   * dialogue") + the saved-sessions list + the bottom zone.
    */
   import type { AskSessionSummary, NotextUser } from '@bleak/api-client/notext';
   import { page } from '$app/state';
@@ -39,7 +47,9 @@
     activeChatId: string | null;
     onselect: (id: string) => void;
     ondelete: (id: string) => void;
-    onlogout: () => void;
+    /** NAV REFACTOR (owner directive 2026-12-21): the bottom zone's
+     * settings icon-button → /profile (the layout navigates). */
+    onsettings: () => void;
     /** §14.2.2: the panel header row's close arrow. */
     onclose?: () => void;
     /** §14.2.3: mobile drawer — nav/avatar taps close the overlay. */
@@ -55,15 +65,12 @@
     activeChatId,
     onselect,
     ondelete,
-    onlogout,
+    onsettings,
     onclose = () => {},
     onnavigate = () => {}
   }: Props = $props();
 
   const sessionsHref = resolve('/harness');
-  const agentsHref = resolve('/harness/agents');
-  const settingsHref = resolve('/harness/settings');
-  const tokenHref = resolve('/harness/token');
   const loginHref = resolve('/login');
   const loginLabel = $derived(translate($locale, 'nt.demo.login'));
   /** Demo session? → no sessions place + the Log in bottom zone. */
@@ -72,45 +79,25 @@
   interface NavItem {
     href: string;
     label: string;
-    icon: 'sessions' | 'agents' | 'settings';
+    icon: 'sessions';
   }
 
   /**
    * REACTIVE nav labels (the locale-switch bug fix): a plain `const`
    * captured `translate($locale, …)` ONCE at mount, so switching the
-   * language left «Новый Чат» / «Агенты» / «Настройки» untranslated
-   * until a page reload. `$derived` re-runs on every `$locale` write —
-   * the labels follow the switch live, like every other label in the
-   * shell.
+   * language left «Новый Чат» untranslated until a page reload.
+   * `$derived` re-runs on every `$locale` write — the labels follow the
+   * switch live, like every other label in the shell.
    */
   const nav = $derived<NavItem[]>([
-    { href: sessionsHref, label: translate($locale, 'nt.shell.nav.newchat'), icon: 'sessions' },
-    { href: agentsHref, label: translate($locale, 'nt.shell.nav.agents'), icon: 'agents' },
-    { href: settingsHref, label: translate($locale, 'nt.shell.nav.settings'), icon: 'settings' }
+    { href: sessionsHref, label: translate($locale, 'nt.shell.nav.newchat'), icon: 'sessions' }
   ]);
 
   const path = $derived(page.url.pathname);
-  /** DEMO branch (owner directive 2026-12-15): the Agents/Settings nav
-   * items are REMOVED — demos see only "New chat" (their agents and
-   * settings pages render the demo card anyway, and the header's
-   * register-agent button is their create-agent entry). */
-  const visibleNav = $derived(
-    user?.kind === 'demo' ? nav.filter((item) => item.icon === 'sessions') : nav
-  );
   const sessionsActive = $derived(path === sessionsHref);
-  const agentsActive = $derived(path === agentsHref || path.startsWith(`${agentsHref}/`));
-  const settingsActive = $derived(
-    path === settingsHref ||
-      path.startsWith(`${settingsHref}/`) ||
-      path === tokenHref
-  );
 
   function isActive(href: string): boolean {
-    return (
-      (href === sessionsHref && sessionsActive) ||
-      (href === agentsHref && agentsActive) ||
-      (href === settingsHref && settingsActive)
-    );
+    return href === sessionsHref && sessionsActive;
   }
 
   const ariaLabel = $derived(translate($locale, 'nt.shell.aria'));
@@ -158,9 +145,9 @@
   </div>
 
   <nav aria-label={ariaLabel}>
-    {#each visibleNav as item (item.href)}
-      <!-- item.href IS a resolve() result (sessionsHref/agentsHref/settingsHref
-           above); the rule cannot trace through the $derived — disabled here. -->
+    {#each nav as item (item.href)}
+      <!-- item.href IS a resolve() result (sessionsHref above); the rule
+           cannot trace through the $derived — disabled here. -->
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
       <a class="nav-item" class:active={isActive(item.href)} href={item.href}
         aria-current={isActive(item.href) ? 'page' : undefined}
@@ -175,27 +162,6 @@
                 stroke="currentColor"
                 stroke-width="1.3"
                 stroke-linejoin="round"
-              />
-            </svg>
-          {:else if item.icon === 'agents'}
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <circle cx="8" cy="5.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.3" />
-              <path
-                d="M2.5 13.5c0-2.5 2.5-4 5.5-4s5.5 1.5 5.5 4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.3"
-                stroke-linecap="round"
-              />
-            </svg>
-          {:else}
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3" />
-              <path
-                d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"
-                stroke="currentColor"
-                stroke-width="1.3"
-                stroke-linecap="round"
               />
             </svg>
           {/if}
@@ -230,9 +196,11 @@
 
   <!-- §18.4b: the panel's bottom zone — the SAME UserChip component at
        BOTH breakpoints (the exact desktop copy; the pass-4 §16.2
-       icon-only mobile block is deleted). DEMO branch: a "Log in"
-       button instead of the chip (opens /login; after login the
-       safeNext default returns to /harness). -->
+       icon-only mobile block is deleted). NAV REFACTOR (owner directive
+       2026-12-21): the chip's button is the SETTINGS icon-button
+       (→ /profile) — the Log out button lives in the hub's session-exit
+       block. DEMO branch: a "Log in" button instead of the chip (opens
+       /login; after login the safeNext default returns to /harness). -->
   <div class="bottom">
     {#if user?.kind === 'demo'}
       <!-- item.href IS a resolve() result (loginHref above); the rule
@@ -240,7 +208,7 @@
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
       <a class="login-link" href={loginHref} onclick={() => onnavigate()}>{loginLabel}</a>
     {:else if user !== null}
-      <UserChip {user} {onlogout} />
+      <UserChip {user} {onsettings} />
     {/if}
   </div>
 </aside>

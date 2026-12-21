@@ -190,26 +190,27 @@ describe('demo UI surface (source pins)', () => {
     expect(src).toMatch(/resolve\('\/harness\/register'\)/);
     expect(src).toMatch(/resolve\('\/record'\)/);
     expect(src).toMatch(/resolve\('\/harness\/token'\)/);
-    expect(src).toMatch(/resolve\('\/harness\/settings'\)/);
+    // NAV REFACTOR (owner directive 2026-12-21): the token demo state
+    // lives on the profile tokens page now
+    expect(src).toMatch(/resolve\('\/profile\/account\/tokens'\)/);
   });
 
-  it('the sidebar: demos get NO sessions place and NO Agents/Settings nav — the bottom zone is the Log in button instead of the UserChip', () => {
+  it('the sidebar: demos get NO sessions place and the ONE nav item — the bottom zone is the Log in button instead of the UserChip (NAV REFACTOR 2026-12-21: the nav is ONE item for everyone; the chip carries the settings gear)', () => {
     const src = source('src/lib/components/notext/shell/HarnessSidebar.svelte');
     // the sessions area is gated off for demos
     expect(src).toMatch(/\{#if !isDemo\}\s*\n\s*<div class="sessions-area">/);
-    // the Agents/Settings nav items are removed for demos (only "New chat")
-    expect(src).toMatch(/const visibleNav = \$derived\(/);
-    expect(src).toMatch(/nav\.filter\(\(item\) => item\.icon === 'sessions'\)/);
-    expect(src).toMatch(/\{#each visibleNav as item \(item\.href\)\}/);
-    // the bottom zone: the demo Log in link, then the chip
+    // the nav is ONE item for everyone (the Agents/Settings items are gone)
+    expect(src).toMatch(/\{#each nav as item \(item\.href\)\}/);
+    expect(src).not.toMatch(/visibleNav/);
+    // the bottom zone: the demo Log in link, then the settings chip
     expect(src).toMatch(/user\?\.kind === 'demo'/);
     expect(src).toMatch(/class="login-link" href=\{loginHref\}/);
-    expect(src).toMatch(/\{:else if user !== null\}\s*\n\s*<UserChip \{user\} \{onlogout\} \/>/);
+    expect(src).toMatch(/\{:else if user !== null\}\s*\n\s*<UserChip \{user\} \{onsettings\} \/>/);
     expect(src).toMatch(/const loginHref = resolve\('\/login'\)/);
   });
 
-  it('/harness/agents demo state: the description + the Create-your-agent button → /record', () => {
-    const src = source('src/routes/harness/agents/+page.svelte');
+  it('/profile/agent demo state: the description + the Create-your-agent button → /record', () => {
+    const src = source('src/routes/profile/agent/+page.svelte');
     expect(src).toMatch(/\{:else if isDemo\}/);
     expect(src).toMatch(/nt\.demo\.create/);
     expect(src).toMatch(/nt\.harness\.empty\.desc/);
@@ -217,12 +218,15 @@ describe('demo UI surface (source pins)', () => {
     expect(src).toMatch(/const registerHref = resolve\('\/record'\)/);
   });
 
-  it('/harness/settings demo state: the same card, no SettingsView', () => {
-    const src = source('src/routes/harness/settings/+page.svelte');
-    expect(src).toMatch(/\{#if isDemo\}/);
-    expect(src).toMatch(/nt\.demo\.create/);
-    expect(src).toMatch(/<SettingsView \/>/);
-    expect(src).toMatch(/const registerHref = resolve\('\/record'\)/);
+  it('/profile + /profile/account/tokens demo states: the same card, no SettingsView', () => {
+    const hub = source('src/routes/profile/+page.svelte');
+    expect(hub).toMatch(/\{#if isDemo\}/);
+    expect(hub).toMatch(/nt\.demo\.create/);
+    expect(hub).toMatch(/const registerHref = resolve\('\/record'\)/);
+    const tokens = source('src/routes/profile/account/tokens/+page.svelte');
+    expect(tokens).toMatch(/\{#if isDemo\}/);
+    expect(tokens).toMatch(/<SettingsView sessionExit=\{false\} \/>/);
+    expect(tokens).toMatch(/const registerHref = resolve\('\/record'\)/);
   });
 
   it('/record demo flow: the sandbox agent is NOT "already owned" — the form shows; a demo submit (403) goes to GitHub login and returns to /record', () => {
