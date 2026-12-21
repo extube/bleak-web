@@ -396,6 +396,9 @@
     width: 58%;
     height: auto;
     display: block;
+    /* the raster keeps its intrinsic proportions — contain guarantees
+     * no stretch even if both box dimensions ever get constrained */
+    object-fit: contain;
   }
   /* claude: a wide flat chip (content 0.76w × 0.47h) — widen so its
    * LONG side hits the 58% line */
@@ -585,10 +588,11 @@
       /* DEFINITE row heights (bug-example-13 fix): with `1fr` rows the
        * icons' width-sized img boxes (up to ~364px tall square
        * canvases) inflated every row — the whole top block ballooned
-       * with empty space. Fixed 155px rows keep the column compact
-       * (~322px) and the tiles LANDSCAPE — width > height (owner
-       * round 2026-12-21, pc only); the imgs size by HEIGHT below. */
-      grid-template-rows: 155px 155px auto;
+       * with empty space. Fixed 200px rows keep the column compact
+       * (~410px, owner round 2026-12-21: "now make height bigger")
+       * and the tiles LANDSCAPE — width > height (pc only); the imgs
+       * size by HEIGHT below. */
+      grid-template-rows: 200px 200px auto;
       gap: 10px;
     }
     .bento-card {
@@ -599,27 +603,25 @@
       min-height: 0;
     }
     .mid-card {
-      /* the ~30% height cut + bug-example-13 fix: the rows are FIXED
-       * 155px — no min-height needed; compact the mid-bot content to
-       * fit its row */
-      padding: 12px 16px;
+      /* the rows are FIXED 200px — no min-height needed */
+      padding: 14px 16px;
     }
     .mid-bot {
-      gap: 8px;
+      gap: 10px;
     }
     .hero-head {
       font-size: 27px;
     }
     .pill {
       font-size: 11.5px;
-      padding: 5px 12px;
+      padding: 6px 14px;
     }
     .clients {
-      font-size: 14px;
+      font-size: 15px;
     }
     .connect {
-      font-size: 12px;
-      padding: 7px 13px;
+      font-size: 12.5px;
+      padding: 8px 14px;
     }
     /* pc: the icons size by TILE HEIGHT (bug-example-13 fix) — their
      * square canvases are 600×600, so a width-sized box inflates the
@@ -628,6 +630,9 @@
     .tile img {
       width: auto;
       height: 60%;
+      /* one auto dimension + contain: the icons keep their intrinsic
+       * proportions at any row height (owner round 2026-12-21) */
+      object-fit: contain;
     }
     /* claude: a wide flat chip (content 0.76w × 0.47h) — tall box so
      * its LONG side hits the ≈ 90px line */
