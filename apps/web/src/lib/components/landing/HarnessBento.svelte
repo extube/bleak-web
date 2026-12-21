@@ -12,11 +12,12 @@
    *   Y Y        Y = the split feature card (full-width bottom row)
    *   • X (ink): serif "connect harnesses" head, two thick
    *     diagonal sage stripes, "NOTEXT.ME" serif mark + mono tag;
-   *   • 1: the pixel robot perched on the serif "harness." wordmark;
-   *   • 2: the mono pill "any clients" + the client list over the
-   *     Claude / OpenClaw / OpenCode pixel brand marks (owner round
-   *     2026-12-21);
-   *   • Y, NO dark border (owner round 2026-12-21): sage top half
+   *   • 1: the 2×2 client-icon photo square (claude-code, codex,
+   *     openclaw, pi — the /harness icons, owner round 2026-12-21) on
+   *     ink tiles — the robot + "harness." wordmark are OUT (owner
+   *     follow-up 2026-12-21);
+   *   • 2: the mono pill "any clients" + the client list;
+   *   • Y: sage top half
    *     (duotone side profile — the owner's pixel portrait, multiplied
    *     over sage — plus the "web harness" pill and the ↗ arrow) over
    *     an off-white bottom half with the serif "100%" stat and the
@@ -34,6 +35,21 @@
    * guy-for-landing.png) — white ground multiplied over the sage card
    * dissolves into it, the ink stays ink (the ref's sage duotone). */
   import guyPortrait from '#lib/assets/landing/harness-guy.png';
+  /* The four client marks (owner round 2026-12-21, temp/harness/):
+   * claude-code, codex, openclaw, pi — the /harness client icons,
+   * rendered as a 2×2 photo square in the top-right card on ink tiles
+   * (the pi mark is white-on-transparent — it needs the dark ground). */
+  import claudeCodeIcon from '#lib/assets/landing/clients/claude-code.png';
+  import codexIcon from '#lib/assets/landing/clients/codex.png';
+  import openclawIcon from '#lib/assets/landing/clients/openclaw-color.png';
+  import piIcon from '#lib/assets/landing/clients/pi-128px.png';
+
+  const CLIENT_ICONS = [
+    { key: 'claude', src: claudeCodeIcon },
+    { key: 'codex', src: codexIcon },
+    { key: 'openclaw', src: openclawIcon },
+    { key: 'pi', src: piIcon }
+  ];
 
   function t(key: MessageKey): string {
     return translate($locale, key);
@@ -48,63 +64,6 @@
   const clientsList = $derived(t('lp.harness.clients.list'));
   const webPill = $derived(t('lp.harness.web.pill'));
   const statSub = $derived(t('lp.harness.stat.sub'));
-
-  /* The client brand marks (owner round 2026-12-21): hand-drawn pixel
-   * grids in the SAME technique as the robot — monochrome, canvas-fill
-   * on the sage card. `x` = one filled cell.
-   *   claude    — the radiating spark (8 rays through an open center)
-   *   openclaw  — the pincer: two tips, V opening, solid palm
-   *   opencode  — the terminal prompt ">_" */
-  const BRANDS: { key: string; grid: string[] }[] = [
-    {
-      key: 'claude',
-      grid: [
-        '.....x.....',
-        '.x...x...x.',
-        '..x..x..x..',
-        '...x.x.x...',
-        '....xxx....',
-        'xxxxxxxxxxx',
-        '....xxx....',
-        '...x.x.x...',
-        '..x..x..x..',
-        '.x...x...x.',
-        '.....x.....'
-      ]
-    },
-    {
-      key: 'openclaw',
-      grid: [
-        '...x...x...',
-        '..xx...xx..',
-        '.xx.....xx.',
-        '.xx.....xx.',
-        'xxx.....xxx',
-        'xxx.....xxx',
-        '.xxx...xxx.',
-        '.xxxx.xxxx.',
-        '.xxxxxxxxx.',
-        '.xxxxxxxxx.',
-        '..xxxxxxx..'
-      ]
-    },
-    {
-      key: 'opencode',
-      grid: [
-        '...........',
-        '.x.........',
-        '..x........',
-        '...x.......',
-        '....x......',
-        '...x.......',
-        '..x........',
-        '.x.........',
-        '...........',
-        '.xxxxxxx...',
-        '...........'
-      ]
-    }
-  ];
 </script>
 
 <section class="block">
@@ -129,49 +88,21 @@
         </footer>
       </article>
 
-      <!-- middle column — two stacked sage squares -->
+      <!-- top-right square — the 2×2 client icon photo square
+           (owner round 2026-12-21; the robot + wordmark are OUT) -->
       <article class="card mid-card mid-top">
-        <svg class="robot" viewBox="0 0 22 26" aria-hidden="true">
-          <!-- antenna -->
-          <rect x="10" y="0" width="2" height="3"></rect>
-          <rect x="9" y="3" width="4" height="1"></rect>
-          <!-- head -->
-          <rect x="4" y="4" width="14" height="10"></rect>
-          <!-- eyes + mouth (sage knock-out) -->
-          <rect x="7" y="7" width="2" height="3" class="ko"></rect>
-          <rect x="13" y="7" width="2" height="3" class="ko"></rect>
-          <rect x="8" y="11" width="6" height="1" class="ko"></rect>
-          <!-- neck -->
-          <rect x="10" y="14" width="2" height="2"></rect>
-          <!-- body -->
-          <rect x="3" y="16" width="16" height="8"></rect>
-          <rect x="5" y="18" width="12" height="4" class="ko"></rect>
-          <!-- arms -->
-          <rect x="0" y="16" width="2" height="6"></rect>
-          <rect x="20" y="16" width="2" height="6"></rect>
-          <!-- legs -->
-          <rect x="6" y="24" width="3" height="2"></rect>
-          <rect x="13" y="24" width="3" height="2"></rect>
-        </svg>
-        <p class="wordmark">harness.</p>
+        <div class="clients-grid" aria-hidden="true">
+          {#each CLIENT_ICONS as icon (icon.key)}
+            <span class="client-tile">
+              <img src={icon.src} alt="" />
+            </span>
+          {/each}
+        </div>
       </article>
 
       <article class="card mid-card mid-bot">
         <span class="pill">{clientsPill}</span>
         <p class="clients">{clientsList}</p>
-        <div class="brands" aria-hidden="true">
-          {#each BRANDS as brand (brand.key)}
-            <svg class="brand" viewBox="0 0 11 11">
-              {#each brand.grid as row, y (y)}
-                {#each row.split('') as ch, x (x)}
-                  {#if ch === 'x'}
-                    <rect x={x} y={y} width="1.02" height="1.02"></rect>
-                  {/if}
-                {/each}
-              {/each}
-            </svg>
-          {/each}
-        </div>
       </article>
 
       <!-- right TALL — split feature card -->
@@ -250,9 +181,11 @@
     gap: 12px;
     margin-top: 28px;
   }
+  /* NO dark borders anywhere (owner round 2026-12-21: the ink card
+   * included — the blocks read by their fills, not outlines) */
   .card {
     box-sizing: border-box;
-    border: 1px solid color-mix(in srgb, var(--lp-ink) 45%, transparent);
+    border: none;
     border-radius: 16px;
     overflow: hidden;
     display: flex;
@@ -271,20 +204,19 @@
   }
   .mid-top {
     grid-area: mid-top;
-    align-items: center;
     justify-content: center;
-    gap: 10px;
+    align-items: center;
+    gap: 14px;
   }
   .mid-bot {
     grid-area: mid-bot;
     justify-content: flex-start;
     gap: 12px;
   }
-  /* the split feature card carries NO dark border (owner round
-   * 2026-12-21): the sage/off-white halves read as the card edge */
+  /* the split feature card — the sage/off-white halves read as the
+   * card edge (no borders anywhere, owner round 2026-12-21) */
   .feature {
     grid-area: feature;
-    border: none;
     min-height: 400px;
   }
 
@@ -336,23 +268,31 @@
   }
 
   /* --- the sage squares ------------------------------------------------- */
-  .robot {
-    width: 64px;
+  /* --- the top-right square: the 2×2 client icon photos --------------- */
+  /* the 2×2 photo square: the /harness client icons on ink tiles —
+   * dark grounds keep the colorful marks AND the white-on-transparent
+   * pi glyph readable on the sage card */
+  .clients-grid {
+    width: 100%;
+    max-width: 200px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .client-tile {
+    aspect-ratio: 1;
+    border-radius: 12px;
+    background: var(--lp-ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .client-tile img {
+    width: 58%;
+    height: 58%;
+    object-fit: contain;
     display: block;
-  }
-  .robot rect {
-    fill: var(--lp-ink);
-  }
-  .robot rect.ko {
-    fill: var(--lp-sage);
-  }
-  .wordmark {
-    margin: 0;
-    font-family: var(--lp-serif);
-    font-weight: 500;
-    font-size: 26px;
-    letter-spacing: -0.01em;
-    color: var(--lp-canvas);
   }
   .pill {
     align-self: flex-start;
@@ -374,20 +314,6 @@
     line-height: 1.5;
     color: var(--lp-canvas);
     overflow-wrap: anywhere;
-  }
-  /* the client brand marks — pinned to the card's bottom edge */
-  .brands {
-    margin-top: auto;
-    padding-top: 14px;
-    display: flex;
-    align-items: flex-end;
-    gap: 14px;
-  }
-  .brand {
-    width: 22px;
-    display: block;
-    fill: var(--lp-canvas);
-    shape-rendering: crispEdges;
   }
 
   /* --- the split feature card ------------------------------------------- */
@@ -495,11 +421,12 @@
     .hero-head {
       font-size: 27px;
     }
-    .robot {
-      width: 78px;
+    .clients-grid {
+      max-width: 230px;
+      gap: 12px;
     }
-    .wordmark {
-      font-size: 32px;
+    .client-tile {
+      border-radius: 14px;
     }
     .pill {
       font-size: 11.5px;
@@ -507,13 +434,6 @@
     }
     .clients {
       font-size: 15px;
-    }
-    .brands {
-      gap: 16px;
-      padding-top: 16px;
-    }
-    .brand {
-      width: 26px;
     }
     .feature {
       min-height: 0;
