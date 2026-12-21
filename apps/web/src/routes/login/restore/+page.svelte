@@ -103,18 +103,20 @@
     padding: var(--nt-space-5);
   }
   .card {
-    width: min(460px, 100%);
+    /* THE SAME borderless construction as /login (owner directive
+     * 2026-12-21): no surface, no shadow — one centered column. */
+    max-width: 400px;
+    width: 100%;
     display: grid;
-    gap: var(--nt-space-3);
-    padding: var(--nt-space-5);
-    border-radius: var(--nt-radius-card);
-    background: var(--bg-surface);
-    box-shadow: var(--nt-shadow-modal);
+    gap: var(--nt-space-4);
+    padding: var(--nt-space-6);
+    justify-items: center;
+    text-align: center;
   }
   h1 {
     margin: 0;
     font-family: var(--nt-font-sans);
-    font-size: 18px;
+    font-size: 20px;
     color: var(--text-primary);
   }
   .hint {
@@ -127,6 +129,7 @@
   .passkey {
     display: flex;
     gap: var(--nt-space-2);
+    width: 100%; /* the centered card shrinks items — the row stays full-width */
   }
   .passkey-input {
     flex: 1;
@@ -171,12 +174,15 @@
     color: var(--danger);
   }
   .back {
-    justify-self: start;
+    justify-self: center;
+    margin-top: var(--nt-space-4);
     font-family: var(--nt-font-sans);
-    font-size: 13px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+  .back:hover {
     color: var(--text-primary);
-    text-decoration: underline;
-    text-underline-offset: 3px;
   }
   .passkey-go:focus-visible,
   .back:focus-visible {
