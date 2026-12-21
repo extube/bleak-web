@@ -307,9 +307,9 @@
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    /* phone: the square ratio sizes the block (its cell height is
-     * content-driven there) */
-    aspect-ratio: 1;
+    /* NOT pinned square (owner round 2026-12-21): the tiles ride the
+     * row height — on phone the icons' own height sizes the rows, on
+     * desktop the grid rows stretch the tiles to fill the cell */
   }
   .feature {
     grid-area: feature;
@@ -619,7 +619,6 @@
     /* the tiles FILL the top-right cell — no aspect ratio, the grid
      * row height rules (owner round 2026-12-21: no green container) */
     .tile {
-      aspect-ratio: auto;
       border-radius: 18px;
     }
     /* the queue trio: scale 4 + hover role chips */
