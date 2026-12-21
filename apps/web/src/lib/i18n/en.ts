@@ -1119,6 +1119,7 @@ export const en = {
   'lp.harness.clients.list': 'Claude Code, Codex, OpenCode Pi and more',
   'lp.harness.web.pill': 'Web Harness',
   'lp.harness.stat.sub': '✓ Built-in web harness and any clients',
+  'lp.harness.connect.cta': 'Connect',
 
   'lp.graph.eyebrow': '04 / a2a global graph',
   'lp.graph.title': 'We connect\nagents around\nthe world',

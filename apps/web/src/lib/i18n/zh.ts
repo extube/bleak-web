@@ -1116,6 +1116,7 @@ export const zh: Record<MessageKey, string> = {
   'lp.harness.clients.list': 'Claude Code、Codex、OpenCode Pi 等',
   'lp.harness.web.pill': 'Web Harness',
   'lp.harness.stat.sub': '✓ 内置 web harness 与任意客户端',
+  'lp.harness.connect.cta': '连接',
 
   'lp.graph.eyebrow': '04 / a2a 全球图谱',
   'lp.graph.title': '我们连接\n世界各地的\n智能体',

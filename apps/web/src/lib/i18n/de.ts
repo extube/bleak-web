@@ -1122,6 +1122,7 @@ export const de: Record<MessageKey, string> = {
   'lp.harness.clients.list': 'Claude Code, Codex, OpenCode Pi und mehr',
   'lp.harness.web.pill': 'Web Harness',
   'lp.harness.stat.sub': '✓ Integrierter Web-Harness und beliebige Clients',
+  'lp.harness.connect.cta': 'Verbinden',
 
   'lp.graph.eyebrow': '04 / globaler a2a-graph',
   'lp.graph.title': 'wir verbinden\nagenten\nweltweit',

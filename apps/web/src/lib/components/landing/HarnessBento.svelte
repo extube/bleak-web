@@ -18,7 +18,10 @@
    *   • 1: THREE AGENTS FROM THE QUEUE (owner round 2026-12-21) — the
    *     opening trio of the pixelAgents roster standing on their own
    *     1px ground rule, idle-blinking;
-   *   • 2: the mono pill "any clients" + the client list;
+   *   • 2: the mono pill "any clients" + the client list + the
+   *     "connect >" CTA pinned to the card's bottom edge (placeholder
+   *     anchor to /docs#connect-harness — the future deep link, owner
+   *     round 2026-12-21);
    *   • Y, the DARK FRAME structure (owner round 2026-12-21): an ink
    *     outer block reads as the border; inside it the CANVAS inner
    *     block (rounded, the site's own background — owner round
@@ -89,6 +92,15 @@
   const clientsList = $derived(t('lp.harness.clients.list'));
   const webPill = $derived(t('lp.harness.web.pill'));
   const statSub = $derived(t('lp.harness.stat.sub'));
+  /* the connect CTA — TODAY a placeholder anchor to /docs#connect-
+   * harness (the page does not exist yet); it becomes the live link
+   * when the docs route lands (owner round 2026-12-21) */
+  const connectCta = $derived(t('lp.harness.connect.cta'));
+  /* the FUTURE /docs#connect-harness deep link (owner round
+   * 2026-12-21) — a plain path constant, not resolve(): the /docs
+   * root route does not exist yet (docs live at /docs/[name]/
+   * [locale]); the anchor goes live when that page lands */
+  const DOCS_CONNECT_HREF = '/docs#connect-harness';
 </script>
 
 <section class="block">
@@ -158,6 +170,9 @@
       <article class="bento-card mid-card mid-bot">
         <span class="pill">{clientsPill}</span>
         <p class="clients">{clientsList}</p>
+        <a class="connect" href={DOCS_CONNECT_HREF}>
+          {connectCta}&nbsp;&gt;
+        </a>
       </article>
 
       <!-- bottom FULL-WIDTH — the dark frame structure (owner round
@@ -406,6 +421,34 @@
     color: var(--lp-canvas);
     overflow-wrap: anywhere;
   }
+  /* the connect CTA — pinned to the card's bottom edge; a ghost mono
+   * pill (rounded 1px canvas outline, transparent fill). The href is
+   * the FUTURE /docs#connect-harness deep link. */
+  .connect {
+    margin-top: auto;
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    padding: 7px 14px;
+    border: 1px solid color-mix(in srgb, var(--lp-canvas) 80%, transparent);
+    border-radius: 999px;
+    font-family: var(--nt-font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    color: var(--lp-canvas);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 120ms ease-out;
+  }
+  .connect:hover {
+    background: color-mix(in srgb, var(--lp-canvas) 14%, transparent);
+  }
+  .connect:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--lp-canvas) 45%, transparent);
+  }
 
   /* --- the bottom feature card — the DARK FRAME structure (owner
    * round 2026-12-21): an ink outer block (reads as a border), the
@@ -547,6 +590,10 @@
     }
     .clients {
       font-size: 15px;
+    }
+    .connect {
+      font-size: 12.5px;
+      padding: 8px 14px;
     }
     /* the icon square, centered in the ink card */
     .clients-grid {

@@ -74,5 +74,17 @@ export default tseslint.config(
     rules: {
       'svelte/no-at-html-tags': 'off'
     }
+  },
+  {
+    // HarnessBento's "connect >" CTA carries the OWNER-SPECIFIED future
+    // deep link "/docs#connect-harness" verbatim (owner round
+    // 2026-12-21) — the /docs root route does not exist yet (docs live
+    // at /docs/[name]/[locale]), so resolve() cannot express this path
+    // and the rule is disabled for this file only. The href goes live
+    // through resolve() the moment the docs page lands.
+    files: ['apps/web/src/lib/components/landing/HarnessBento.svelte'],
+    rules: {
+      'svelte/no-navigation-without-resolve': 'off'
+    }
   }
 );
