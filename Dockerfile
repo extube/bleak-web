@@ -6,9 +6,10 @@
 # Multi-stage build:
 #   1. node:22-alpine — installs the npm workspace and builds the SvelteKit
 #      SPA (adapter-static output in apps/web/build).
-#   2. nginx:alpine — serves the static site with an SPA fallback for
-#      every route. TLS and /api routing live on the host's nginx
-#      (https -> http:3000 for the site, https -> http:8989 for the API).
+#   2. node:22-alpine (runtime) — a dependency-free Node static server
+#      (deploy/server.mjs) serves the SPA on port 3000 with the SPA
+#      fallback for every route. TLS and /api routing live on the host's
+#      nginx (https -> http:3000 for the site, https -> http:8989 for the API).
 
 FROM node:22-alpine AS build
 WORKDIR /app
@@ -30,12 +31,14 @@ RUN npm ci
 # (@bleak/api-client, @bleak/web, and any other current workspace).
 RUN npm run build
 
-FROM nginx:1.27-alpine
+FROM node:22-alpine
+WORKDIR /srv
 
-# nginx official image: *.template files in /etc/nginx/templates are
-# rendered with envsubst at startup (only *defined* env vars are
-# substituted, so $host/$uri stay intact).
-COPY deploy/nginx/default.conf.template /etc/nginx/templates/default.conf.template
-COPY --from=build /app/apps/web/build /usr/share/nginx/html
+COPY deploy/server.mjs ./server.mjs
+COPY --from=build /app/apps/web/build ./public
 
-EXPOSE 80
+ENV PORT=3000 \
+    NODE_ENV=production
+EXPOSE 3000
+
+CMD ["node", "server.mjs"]
