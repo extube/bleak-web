@@ -1165,6 +1165,12 @@ export const ru: Record<MessageKey, string> = {
     'Passkeys больше не показываются — они демонстрируются один раз. Создайте новый гостевой аккаунт или используйте сохранённый passkey на странице входа.',
   'nt.guest.pk.back': 'Вернуться ко входу',
   'nt.guest.pklink.title': 'Вход по ссылке',
+  'nt.guest.pk.section': 'Ключи входа',
+  'nt.guest.pk.mint': 'Создать passkey',
+  'nt.guest.pk.minting': 'Создаём…',
+  'nt.guest.pk.note':
+    'Новый passkey показывается ТОЛЬКО здесь — скопируйте его сейчас и сохраните. Без passkey вы не сможете войти снова.',
+  'nt.guest.pk.mint.failed': 'Passkey не создан. Попробуйте ещё раз.',
   'nt.guest.pklink.working': 'Входим в ваш гостевой аккаунт…',
   'nt.guest.pklink.failed':
     'Ссылка недействительна — passkey не распознан. Введите его вручную на странице восстановления.',

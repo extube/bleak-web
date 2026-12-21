@@ -31,8 +31,10 @@ export interface NotextUser {
   login: string;
   name?: string;
   avatar_url?: string;
-  /** 'github' | 'demo' — demo sessions are restricted (2026-12-15). */
-  kind?: 'github' | 'demo';
+  /** 'github' | 'demo' | 'guest' — demo sessions are restricted
+   * (2026-12-15); guests are the full anonymous accounts with passkeys
+   * (owner directive 2026-12-21). */
+  kind?: 'github' | 'demo' | 'guest';
 }
 
 /**

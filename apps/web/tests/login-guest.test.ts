@@ -77,6 +77,11 @@ const { fakeHubFetch, hubState } = vi.hoisted(() => {
       hubState.token = `a2u_pk${hubState.passkeyCalls}token`;
       return json({ token: hubState.token, user: guestUser });
     }
+    if (url === '/api/me/passkeys' && method === 'POST') {
+      // any stored a2u_ fallback token is accepted (the session store
+      // custody, like the /api/me double)
+      return json({ passkey: '9f8e-7d6c-5b4a-3210' }, 201);
+    }
     if (url === '/api/me' && method === 'GET') {
       // any stored a2u_ fallback token is accepted (the custody test
       // adopts a token not minted by the fake)
@@ -144,6 +149,30 @@ describe('api-client: the guest endpoints', () => {
 
     hubState.passkeyInvalid = true;
     await expect(notext.passkeyLogin('0000-0000-0000-0000')).rejects.toBeInstanceOf(NotextApiError);
+  });
+});
+
+describe('the guest passkey MINT (settings, owner directive 2026-12-21)', () => {
+  it('createPasskey POSTs /api/me/passkeys (session) and answers the plaintext ONCE', async () => {
+    const res = await notext.createPasskey();
+    expect(res.passkey).toMatch(/^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/);
+    // the minted passkey is a real credential
+    const login = await notext.passkeyLogin(res.passkey);
+    expect(login.user.kind).toBe('guest');
+  });
+
+  it('the settings page: the passkey card is guest-only, shown-once with the copy action', () => {
+    const src = readFileSync(join(WEB_ROOT, 'src/routes/harness/settings/+page.svelte'), 'utf8');
+    expect(src).toContain("$session?.user.kind === 'guest'");
+    expect(src).toContain('notext.createPasskey()');
+    // the shown-once discipline: the minted value is memory-only and
+    // never persisted
+    expect(src).toContain('minted = res.passkey; // shown ONCE — never persisted');
+    expect(src).not.toContain('localStorage');
+    expect(src).not.toContain('sessionStorage');
+    // the copy action + the failure path
+    expect(src).toContain('navigator.clipboard.writeText(minted)');
+    expect(src).toContain('nt.guest.pk.mint.failed');
   });
 });
 

@@ -1123,8 +1123,10 @@
   }
   .sign-in {
     /* §18.6a: the GitHub button occupies the SAME action slot as the
-     * create button — full width, the same row rhythm. */
+     * create button — full width, the same row rhythm. The guest button
+     * sits below with its own margin (owner directive 2026-12-21). */
     display: grid;
+    gap: var(--nt-space-3);
   }
   .submit {
     display: inline-flex;

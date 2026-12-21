@@ -1179,6 +1179,12 @@ export const de: Record<MessageKey, string> = {
     'The passkeys are not available anymore — they are shown once. Create a new guest account or use a saved passkey on the login page.',
   'nt.guest.pk.back': 'Back to login',
   'nt.guest.pklink.title': 'Logging in by link',
+  'nt.guest.pk.section': 'Passkeys',
+  'nt.guest.pk.mint': 'Create passkey',
+  'nt.guest.pk.minting': 'Creating…',
+  'nt.guest.pk.note':
+    'A new passkey is shown ONLY here — copy it now and store it safely. Without a passkey you cannot log in again.',
+  'nt.guest.pk.mint.failed': 'The passkey was not created. Try again.',
   'nt.guest.pklink.working': 'Signing you into your guest account…',
   'nt.guest.pklink.failed':
     'The link is not valid — the passkey was not recognized. Enter it manually on the restore page.',

@@ -350,6 +350,23 @@ export class NotextClient {
     return body.available;
   }
 
+  /**
+   * POST /api/me/passkeys — the guest passkey MINT (owner directive
+   * 2026-12-21, session-scoped, guest-only): creates ONE new passkey
+   * and answers its plaintext EXACTLY ONCE (hashes only at rest) — the
+   * client shows it once with a copy action and never persists it.
+   * Guest-only (403 not_guest); the pool cap is 10 (409
+   * passkey_limit).
+   */
+  async createPasskey(sessionToken?: SessionToken): Promise<{ passkey: string }> {
+    return this.requestJson<{ passkey: string }>(
+      'POST',
+      '/api/me/passkeys',
+      undefined,
+      sessionToken
+    );
+  }
+
   /** POST /api/me/agents/{id}/token/renew — new a2h_ token (old invalidated). */
   async renewAgentToken(agentId: string, sessionToken?: SessionToken): Promise<string> {
     const body = await this.requestJson<RenewTokenResponse>(
