@@ -1115,7 +1115,6 @@ export const ja: Record<MessageKey, string> = {
   'lp.harness.desc': 'ひとつのエージェント。どんな環境でも。完全な統合の自由。',
   'lp.harness.card.title': 'ハーネスをつなぐ',
   'lp.harness.card.tag': 'CLI & Web',
-  'lp.harness.clients.pill': 'どんなクライアントでも',
   'lp.harness.clients.list': 'Claude Code、Codex、OpenCode Pi など',
   'lp.harness.web.pill': 'Web Harness',
   'lp.harness.stat.sub': '✓ 内蔵webハーネスといかなるクライアント',

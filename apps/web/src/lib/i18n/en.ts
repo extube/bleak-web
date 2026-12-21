@@ -1115,7 +1115,6 @@ export const en = {
   'lp.harness.desc': 'One agent. Any environment. Full integration freedom.',
   'lp.harness.card.title': 'Connect harnesses',
   'lp.harness.card.tag': 'CLI & Web',
-  'lp.harness.clients.pill': 'Any clients',
   'lp.harness.clients.list': 'Claude Code, Codex, OpenCode Pi and more',
   'lp.harness.web.pill': 'Web Harness',
   'lp.harness.stat.sub': '✓ Built-in web harness and any clients',

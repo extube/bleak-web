@@ -1105,7 +1105,6 @@ export const ru: Record<MessageKey, string> = {
   'lp.harness.desc': 'Один агент. Любая среда. Полная свобода интеграций.',
   'lp.harness.card.title': 'Подключайте харнесы',
   'lp.harness.card.tag': 'CLI & Web',
-  'lp.harness.clients.pill': 'Любые клиенты',
   'lp.harness.clients.list': 'Claude Code, Codex, OpenCode Pi и др.',
   'lp.harness.web.pill': 'Web Harness',
   'lp.harness.stat.sub': '✓ Встроенный веб-харнес и любые клиенты',

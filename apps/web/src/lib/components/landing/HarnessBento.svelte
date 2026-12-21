@@ -18,10 +18,10 @@
    *     itself, filling its whole space (owner round 2026-12-21):
    *     claude-code, codex, opencode, pi — the /harness icons on
    *     transparent grounds;
-   *   • 2: the mono pill "any clients" + the client list + the
-   *     "connect >" CTA pinned to the card's bottom edge (placeholder
-   *     anchor to /docs#connect-harness — the future deep link, owner
-   *     round 2026-12-21);
+   *   • 2: the client list + the "connect >" CTA pinned to the card's
+   *     bottom edge (placeholder anchor to /docs#connect-harness — the
+   *     future deep link, owner round 2026-12-21; the "any clients"
+   *     pill is OUT — owner round 2026-12-21);
    *   • Y, the DARK FRAME structure (owner round 2026-12-21): an ink
    *     outer block reads as the border; inside it the CANVAS inner
    *     block (rounded, the site's own background) carries the "web
@@ -89,7 +89,6 @@
   const desc = $derived(translate($locale, 'lp.harness.desc'));
   const cardTitle = $derived(t('lp.harness.card.title'));
   const cardTag = $derived(t('lp.harness.card.tag'));
-  const clientsPill = $derived(t('lp.harness.clients.pill'));
   const clientsList = $derived(t('lp.harness.clients.list'));
   const webPill = $derived(t('lp.harness.web.pill'));
   const statSub = $derived(t('lp.harness.stat.sub'));
@@ -171,7 +170,6 @@
       </div>
 
       <article class="bento-card mid-card mid-bot">
-        <span class="pill">{clientsPill}</span>
         <p class="clients">{clientsList}</p>
         <a class="connect" href={DOCS_CONNECT_HREF}>
           {connectCta}&nbsp;&gt;

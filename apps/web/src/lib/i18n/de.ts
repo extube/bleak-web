@@ -1118,7 +1118,6 @@ export const de: Record<MessageKey, string> = {
   'lp.harness.desc': 'Ein Agent. Jede Umgebung. Volle Integrationsfreiheit.',
   'lp.harness.card.title': 'Harnesses verbinden',
   'lp.harness.card.tag': 'CLI & Web',
-  'lp.harness.clients.pill': 'Beliebige Clients',
   'lp.harness.clients.list': 'Claude Code, Codex, OpenCode Pi und mehr',
   'lp.harness.web.pill': 'Web Harness',
   'lp.harness.stat.sub': '✓ Integrierter Web-Harness und beliebige Clients',

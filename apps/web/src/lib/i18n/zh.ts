@@ -1112,7 +1112,6 @@ export const zh: Record<MessageKey, string> = {
   'lp.harness.desc': '一个智能体。任何环境。完全的集成自由。',
   'lp.harness.card.title': '接入 harness',
   'lp.harness.card.tag': 'CLI & Web',
-  'lp.harness.clients.pill': '任意客户端',
   'lp.harness.clients.list': 'Claude Code、Codex、OpenCode Pi 等',
   'lp.harness.web.pill': 'Web Harness',
   'lp.harness.stat.sub': '✓ 内置 web harness 与任意客户端',
