@@ -14,9 +14,10 @@
    *     (owner round 2026-12-21: moved here from the top-right) — the
    *     opening trio of the pixelAgents roster standing on their 1px
    *     ground rule inside a canvas stage, "NOTEXT.ME" mark + mono tag;
-   *   • 1: the 2×2 client-icon square (claude-code, codex, opencode,
-   *     pi — the /harness icons) — FOUR dark rounded tiles, each with
-   *     its icon on a transparent ground (owner round 2026-12-21);
+   *   • 1: NO green block — the four DARK ROUNDED TILES are the block
+   *     itself, filling its whole space (owner round 2026-12-21):
+   *     claude-code, codex, opencode, pi — the /harness icons on
+   *     transparent grounds;
    *   • 2: the mono pill "any clients" + the client list + the
    *     "connect >" CTA pinned to the card's bottom edge (placeholder
    *     anchor to /docs#connect-harness — the future deep link, owner
@@ -158,18 +159,16 @@
         </footer>
       </article>
 
-      <!-- top-right square — FOUR dark rounded tiles, each carrying one
-           /harness client icon on a transparent ground (owner round
-           2026-12-21) -->
-      <article class="bento-card mid-card mid-top">
-        <div class="clients-grid" aria-hidden="true">
-          {#each CLIENT_ICONS as icon (icon.key)}
-            <span class="client-tile">
-              <img src={icon.src} alt="" />
-            </span>
-          {/each}
-        </div>
-      </article>
+      <!-- top-right — NO green block: the four dark tiles ARE the
+           block, filling its whole space (owner round 2026-12-21);
+           each carries one /harness client icon -->
+      <div class="tiles" aria-hidden="true">
+        {#each CLIENT_ICONS as icon (icon.key)}
+          <span class="tile">
+            <img src={icon.src} alt="" />
+          </span>
+        {/each}
+      </div>
 
       <article class="bento-card mid-card mid-bot">
         <span class="pill">{clientsPill}</span>
@@ -281,19 +280,31 @@
     padding: 16px;
     min-height: 230px;
   }
-  .mid-top {
-    grid-area: mid-top;
-    justify-content: center;
-    align-items: center;
-    gap: 14px;
-  }
   .mid-bot {
     grid-area: mid-bot;
     justify-content: flex-start;
     gap: 12px;
   }
-  /* the split feature card — the sage/off-white halves read as the
-   * card edge (no borders anywhere, owner round 2026-12-21) */
+  /* the top-right block IS the four tiles (owner round 2026-12-21:
+   * no green container) — a bare 2×2 grid filling its whole cell */
+  .tiles {
+    grid-area: mid-top;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 12px;
+  }
+  .tile {
+    background: var(--lp-ink);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    /* phone: the square ratio sizes the block (its cell height is
+     * content-driven there) */
+    aspect-ratio: 1;
+  }
   .feature {
     grid-area: feature;
     min-height: 400px;
@@ -366,48 +377,32 @@
     background: var(--lp-ink);
   }
 
-  /* --- the top-right square: FOUR dark tiles with the /harness icons -- */
-  /* each tile: DARK rounded square (owner round 2026-12-21), icon on
-   * a transparent ground — the colorful marks read on the dark fill,
-   * the white-on-transparent pi glyph shows white.
+  /* --- the top-right block: FOUR dark tiles with the /harness icons --- */
+  /* each tile: DARK rounded square, icon on a transparent ground —
+   * the colorful marks read on the dark fill, the white-on-transparent
+   * pi glyph shows white.
    * UNIFORM SIZING (owner round 2026-12-21): every mark's LARGEST
    * dimension renders at the same 58% of its tile — the opencode
    * dark-square plate is the reference (its content max-dim is exactly
    * 58% at the base 58% width); claude/codex/pi carry per-icon widths
    * so their opaque bounding boxes match it. */
-  .clients-grid {
-    width: 100%;
-    max-width: 210px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  .client-tile {
-    aspect-ratio: 1;
-    border-radius: 12px;
-    background: var(--lp-ink);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-  }
-  .client-tile img {
+  .tile img {
     width: 58%;
     height: auto;
     display: block;
   }
   /* claude: a wide flat chip (content 0.76w × 0.47h) — widen so its
    * LONG side hits the 58% line */
-  .client-tile:nth-child(1) img {
+  .tile:nth-child(1) img {
     width: 77%;
   }
   /* codex: a round cloud (content 0.75 square) — same treatment */
-  .client-tile:nth-child(2) img {
+  .tile:nth-child(2) img {
     width: 77%;
   }
   /* opencode: the reference plate — base 58% width, no override */
   /* pi: a small square glyph (content 0.59) — widen to match */
-  .client-tile:nth-child(4) img {
+  .tile:nth-child(4) img {
     width: 97%;
   }
 
@@ -611,12 +606,14 @@
       font-size: 12.5px;
       padding: 8px 14px;
     }
-    .clients-grid {
-      max-width: 240px;
-      gap: 12px;
+    /* the tiles FILL the top-right cell — no aspect ratio, the grid
+     * row height rules (owner round 2026-12-21: no green container) */
+    .tiles {
+      gap: 10px;
     }
-    .client-tile {
-      border-radius: 14px;
+    .tile {
+      aspect-ratio: auto;
+      border-radius: 18px;
     }
     /* the queue trio: scale 4 + hover role chips */
     .agents-m {
