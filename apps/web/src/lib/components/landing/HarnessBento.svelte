@@ -273,12 +273,12 @@
     grid-area: hero;
     background: var(--lp-ink);
     padding: 20px;
-    min-height: 340px;
+    min-height: 300px;
   }
   .mid-card {
     background: var(--lp-sage);
     padding: 16px;
-    min-height: 230px;
+    min-height: 200px;
   }
   .mid-bot {
     grid-area: mid-bot;
@@ -588,9 +588,9 @@
     }
     .mid-card {
       padding: 18px;
-      /* the height raise (owner round 2026-12-21): the two stacked
-       * squares set the grid's total — ≈ 500px tall × ~250px columns */
-      min-height: 245px;
+      /* the height trim (owner round 2026-12-21): the stacked column
+       * rides shorter — ≈ 420px tall instead of ≈ 500px */
+      min-height: 205px;
     }
     .hero-head {
       font-size: 27px;
