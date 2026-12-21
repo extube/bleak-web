@@ -13,8 +13,10 @@
    *   • X (ink): serif "connect harnesses" head, the CONNECTION
    *     DIAGRAM (owner round 2026-12-21) — the agent in a round circle
    *     (block 04 badge style) connected to three pixel devices (pc,
-   *     laptop, phone) through animated dotted lines, "NOTEXT.ME"
-   *     mark + mono tag;
+   *     laptop, phone) through animated dotted lines — ON THE DARK
+   *     GROUND (the orb keeps its canvas badge ring; the devices and
+   *     the marching dots are light-on-ink), "NOTEXT.ME" mark + mono
+   *     tag;
    *   • 1: NO green block — the four DARK ROUNDED TILES are the block
    *     itself, filling its whole space (owner round 2026-12-21):
    *     claude-code, codex, opencode, pi — the /harness icons on
@@ -79,8 +81,10 @@
 
   const AGENT_HEAD = BADGE_HEADS.headRound;
 
-  /* the three devices (grid chars: '.' transparent, 'k' ink, 'm' mid,
-   * 'h' highlight — the pixelAgents palette) */
+  /* the three devices — DARK-GROUND variants (owner round 2026-12-21:
+   * the diagram sits on the ink card): light outlines, mid-slate
+   * bodies, dark screens (grid chars: '.' transparent, 'k' ink, 'm'
+   * mid, 'h' highlight — the pixelAgents palette) */
   const DEVICE_SPRITES: { key: string; sprite: AgentSprite; scaleM: number; scaleD: number }[] = [
     {
       key: 'pc',
@@ -90,16 +94,16 @@
         id: 'h-pc',
         role: '',
         grid: [
-          'kkkkkkkkkkkkkk',
-          'khhhhhhhhhhhhk',
-          'khkkkkkkkkkkhk',
-          'khkkkkkkkkkkhk',
-          'khkkkkkkkkkkhk',
-          'khhhhhhhhhhhhk',
-          'kkkkkkkkkkkkkk',
-          '......kk......',
-          '......kk......',
-          'kkkkkkkkkkkkkk'
+          'hhhhhhhhhhhhhh',
+          'hmmmmmmmmmmmmh',
+          'hmkkkkkkkkkkmh',
+          'hmkkkkkkkkkkmh',
+          'hmkkkkkkkkkkmh',
+          'hmmmmmmmmmmmmh',
+          'hhhhhhhhhhhhhh',
+          '......hh......',
+          '......hh......',
+          'hhhhhhhhhhhhhh'
         ]
       }
     },
@@ -111,14 +115,14 @@
         id: 'h-laptop',
         role: '',
         grid: [
-          'kkkkkkkkkkkkkkkk',
-          'khhhhhhhhhhhhhhk',
-          'khkkkkkkkkkkkkhk',
-          'khkkkkkkkkkkkkhk',
-          'khhhhhhhhhhhhhhk',
-          'kkkkkkkkkkkkkkkk',
-          '.khhhhhhhhhhhhk.',
-          'kkkkkkkkkkkkkkkk'
+          'hhhhhhhhhhhhhhhh',
+          'hmmmmmmmmmmmmmmh',
+          'hmkkkkkkkkkkkkmh',
+          'hmkkkkkkkkkkkkmh',
+          'hmmmmmmmmmmmmmmh',
+          'hhhhhhhhhhhhhhhh',
+          '.hmmmmmmmmmmmmh.',
+          'hhhhhhhhhhhhhhhh'
         ]
       }
     },
@@ -130,13 +134,13 @@
         id: 'h-phone',
         role: '',
         grid: [
-          'kkkkkkk',
-          'khhhhhk',
-          'khkkkhk',
-          'khkkkhk',
-          'khkkkhk',
-          'khhhhhk',
-          'kkkkkkk'
+          'hhhhhhh',
+          'hmmmmmh',
+          'hmkkkmh',
+          'hmkkkmh',
+          'hmkkkmh',
+          'hmmmmmh',
+          'hhhhhhh'
         ]
       }
     }
@@ -404,25 +408,25 @@
 
   /* --- the ink hero card's connection diagram (owner round
    * 2026-12-21): agent in a round circle -> dotted bus tree -> three
-   * pixel devices, all on the canvas stage ---------------------------- */
+   * pixel devices — ON THE DARK GROUND (the ink card itself; the orb
+   * keeps its 04-style canvas badge ring) ------------------------------ */
   .agents-stage {
     position: relative;
     width: 100%;
     margin: auto;
-    background: var(--lp-canvas);
-    border-radius: 12px;
     height: 190px;
     --orb-top: 10px;
     --orb-size: 48px;
     --bus-y: 47%;
     --device-h: 56px;
   }
-  /* the animated dotted lines (the 04 pulse aesthetic): marching ants */
+  /* the animated dotted lines (the 04 pulse aesthetic): marching ants
+   * in canvas-light on the dark ground */
   .link {
     position: absolute;
     background-image: repeating-linear-gradient(
       90deg,
-      var(--lp-ink) 0 3px,
+      var(--lp-canvas) 0 3px,
       transparent 3px 8px
     );
     background-size: 8px 2px;
@@ -434,7 +438,7 @@
     height: auto;
     background-image: repeating-linear-gradient(
       180deg,
-      var(--lp-ink) 0 3px,
+      var(--lp-canvas) 0 3px,
       transparent 3px 8px
     );
     background-size: 2px 8px;
@@ -792,7 +796,6 @@
       --orb-top: 14px;
       --orb-size: 64px;
       --device-h: 78px;
-      border-radius: 14px;
     }
     .agent-orb .orb-m,
     .device .device-m {
