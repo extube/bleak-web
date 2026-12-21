@@ -1,12 +1,12 @@
 /**
- * Guest mode (owner directive 2026-12-15 — plan docs/GUEST-MODE-PLAN.md):
- * the session-store guest login (auto-guest custody: the a2u_ fallback
+ * Demo mode (owner directive 2026-12-15 — plan docs/DEMO-MODE-PLAN.md):
+ * the session-store demo login (auto-demo custody: the a2u_ fallback
  * token + the sandbox agent's raw a2h_ token stored exactly like a
- * registered user's), the ensureSessionOrGuest boot semantics (the
- * sign-in card only when even the guest login failed), and the guest
+ * registered user's), the ensureSessionOrDemo boot semantics (the
+ * sign-in card only when even the demo login failed), and the demo
  * UI surface: no sessions place in the panel + the bottom Log in
- * button, the guest states of /harness/agents + /harness/settings, and
- * the guest route policy in the shell boot. NO client-side API mocking
+ * button, the demo states of /harness/agents + /harness/settings, and
+ * the demo route policy in the shell boot. NO client-side API mocking
  * exists — the network double below is a test fake of the real hub
  * surface; the REAL client runs against it.
  */
@@ -22,24 +22,24 @@ const WEB_ROOT = process.cwd().endsWith(`${sep}apps${sep}web`)
 const { fakeHubFetch, hubState } = vi.hoisted(() => {
   const hubState = {
     token: null as string | null,
-    /** The guest endpoint's answers: 200 by default; tests flip these. */
-    guestCapacity: false,
-    guestCalls: 0,
+    /** The demo endpoint's answers: 200 by default; tests flip these. */
+    demoCapacity: false,
+    demoCalls: 0,
     user: {
-      id: 'u-guest',
-      login: 'guest-ab12cd34',
-      name: 'Guest',
+      id: 'u-demo',
+      login: 'demo-ab12cd34',
+      name: 'Demo',
       avatar_url: '',
-      kind: 'guest'
+      kind: 'demo'
     },
     agents: [
       {
         id: 'a-sandbox',
-        slug: 'guest-ab12cd34',
-        name: 'Guest',
-        description: 'Sandbox guest agent',
+        slug: 'demo-ab12cd34',
+        name: 'Demo',
+        description: 'Sandbox demo agent',
         status: 'active',
-        public_url: 'http://hub.test/a2a/guest-ab12cd34',
+        public_url: 'http://hub.test/a2a/demo-ab12cd34',
         created_at: '2026-12-15T10:00:00Z'
       }
     ]
@@ -52,19 +52,19 @@ const { fakeHubFetch, hubState } = vi.hoisted(() => {
   ): Promise<Response> => {
     const url = String(input);
     const method = (init?.method ?? 'GET').toUpperCase();
-    if (url === '/api/auth/guest' && method === 'POST') {
-      hubState.guestCalls += 1;
-      if (hubState.guestCapacity) {
+    if (url === '/api/auth/demo' && method === 'POST') {
+      hubState.demoCalls += 1;
+      if (hubState.demoCapacity) {
         return json(
-          { error: { code: 'guest_capacity', message: 'the hub guest capacity is exhausted' } },
+          { error: { code: 'demo_capacity', message: 'the hub demo capacity is exhausted' } },
           503
         );
       }
-      hubState.token = `a2u_guest${hubState.guestCalls}token`;
+      hubState.token = `a2u_demo${hubState.demoCalls}token`;
       return json({
         token: hubState.token,
         user: hubState.user,
-        agent_token: 'a2h_guestsandboxtoken1234',
+        agent_token: 'a2h_demosandboxtoken1234',
         agent: hubState.agents[0]
       });
     }
@@ -91,8 +91,8 @@ vi.mock('#lib/notext/api', async () => {
 
 import {
   session,
-  guestLogin,
-  ensureSessionOrGuest,
+  demoLogin,
+  ensureSessionOrDemo,
   logoutSession
 } from '../src/lib/notext/session';
 import { getAgentTokenPair } from '../src/lib/notext/agentTokens';
@@ -103,14 +103,14 @@ beforeEach(() => {
   localStorage.clear();
   session.set(null);
   hubState.token = null;
-  hubState.guestCapacity = false;
-  hubState.guestCalls = 0;
+  hubState.demoCapacity = false;
+  hubState.demoCalls = 0;
   hubState.user = {
-    id: 'u-guest',
-    login: 'guest-ab12cd34',
-    name: 'Guest',
+    id: 'u-demo',
+    login: 'demo-ab12cd34',
+    name: 'Demo',
     avatar_url: '',
-    kind: 'guest'
+    kind: 'demo'
   };
 });
 
@@ -122,143 +122,143 @@ function source(rel: string): string {
   return readFileSync(join(WEB_ROOT, rel), 'utf8');
 }
 
-describe('guest session store (2026-12-15)', () => {
-  it('guestLogin: the REAL session + the sandbox custody — the a2u_ fallback token AND the raw a2h_ token stored like any agent token; the store carries guest=true', async () => {
-    expect(await guestLogin()).toBe(true);
+describe('demo session store (2026-12-15)', () => {
+  it('demoLogin: the REAL session + the sandbox custody — the a2u_ fallback token AND the raw a2h_ token stored like any agent token; the store carries demo=true', async () => {
+    expect(await demoLogin()).toBe(true);
     const current = get(session);
-    expect(current?.guest).toBe(true);
-    expect(current?.user.kind).toBe('guest');
+    expect(current?.demo).toBe(true);
+    expect(current?.user.kind).toBe('demo');
     expect(current?.agents.map((a) => a.id)).toEqual(['a-sandbox']);
     // the custody: the session fallback + the sandbox agent's token pair
     expect(localStorage.getItem('notext.session')).toMatch(/^a2u_/);
     const pair = getAgentTokenPair('a-sandbox');
-    expect(pair?.token).toBe('a2h_guestsandboxtoken1234');
+    expect(pair?.token).toBe('a2h_demosandboxtoken1234');
   });
 
-  it('ensureSessionOrGuest: no session → AUTO-GUEST (no sign-up click)', async () => {
-    expect(await ensureSessionOrGuest()).toBe(true);
-    expect(get(session)?.guest).toBe(true);
-    expect(hubState.guestCalls).toBe(1);
+  it('ensureSessionOrDemo: no session → AUTO-DEMO (no sign-up click)', async () => {
+    expect(await ensureSessionOrDemo()).toBe(true);
+    expect(get(session)?.demo).toBe(true);
+    expect(hubState.demoCalls).toBe(1);
   });
 
-  it('ensureSessionOrGuest: an existing session is kept — no guest call', async () => {
+  it('ensureSessionOrDemo: an existing session is kept — no demo call', async () => {
     hubState.token = 'a2u_preexisting12345';
     hubState.user = { ...hubState.user, kind: 'github' } as typeof hubState.user;
-    await ensureSessionOrGuest();
-    expect(get(session)?.guest).toBe(false); // a github-kind user → no guest flow
-    expect(hubState.guestCalls).toBe(0);
+    await ensureSessionOrDemo();
+    expect(get(session)?.demo).toBe(false); // a github-kind user → no demo flow
+    expect(hubState.demoCalls).toBe(0);
   });
 
-  it('ensureSessionOrGuest: guest capacity → false (the sign-in card state), nothing stored', async () => {
-    hubState.guestCapacity = true;
-    expect(await ensureSessionOrGuest()).toBe(false);
+  it('ensureSessionOrDemo: demo capacity → false (the sign-in card state), nothing stored', async () => {
+    hubState.demoCapacity = true;
+    expect(await ensureSessionOrDemo()).toBe(false);
     expect(get(session)).toBeNull();
     expect(localStorage.getItem('notext.session')).toBeNull();
   });
 
-  it('logout clears the guest session like any other', async () => {
-    await guestLogin();
+  it('logout clears the demo session like any other', async () => {
+    await demoLogin();
     await logoutSession();
     expect(get(session)).toBeNull();
     expect(localStorage.getItem('notext.session')).toBeNull();
   });
 
-  it('the i18n parity: nt.guest.* exists in BOTH dictionaries', () => {
-    for (const key of ['nt.guest.login', 'nt.guest.create']) {
+  it('the i18n parity: nt.demo.* exists in BOTH dictionaries', () => {
+    for (const key of ['nt.demo.login', 'nt.demo.create']) {
       expect(Object.keys(en)).toContain(key);
       expect(Object.keys(ru)).toContain(key);
     }
-    expect(en['nt.guest.create']).not.toBe(ru['nt.guest.create']);
+    expect(en['nt.demo.create']).not.toBe(ru['nt.demo.create']);
   });
 });
 
-describe('guest UI surface (source pins)', () => {
-  it('/harness boot: auto-guest instead of the plain init (the sign-in card only on guest failure) — task 247: the consent gate precedes the guest POST', () => {
+describe('demo UI surface (source pins)', () => {
+  it('/harness boot: auto-demo instead of the plain init (the sign-in card only on demo failure) — task 247: the consent gate precedes the demo POST', () => {
     const src = source('src/routes/harness/+page.svelte');
     expect(src).toMatch(/hasCurrentConsent\(\)/);
-    expect(src).toMatch(/guestLogin\(\)/);
+    expect(src).toMatch(/demoLogin\(\)/);
     // the send rides the agent surface (A2A): the sandbox agent's own token
     expect(src).toMatch(/dialogStream\(agentSlug, agentToken, message, history, contextId,/);
   });
 
-  it('the shell boot: auto-guest + the guest route policy (register → /record, token → settings) — task 247: the consent gate precedes the guest POST', () => {
+  it('the shell boot: auto-demo + the demo route policy (register → /record, token → settings) — task 247: the consent gate precedes the demo POST', () => {
     const src = source('src/routes/harness/+layout.svelte');
     expect(src).toMatch(/hasCurrentConsent\(\)/);
-    expect(src).toMatch(/guestLogin\(\)/);
+    expect(src).toMatch(/demoLogin\(\)/);
     expect(src).toMatch(/ConsentGate/);
-    expect(src).toMatch(/\.guest === true\)/);
+    expect(src).toMatch(/\.demo === true\)/);
     expect(src).toMatch(/resolve\('\/harness\/register'\)/);
     expect(src).toMatch(/resolve\('\/record'\)/);
     expect(src).toMatch(/resolve\('\/harness\/token'\)/);
     expect(src).toMatch(/resolve\('\/harness\/settings'\)/);
   });
 
-  it('the sidebar: guests get NO sessions place and NO Agents/Settings nav — the bottom zone is the Log in button instead of the UserChip', () => {
+  it('the sidebar: demos get NO sessions place and NO Agents/Settings nav — the bottom zone is the Log in button instead of the UserChip', () => {
     const src = source('src/lib/components/notext/shell/HarnessSidebar.svelte');
-    // the sessions area is gated off for guests
-    expect(src).toMatch(/\{#if !isGuest\}\s*\n\s*<div class="sessions-area">/);
-    // the Agents/Settings nav items are removed for guests (only "New chat")
+    // the sessions area is gated off for demos
+    expect(src).toMatch(/\{#if !isDemo\}\s*\n\s*<div class="sessions-area">/);
+    // the Agents/Settings nav items are removed for demos (only "New chat")
     expect(src).toMatch(/const visibleNav = \$derived\(/);
     expect(src).toMatch(/nav\.filter\(\(item\) => item\.icon === 'sessions'\)/);
     expect(src).toMatch(/\{#each visibleNav as item \(item\.href\)\}/);
-    // the bottom zone: the guest Log in link, then the chip
-    expect(src).toMatch(/user\?\.kind === 'guest'/);
+    // the bottom zone: the demo Log in link, then the chip
+    expect(src).toMatch(/user\?\.kind === 'demo'/);
     expect(src).toMatch(/class="login-link" href=\{loginHref\}/);
     expect(src).toMatch(/\{:else if user !== null\}\s*\n\s*<UserChip \{user\} \{onlogout\} \/>/);
     expect(src).toMatch(/const loginHref = resolve\('\/login'\)/);
   });
 
-  it('/harness/agents guest state: the description + the Create-your-agent button → /record', () => {
+  it('/harness/agents demo state: the description + the Create-your-agent button → /record', () => {
     const src = source('src/routes/harness/agents/+page.svelte');
-    expect(src).toMatch(/\{:else if isGuest\}/);
-    expect(src).toMatch(/nt\.guest\.create/);
+    expect(src).toMatch(/\{:else if isDemo\}/);
+    expect(src).toMatch(/nt\.demo\.create/);
     expect(src).toMatch(/nt\.harness\.empty\.desc/);
     expect(src).toMatch(/href=\{registerHref\}/);
     expect(src).toMatch(/const registerHref = resolve\('\/record'\)/);
   });
 
-  it('/harness/settings guest state: the same card, no SettingsView', () => {
+  it('/harness/settings demo state: the same card, no SettingsView', () => {
     const src = source('src/routes/harness/settings/+page.svelte');
-    expect(src).toMatch(/\{#if isGuest\}/);
-    expect(src).toMatch(/nt\.guest\.create/);
+    expect(src).toMatch(/\{#if isDemo\}/);
+    expect(src).toMatch(/nt\.demo\.create/);
     expect(src).toMatch(/<SettingsView \/>/);
     expect(src).toMatch(/const registerHref = resolve\('\/record'\)/);
   });
 
-  it('/record guest flow: the sandbox agent is NOT "already owned" — the form shows; a guest submit (403) goes to GitHub login and returns to /record', () => {
+  it('/record demo flow: the sandbox agent is NOT "already owned" — the form shows; a demo submit (403) goes to GitHub login and returns to /record', () => {
     const src = source('src/routes/record/+page.svelte');
-    // the already-owned gate excludes guest sessions
-    expect(src).toMatch(/\$session\?\.guest !== true && \(\$session\?\.agents\?\.length \?\? 0\) > 0/);
-    // the guest 403 → the login redirect with the /record return path
+    // the already-owned gate excludes demo sessions
+    expect(src).toMatch(/\$session\?\.demo !== true && \(\$session\?\.agents\?\.length \?\? 0\) > 0/);
+    // the demo 403 → the login redirect with the /record return path
     expect(src).toMatch(/result\.error\.status === 403/);
     expect(src).toMatch(/encodeURIComponent\(RETURN_PATH\)/);
   });
 
-  it('the /harness header: guests get a top-left register-agent button INSTEAD of the agent name link (the sandbox public page is a 404)', () => {
+  it('the /harness header: demos get a top-left register-agent button INSTEAD of the agent name link (the sandbox public page is a 404)', () => {
     const header = source('src/lib/components/notext/sessions/AgentHeader.svelte');
-    expect(header).toMatch(/\{#if guest\}/);
+    expect(header).toMatch(/\{#if demo\}/);
     expect(header).toMatch(/class="register" href=\{resolve\('\/record'\)\}/);
-    expect(header).toMatch(/nt\.guest\.create/);
-    // the name-link branches live UNDER the guest branch
-    expect(header.indexOf('{#if guest}')).toBeLessThan(header.indexOf('{:else if url'));
+    expect(header).toMatch(/nt\.demo\.create/);
+    // the name-link branches live UNDER the demo branch
+    expect(header.indexOf('{#if demo}')).toBeLessThan(header.indexOf('{:else if url'));
     const page = source('src/routes/harness/+page.svelte');
-    expect(page).toMatch(/guest=\{\$session\?\.guest === true\}/);
+    expect(page).toMatch(/demo=\{\$session\?\.demo === true\}/);
   });
 
-  it('the api-client: the ask stream is the agent A2A surface; guestLogin posts /api/auth/guest', () => {
+  it('the api-client: the ask stream is the agent A2A surface; demoLogin posts /api/auth/demo', () => {
     const src = source('../../packages/api-client/src/notext/client.ts');
     expect(src).toMatch(/\/a2a\/\$\{encodeURIComponent\(agentSlug\)\}/);
     expect(src).not.toMatch(/\/api\/agents\/\$\{encodeURIComponent\(agentId\)\}\/chats\//);
     expect(src).not.toMatch(/\/api\/me\/agents\/\$\{encodeURIComponent\(agentId\)\}\/chats\//);
-    expect(src).toMatch(/async guestLogin\(consent\?:/);
-    expect(src).toMatch(/'POST', '\/api\/auth\/guest'/);
+    expect(src).toMatch(/async demoLogin\(consent\?:/);
+    expect(src).toMatch(/'POST', '\/api\/auth\/demo'/);
   });
 
-  it('/login in guest mode: a guest session is NOT authenticated there (the GitHub card shows); after a real login an unregistered user lands on /record', () => {
+  it('/login in demo mode: a demo session is NOT authenticated there (the GitHub card shows); after a real login an unregistered user lands on /record', () => {
     const src = source('src/routes/login/+page.svelte');
-    // the already-authed arrival excludes guests — the old bounce-to-
+    // the already-authed arrival excludes demos — the old bounce-to-
     // /harness swallowed the login page
-    expect(src).toMatch(/get\(session\)\?\.guest !== true/);
+    expect(src).toMatch(/get\(session\)\?\.demo !== true/);
     // the agent-aware post-login destination
     expect(src).toMatch(/function postLoginTarget\(\)/);
     expect(src).toMatch(/if \(\(get\(session\)\?\.agents\?\.length \?\? 0\) === 0\) return recordRoute;/);

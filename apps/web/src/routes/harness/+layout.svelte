@@ -4,8 +4,8 @@
    * (240px in-flow drawer at ≥768px — default open, persisted via
    * `notext.sidebar`; an off-canvas scrim drawer below 768px — always
    * starts closed) + a spacious pane. The layout owns the harness entry
-   * sequence — `ensureSessionOrGuest()` once per entry (init + the
-   * 2026-12-15 AUTO-GUEST) + the guard
+   * sequence — `ensureSessionOrDemo()` once per entry (init + the
+   * 2026-12-15 AUTO-DEMO) + the guard
    * (unauthenticated /harness/* → /login?next=…), the active-agent
    * resolution, the saved-sessions list of the active agent, session
    * switching/deleting and the 15 s session-list Poller (visible-tab
@@ -32,7 +32,7 @@
   import {
     session,
     initSession,
-    guestLogin,
+    demoLogin,
     logoutSession,
     requireSessionOrRedirect
   } from '#lib/notext/session';
@@ -72,7 +72,7 @@
   let booted = $state(false);
   let bootFailed = $state(false);
   /** task 247 (compliance P0): the boot's consent gate state — true when
-   * the harness entry needs the consent BEFORE the guest POST. */
+   * the harness entry needs the consent BEFORE the demo POST. */
   let consentNeeded = $state(false);
   let loadedAgentId = $state<string | null>(null);
   let pendingDelete = $state<{ id: string; title: string } | null>(null);
@@ -231,12 +231,12 @@
    */
   async function boot(): Promise<void> {
     bootFailed = false;
-    // 2026-12-15 guest mode: the boot AUTO-GUESTS — no session →
-    // POST /api/auth/guest (device-bound); the sign-in card appears
-    // only when even the guest login failed.
-    // Task 247 (compliance P0): the consent gate precedes the guest
+    // 2026-12-15 demo mode: the boot AUTO-DEMOS — no session →
+    // POST /api/auth/demo (device-bound); the sign-in card appears
+    // only when even the demo login failed.
+    // Task 247 (compliance P0): the consent gate precedes the demo
     // POST — with no session AND no current consent, the gate renders
-    // instead of the auto-guest; acceptance records the consent and
+    // instead of the auto-demo; acceptance records the consent and
     // re-runs the boot (the POST then carries {policy_version}).
     await initSession();
     if (get(session) === null && !hasCurrentConsent()) {
@@ -244,7 +244,7 @@
       return;
     }
     const ensured =
-      get(session) !== null ? true : await guestLogin();
+      get(session) !== null ? true : await demoLogin();
     const returnPath = page.url.pathname + page.url.search;
     if (!ensured || get(session) === null) {
       // The session is unusable — distinguish "unauthenticated" (the
@@ -261,11 +261,11 @@
       requireSessionOrRedirect(returnPath);
       return;
     }
-    // The guest route policy: guests own the sandbox agent already —
+    // The demo route policy: demos own the sandbox agent already —
     // register/token pages are not theirs (the agents/settings pages
-    // render the guest states instead). register → the /record
-    // create-agent flow; token → the settings guest state.
-    if (get(session)?.guest === true) {
+    // render the demo states instead). register → the /record
+    // create-agent flow; token → the settings demo state.
+    if (get(session)?.demo === true) {
       if (page.url.pathname === resolve('/harness/register')) {
         void goto(resolve('/record'));
         return;
@@ -404,7 +404,7 @@
   </div>
 {:else if consentNeeded}
   <!-- task 247 (compliance P0): the entry consent gate — precedes the
-       guest POST (the acceptance rides {policy_version}); acceptance
+       demo POST (the acceptance rides {policy_version}); acceptance
        re-runs the boot. -->
   <div class="boot">
     <ConsentGate onaccept={() => { consentNeeded = false; void boot(); }} />

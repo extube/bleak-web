@@ -13,7 +13,7 @@
    * the agent.png artwork at 20px, decorative, no plate —
    * in BOTH branches; the old gradient-disc artwork left the header.
    *
-   * GUEST branch (owner directive 2026-12-15): a guest session renders a
+   * DEMO branch (owner directive 2026-12-15): a demo session renders a
    * "Create your agent" button in the header's top-left INSTEAD of the
    * agent name link — the sandbox agent is hidden (its public page
    * answers 404), so the name must not link anywhere; the button opens
@@ -34,20 +34,20 @@
      * rides the header's bottom-border line: the same 1px height, the
      * blue accent, the width = the burned percent. */
     quotaPercent?: number | null;
-    /** Guest session? → the Log in button replaces the name link. */
-    guest?: boolean;
+    /** Demo session? → the Log in button replaces the name link. */
+    demo?: boolean;
   }
 
-  let { name, url, status, quotaPercent = null, guest = false }: Props = $props();
+  let { name, url, status, quotaPercent = null, demo = false }: Props = $props();
 
   const statusLabel = $derived(translate($locale, `nt.chat.status.${status}`));
   const openLabel = $derived(translate($locale, 'nt.chat.header.open', { name }));
-  const registerLabel = $derived(translate($locale, 'nt.guest.create'));
+  const registerLabel = $derived(translate($locale, 'nt.demo.create'));
 </script>
 
 <header class="header">
-  {#if guest}
-    <!-- GUEST: the sandbox agent's public page is a 404 (hidden agent) —
+  {#if demo}
+    <!-- DEMO: the sandbox agent's public page is a 404 (hidden agent) —
          the name link is replaced by the register-agent button
          (→ /record, the create-agent flow). -->
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
@@ -119,7 +119,7 @@
     text-decoration: none;
     color: var(--text-primary);
   }
-  /* The guest branch's register-agent button (compact, the same 48px
+  /* The demo branch's register-agent button (compact, the same 48px
    * header row). */
   .register {
     display: inline-flex;

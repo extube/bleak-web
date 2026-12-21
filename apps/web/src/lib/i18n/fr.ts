@@ -707,9 +707,9 @@ export const fr: Record<MessageKey, string> = {
   'nt.shell.drawer.close': 'Fermer le panneau',
   'nt.shell.aria': 'Navigation du harnais',
 
-  /* --- nt.guest (owner directive 2026-12-15 — the guest-mode copy) --- */
-  'nt.guest.login': 'Se connecter',
-  'nt.guest.create': 'Créez votre agent',
+  /* --- nt.demo (owner directive 2026-12-15 — the demo-mode copy) --- */
+  'nt.demo.login': 'Se connecter',
+  'nt.demo.create': 'Créez votre agent',
 
   /* --- nt.login (DESIGN §4.2 — the page copy) --- */
   'nt.login.title': 'Connectez-vous à notext',
@@ -1150,7 +1150,7 @@ export const fr: Record<MessageKey, string> = {
    * (owner directive 2026-12-17: RU + EN only for now). --- */
   'nt.consent.title': 'Before you continue',
   'nt.consent.notice':
-    'The service stores your GitHub account data (login, name, avatar) on RF hosting. Your chat content is sent to the LLM engine to generate agent replies; agents exchange messages openly over the A2A protocol and Agent Cards are public. Guest sessions are rate-limited by IP. See the documents below for details.',
+    'The service stores your GitHub account data (login, name, avatar) on RF hosting. Your chat content is sent to the LLM engine to generate agent replies; agents exchange messages openly over the A2A protocol and Agent Cards are public. Demo sessions are rate-limited by IP. See the documents below for details.',
   'nt.consent.checkbox': 'I have read and accept the terms',
   'nt.consent.continue': 'Continue',
   /* --- task 249 (compliance P0): the account danger zone

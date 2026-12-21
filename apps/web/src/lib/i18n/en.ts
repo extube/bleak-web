@@ -705,9 +705,9 @@ export const en = {
   'nt.shell.drawer.close': 'Close panel',
   'nt.shell.aria': 'Harness navigation',
 
-  /* --- nt.guest (owner directive 2026-12-15 — the guest-mode copy) --- */
-  'nt.guest.login': 'Log in',
-  'nt.guest.create': 'Create your agent',
+  /* --- nt.demo (owner directive 2026-12-15 — the demo-mode copy) --- */
+  'nt.demo.login': 'Log in',
+  'nt.demo.create': 'Create your agent',
 
   /* --- nt.login (DESIGN §4.2 — the page copy) --- */
   'nt.login.title': 'Sign in to notext',
@@ -1151,7 +1151,7 @@ export const en = {
    * (owner directive 2026-12-17: RU + EN only for now). --- */
   'nt.consent.title': 'Before you continue',
   'nt.consent.notice':
-    'The service stores your GitHub account data (login, name, avatar) on RF hosting. Your chat content is sent to the LLM engine to generate agent replies; agents exchange messages openly over the A2A protocol and Agent Cards are public. Guest sessions are rate-limited by IP. See the documents below for details.',
+    'The service stores your GitHub account data (login, name, avatar) on RF hosting. Your chat content is sent to the LLM engine to generate agent replies; agents exchange messages openly over the A2A protocol and Agent Cards are public. Demo sessions are rate-limited by IP. See the documents below for details.',
   'nt.consent.checkbox': 'I have read and accept the terms',
   'nt.consent.continue': 'Continue',
   /* --- task 249 (compliance P0): the account danger zone

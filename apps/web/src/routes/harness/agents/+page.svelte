@@ -74,11 +74,11 @@
   const title = $derived(translate($locale, 'nt.agents.title' as MessageKey));
   const noAgent = $derived(translate($locale, 'nt.agents.no_agent' as MessageKey));
   const registerLabel = $derived(translate($locale, 'nt.harness.empty.button' as MessageKey));
-  // Guest state (owner directive 2026-12-15): the why-register copy is
+  // Demo state (owner directive 2026-12-15): the why-register copy is
   // the empty-state description; the button opens /record.
-  const isGuest = $derived($session?.guest === true);
-  const guestDesc = $derived(translate($locale, 'nt.harness.empty.desc' as MessageKey));
-  const guestCreate = $derived(translate($locale, 'nt.guest.create' as MessageKey));
+  const isDemo = $derived($session?.demo === true);
+  const demoDesc = $derived(translate($locale, 'nt.harness.empty.desc' as MessageKey));
+  const demoCreate = $derived(translate($locale, 'nt.demo.create' as MessageKey));
   const tokenInvalid = $derived(translate($locale, 'nt.agents.token.invalid' as MessageKey));
   const tokenSuspended = $derived(translate($locale, 'nt.agents.token.suspended' as MessageKey));
   const tokenNone = $derived(translate($locale, 'nt.agents.token.none' as MessageKey));
@@ -371,13 +371,13 @@
     <section class="agents">
     {#if $session === null}
       <p class="note">{translate($locale, 'nt.common.loading' as MessageKey)}</p>
-    {:else if isGuest}
-      <!-- Guest state (owner directive 2026-12-15): the why-register
+    {:else if isDemo}
+      <!-- Demo state (owner directive 2026-12-15): the why-register
            description + the "Create your agent" button opening /record —
-           no management/network UI for guests. -->
+           no management/network UI for demos. -->
       <div class="no-agent">
-        <p class="note">{guestDesc}</p>
-        <a class="register-link" href={registerHref}>{guestCreate}</a>
+        <p class="note">{demoDesc}</p>
+        <a class="register-link" href={registerHref}>{demoCreate}</a>
       </div>
     {:else if agents.length === 0}
       <div class="no-agent">

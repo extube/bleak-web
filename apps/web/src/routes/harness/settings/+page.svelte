@@ -6,7 +6,7 @@
    * never a redirect); the sidebar highlights Settings for both URLs.
    * §13.3.2: the content column's left margin + the 32px title gap.
    *
-   * GUEST branch (owner directive 2026-12-15): the same treatment as
+   * DEMO branch (owner directive 2026-12-15): the same treatment as
    * the agents page — the why-register description + the "Create your
    * agent" button opening /record; no settings/token controls.
    */
@@ -17,20 +17,20 @@
 
   const title = $derived(translate($locale, 'nt.shell.nav.settings' as MessageKey));
   const registerHref = resolve('/record');
-  const isGuest = $derived($session?.guest === true);
-  const guestDesc = $derived(translate($locale, 'nt.harness.empty.desc' as MessageKey));
-  const guestCreate = $derived(translate($locale, 'nt.guest.create' as MessageKey));
+  const isDemo = $derived($session?.demo === true);
+  const demoDesc = $derived(translate($locale, 'nt.harness.empty.desc' as MessageKey));
+  const demoCreate = $derived(translate($locale, 'nt.demo.create' as MessageKey));
 </script>
 
 <section class="page">
   <h1 class="page-title">{title}</h1>
-  {#if isGuest}
-    <div class="guest-card">
-      <p class="note">{guestDesc}</p>
+  {#if isDemo}
+    <div class="demo-card">
+      <p class="note">{demoDesc}</p>
       <!-- registerHref IS a resolve() result; the rule cannot trace
            through the const — disabled here. -->
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-      <a class="register-link" href={registerHref}>{guestCreate}</a>
+      <a class="register-link" href={registerHref}>{demoCreate}</a>
     </div>
   {:else}
     <SettingsView />
@@ -51,9 +51,9 @@
     font-size: 20px;
     color: var(--text-primary);
   }
-  /* The guest card — the same shell as the agents page's no-agent
+  /* The demo card — the same shell as the agents page's no-agent
    * card (one shared pattern). */
-  .guest-card {
+  .demo-card {
     display: grid;
     gap: var(--nt-space-3);
     justify-items: start;

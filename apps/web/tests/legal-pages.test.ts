@@ -106,7 +106,7 @@ describe('privacy policy: the owner verbatim (task 252, 2026-12-18)', () => {
     for (const key of [
       'notext_session',
       'notext_oauth_state',
-      'notext_guest',
+      'notext_demo',
       'bleak.locale',
       'notext.activeAgent',
       'notext.registerDraft',

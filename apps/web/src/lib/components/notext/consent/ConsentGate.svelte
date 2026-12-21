@@ -3,7 +3,7 @@
    * ConsentGate (task 247 — compliance P0, owner directive 2026-12-17):
    * the pre-entry consent step. Shown BEFORE any account-creating
    * request — the GitHub sign-in button, the /record submit, and the
-   * harness boot's auto-guest all sit behind this gate. The checkbox is
+   * harness boot's auto-demo all sit behind this gate. The checkbox is
    * NOT pre-checked; Continue stays disabled until it is checked; the
    * three legal documents open in new tabs (the entry state stays
    * intact). Acceptance records {policy_version, accepted_at}

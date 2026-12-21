@@ -194,11 +194,11 @@
   // task 247 (compliance P0): the consent gate before the create-agent
   // submit (the account-creating POST); the gate records the acceptance.
   let consentGiven = $state(hasCurrentConsent());
-  // Guest sessions (2026-12-15) always own the hidden sandbox agent —
-  // that must NOT read as "already owned": a guest is here to create a
+  // Demo sessions (2026-12-15) always own the hidden sandbox agent —
+  // that must NOT read as "already owned": a demo is here to create a
   // REAL agent (after the GitHub sign-in the 403 branch below enforces).
   const alreadyOwned = $derived(
-    $session?.guest !== true && ($session?.agents?.length ?? 0) > 0
+    $session?.demo !== true && ($session?.agents?.length ?? 0) > 0
   );
   const agentsHref = resolve('/harness/agents');
   const dialogHref = resolve('/harness');
@@ -387,8 +387,8 @@
       return;
     }
     if (result.kind === 'http' && result.error.status === 403) {
-      // A GUEST session (owner directive 2026-12-15): registration is a
-      // real-account act — the guest form submit sends the visitor to
+      // A DEMO session (owner directive 2026-12-15): registration is a
+      // real-account act — the demo form submit sends the visitor to
       // GitHub login; the safeNext return lands them back here as a
       // real user to register for real (the sandbox agent is not
       // adopted — Q1).
@@ -650,7 +650,7 @@
       {:else if !consentGiven}
         <!-- task 247 (compliance P0): the entry consent gate — precedes
              the create-agent submit (POST /api/me/agents). The session
-             may exist (e.g. an old guest or a pre-gate login); the
+             may exist (e.g. an old demo or a pre-gate login); the
              registration cannot proceed without the consent. -->
         <ConsentGate onaccept={() => (consentGiven = true)} />
       {:else}

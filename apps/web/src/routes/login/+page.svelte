@@ -122,7 +122,7 @@
     poll: async () => {
       try {
         const me = await notext.me();
-        session.set({ user: me.user, agents: me.agents, viaFallbackToken: false, guest: false });
+        session.set({ user: me.user, agents: me.agents, viaFallbackToken: false, demo: false });
         void reuseOrMintLoginToken(me.agents); // §25.3 — best-effort, never blocks the routing
         return true;
       } catch {
@@ -147,8 +147,8 @@
    * honored as-is; an ABSENT or out-of-scope next falls to the
    * agent-aware default: a user with no agent is not registered yet —
    * they land on /record (the create-agent form), a registered user on
-   * /harness (the dialog). A guest session never reaches the
-   * authenticated branches: /login treats guests as unauthenticated
+   * /harness (the dialog). A demo session never reaches the
+   * authenticated branches: /login treats demos as unauthenticated
    * (the sign-in card shows — the upgrade path; the old
    * bounce-to-/harness swallowed the login page). */
   function postLoginTarget(): string {
@@ -240,10 +240,10 @@
   onMount(async () => {
     await refreshSession();
     // Already-authed arrival → immediate redirect (DESIGN §4.2) — but a
-    // GUEST session is NOT authenticated here (owner directive
-    // 2026-12-15): guests must see the GitHub sign-in card (the upgrade
+    // DEMO session is NOT authenticated here (owner directive
+    // 2026-12-15): demos must see the GitHub sign-in card (the upgrade
     // path); the old bounce-to-/harness swallowed the login page.
-    if (get(session) !== null && get(session)?.guest !== true) {
+    if (get(session) !== null && get(session)?.demo !== true) {
       // the agent-aware post-login destination (see postLoginTarget)
       // eslint-disable-next-line svelte/no-navigation-without-resolve
       void goto(postLoginTarget());

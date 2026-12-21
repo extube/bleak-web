@@ -50,11 +50,11 @@ describe('/harness — the template with the real API interactions', () => {
     expect(rule).toMatch(/touch-action:\s*pan-y/);
   });
 
-  it('the boot: init + the 2026-12-15 AUTO-GUEST (task 247: the consent gate precedes the guest POST) + the health probe split + initActiveAgent + the agent → loadSessions wiring — and NO 15s sessions Poller (owner directive 2026-12-20: the dialog list lives in the client-owned registry, the registry IS the store)', () => {
+  it('the boot: init + the 2026-12-15 AUTO-DEMO (task 247: the consent gate precedes the demo POST) + the health probe split + initActiveAgent + the agent → loadSessions wiring — and NO 15s sessions Poller (owner directive 2026-12-20: the dialog list lives in the client-owned registry, the registry IS the store)', () => {
     const src = source(PAGE);
     expect(src).toMatch(/await initSession\(\)/);
     expect(src).toMatch(/hasCurrentConsent\(\)/);
-    expect(src).toMatch(/guestLogin\(\)/);
+    expect(src).toMatch(/demoLogin\(\)/);
     expect(src).toMatch(/'consent'/);
     expect(src).toMatch(/NotextNetworkError/);
     expect(src).toMatch(/initActiveAgent\(\)/);

@@ -14,8 +14,8 @@
    * key collision). Presentational: the layout owns
    * the drawer state, the data, the navigation and the logout.
    *
-   * GUEST branch (owner directive 2026-12-15): a guest session
-   * (users.kind='guest') gets NO sessions place — the saved-sessions
+   * DEMO branch (owner directive 2026-12-15): a demo session
+   * (users.kind='demo') gets NO sessions place — the saved-sessions
    * section is not rendered (the dialog is one ongoing conversation;
    * the chats persist server-side and TTL out) — and the bottom zone
    * renders a "Log in" button instead of the UserChip (opens /login;
@@ -65,9 +65,9 @@
   const settingsHref = resolve('/harness/settings');
   const tokenHref = resolve('/harness/token');
   const loginHref = resolve('/login');
-  const loginLabel = $derived(translate($locale, 'nt.guest.login'));
-  /** Guest session? → no sessions place + the Log in bottom zone. */
-  const isGuest = $derived(user?.kind === 'guest');
+  const loginLabel = $derived(translate($locale, 'nt.demo.login'));
+  /** Demo session? → no sessions place + the Log in bottom zone. */
+  const isDemo = $derived(user?.kind === 'demo');
 
   interface NavItem {
     href: string;
@@ -90,12 +90,12 @@
   ]);
 
   const path = $derived(page.url.pathname);
-  /** GUEST branch (owner directive 2026-12-15): the Agents/Settings nav
-   * items are REMOVED — guests see only "New chat" (their agents and
-   * settings pages render the guest card anyway, and the header's
+  /** DEMO branch (owner directive 2026-12-15): the Agents/Settings nav
+   * items are REMOVED — demos see only "New chat" (their agents and
+   * settings pages render the demo card anyway, and the header's
    * register-agent button is their create-agent entry). */
   const visibleNav = $derived(
-    user?.kind === 'guest' ? nav.filter((item) => item.icon === 'sessions') : nav
+    user?.kind === 'demo' ? nav.filter((item) => item.icon === 'sessions') : nav
   );
   const sessionsActive = $derived(path === sessionsHref);
   const agentsActive = $derived(path === agentsHref || path.startsWith(`${agentsHref}/`));
@@ -207,7 +207,7 @@
 
   <div class="divider" role="presentation"></div>
 
-  {#if !isGuest}
+  {#if !isDemo}
     <div class="sessions-area">
       <p class="area-label">{listLabel}</p>
       {#if !hasAgent}
@@ -230,11 +230,11 @@
 
   <!-- §18.4b: the panel's bottom zone — the SAME UserChip component at
        BOTH breakpoints (the exact desktop copy; the pass-4 §16.2
-       icon-only mobile block is deleted). GUEST branch: a "Log in"
+       icon-only mobile block is deleted). DEMO branch: a "Log in"
        button instead of the chip (opens /login; after login the
        safeNext default returns to /harness). -->
   <div class="bottom">
-    {#if user?.kind === 'guest'}
+    {#if user?.kind === 'demo'}
       <!-- item.href IS a resolve() result (loginHref above); the rule
            cannot trace through the $derived — disabled here. -->
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
@@ -389,7 +389,7 @@
     flex: none;
     display: grid;
   }
-  /* The guest branch's bottom-zone Log in button (the same visual
+  /* The demo branch's bottom-zone Log in button (the same visual
    * weight as the UserChip row: full-width quiet surface link). */
   .login-link {
     display: block;

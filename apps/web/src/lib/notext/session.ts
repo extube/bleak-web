@@ -28,11 +28,11 @@ export interface NotextSession {
   agents: OwnedAgent[];
   /** True when the session came from the `a2u_` localStorage fallback. */
   viaFallbackToken: boolean;
-  /** Guest mode (owner directive 2026-12-15): users.kind='guest' — the
+  /** Demo mode (owner directive 2026-12-15): users.kind='demo' — the
    * restricted session that owns exactly one hidden sandbox agent.
    * Optional in the type for test/literal ergonomics; initSession always
    * sets it. */
-  guest?: boolean;
+  demo?: boolean;
 }
 
 export const session = writable<NotextSession | null>(null);
@@ -60,7 +60,7 @@ export async function initSession(): Promise<void> {
       user: me.user,
       agents: me.agents,
       viaFallbackToken: token !== null,
-      guest: me.user.kind === 'guest'
+      demo: me.user.kind === 'demo'
     });
     applyUsage(me.usage);
   } catch {
@@ -70,21 +70,21 @@ export async function initSession(): Promise<void> {
 }
 
 /**
- * Guest login (owner directive 2026-12-15): POST /api/auth/guest — the
- * hub issues a REAL session for a guest user and auto-provisions their
+ * Demo login (owner directive 2026-12-15): POST /api/auth/demo — the
+ * hub issues a REAL session for a demo user and auto-provisions their
  * ONE hidden sandbox agent. Custody: the `a2u_` fallback token AND the
  * sandbox agent's raw `a2h_` token (the chat credential — all chatting
  * is the agent surface since the endpoint-space restructure) are stored
- * exactly like a registered user's. Returns false when the guest login
- * itself failed (guest capacity, the guest IP limiter, network) — the
+ * exactly like a registered user's. Returns false when the demo login
+ * itself failed (demo capacity, the demo IP limiter, network) — the
  * callers fall back to the sign-in card. A known device (the httpOnly
- * `notext_guest` cookie) re-enters the SAME guest user.
+ * `notext_demo` cookie) re-enters the SAME demo user.
  */
-export async function guestLogin(): Promise<boolean> {
+export async function demoLogin(): Promise<boolean> {
   try {
     // The entry consent (task 247): the policy version rides with the
-    // guest POST when the gate was passed; pre-248 hubs ignore the body.
-    const res = await notext.guestLogin(
+    // demo POST when the gate was passed; pre-248 hubs ignore the body.
+    const res = await notext.demoLogin(
       hasCurrentConsent() ? { policy_version: POLICY_VERSION } : undefined
     );
     storeSessionToken(res.token);
@@ -98,14 +98,14 @@ export async function guestLogin(): Promise<boolean> {
 
 /**
  * The harness boot's session step (2026-12-15): init the stored
- * session; with none, AUTO-GUEST (the visitor lands directly in the
- * dialog — no sign-up click). False only when even the guest login
+ * session; with none, AUTO-DEMO (the visitor lands directly in the
+ * dialog — no sign-up click). False only when even the demo login
  * failed (capacity / limiter / network) — the sign-in card state.
  */
-export async function ensureSessionOrGuest(): Promise<boolean> {
+export async function ensureSessionOrDemo(): Promise<boolean> {
   await initSession();
   if (get(session) !== null) return true;
-  return await guestLogin();
+  return await demoLogin();
 }
 
 /** Apply a /api/me usage block into the quota store (null = no bar). */

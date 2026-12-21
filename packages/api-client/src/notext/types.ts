@@ -31,8 +31,8 @@ export interface NotextUser {
   login: string;
   name?: string;
   avatar_url?: string;
-  /** 'github' | 'guest' — guest sessions are restricted (2026-12-15). */
-  kind?: 'github' | 'guest';
+  /** 'github' | 'demo' — demo sessions are restricted (2026-12-15). */
+  kind?: 'github' | 'demo';
 }
 
 /**
@@ -67,10 +67,10 @@ export interface MeResponse {
   usage?: MeUsage | null;
 }
 
-/** POST /api/auth/guest — the guest login answer (2026-12-15): the
+/** POST /api/auth/demo — the demo login answer (2026-12-15): the
  * session token + user, the sandbox agent's RAW a2h_ token (shown
  * once) and the agent summary. */
-export interface GuestLoginResponse {
+export interface DemoLoginResponse {
   token: string;
   user: NotextUser;
   agent_token: string;

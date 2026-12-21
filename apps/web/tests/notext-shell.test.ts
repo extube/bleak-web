@@ -166,7 +166,7 @@ beforeEach(() => {
   // fixture user id).
   localStorage.setItem('notext.introSeen.u1', '1');
   // task 247 (compliance P0): the entry-consent gate — the shell suites
-  // exercise the POST-gate boot flows (auto-guest, the 401 redirect,
+  // exercise the POST-gate boot flows (auto-demo, the 401 redirect,
   // the health split), so the gate is pre-passed here; the gate itself
   // is tested in notext-consent.test.ts.
   localStorage.setItem(
@@ -662,9 +662,9 @@ describe('the mobile off-canvas drawer (<768px, §14.2.3 + §14.2.4)', () => {
     expect(within(chip).getByRole('button', { name: en['nt.shell.user.logout'] })).toBeTruthy();
     // the pass-4 §16.2 icon-only block and its breakpoint toggles are
     // DELETED — no residue in markup or styles (the same `UserChip`
-    // component renders at both breakpoints; the 2026-12-15 guest
+    // component renders at both breakpoints; the 2026-12-15 demo
     // branch renders the chip under `{:else if user !== null}` after
-    // the guest Log in link)
+    // the demo Log in link)
     expect(SIDEBAR_SRC).toMatch(/\{:else if user !== null\}\s*\n\s*<UserChip \{user\} \{onlogout\} \/>/);
     expect(SIDEBAR_SRC).not.toMatch(/user-block|chip-slot|block-avatar|block-logout/);
     // the retired avatar→Settings wiring is gone with the block

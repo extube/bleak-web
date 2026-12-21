@@ -6,7 +6,7 @@
    * dialogStore); the server task store is never the source of chat
    * content; dialog turns are STATELESS whole-history sends):
    *
-   * - the boot: ensureSessionOrGuest (init + the AUTO-GUEST + the health
+   * - the boot: ensureSessionOrDemo (init + the AUTO-DEMO + the health
    *   probe) → the agent resolution (activeAgent) → loadSessions (the
    *   REGISTRY read; the one-time migration seeds it when absent) —
    *   NO 15 s list poller (the registry IS the store; nothing to poll);
@@ -59,7 +59,7 @@
   import {
     session,
     initSession,
-    guestLogin,
+    demoLogin,
     refreshQuotaUsage,
     quotaUsage,
     logoutSession
@@ -206,12 +206,12 @@
   let loadedChatId = $state<string | null>(null);
 
   /** The consent gate's continue: the acceptance is recorded by the
-   * gate itself; re-run this boot (the guest POST now carries the
+   * gate itself; re-run this boot (the demo POST now carries the
    * policy version). */
   function acceptConsent(): void {
     consentNeeded = false;
     void (async () => {
-      const ensured = get(session) !== null ? true : await guestLogin();
+      const ensured = get(session) !== null ? true : await demoLogin();
       if (!ensured) {
         try {
           await notext.health();
@@ -226,14 +226,14 @@
   }
 
   onMount(async () => {
-    // 2026-12-15 guest mode: the boot AUTO-GUESTS — no session →
-    // POST /api/auth/guest (device-bound). The sign-in card appears
-    // only when even the guest login failed (capacity / limiter); the
+    // 2026-12-15 demo mode: the boot AUTO-DEMOS — no session →
+    // POST /api/auth/demo (device-bound). The sign-in card appears
+    // only when even the demo login failed (capacity / limiter); the
     // health probe splits that from "the hub is unreachable" (the
     // error card).
-    // Task 247 (compliance P0): the consent gate precedes the guest
+    // Task 247 (compliance P0): the consent gate precedes the demo
     // POST — with no session AND no current consent, the gate renders
-    // instead of the auto-guest; acceptance records the consent and
+    // instead of the auto-demo; acceptance records the consent and
     // re-runs this boot.
     await initSession();
     if (get(session) === null && !hasCurrentConsent()) {
@@ -242,7 +242,7 @@
       return;
     }
     const ensured =
-      get(session) !== null ? true : await guestLogin();
+      get(session) !== null ? true : await demoLogin();
     if (!ensured) {
       try {
         await notext.health();
@@ -358,20 +358,20 @@
 
   // --- the optimistic pendingUser driver ---------------------------------
 
-  // THE GUEST LANDS DIRECTLY IN THE DIALOG (owner directive 2026-12-15,
-  // completed 2026-12-19): a guest has NO sidebar to pick a dialogue
+  // THE DEMO LANDS DIRECTLY IN THE DIALOG (owner directive 2026-12-15,
+  // completed 2026-12-19): a demo has NO sidebar to pick a dialogue
   // from — re-entering /harness without ?chat= used to strand them on
   // the intro between visits. Auto-open the NEWEST dialogue once per
   // mount; an explicit "New dialogue" click (the nav item, the same
   // mount) keeps the intro — the once-flag blocks the re-open.
-  let guestAutoOpened = false;
+  let demoAutoOpened = false;
   $effect(() => {
     const current = agent;
-    if (!ready || current === null || $session?.guest !== true) return;
+    if (!ready || current === null || $session?.demo !== true) return;
     if (routeChat !== null || pendingUser !== null || busy) return;
     if ($sessionsStatus !== 'ready' || $sessions.length === 0) return;
-    if (guestAutoOpened) return;
-    guestAutoOpened = true;
+    if (demoAutoOpened) return;
+    demoAutoOpened = true;
     const newest = $sessions[0];
     if (newest === undefined) return;
     // eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -1049,7 +1049,7 @@
   </section>
 {:else if stage === 'consent'}
   <!-- task 247 (compliance P0): the entry consent gate — precedes the
-       guest POST (the acceptance rides {policy_version}); acceptance
+       demo POST (the acceptance rides {policy_version}); acceptance
        re-runs this boot. -->
   <section class="center">
     <div class="card">
@@ -1116,7 +1116,7 @@
             url={headerUrl}
             status={connection}
             {quotaPercent}
-            guest={$session?.guest === true}
+            demo={$session?.demo === true}
           />
         </div>
         <div class="messages" bind:this={messagesEl} role="log" aria-live="polite">

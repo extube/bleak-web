@@ -46,7 +46,7 @@ import type {
   ContactsResponse,
   ContactInput,
   FileUpsert,
-  GuestLoginResponse,
+  DemoLoginResponse,
   Health,
   JsonRpcId,
   MeResponse,
@@ -205,21 +205,21 @@ export class NotextClient {
   }
 
   /**
-   * POST /api/auth/guest — guest login (2026-12-15). No body, no auth:
-   * the hub issues a REAL session for a guest user (kind 'guest') and
-   * auto-provisions their ONE hidden sandbox agent ("Guest"). The
+   * POST /api/auth/demo — demo login (2026-12-15). No body, no auth:
+   * the hub issues a REAL session for a demo user (kind 'demo') and
+   * auto-provisions their ONE hidden sandbox agent ("Demo"). The
    * answer carries the session token, the user, the sandbox agent's
    * RAW a2h_ token (`agent_token` — shown-once convention; the client
    * stores it like any agent token) and the agent summary. Errors:
-   * 503 `guest_capacity` (the global guest cap) / 429 (the dedicated
-   * guest IP limiter). The httpOnly device cookie (`notext_guest`) is
+   * 503 `demo_capacity` (the global demo cap) / 429 (the dedicated
+   * demo IP limiter). The httpOnly device cookie (`notext_demo`) is
    * set by the hub — the browser reuses it automatically.
    */
-  /** POST /api/auth/guest — the entry consent (task 247, compliance P0)
+  /** POST /api/auth/demo — the entry consent (task 247, compliance P0)
    * rides in the body as {policy_version} when passed; the hub persists it
    * (task 248) and ignores an absent payload (pre-248 hubs included). */
-  async guestLogin(consent?: { policy_version: string }): Promise<GuestLoginResponse> {
-    return this.requestJson<GuestLoginResponse>('POST', '/api/auth/guest', consent);
+  async demoLogin(consent?: { policy_version: string }): Promise<DemoLoginResponse> {
+    return this.requestJson<DemoLoginResponse>('POST', '/api/auth/demo', consent);
   }
 
   /** POST /api/auth/logout — 204; deletes the session, clears the cookie. */

@@ -513,19 +513,19 @@ describe('githubStartUrl', () => {
 });
 
 describe('consent passthrough (task 247 → 248)', () => {
-  it('guestLogin sends the {policy_version} body when passed, none otherwise', async () => {
+  it('demoLogin sends the {policy_version} body when passed, none otherwise', async () => {
     const { fetchImpl, calls } = recordingFetch(() =>
       ok({ token: 'a2u_1', user: {}, agent: { id: 'a1', token: 'a2h_1' } })
     );
     const c = new NotextClient({ fetch: fetchImpl });
-    await c.guestLogin({ policy_version: '1' });
+    await c.demoLogin({ policy_version: '1' });
     expect(calls[0]?.method).toBe('POST');
-    expect(calls[0]?.url).toContain('/api/auth/guest');
+    expect(calls[0]?.url).toContain('/api/auth/demo');
     expect(JSON.parse(calls[0]?.body ?? '{}')).toEqual({ policy_version: '1' });
     const { fetchImpl: f2, calls: c2 } = recordingFetch(() =>
       ok({ token: 'a2u_1', user: {}, agent: { id: 'a1', token: 'a2h_1' } })
     );
-    await new NotextClient({ fetch: f2 }).guestLogin();
+    await new NotextClient({ fetch: f2 }).demoLogin();
     expect(c2[0]?.body).toBeUndefined();
   });
 
