@@ -19,11 +19,12 @@
    *     1px ground rule, idle-blinking;
    *   • 2: the mono pill "any clients" + the client list;
    *   • Y, the DARK FRAME structure (owner round 2026-12-21): an ink
-   *     outer block reads as the border; inside it the sage inner
-   *     block (rounded) carries the "web harness" pill, the ↗ arrow
-   *     and the duotone side profile (the owner's pixel portrait,
-   *     multiplied over sage); the serif "100%" + the mono check line
-   *     sit directly ON the dark ground — no off-white half.
+   *     outer block reads as the border; inside it the CANVAS inner
+   *     block (rounded, the site's own background — owner round
+   *     2026-12-21) carries the "web harness" pill, the ↗ arrow and
+   *     the duotone side profile (the owner's pixel portrait,
+   *     multiplied over the canvas); the serif "100%" + the mono check
+   *     line sit directly ON the dark ground — no off-white half.
    * Phone: the same structure stacks — full-width hero, the two sage
    * squares side by side, the dark-frame feature card full width.
    *
@@ -399,7 +400,9 @@
     min-height: 400px;
   }
   .feature-inner {
-    background: var(--lp-sage);
+    /* the site's own canvas inside the dark frame (owner round
+     * 2026-12-21): the beige ground carries pill/arrow/portrait */
+    background: var(--lp-canvas);
     border-radius: 12px;
     padding: 14px 14px 0;
     flex: 1;
@@ -414,14 +417,22 @@
     justify-content: space-between;
     gap: 10px;
   }
+  /* on the canvas ground the pill + arrow switch to ink */
+  .feature-inner .pill {
+    border-color: color-mix(in srgb, var(--lp-ink) 65%, transparent);
+    color: var(--lp-ink);
+  }
+  .feature-inner .arrow {
+    color: var(--lp-ink);
+  }
   .arrow {
     font-family: var(--nt-font-mono);
     font-size: 18px;
     line-height: 1;
     color: var(--lp-canvas);
   }
-  /* the B/W pixel portrait multiplied over the sage inner block — the
-   * white ground dissolves into sage, the ink stays ink (duotone) */
+  /* the B/W pixel portrait multiplied over the canvas inner block — the
+   * white ground dissolves into the beige canvas, the ink stays ink */
   .portrait {
     display: block;
     width: 74%;
