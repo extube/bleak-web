@@ -79,12 +79,17 @@ export interface DemoLoginResponse {
 
 /** POST /api/auth/guest — the guest account creation answer (owner
  * directive 2026-12-21): a FULL anonymous user (`kind='guest'`, the
- * same limits as a GitHub user) + the FOUR passkeys — the ONLY
- * plaintext delivery (hashes only at rest); shown once. */
+ * same limits as a GitHub user) created TOGETHER WITH ITS AGENT (the
+ * required `agent` body carries the /record payload) + the FOUR
+ * passkeys — the ONLY plaintext delivery (hashes only at rest); shown
+ * once. The agent's raw a2h_ token rides shown-once like the demo
+ * answer. */
 export interface GuestCreateResponse {
   token: string;
   user: NotextUser;
   passkeys: string[]; // 4 × `xxxx-xxxx-xxxx-xxxx`
+  agent_token: string;
+  agent: OwnedAgent;
 }
 
 /** GET /api/auth/github/callback — JSON fallback body; the httpOnly

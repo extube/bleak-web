@@ -28,7 +28,6 @@
   import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
   import GuestSignInButton from '#lib/components/notext/login/GuestSignInButton.svelte';
   import { notext } from '#lib/notext/api';
-  import { stageGuestPasskeys } from '#lib/notext/guestPasskeys';
   import { saveAgentTokenPair, getAgentTokenPair } from '#lib/notext/agentTokens';
   import { loadDevLoginScreen, type DevAuthScreenComponent } from '#lib/notext/devLogin';
   import { adoptSession, refreshSession, session } from '#lib/notext/session';
@@ -192,28 +191,12 @@
 
   // --- the guest entry (owner directive 2026-12-21) ----------------------
 
-  let guestWorking = $state(false);
-  let guestError = $state(false);
-
-  /** The guest account creation: POST /api/auth/guest (the consent
-   * rides, like every account-creating request) → the session is
-   * adopted → the four passkeys are STAGED in-memory (never persisted —
-   * the show-once custody) → the /login/guest page shows them once. */
-  async function startGuest(): Promise<void> {
-    guestWorking = true;
-    guestError = false;
-    try {
-      const res = await notext.guestCreate(
-        consentGiven ? { policy_version: POLICY_VERSION } : undefined
-      );
-      await adoptSession(res.token);
-      stageGuestPasskeys({ login: res.user.login, passkeys: res.passkeys });
-      await goto(resolve('/login/guest'));
-    } catch {
-      guestError = true;
-    } finally {
-      guestWorking = false;
-    }
+  /** The guest entry (owner directive 2026-12-21): the guest account is
+   * created TOGETHER WITH its agent — the user fills the /record form
+   * first and presses the white guest button THERE. This button opens
+   * /record (the guest path's start). */
+  function startGuest(): void {
+    void goto(resolve('/record'));
   }
 
   function openGithubStartUrl(): string {
@@ -346,12 +329,7 @@
            a FULL anonymous account with four passkeys (the show-once
            page follows the adoption). -->
       <div class="guest-zone">
-        <GuestSignInButton onclick={startGuest} disabled={guestWorking || $st.kind === 'waiting'} />
-        {#if guestError}
-          <p class="guest-error" role="alert">
-            {translate($locale, 'nt.guest.error' as MessageKey)}
-          </p>
-        {/if}
+        <GuestSignInButton onclick={startGuest} disabled={$st.kind === 'waiting'} />
         <!-- The passkey re-entry lives on its own page (owner directive
              2026-12-21: only TWO buttons here) — this LINK opens
              /login/restore (the typed passkey OR the QR screenshot). -->
@@ -556,18 +534,15 @@
     color: var(--text-primary);
   }
   /* --- the guest zone (owner directive 2026-12-21): the white guest
-   * button + the restore link (the passkey entry lives on its own
-   * page — only TWO buttons here). --- */
+   * button (SAME WIDTH as the GitHub one — the zone stretches to the
+   * card's full grid area; the card centers shrink-to-fit items) + the
+   * restore link (the passkey entry lives on its own page — only TWO
+   * buttons here). --- */
   .guest-zone {
     display: grid;
     gap: var(--nt-space-2);
-  }
-  .guest-error {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--danger);
+    width: 100%;
+    justify-self: stretch;
   }
   .restore-link {
     justify-self: center;

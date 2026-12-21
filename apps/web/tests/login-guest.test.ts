@@ -51,7 +51,17 @@ const { fakeHubFetch, hubState } = vi.hoisted(() => {
           '1122-3344-5566-7788',
           '99aa-bbcc-ddee-ff00',
           'dead-beef-cafe-1234'
-        ]
+        ],
+        agent_token: 'a2h_guestagenttoken1234',
+        agent: {
+          id: 'a-guest-agent',
+          slug: 'guest-agent-1',
+          name: 'Guest Agent',
+          description: 'made through /record',
+          status: 'active',
+          public_url: 'http://hub.test/a2a/guest-agent-1',
+          created_at: '2026-12-21T10:00:00Z'
+        }
       });
     }
     if (url === '/api/auth/passkey' && method === 'POST') {
@@ -106,15 +116,24 @@ afterEach(() => {
 });
 
 describe('api-client: the guest endpoints', () => {
-  it('guestCreate POSTs /api/auth/guest with the consent body and answers the four passkeys', async () => {
-    const res = await notext.guestCreate({ policy_version: '1' });
-    expect(hubState.lastGuestBody).toEqual({ policy_version: '1' });
+  it('guestCreate POSTs /api/auth/guest with the REQUIRED agent body + consent, and answers passkeys + agent token', async () => {
+    const res = await notext.guestCreate({
+      policy_version: '1',
+      agent: { slug: 'guest-agent-1', name: 'Guest Agent' }
+    });
+    expect(hubState.lastGuestBody).toEqual({
+      policy_version: '1',
+      agent: { slug: 'guest-agent-1', name: 'Guest Agent' }
+    });
     expect(res.user.kind).toBe('guest');
     expect(res.user.login).toBe('guest-9f8e7d6c');
     expect(res.passkeys).toHaveLength(4);
     for (const pk of res.passkeys) {
       expect(pk).toMatch(/^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/);
     }
+    // the agent came WITH the creation (the /record payload)
+    expect(res.agent_token).toBe('a2h_guestagenttoken1234');
+    expect(res.agent.slug).toBe('guest-agent-1');
   });
 
   it('passkeyLogin POSTs {passkey}; a wrong passkey raises the 401', async () => {
@@ -174,15 +193,16 @@ describe('the session adoption', () => {
 });
 
 describe('wiring: source assertions', () => {
-  it('/login: exactly TWO buttons (GitHub + white guest), the restore link — the passkey entry lives on its own page', () => {
+  it('/login: exactly TWO buttons (GitHub + white guest), the restore link — the guest creation happens on /record', () => {
     const src = readFileSync(join(WEB_ROOT, 'src/routes/login/+page.svelte'), 'utf8');
     expect(src).toContain('GuestSignInButton');
     expect(src).toContain('startGuest');
-    expect(src).toContain('notext.guestCreate(');
-    expect(src).toContain('consentGiven ? { policy_version: POLICY_VERSION } : undefined');
-    expect(src).toContain('await adoptSession(res.token)');
-    expect(src).toContain('stageGuestPasskeys({ login: res.user.login, passkeys: res.passkeys })');
-    expect(src).toContain("resolve('/login/guest')");
+    // owner directive 2026-12-21: the guest account is created TOGETHER
+    // WITH its agent — the white button opens /record (the guest path's
+    // start; the fields are filled FIRST)
+    expect(src).toContain("resolve('/record')");
+    expect(src).not.toContain('guestCreate');
+    expect(src).not.toContain('stageGuestPasskeys');
     // the passkey entry moved OFF the page (owner directive 2026-12-21:
     // only two buttons) — the LINK opens /login/restore
     expect(src).toContain("resolve('/login/restore')");
@@ -190,14 +210,25 @@ describe('wiring: source assertions', () => {
     expect(src).not.toContain('loginWithPasskey');
     expect(src).not.toContain('passkeyLogin');
     expect(src).not.toContain('<form');
+    // the same width as the GitHub button: the guest zone stretches to
+    // the card's full grid area (the card centers shrink-to-fit items)
+    expect(src).toMatch(/\.guest-zone \{[^}]*justify-self: stretch/s);
   });
 
-  it('/login/restore: the typed passkey OR the QR screenshot decode — both hit POST /api/auth/passkey', () => {
+  it('/login/restore: the typed passkey OR the camera scan — both hit POST /api/auth/passkey; no file picker', () => {
     const src = readFileSync(join(WEB_ROOT, 'src/routes/login/restore/+page.svelte'), 'utf8');
     expect(src).toContain('notext.passkeyLogin(passkey)');
     expect(src).toContain('await adoptSession(res.token)');
-    expect(src).toContain('decodeQrFile(file)');
     expect(src).toContain('firstPasskeyFromQr(text)');
+    // owner directive 2026-12-21: the page JUST SCANS — the camera
+    // starts on mount (no file picker)
+    expect(src).toContain('getUserMedia');
+    expect(src).toContain('jsQR(image.data');
+    expect(src).toContain("facingMode: 'environment'");
+    expect(src).toContain('startScan()');
+    expect(src).toContain('stopScan()');
+    expect(src).not.toContain("type=\"file\"");
+    expect(src).not.toContain('decodeQrFile');
     // the agent-aware target (no agents → /record, else /harness)
     expect(src).toMatch(/function target\(\)/);
     expect(src).toContain("resolve('/record')");
@@ -205,6 +236,28 @@ describe('wiring: source assertions', () => {
     // the decoded/typed passkey is never persisted
     expect(src).not.toContain('localStorage');
     expect(src).not.toContain('sessionStorage');
+  });
+
+  it('/record: the guest path creates the account WITH the agent from THIS form', () => {
+    const src = readFileSync(join(WEB_ROOT, 'src/routes/record/+page.svelte'), 'utf8');
+    expect(src).toContain('GuestSignInButton');
+    expect(src).toContain('submitAsGuest');
+    // the required agent payload rides the creation (the /record fields)
+    expect(src).toContain('notext.guestCreate({');
+    expect(src).toContain('agent: {');
+    expect(src).toContain('policy_version: POLICY_VERSION');
+    expect(src).toContain('await adoptSession(res.token)');
+    expect(src).toContain('saveAgentToken(res.agent.id, res.agent_token)');
+    // the persona files upload to the freshly created agent
+    expect(src).toContain('notext.putFile(res.agent.id, file.path');
+    // the flow ends at the show-once passkeys page (no token reveal)
+    expect(src).toContain('stageGuestPasskeys({ login: res.user.login, passkeys: res.passkeys })');
+    expect(src).toContain("resolve('/login/guest')");
+    // the shared validation + failure tail
+    expect(src).toContain('preSubmitFiles()');
+    expect(src).toContain('applyRegistrationFailure(registrationFailure(error))');
+    // the unauthenticated slot: the consent gate precedes BOTH buttons
+    expect(src).toContain('!authenticated && !consentGiven');
   });
 
   it('/login/guest: consume-once custody, the four copyable passkeys, ONE QR of all four, the agent-aware continue', () => {

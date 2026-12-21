@@ -226,13 +226,19 @@ export class NotextClient {
   /**
    * POST /api/auth/guest — the guest user type (owner directive
    * 2026-12-21): creates a FULL anonymous account (`kind='guest'`, the
-   * same limits as a GitHub user) with FOUR passkeys. The passkeys ride
-   * the answer in plaintext EXACTLY ONCE (hashes only at rest) — the
-   * client shows them once and never persists them. The entry consent
-   * rides in the body when passed (task 248).
+   * same limits as a GitHub user) TOGETHER WITH ITS AGENT — the
+   * REQUIRED `agent` body carries the /record form payload (the same
+   * validation as /api/me/agents; a guest never exists without an
+   * agent). The passkeys ride the answer in plaintext EXACTLY ONCE
+   * (hashes only at rest) — the client shows them once and never
+   * persists them; the agent's raw a2h_ token rides shown-once too.
+   * The entry consent rides in the body when passed (task 248).
    */
-  async guestCreate(consent?: { policy_version: string }): Promise<GuestCreateResponse> {
-    return this.requestJson<GuestCreateResponse>('POST', '/api/auth/guest', consent);
+  async guestCreate(body: {
+    agent: RegisterRequest;
+    policy_version?: string;
+  }): Promise<GuestCreateResponse> {
+    return this.requestJson<GuestCreateResponse>('POST', '/api/auth/guest', body);
   }
 
   /**

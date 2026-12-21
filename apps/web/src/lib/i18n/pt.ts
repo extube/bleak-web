@@ -1175,9 +1175,9 @@ export const pt: Record<MessageKey, string> = {
   'nt.guest.restore.link': 'Restore with a passkey',
   'nt.guest.restore.title': 'Log in with a passkey',
   'nt.guest.restore.hint':
-    'Enter one of your four passkeys — or log in with the QR screenshot you saved at creation, without entering anything.',
-  'nt.guest.restore.qr': 'Log in with the QR code (choose the screenshot)',
-  'nt.guest.restore.qr.failed': 'The QR code was not recognized. Try another screenshot or enter the passkey by hand.',
+    'Enter one of your four passkeys — or point the camera at the QR code you saved at creation: the scan logs you in.',
+  'nt.guest.restore.qr': 'Point the camera at the QR code',
+  'nt.guest.restore.qr.failed': 'The camera is not available — enter the passkey manually.',
   /* --- task 249 (compliance P0): the account danger zone
    * (AccountDangerZone.svelte on /harness/settings). EN copy as the
    * pending-translation placeholder in non-ru locales (owner directive

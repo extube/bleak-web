@@ -10,19 +10,81 @@
    * is dropped (the hub keeps hashes only). After the adoption the
    * agent-aware routing applies (no agents → /record, else /harness).
    */
+  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { get } from 'svelte/store';
+  import jsQR from 'jsqr';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import { notext } from '#lib/notext/api';
   import { adoptSession, session } from '#lib/notext/session';
-  import { decodeQrFile, firstPasskeyFromQr } from '#lib/notext/guestRestore';
+  import { firstPasskeyFromQr } from '#lib/notext/guestRestore';
 
   let passkeyInput = $state('');
   let working = $state(false);
   let error = $state(false);
-  let qrError = $state(false);
-  let fileInput = $state<HTMLInputElement | null>(null);
+  let cameraFailed = $state(false);
+  let videoEl = $state<HTMLVideoElement | null>(null);
+
+  /** The camera scan (owner directive 2026-12-21): the page JUST SCANS
+   * — the stream starts on mount, every 250ms a frame goes through
+   * jsQR, the first decoded passkey line logs the user in (no typing).
+   * The stream stops on decode, on login and on unmount; when the
+   * camera is unavailable/denied the typed-passkey path remains. */
+  let cameraActive = $state(false);
+  let scanTimer: ReturnType<typeof setInterval> | undefined;
+  let stream: MediaStream | null = null;
+
+  async function startScan(): Promise<void> {
+    if (cameraActive) return;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }
+      });
+      if (videoEl !== null) {
+        videoEl.srcObject = stream;
+        await videoEl.play();
+      }
+      cameraActive = true;
+      cameraFailed = false;
+      scanTimer = setInterval(() => void scanFrame(), 250);
+    } catch {
+      cameraFailed = true; // the typed-passkey path remains
+    }
+  }
+
+  function stopScan(): void {
+    if (scanTimer !== undefined) clearInterval(scanTimer);
+    scanTimer = undefined;
+    stream?.getTracks().forEach((track) => track.stop());
+    stream = null;
+    cameraActive = false;
+  }
+
+  onMount(() => {
+    void startScan();
+    return () => stopScan();
+  });
+
+  async function scanFrame(): Promise<void> {
+    const video = videoEl;
+    if (video === null || working || video.videoWidth === 0) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (ctx === null) return;
+    ctx.drawImage(video, 0, 0);
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const code = jsQR(image.data, image.width, image.height);
+    const text = code?.data ?? null;
+    if (text === null) return; // no QR in this frame — keep scanning
+    const passkey = firstPasskeyFromQr(text);
+    if (passkey === null) return; // a foreign QR — keep scanning
+    stopScan();
+    const ok = await login(passkey);
+    if (!ok) void startScan(); // a stale QR / transient failure — scan on
+  }
 
   /** The agent-aware post-restore target (the /login rule: no agents →
    * the creation page, else the harness). */
@@ -34,7 +96,7 @@
     if (!passkey || working) return false;
     working = true;
     error = false;
-    qrError = false;
+    cameraFailed = false;
     try {
       const res = await notext.passkeyLogin(passkey);
       await adoptSession(res.token);
@@ -52,31 +114,6 @@
     event?.preventDefault();
     const ok = await login(passkeyInput.trim());
     if (!ok) error = true;
-  }
-
-  /** The QR path: decode the chosen screenshot, take its first valid
-   * passkey line and log in — without entering anything by hand. */
-  async function submitQr(): Promise<void> {
-    const file = fileInput?.files?.[0];
-    if (file === undefined || working) return;
-    working = true;
-    error = false;
-    qrError = false;
-    try {
-      const text = await decodeQrFile(file);
-      const passkey = text === null ? null : firstPasskeyFromQr(text);
-      if (passkey === null) {
-        qrError = true;
-        return;
-      }
-      const ok = await login(passkey);
-      if (!ok) qrError = true;
-    } catch {
-      qrError = true;
-    } finally {
-      working = false;
-      if (fileInput !== null) fileInput.value = ''; // re-choosable
-    }
   }
 
   const title = $derived(translate($locale, 'nt.guest.restore.title' as MessageKey));
@@ -121,20 +158,16 @@
       <p class="fail" role="alert">{invalid}</p>
     {/if}
 
-    <!-- The QR path: the screenshot the user saved at creation carries
-         all four passkeys — one decoded line is enough to log in. -->
-    <label class="qr-zone">
-      <input
-        class="sr"
-        type="file"
-        accept="image/*"
-        bind:this={fileInput}
-        onchange={() => void submitQr()}
-      />
-      <span class="qr-label">{qrLabel}</span>
-    </label>
-    {#if qrError}
-      <p class="fail" role="alert">{qrFailed}</p>
+    <!-- The QR path: the page JUST SCANS — the camera starts on mount,
+         the first decoded passkey line logs the user in (no typing). -->
+    <div class="qr-scan">
+      <video class="scan" bind:this={videoEl} muted playsinline></video>
+      <p class="qr-note" aria-live="polite">
+        {cameraFailed ? qrFailed : qrLabel}
+      </p>
+    </div>
+    {#if error}
+      <p class="fail" role="alert">{invalid}</p>
     {/if}
 
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
@@ -217,30 +250,25 @@
     line-height: 1.5;
     color: var(--danger);
   }
-  .qr-zone {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  .qr-scan {
+    display: grid;
     gap: var(--nt-space-2);
-    min-height: var(--nt-control-h);
-    padding: 0 var(--nt-space-4);
-    border: 1px dashed var(--border-default);
+    justify-items: center;
+  }
+  .scan {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-input);
-    cursor: pointer;
+    object-fit: cover;
+    background: var(--bg-overlay);
+  }
+  .qr-note {
+    margin: 0;
     font-family: var(--nt-font-sans);
-    font-size: 13px;
+    font-size: 12px;
     color: var(--text-secondary);
-  }
-  .qr-zone:hover {
-    color: var(--text-primary);
-  }
-  /* The file input is the invisible engine of the dashed drop zone. */
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    text-align: center;
   }
   .back {
     justify-self: start;
@@ -251,7 +279,6 @@
     text-underline-offset: 3px;
   }
   .passkey-go:focus-visible,
-  .qr-zone:focus-within,
   .back:focus-visible {
     outline: 2px solid var(--accent-blue);
     outline-offset: 2px;

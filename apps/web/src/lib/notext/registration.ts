@@ -396,8 +396,7 @@ export async function submitRegistration(
   };
 }
 
-function registrationFailure(error: unknown): RegistrationResult {
-  // Imported lazily-ish: the error classes are structurally matched (no
+export function registrationFailure(error: unknown): RegistrationResult {  // Imported lazily-ish: the error classes are structurally matched (no
   // instanceof coupling) so a mock transport's plain rejects map too.
   if (isNotextApiError(error)) return { kind: 'http', error };
   return { kind: 'network', error: error as NotextNetworkError };

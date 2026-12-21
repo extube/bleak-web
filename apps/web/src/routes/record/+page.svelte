@@ -67,8 +67,8 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
-  import { session, refreshSession } from '#lib/notext/session';
-  import { hasCurrentConsent } from '#lib/notext/consent';
+  import { session, refreshSession, adoptSession } from '#lib/notext/session';
+  import { hasCurrentConsent, POLICY_VERSION } from '#lib/notext/consent';
   import ConsentGate from '#lib/components/notext/consent/ConsentGate.svelte';
   import { setActiveAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
@@ -96,11 +96,14 @@
     type PickedPersonaFile,
     type PersonaSlotPath
   } from '#lib/notext/registration';
+  import { registrationFailure, type RegistrationResult } from '#lib/notext/registration';
   import SlugField from '#lib/components/notext/register/SlugField.svelte';
   import FileDropSlot from '#lib/components/notext/register/FileDropSlot.svelte';
   import PersonaExplainer from '#lib/components/notext/register/PersonaExplainer.svelte';
   import TokenReveal from '#lib/components/notext/register/TokenReveal.svelte';
   import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
+  import GuestSignInButton from '#lib/components/notext/login/GuestSignInButton.svelte';
+  import { stageGuestPasskeys } from '#lib/notext/guestPasskeys';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
   import ChatEmptyState from '#lib/components/notext/sessions/ChatEmptyState.svelte';
   // 2026-12-10 owner request (round 2): the intro block's image is the
@@ -333,29 +336,8 @@
   async function handleSubmit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (submitting || !isSlugShapeValid(slug)) return;
-    const files = FILE_SLOTS.map((slot) => picked[slot.path]).filter(
-      (file): file is PickedPersonaFile => file !== null
-    );
-    // §13.4.2: the files are REQUIRED — any empty slot blocks the submit
-    // with the inline alert and NO API call (submit stays enabled while
-    // the slug is shape-valid; no disabled-with-reason machinery).
-    if (files.length < FILE_SLOTS.length) {
-      filesRequiredShown = true;
-      return;
-    }
-    filesRequiredShown = false;
-    // the phone gate (the owner directive 2026-12-18): a phone-shaped
-    // row is REJECTED with the inline row error — NO API call, the same
-    // contactRowErrors mechanism the server 400 uses
-    const phoneRows = contactRows(contacts).filter((row) => row.kind === 'phone');
-    if (phoneRows.length > 0) {
-      contactRowErrors = contacts.map((_, i) =>
-        phoneRows.some((row) => row.uiIndex === i)
-          ? translate($locale, 'nt.register.contacts.error.phone' as MessageKey)
-          : null
-      );
-      return;
-    }
+    const files = preSubmitFiles();
+    if (files === null) return;
     submitting = true;
     submitError = null;
     contactRowErrors = contacts.map(() => null); // §25.2: a fresh attempt
@@ -379,6 +361,38 @@
       void refreshSession(); // the sidebar sees the new agent
       return;
     }
+    await applyRegistrationFailure(result);
+  }
+
+  /** The shared pre-submit validation (§13.4.2 the REQUIRED files +
+   * the phone gate, owner directive 2026-12-18): null blocks the submit
+   * with the SAME inline states as before (NO API call); the picked
+   * files ride on for both submit paths. */
+  function preSubmitFiles(): PickedPersonaFile[] | null {
+    const files = FILE_SLOTS.map((slot) => picked[slot.path]).filter(
+      (file): file is PickedPersonaFile => file !== null
+    );
+    if (files.length < FILE_SLOTS.length) {
+      filesRequiredShown = true;
+      return null;
+    }
+    filesRequiredShown = false;
+    const phoneRows = contactRows(contacts).filter((row) => row.kind === 'phone');
+    if (phoneRows.length > 0) {
+      contactRowErrors = contacts.map((_, i) =>
+        phoneRows.some((row) => row.uiIndex === i)
+          ? translate($locale, 'nt.register.contacts.error.phone' as MessageKey)
+          : null
+      );
+      return null;
+    }
+    return files;
+  }
+
+  /** The shared submit-failure tail (the 401/403 login redirect, the
+   * per-row 400 mapping, the mapped area) — BOTH submit paths route
+   * through it. */
+  async function applyRegistrationFailure(result: RegistrationResult): Promise<void> {
     if (result.kind === 'http' && result.error.status === 401) {
       // Session expired mid-form → the login redirect (guard semantics).
       // The return literal is '/record' (DESIGN §18.6a).
@@ -412,6 +426,63 @@
       ...(mapped.params !== undefined ? { params: mapped.params } : {}),
       ...(result.kind === 'http' ? { code: result.error.code } : {})
     };
+  }
+
+  // --- the guest path (owner directive 2026-12-21) -----------------------
+
+  let guestWorking = $state(false);
+
+  /** The guest submit: the SAME /record validation as the create-agent
+   * submit, then POST /api/auth/guest — the guest account AND its agent
+   * are created together (the required agent body; a guest never
+   * exists without an agent). The session is adopted, the a2h_ token
+   * custody saved, the persona files uploaded best-effort, and the
+   * flow opens the show-once passkeys page (the passkeys, not the
+   * token reveal, are the critical show-once artifact here). */
+  async function submitAsGuest(): Promise<void> {
+    if (guestWorking || submitting || !isSlugShapeValid(slug)) return;
+    const files = preSubmitFiles();
+    if (files === null) return;
+    guestWorking = true;
+    submitting = true;
+    submitError = null;
+    contactRowErrors = contacts.map(() => null); // §25.2: a fresh attempt
+    try {
+      const surviving = contactRows(contacts);
+      const res = await notext.guestCreate({
+        ...(consentGiven ? { policy_version: POLICY_VERSION } : {}),
+        agent: {
+          slug,
+          ...(displayName !== '' ? { name: displayName } : {}),
+          ...(description !== '' ? { description } : {}),
+          ...(surviving.length > 0
+            ? { contacts: surviving.map((row) => ({ kind: row.kind, value: row.value })) }
+            : {}),
+          url_mode: modeUrlMode(MODE)
+        }
+      });
+      await adoptSession(res.token);
+      saveAgentToken(res.agent.id, res.agent_token); // the shown-once custody
+      let failed = 0;
+      for (const file of files) {
+        try {
+          await notext.putFile(res.agent.id, file.path, { content: file.content, kind: file.kind }, res.agent_token);
+        } catch {
+          failed += 1; // the agent exists — never block the passkeys page
+        }
+      }
+      clearRegisterDraft(); // §18.6b: success is the clearing event
+      partialFailures = failed;
+      setActiveAgent(res.agent.id);
+      void refreshSession(); // the sidebar sees the new agent
+      stageGuestPasskeys({ login: res.user.login, passkeys: res.passkeys });
+      await goto(resolve('/login/guest'));
+    } catch (error) {
+      await applyRegistrationFailure(registrationFailure(error));
+    } finally {
+      guestWorking = false;
+      submitting = false;
+    }
   }
 </script>
 
@@ -641,11 +712,22 @@
       {#if !sessionReady}
         <!-- §18.6a: the session check is in flight — the ACTION SLOT is a
              reserved empty row (no wrong-button flash for either audience). -->
+      {:else if !authenticated && !consentGiven}
+        <!-- task 247 (compliance P0): the consent gate precedes the
+             account-creating requests here too — the guest submit (the
+             white button, owner directive 2026-12-21) AND the GitHub
+             navigation. The acceptance records and re-renders the slot. -->
+        <ConsentGate onaccept={() => (consentGiven = true)} />
       {:else if !authenticated}
-        <!-- §18.6a: the unauthenticated action — the extracted /login
-             button; the sign-in round-trip preserves the form (the draft). -->
+        <!-- §18.6a: the unauthenticated action — the GitHub button (the
+             sign-in round-trip preserves the form draft) AND the white
+             guest button (owner directive 2026-12-21: the guest account
+             + its agent are created together FROM THIS FORM — the fields
+             above are the required agent payload). Same width, one row
+             rhythm. -->
         <div class="sign-in">
           <GithubSignInButton onclick={signIn} />
+          <GuestSignInButton onclick={() => void submitAsGuest()} disabled={guestWorking} />
         </div>
       {:else if !consentGiven}
         <!-- task 247 (compliance P0): the entry consent gate — precedes
