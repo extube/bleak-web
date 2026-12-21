@@ -546,11 +546,11 @@
   }
   .restore-link {
     justify-self: center;
+    margin-top: var(--nt-space-4);
     font-family: var(--nt-font-sans);
     font-size: 12px;
     color: var(--text-secondary);
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    text-decoration: none;
   }
   .restore-link:hover,
   .restore-link:focus-visible {
