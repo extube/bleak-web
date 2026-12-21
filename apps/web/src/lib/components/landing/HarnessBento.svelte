@@ -11,12 +11,11 @@
    *   X 2        1/2 = the stacked sage squares
    *   Y Y        Y = the dark-frame feature card (full-width bottom row)
    *   • X (ink): serif "connect harnesses" head, the CONNECTION
-   *     DIAGRAM (owner round 2026-12-21) — the agent in a round circle
-   *     (block 04 badge style) connected to three pixel devices (pc,
-   *     laptop, phone) through animated dotted lines — ON THE DARK
-   *     GROUND (the orb keeps its canvas badge ring; the devices and
-   *     the marching dots are light-on-ink), "NOTEXT.ME" mark + mono
-   *     tag;
+   *     DIAGRAM (owner round 2026-12-21) — the ANTENNA AGENT, inverted
+   *     (transparent circle, light ring, light-on-transparent sprite)
+   *     connected to three pixel devices (pc, laptop, phone) through
+   *     animated dotted lines — ON THE DARK GROUND, "NOTEXT.ME" mark
+   *     + mono tag;
    *   • 1: NO green block — the four DARK ROUNDED TILES are the block
    *     itself, filling its whole space (owner round 2026-12-21):
    *     claude-code, codex, opencode, pi — the /harness icons on
@@ -77,9 +76,27 @@
    * pulse aesthetic). The devices are hand-drawn sprite grids in the
    * same landing palette (ink/mid/hi) rendered through PixelAgent. */
   import PixelAgent from './PixelAgent.svelte';
-  import { BADGE_HEADS, type AgentSprite } from './pixelAgents';
+  import type { AgentSprite } from './pixelAgents';
 
-  const AGENT_HEAD = BADGE_HEADS.headRound;
+  /* the ANTENNA AGENT, INVERTED (owner round 2026-12-21): the
+   * dark-ground variant of the roster's headScout — light outline,
+   * mid-slate face, blinking eyes ('e' = ink + highlight blink), all
+   * on a TRANSPARENT ground inside the transparent circle */
+  const AGENT_HEAD: AgentSprite = {
+    id: 'head-scout-dark',
+    role: '',
+    grid: [
+      '......h......',
+      '......h......',
+      '...hhhhhhh...',
+      '..hmmmmmmmh..',
+      '..hmkkkkkmh..',
+      '..hmkekekmh..',
+      '..hmkkkkkmh..',
+      '..hmmmmmmmh..',
+      '...hhhhhhh...'
+    ]
+  };
 
   /* the three devices — DARK-GROUND variants (owner round 2026-12-21:
    * the diagram sits on the ink card): light outlines, mid-slate
@@ -480,7 +497,9 @@
   .link-dev.d3 {
     left: calc(83.33% - 1px);
   }
-  /* the agent badge — block 04's round circle (canvas ring, ink border) */
+  /* the agent badge — block 04's round circle, INVERTED (owner round
+   * 2026-12-21): transparent fill, canvas-light ring on the dark
+   * ground */
   .agent-orb {
     position: absolute;
     top: var(--orb-top);
@@ -489,9 +508,9 @@
     box-sizing: border-box;
     width: var(--orb-size);
     height: var(--orb-size);
-    border: 1px solid var(--lp-ink);
+    border: 1px solid var(--lp-canvas);
     border-radius: 50%;
-    background: var(--lp-canvas);
+    background: transparent;
     display: grid;
     place-items: center;
   }
