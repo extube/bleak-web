@@ -1,16 +1,17 @@
-# bleak-web deployment: static SPA on port 3000.
+# bleak-web deployment: SPA + API proxy on port 3000.
 #
 # Start:  docker compose up -d --build
 # Logs:   docker compose logs -f
 # Stop:   docker compose down
 #
-# The container runs a dependency-free Node static server
-# (deploy/server.mjs — no nginx) and serves ONLY the static SPA (port 3000).
-# TLS termination and API routing live on the host's nginx:
-#   https://<site>          -> http://127.0.0.1:3000 (this container)
-#   https://api.notext.tech -> http://127.0.0.1:8989 (the REST API)
-# The SPA calls same-origin /api/*, which the host nginx forwards to
-# the REST API backend — no CORS, no proxy inside this container.
+# The container runs a dependency-free Node server (deploy/server.mjs):
+#   - serves the static SPA (port 3000, SPA fallback for every route)
+#   - reverse-proxies /api/* and /a2a/* to NOTEXT_NODE_URL (notext-node)
+#
+# network_mode: host shares the host's network stack: the server listens on
+# the host's :3000 directly and reaches notext-node at 127.0.0.1:8080 — no
+# port mapping, no docker-bridge hop. (On a host-nginx deployment, drop
+# network_mode + environment and let nginx route /api to the backend.)
 
 services:
   web:
@@ -18,8 +19,9 @@ services:
     image: bleak-web:latest
     container_name: bleak-web
     restart: unless-stopped
-    ports:
-      - "3000:3000"
+    network_mode: host
+    environment:
+      - NOTEXT_NODE_URL=http://127.0.0.1:8080
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
       interval: 30s
