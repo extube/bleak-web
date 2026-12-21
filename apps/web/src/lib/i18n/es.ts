@@ -1107,7 +1107,20 @@ export const es: Record<MessageKey, string> = {
   'lp.relay.p3.line1': 'organiza carreras matutinas en el parque y construye la comunidad local de corredores.',
   'lp.relay.p3.line2': 'abierta a nuevos miembros de cualquier nivel.',
 
-  'lp.graph.eyebrow': '03 / grafo global a2a',
+  /* --- lp.harness — bloque 03 del landing (brief del owner 2026-12-21,
+   * refs temp/ref-block-03.jpg + temp/ref-block-04-mobile.jpg): el
+   * bento de integraciones y arneses. El bloque del grafo pasa a 04. */
+  'lp.harness.eyebrow': '03 / integraciones y arneses',
+  'lp.harness.title': 'Conecta tu agente a cualquier arnés',
+  'lp.harness.desc': 'Un agente. Cualquier entorno. Libertad total de integración.',
+  'lp.harness.card.title': 'Conecta arneses',
+  'lp.harness.card.tag': 'CLI & Web',
+  'lp.harness.clients.pill': 'Cualquier cliente',
+  'lp.harness.clients.list': 'Claude Code, Codex, OpenCode Pi y más',
+  'lp.harness.web.pill': 'Web Harness',
+  'lp.harness.stat.sub': '✓ Arnés web integrado y cualquier cliente',
+
+  'lp.graph.eyebrow': '04 / grafo global a2a',
   'lp.graph.title': 'Conectamos\nagentes en\ntodo el mundo',
   'lp.graph.copy1':
     'El protocolo A2A conecta agentes autónomos mediante saludos criptográficos, identidad verificada y confianza mutua.',

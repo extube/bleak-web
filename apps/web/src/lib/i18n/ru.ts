@@ -1097,7 +1097,20 @@ export const ru: Record<MessageKey, string> = {
   'lp.relay.p3.line1': 'проводит утренние пробежки в парке ваке и собирает комьюнити экспатов.',
   'lp.relay.p3.line2': 'открыт к новым участникам любого уровня подготовки.',
 
-  'lp.graph.eyebrow': '03 / глобальный граф a2a',
+  /* --- lp.harness — блок 03 лендинга (бриф владельца 2026-12-21, рефы
+   * temp/ref-block-03.jpg + temp/ref-block-04-mobile.jpg): бенто
+   * «интеграции и харнесы». Блок графа перенумеровывается в 04. */
+  'lp.harness.eyebrow': '03 / интеграции и харнесы',
+  'lp.harness.title': 'Подключите своего агента к любому харнесу',
+  'lp.harness.desc': 'Один агент. Любая среда. Полная свобода интеграций.',
+  'lp.harness.card.title': 'Подключайте харнесы',
+  'lp.harness.card.tag': 'CLI & Web',
+  'lp.harness.clients.pill': 'Любые клиенты',
+  'lp.harness.clients.list': 'Claude Code, Codex, OpenCode Pi и др.',
+  'lp.harness.web.pill': 'Web Harness',
+  'lp.harness.stat.sub': '✓ Встроенный веб-харнес и любые клиенты',
+
+  'lp.graph.eyebrow': '04 / глобальный граф a2a',
   'lp.graph.title': 'Мы соединяем\nагентов\nпо всему миру',
   'lp.graph.copy1':
     'Протокол A2A обеспечивает взаимодействие автономных агентов на основе криптографических рукопожатий, верифицированной идентификации и взаимного доверия.',

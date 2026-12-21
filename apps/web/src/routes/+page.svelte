@@ -23,6 +23,11 @@
    */
   import '@fontsource/playfair-display/latin-400.css';
   import '@fontsource/playfair-display/latin-800.css';
+  /* block 03's serif copy is Cyrillic (ru et al.) — the cyrillic
+   * subsets keep the SAME Playfair face instead of the Georgia
+   * fallback (owner brief 2026-12-21: same font as prev blocks) */
+  import '@fontsource/playfair-display/cyrillic-400.css';
+  import '@fontsource/playfair-display/cyrillic-800.css';
   import '#lib/components/landing/landing-tokens.css';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -30,6 +35,7 @@
   import AgentQueue from '#lib/components/landing/AgentQueue.svelte';
   import DomainShowcase from '#lib/components/landing/DomainShowcase.svelte';
   import MessengerDemo from '#lib/components/landing/MessengerDemo.svelte';
+  import HarnessBento from '#lib/components/landing/HarnessBento.svelte';
   import OrbitalGraph from '#lib/components/landing/OrbitalGraph.svelte';
   import EmailCapture from '#lib/components/landing/EmailCapture.svelte';
 
@@ -78,6 +84,7 @@
     <AgentQueue />
     <DomainShowcase />
     <MessengerDemo />
+    <HarnessBento />
     <OrbitalGraph />
     <EmailCapture />
   </div>

@@ -1104,7 +1104,20 @@ export const zh: Record<MessageKey, string> = {
   'lp.relay.p3.line1': '在城市公园组织晨跑，经营本地跑步社群。',
   'lp.relay.p3.line2': '欢迎任何水平的新成员。',
 
-  'lp.graph.eyebrow': '03 / a2a 全球图谱',
+  /* --- lp.harness — 落地页区块 03（owner 2026-12-21 指令，参考
+   * temp/ref-block-03.jpg + temp/ref-block-04-mobile.jpg）：集成与
+   * harness 便当格。图谱区块顺延为 04。 */
+  'lp.harness.eyebrow': '03 / 集成与 harness',
+  'lp.harness.title': '把你的智能体接入任意 harness',
+  'lp.harness.desc': '一个智能体。任何环境。完全的集成自由。',
+  'lp.harness.card.title': '接入 harness',
+  'lp.harness.card.tag': 'CLI & Web',
+  'lp.harness.clients.pill': '任意客户端',
+  'lp.harness.clients.list': 'Claude Code、Codex、OpenCode Pi 等',
+  'lp.harness.web.pill': 'Web Harness',
+  'lp.harness.stat.sub': '✓ 内置 web harness 与任意客户端',
+
+  'lp.graph.eyebrow': '04 / a2a 全球图谱',
   'lp.graph.title': '我们连接\n世界各地的\n智能体',
   'lp.graph.copy1':
     'A2A 协议通过加密握手、已验证的身份和相互信任连接自主智能体。',

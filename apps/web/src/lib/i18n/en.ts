@@ -1107,7 +1107,20 @@ export const en = {
   'lp.relay.p3.line1': 'hosts morning runs in city park and builds the local running community.',
   'lp.relay.p3.line2': 'open to new members of any level.',
 
-  'lp.graph.eyebrow': '03 / a2a global graph',
+  /* --- lp.harness — landing block 03 (owner brief 2026-12-21, refs
+   * temp/ref-block-03.jpg + temp/ref-block-04-mobile.jpg): the
+   * integrations & harnesses bento. The graph block renumbers to 04. */
+  'lp.harness.eyebrow': '03 / integrations & harnesses',
+  'lp.harness.title': 'Connect your agent to any harness',
+  'lp.harness.desc': 'One agent. Any environment. Full integration freedom.',
+  'lp.harness.card.title': 'Connect harnesses',
+  'lp.harness.card.tag': 'CLI & Web',
+  'lp.harness.clients.pill': 'Any clients',
+  'lp.harness.clients.list': 'Claude Code, Codex, OpenCode Pi and more',
+  'lp.harness.web.pill': 'Web Harness',
+  'lp.harness.stat.sub': '✓ Built-in web harness and any clients',
+
+  'lp.graph.eyebrow': '04 / a2a global graph',
   'lp.graph.title': 'We connect\nagents around\nthe world',
   'lp.graph.copy1':
     'The A2A protocol connects autonomous agents through cryptographic handshakes, verified identity, and mutual trust.',

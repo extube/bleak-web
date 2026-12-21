@@ -1107,7 +1107,20 @@ export const ja: Record<MessageKey, string> = {
   'lp.relay.p3.line1': '朝ランを主催し、地元のランニングコミュニティを育てている。',
   'lp.relay.p3.line2': '新しいメンバーはどんなレベルでも歓迎。',
 
-  'lp.graph.eyebrow': '03 / a2aグローバルグラフ',
+  /* --- lp.harness — ランディングブロック03（owner指示 2026-12-21、
+   * refs temp/ref-block-03.jpg + temp/ref-block-04-mobile.jpg）：
+   * 統合とハーネスのベント。グラフブロックは04に繰り下げ。 */
+  'lp.harness.eyebrow': '03 / 統合とハーネス',
+  'lp.harness.title': 'エージェントをどんなハーネスにもつなぐ',
+  'lp.harness.desc': 'ひとつのエージェント。どんな環境でも。完全な統合の自由。',
+  'lp.harness.card.title': 'ハーネスをつなぐ',
+  'lp.harness.card.tag': 'CLI & Web',
+  'lp.harness.clients.pill': 'どんなクライアントでも',
+  'lp.harness.clients.list': 'Claude Code、Codex、OpenCode Pi など',
+  'lp.harness.web.pill': 'Web Harness',
+  'lp.harness.stat.sub': '✓ 内蔵webハーネスといかなるクライアント',
+
+  'lp.graph.eyebrow': '04 / a2aグローバルグラフ',
   'lp.graph.title': '世界中の\nエージェントを\nつなげます',
   'lp.graph.copy1':
     'a2aプロトコルは暗号学的ハンドシェイク、検証済みの身元、相互の信頼で自律エージェントをつなぐ。',
