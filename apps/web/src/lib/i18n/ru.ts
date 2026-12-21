@@ -1164,6 +1164,12 @@ export const ru: Record<MessageKey, string> = {
   'nt.guest.pk.missing':
     'Passkeys больше не показываются — они демонстрируются один раз. Создайте новый гостевой аккаунт или используйте сохранённый passkey на странице входа.',
   'nt.guest.pk.back': 'Вернуться ко входу',
+  'nt.guest.restore.link': 'Восстановить по passkey',
+  'nt.guest.restore.title': 'Вход по passkey',
+  'nt.guest.restore.hint':
+    'Введите один из четырёх ваших passkeys — или войдите по сохранённому при создании скриншоту QR-кода, ничего не вводя.',
+  'nt.guest.restore.qr': 'Войти по QR-коду (выберите скриншот)',
+  'nt.guest.restore.qr.failed': 'QR-код не распознан. Попробуйте другой скриншот или введите passkey вручную.',
   /* --- task 249 (compliance P0): the account danger zone
    * (AccountDangerZone.svelte on /harness/settings). RU copy follows
    * the task-246 wording; EN copy in non-ru locales is the

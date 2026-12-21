@@ -1172,6 +1172,12 @@ export const ja: Record<MessageKey, string> = {
   'nt.guest.pk.missing':
     'The passkeys are not available anymore — they are shown once. Create a new guest account or use a saved passkey on the login page.',
   'nt.guest.pk.back': 'Back to login',
+  'nt.guest.restore.link': 'Restore with a passkey',
+  'nt.guest.restore.title': 'Log in with a passkey',
+  'nt.guest.restore.hint':
+    'Enter one of your four passkeys — or log in with the QR screenshot you saved at creation, without entering anything.',
+  'nt.guest.restore.qr': 'Log in with the QR code (choose the screenshot)',
+  'nt.guest.restore.qr.failed': 'The QR code was not recognized. Try another screenshot or enter the passkey by hand.',
   /* --- task 249 (compliance P0): the account danger zone
    * (AccountDangerZone.svelte on /harness/settings). EN copy as the
    * pending-translation placeholder in non-ru locales (owner directive

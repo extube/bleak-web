@@ -216,31 +216,6 @@
     }
   }
 
-  /** The passkey re-entry: a returning guest logs in with ONE saved
-   * passkey — the standard session tail, the validated ?next= routing. */
-  let passkeyInput = $state('');
-  let passkeyWorking = $state(false);
-  let passkeyError = $state(false);
-
-  async function loginWithPasskey(event?: SubmitEvent): Promise<void> {
-    event?.preventDefault();
-    const pk = passkeyInput.trim();
-    if (!pk || passkeyWorking) return;
-    passkeyWorking = true;
-    passkeyError = false;
-    try {
-      const res = await notext.passkeyLogin(pk);
-      await adoptSession(res.token);
-      // the agent-aware post-login destination (see postLoginTarget)
-      // eslint-disable-next-line svelte/no-navigation-without-resolve
-      await goto(postLoginTarget());
-    } catch {
-      passkeyError = true;
-    } finally {
-      passkeyWorking = false;
-    }
-  }
-
   function openGithubStartUrl(): string {
     return notext.githubStartUrl(consentGiven ? POLICY_VERSION : undefined);
   }
@@ -377,33 +352,13 @@
             {translate($locale, 'nt.guest.error' as MessageKey)}
           </p>
         {/if}
-        <!-- The passkey re-entry: a returning guest logs in with ONE
-             saved passkey (nothing is persisted server-side beyond the
-             hashes). -->
-        <form
-          class="passkey"
-          onsubmit={(e) => {
-            e.preventDefault();
-            void loginWithPasskey(e);
-          }}
-        >
-          <input
-            class="passkey-input"
-            type="text"
-            autocomplete="off"
-            bind:value={passkeyInput}
-            placeholder={translate($locale, 'nt.guest.pk.entry' as MessageKey)}
-            aria-label={translate($locale, 'nt.guest.pk.entry' as MessageKey)}
-          />
-          <button class="passkey-go" type="submit" disabled={!passkeyInput.trim() || passkeyWorking}>
-            {translate($locale, 'nt.guest.pk.login' as MessageKey)}
-          </button>
-        </form>
-        {#if passkeyError}
-          <p class="passkey-error" role="alert">
-            {translate($locale, 'nt.guest.pk.invalid' as MessageKey)}
-          </p>
-        {/if}
+        <!-- The passkey re-entry lives on its own page (owner directive
+             2026-12-21: only TWO buttons here) — this LINK opens
+             /login/restore (the typed passkey OR the QR screenshot). -->
+        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+        <a class="restore-link" href={resolve('/login/restore')}>
+          {translate($locale, 'nt.guest.restore.link' as MessageKey)}
+        </a>
       </div>
     {/if}
   </div>
@@ -601,59 +556,32 @@
     color: var(--text-primary);
   }
   /* --- the guest zone (owner directive 2026-12-21): the white guest
-   * button + the passkey re-entry form, below the GitHub button. --- */
+   * button + the restore link (the passkey entry lives on its own
+   * page — only TWO buttons here). --- */
   .guest-zone {
     display: grid;
     gap: var(--nt-space-2);
   }
-  .guest-error,
-  .passkey-error {
+  .guest-error {
     margin: 0;
     font-family: var(--nt-font-sans);
     font-size: 12px;
     line-height: 1.5;
     color: var(--danger);
   }
-  .passkey {
-    display: flex;
-    gap: var(--nt-space-2);
-  }
-  .passkey-input {
-    flex: 1;
-    min-width: 0;
-    min-height: var(--nt-control-h);
-    border: 1px solid var(--border-default);
-    border-radius: var(--nt-radius-input);
-    padding: 0 var(--nt-space-3);
+  .restore-link {
+    justify-self: center;
     font-family: var(--nt-font-sans);
-    font-size: 13px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .restore-link:hover,
+  .restore-link:focus-visible {
     color: var(--text-primary);
-    background: transparent;
   }
-  .passkey-input:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: 1px;
-  }
-  .passkey-go {
-    min-height: var(--nt-control-h);
-    border: 1px solid var(--border-default);
-    border-radius: var(--nt-radius-input);
-    padding: 0 var(--nt-space-4);
-    background: transparent;
-    font-family: var(--nt-font-sans);
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-primary);
-    cursor: pointer;
-  }
-  .passkey-go:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-  .passkey-go:not(:disabled):hover {
-    filter: brightness(1.05);
-  }
-  .passkey-go:focus-visible {
+  .restore-link:focus-visible {
     outline: 2px solid var(--accent-blue);
     outline-offset: 2px;
     box-shadow: var(--nt-focus-ring);

@@ -90,6 +90,7 @@ import { NotextApiError } from '@bleak/api-client/notext';
 import { notext } from '#lib/notext/api';
 import { adoptSession, session } from '#lib/notext/session';
 import { consumeGuestPasskeys, stageGuestPasskeys } from '#lib/notext/guestPasskeys';
+import { firstPasskeyFromQr } from '#lib/notext/guestRestore';
 import { get } from 'svelte/store';
 
 beforeEach(() => {
@@ -127,6 +128,21 @@ describe('api-client: the guest endpoints', () => {
   });
 });
 
+describe('the QR restore helper (pure)', () => {
+  it('firstPasskeyFromQr: the FIRST valid line wins — dashed, bare-hex and spaced variants normalize', () => {
+    const four = 'a1b2-c3d4-e5f6-0908\n1122-3344-5566-7788\n99aa-bbcc-ddee-ff00\ndead-beef-cafe-1234';
+    expect(firstPasskeyFromQr(four)).toBe('a1b2-c3d4-e5f6-0908');
+    // bare 16-hex (a QR variant without dashes) → re-dashed
+    expect(firstPasskeyFromQr('a1b2c3d4e5f60908')).toBe('a1b2-c3d4-e5f6-0908');
+    // uppercase + spaces normalize
+    expect(firstPasskeyFromQr(' A1B2-C3D4-E5F6-0908 ')).toBe('a1b2-c3d4-e5f6-0908');
+    // no valid passkey anywhere → null
+    expect(firstPasskeyFromQr('hello\nworld')).toBeNull();
+    // noise lines are skipped
+    expect(firstPasskeyFromQr('not-a-passkey\n1122-3344-5566-7788')).toBe('1122-3344-5566-7788');
+  });
+});
+
 describe('the show-once custody', () => {
   it('stage → consume ONCE: the first read returns the payload, the second finds nothing', () => {
     stageGuestPasskeys({
@@ -158,7 +174,7 @@ describe('the session adoption', () => {
 });
 
 describe('wiring: source assertions', () => {
-  it('/login: the white guest button sits behind the consent gate; creation adopts + stages + opens the show-once page', () => {
+  it('/login: exactly TWO buttons (GitHub + white guest), the restore link — the passkey entry lives on its own page', () => {
     const src = readFileSync(join(WEB_ROOT, 'src/routes/login/+page.svelte'), 'utf8');
     expect(src).toContain('GuestSignInButton');
     expect(src).toContain('startGuest');
@@ -167,10 +183,28 @@ describe('wiring: source assertions', () => {
     expect(src).toContain('await adoptSession(res.token)');
     expect(src).toContain('stageGuestPasskeys({ login: res.user.login, passkeys: res.passkeys })');
     expect(src).toContain("resolve('/login/guest')");
-    // the passkey re-entry form
-    expect(src).toContain('loginWithPasskey');
-    expect(src).toContain('notext.passkeyLogin(pk)');
-    expect(src).toContain('await goto(postLoginTarget())');
+    // the passkey entry moved OFF the page (owner directive 2026-12-21:
+    // only two buttons) — the LINK opens /login/restore
+    expect(src).toContain("resolve('/login/restore')");
+    expect(src).toContain('nt.guest.restore.link');
+    expect(src).not.toContain('loginWithPasskey');
+    expect(src).not.toContain('passkeyLogin');
+    expect(src).not.toContain('<form');
+  });
+
+  it('/login/restore: the typed passkey OR the QR screenshot decode — both hit POST /api/auth/passkey', () => {
+    const src = readFileSync(join(WEB_ROOT, 'src/routes/login/restore/+page.svelte'), 'utf8');
+    expect(src).toContain('notext.passkeyLogin(passkey)');
+    expect(src).toContain('await adoptSession(res.token)');
+    expect(src).toContain('decodeQrFile(file)');
+    expect(src).toContain('firstPasskeyFromQr(text)');
+    // the agent-aware target (no agents → /record, else /harness)
+    expect(src).toMatch(/function target\(\)/);
+    expect(src).toContain("resolve('/record')");
+    expect(src).toContain("resolve('/harness')");
+    // the decoded/typed passkey is never persisted
+    expect(src).not.toContain('localStorage');
+    expect(src).not.toContain('sessionStorage');
   });
 
   it('/login/guest: consume-once custody, the four copyable passkeys, ONE QR of all four, the agent-aware continue', () => {

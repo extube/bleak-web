@@ -148,11 +148,14 @@
   }
   .attention {
     margin: 0;
+    padding: var(--nt-space-3);
+    border: 2px solid var(--attention-orange);
+    border-radius: var(--nt-radius-input);
     font-family: var(--nt-font-sans);
     font-size: 13px;
     line-height: 1.55;
     font-weight: 600;
-    color: var(--text-primary);
+    color: var(--attention-orange);
   }
   .missing {
     margin: 0;
