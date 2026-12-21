@@ -10,14 +10,13 @@
    *   X 1        X = the ink hero card (left, spanning both rows)
    *   X 2        1/2 = the stacked sage squares
    *   Y Y        Y = the dark-frame feature card (full-width bottom row)
-   *   • X (ink): serif "connect harnesses" head, the 2×2 client-icon
-   *     photo square (claude-code, codex, opencode, pi — the /harness
-   *     icons) on transparent grounds (moved here instead of the
-   *     diagonal stripes, owner round 2026-12-21), "NOTEXT.ME" mark +
-   *     mono tag;
-   *   • 1: THREE AGENTS FROM THE QUEUE (owner round 2026-12-21) — the
-   *     opening trio of the pixelAgents roster standing on their own
-   *     1px ground rule, idle-blinking;
+   *   • X (ink): serif "connect harnesses" head, THE AGENTS LINE
+   *     (owner round 2026-12-21: moved here from the top-right) — the
+   *     opening trio of the pixelAgents roster standing on their 1px
+   *     ground rule inside a canvas stage, "NOTEXT.ME" mark + mono tag;
+   *   • 1: the 2×2 client-icon square (claude-code, codex, opencode,
+   *     pi — the /harness icons) — FOUR dark rounded tiles, each with
+   *     its icon on a transparent ground (owner round 2026-12-21);
    *   • 2: the mono pill "any clients" + the client list + the
    *     "connect >" CTA pinned to the card's bottom edge (placeholder
    *     anchor to /docs#connect-harness — the future deep link, owner
@@ -116,28 +115,12 @@
     </p>
 
     <div class="bento">
-      <!-- left TALL — the ink hero card; the 2×2 client icon square
-           lives HERE (owner round 2026-12-21), in place of the stripes -->
+      <!-- left TALL — the ink hero card; THE AGENTS LINE lives here
+           (owner round 2026-12-21): the queue trio on their ground
+           rule inside a canvas stage -->
       <article class="bento-card hero-card">
         <h3 class="hero-head">{cardTitle}</h3>
-        <div class="clients-grid" aria-hidden="true">
-          {#each CLIENT_ICONS as icon (icon.key)}
-            <span class="client-tile">
-              <img src={icon.src} alt="" />
-            </span>
-          {/each}
-        </div>
-        <footer class="hero-foot">
-          <span class="hero-mark">NOTEXT<span class="me">.ME</span></span>
-          <span class="hero-tag">{cardTag}</span>
-        </footer>
-      </article>
-
-      <!-- top-right square — THREE AGENTS FROM THE QUEUE (owner round
-           2026-12-21): the opening trio of the queue roster standing on
-           their own 1px ground rule, idle-blinking -->
-      <article class="bento-card mid-card mid-top">
-        <div class="agents" aria-hidden="true">
+        <div class="agents-stage" aria-hidden="true">
           <div class="agents-row agents-m">
             {#each QUEUE_AGENTS as a, i (i)}
               <span class="agents-slot">
@@ -168,6 +151,23 @@
             {/each}
           </div>
           <div class="agents-ground"></div>
+        </div>
+        <footer class="hero-foot">
+          <span class="hero-mark">NOTEXT<span class="me">.ME</span></span>
+          <span class="hero-tag">{cardTag}</span>
+        </footer>
+      </article>
+
+      <!-- top-right square — FOUR dark rounded tiles, each carrying one
+           /harness client icon on a transparent ground (owner round
+           2026-12-21) -->
+      <article class="bento-card mid-card mid-top">
+        <div class="clients-grid" aria-hidden="true">
+          {#each CLIENT_ICONS as icon (icon.key)}
+            <span class="client-tile">
+              <img src={icon.src} alt="" />
+            </span>
+          {/each}
         </div>
       </article>
 
@@ -334,11 +334,42 @@
     white-space: nowrap;
   }
 
-  /* --- the ink hero card's 2×2 client icon square (moved here,
-   * owner round 2026-12-21) --------------------------------------------- */
-  /* the icons sit DIRECTLY on the ink card — TRANSPARENT tile grounds
-   * (owner round 2026-12-21): the colorful marks read on the dark
-   * fill, and the white-on-transparent pi glyph shows white.
+  /* --- the ink hero card's AGENTS LINE (moved here, owner round
+   * 2026-12-21) ---------------------------------------------------------- */
+  /* the canvas stage inside the ink card — the miniaturized queue
+   * horizon: the trio standing on their 1px ground rule (the sprites'
+   * ink outlines need the light ground to read) */
+  .agents-stage {
+    width: 100%;
+    margin: auto;
+    background: var(--lp-canvas);
+    border-radius: 12px;
+    padding: 18px 12px 0;
+  }
+  .agents-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 14px;
+  }
+  /* two scale variants, switched by CSS (the AgentQueue pattern) */
+  .agents-d {
+    display: none;
+  }
+  .agents-slot {
+    display: inline-flex;
+    flex: none;
+  }
+  /* the agents' own 1px ground rule — the queue's horizon */
+  .agents-ground {
+    height: 1px;
+    background: var(--lp-ink);
+  }
+
+  /* --- the top-right square: FOUR dark tiles with the /harness icons -- */
+  /* each tile: DARK rounded square (owner round 2026-12-21), icon on
+   * a transparent ground — the colorful marks read on the dark fill,
+   * the white-on-transparent pi glyph shows white.
    * UNIFORM SIZING (owner round 2026-12-21): every mark's LARGEST
    * dimension renders at the same 58% of its tile — the opencode
    * dark-square plate is the reference (its content max-dim is exactly
@@ -347,7 +378,6 @@
   .clients-grid {
     width: 100%;
     max-width: 210px;
-    margin: auto;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
@@ -355,11 +385,11 @@
   .client-tile {
     aspect-ratio: 1;
     border-radius: 12px;
-    background: transparent;
+    background: var(--lp-ink);
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: visible;
+    overflow: hidden;
   }
   .client-tile img {
     width: 58%;
@@ -381,30 +411,6 @@
     width: 97%;
   }
 
-  /* --- the top-right square: three agents from the queue --------------- */
-  .agents {
-    width: 100%;
-  }
-  .agents-row {
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    gap: 14px;
-  }
-  /* two scale variants, switched by CSS (the AgentQueue pattern) */
-  .agents-d {
-    display: none;
-  }
-  .agents-slot {
-    display: inline-flex;
-    flex: none;
-  }
-  /* the agents' own 1px ground rule — the queue's horizon, miniaturized */
-  .agents-ground {
-    height: 1px;
-    background: var(--lp-ink);
-    margin-top: 0;
-  }
   .pill {
     align-self: flex-start;
     display: inline-flex;
@@ -594,13 +600,6 @@
     .hero-head {
       font-size: 27px;
     }
-    .clients-grid {
-      max-width: 230px;
-      gap: 12px;
-    }
-    .client-tile {
-      border-radius: 14px;
-    }
     .pill {
       font-size: 11.5px;
       padding: 6px 14px;
@@ -612,7 +611,6 @@
       font-size: 12.5px;
       padding: 8px 14px;
     }
-    /* the icon square, centered in the ink card */
     .clients-grid {
       max-width: 240px;
       gap: 12px;
@@ -629,6 +627,10 @@
     }
     .agents-row {
       gap: 18px;
+    }
+    .agents-stage {
+      padding: 26px 18px 0;
+      border-radius: 14px;
     }
     .feature {
       min-height: 0;
