@@ -1159,17 +1159,19 @@ export const ru: Record<MessageKey, string> = {
     'Passkeys показываются ТОЛЬКО один раз. Запишите их, скопируйте или сделайте скриншот QR-кода — без passkey вы не сможете войти снова.',
   'nt.guest.pk.copy': 'Копировать',
   'nt.guest.pk.copied': 'Скопировано',
-  'nt.guest.pk.qr': 'QR-код содержит все четыре passkeys.',
+  'nt.guest.pk.qr': 'QR-код — ссылка-вход в ваш гостевой аккаунт: отсканируйте и откройте её.',
   'nt.guest.pk.continue': 'Перейти в харнес',
   'nt.guest.pk.missing':
     'Passkeys больше не показываются — они демонстрируются один раз. Создайте новый гостевой аккаунт или используйте сохранённый passkey на странице входа.',
   'nt.guest.pk.back': 'Вернуться ко входу',
+  'nt.guest.pklink.title': 'Вход по ссылке',
+  'nt.guest.pklink.working': 'Входим в ваш гостевой аккаунт…',
+  'nt.guest.pklink.failed':
+    'Ссылка недействительна — passkey не распознан. Введите его вручную на странице восстановления.',
   'nt.guest.restore.link': 'Восстановить по passkey',
   'nt.guest.restore.title': 'Вход по passkey',
   'nt.guest.restore.hint':
-    'Введите один из четырёх ваших passkeys — или наведите камеру на сохранённый при создании QR-код: сканирование войдёт за вас.',
-  'nt.guest.restore.qr': 'Наведите камеру на QR-код',
-  'nt.guest.restore.qr.failed': 'Камера недоступна — введите passkey вручную.',
+    'Введите один из четырёх ваших passkeys и войдите. (QR-код со страницы создания — это ссылка-вход: откройте её на любом устройстве.)',
   /* --- task 249 (compliance P0): the account danger zone
    * (AccountDangerZone.svelte on /harness/settings). RU copy follows
    * the task-246 wording; EN copy in non-ru locales is the

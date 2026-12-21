@@ -2,89 +2,24 @@
   /**
    * /login/restore — the guest passkey restore (owner directive
    * 2026-12-21), reached from the /login link «Восстановить по
-   * passkey». TWO ways in, one endpoint behind both:
-   *  - the typed passkey (one of the four) → POST /api/auth/passkey;
-   *  - the QR screenshot: the file is decoded client-side (jsQR) and
-   *    its first valid passkey line logs the user in — no typing.
-   * The passkey is never persisted: it rides the one login request and
-   * is dropped (the hub keeps hashes only). After the adoption the
-   * agent-aware routing applies (no agents → /record, else /harness).
+   * passkey». The typed passkey (one of the four) → POST
+   * /api/auth/passkey. (The QR is a login LINK, not a scan: opening the
+   * /login/passkey?p=… URL from the show-once QR logs in directly —
+   * there is no in-app camera here.) The passkey is never persisted: it
+   * rides the one login request and is dropped (the hub keeps hashes
+   * only). After the adoption the agent-aware routing applies (no
+   * agents → /record, else /harness).
    */
-  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { get } from 'svelte/store';
-  import jsQR from 'jsqr';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import { notext } from '#lib/notext/api';
   import { adoptSession, session } from '#lib/notext/session';
-  import { firstPasskeyFromQr } from '#lib/notext/guestRestore';
 
   let passkeyInput = $state('');
   let working = $state(false);
   let error = $state(false);
-  let cameraFailed = $state(false);
-  let videoEl = $state<HTMLVideoElement | null>(null);
-
-  /** The camera scan (owner directive 2026-12-21): the page JUST SCANS
-   * — the stream starts on mount, every 250ms a frame goes through
-   * jsQR, the first decoded passkey line logs the user in (no typing).
-   * The stream stops on decode, on login and on unmount; when the
-   * camera is unavailable/denied the typed-passkey path remains. */
-  let cameraActive = $state(false);
-  let scanTimer: ReturnType<typeof setInterval> | undefined;
-  let stream: MediaStream | null = null;
-
-  async function startScan(): Promise<void> {
-    if (cameraActive) return;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' }
-      });
-      if (videoEl !== null) {
-        videoEl.srcObject = stream;
-        await videoEl.play();
-      }
-      cameraActive = true;
-      cameraFailed = false;
-      scanTimer = setInterval(() => void scanFrame(), 250);
-    } catch {
-      cameraFailed = true; // the typed-passkey path remains
-    }
-  }
-
-  function stopScan(): void {
-    if (scanTimer !== undefined) clearInterval(scanTimer);
-    scanTimer = undefined;
-    stream?.getTracks().forEach((track) => track.stop());
-    stream = null;
-    cameraActive = false;
-  }
-
-  onMount(() => {
-    void startScan();
-    return () => stopScan();
-  });
-
-  async function scanFrame(): Promise<void> {
-    const video = videoEl;
-    if (video === null || working || video.videoWidth === 0) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (ctx === null) return;
-    ctx.drawImage(video, 0, 0);
-    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const code = jsQR(image.data, image.width, image.height);
-    const text = code?.data ?? null;
-    if (text === null) return; // no QR in this frame — keep scanning
-    const passkey = firstPasskeyFromQr(text);
-    if (passkey === null) return; // a foreign QR — keep scanning
-    stopScan();
-    const ok = await login(passkey);
-    if (!ok) void startScan(); // a stale QR / transient failure — scan on
-  }
 
   /** The agent-aware post-restore target (the /login rule: no agents →
    * the creation page, else the harness). */
@@ -96,7 +31,6 @@
     if (!passkey || working) return false;
     working = true;
     error = false;
-    cameraFailed = false;
     try {
       const res = await notext.passkeyLogin(passkey);
       await adoptSession(res.token);
@@ -121,8 +55,6 @@
   const entry = $derived(translate($locale, 'nt.guest.pk.entry' as MessageKey));
   const goLabel = $derived(translate($locale, 'nt.guest.pk.login' as MessageKey));
   const invalid = $derived(translate($locale, 'nt.guest.pk.invalid' as MessageKey));
-  const qrLabel = $derived(translate($locale, 'nt.guest.restore.qr' as MessageKey));
-  const qrFailed = $derived(translate($locale, 'nt.guest.restore.qr.failed' as MessageKey));
   const backLabel = $derived(translate($locale, 'nt.guest.pk.back' as MessageKey));
 </script>
 
@@ -154,18 +86,6 @@
         {goLabel}
       </button>
     </form>
-    {#if error}
-      <p class="fail" role="alert">{invalid}</p>
-    {/if}
-
-    <!-- The QR path: the page JUST SCANS — the camera starts on mount,
-         the first decoded passkey line logs the user in (no typing). -->
-    <div class="qr-scan">
-      <video class="scan" bind:this={videoEl} muted playsinline></video>
-      <p class="qr-note" aria-live="polite">
-        {cameraFailed ? qrFailed : qrLabel}
-      </p>
-    </div>
     {#if error}
       <p class="fail" role="alert">{invalid}</p>
     {/if}
@@ -249,26 +169,6 @@
     font-size: 12px;
     line-height: 1.5;
     color: var(--danger);
-  }
-  .qr-scan {
-    display: grid;
-    gap: var(--nt-space-2);
-    justify-items: center;
-  }
-  .scan {
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    border: 1px solid var(--border-default);
-    border-radius: var(--nt-radius-input);
-    object-fit: cover;
-    background: var(--bg-overlay);
-  }
-  .qr-note {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 12px;
-    color: var(--text-secondary);
-    text-align: center;
   }
   .back {
     justify-self: start;

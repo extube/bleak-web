@@ -66,6 +66,7 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { get } from 'svelte/store';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import { session, refreshSession, adoptSession } from '#lib/notext/session';
   import { hasCurrentConsent, POLICY_VERSION } from '#lib/notext/consent';
@@ -462,6 +463,13 @@
         }
       });
       await adoptSession(res.token);
+      // The adoption MUST have produced a live session before the flow
+      // continues: a failed /api/me would clear the store and the
+      // passkeys page would route the user into the /record dead-end
+      // (the reported redirect bug). Surface the failure instead.
+      if (get(session) === null) {
+        throw new Error('session adoption failed');
+      }
       saveAgentToken(res.agent.id, res.agent_token); // the shown-once custody
       let failed = 0;
       for (const file of files) {
@@ -474,7 +482,8 @@
       clearRegisterDraft(); // §18.6b: success is the clearing event
       partialFailures = failed;
       setActiveAgent(res.agent.id);
-      void refreshSession(); // the sidebar sees the new agent
+      // (no extra store refresh here — the adoption's /api/me fetch was
+      // made AFTER the creation and already includes the new agent)
       stageGuestPasskeys({ login: res.user.login, passkeys: res.passkeys });
       await goto(resolve('/login/guest'));
     } catch (error) {

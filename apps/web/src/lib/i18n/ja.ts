@@ -1167,17 +1167,19 @@ export const ja: Record<MessageKey, string> = {
     'These passkeys are shown ONLY once. Write them down, copy them, or screenshot the QR code — without a passkey you cannot log in again.',
   'nt.guest.pk.copy': 'Copy',
   'nt.guest.pk.copied': 'Copied',
-  'nt.guest.pk.qr': 'The QR code contains all four passkeys.',
+  'nt.guest.pk.qr': 'The QR code is a login link to your guest account — scan and open it.',
   'nt.guest.pk.continue': 'Continue to the harness',
   'nt.guest.pk.missing':
     'The passkeys are not available anymore — they are shown once. Create a new guest account or use a saved passkey on the login page.',
   'nt.guest.pk.back': 'Back to login',
+  'nt.guest.pklink.title': 'Logging in by link',
+  'nt.guest.pklink.working': 'Signing you into your guest account…',
+  'nt.guest.pklink.failed':
+    'The link is not valid — the passkey was not recognized. Enter it manually on the restore page.',
   'nt.guest.restore.link': 'Restore with a passkey',
   'nt.guest.restore.title': 'Log in with a passkey',
   'nt.guest.restore.hint':
-    'Enter one of your four passkeys — or point the camera at the QR code you saved at creation: the scan logs you in.',
-  'nt.guest.restore.qr': 'Point the camera at the QR code',
-  'nt.guest.restore.qr.failed': 'The camera is not available — enter the passkey manually.',
+    'Enter one of your four passkeys and log in. (The QR from the creation page is a login LINK — open it on any device.)',
   /* --- task 249 (compliance P0): the account danger zone
    * (AccountDangerZone.svelte on /harness/settings). EN copy as the
    * pending-translation placeholder in non-ru locales (owner directive

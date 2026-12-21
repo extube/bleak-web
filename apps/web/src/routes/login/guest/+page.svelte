@@ -6,11 +6,13 @@
    * the in-memory custody (guestPasskeys.consume — never persisted, a
    * reload finds nothing) and shows: the attention copy (write / copy /
    * screenshot NOW — without a passkey there is no re-entry), the four
-   * copyable passkey rows, ONE QR code carrying all four passkeys, and
-   * the continue action into the harness (agent-aware: no agents →
-   * /record, the creation page).
+   * copyable passkey rows, ONE QR code whose content is the LOGIN LINK
+   * (/login/passkey?p=<first passkey> — opening it logs straight into
+   * the guest session), and the continue action into the harness
+   * (agent-aware: no agents → /record, the creation page).
    */
   import { onMount } from 'svelte';
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { get } from 'svelte/store';
@@ -33,7 +35,12 @@
   onMount(() => {
     data = consumeGuestPasskeys();
     if (data !== null) {
-      QRCode.toString(data.passkeys.join('\n'), {
+      // The QR content is the LOGIN LINK (owner directive 2026-12-21):
+      // opening it (any phone camera) logs straight into the guest
+      // session — the first passkey rides the URL, the /login/passkey
+      // page consumes it.
+      const link = `${page.url.origin}${resolve('/login/passkey')}?p=${encodeURIComponent(data.passkeys[0] ?? '')}`;
+      QRCode.toString(link, {
         type: 'svg',
         margin: 1,
         errorCorrectionLevel: 'M'

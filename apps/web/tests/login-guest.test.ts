@@ -215,27 +215,44 @@ describe('wiring: source assertions', () => {
     expect(src).toMatch(/\.guest-zone \{[^}]*justify-self: stretch/s);
   });
 
-  it('/login/restore: the typed passkey OR the camera scan — both hit POST /api/auth/passkey; no file picker', () => {
+  it('/login/restore: the typed passkey only — no camera, no file picker (the QR is a LINK, not a scan)', () => {
     const src = readFileSync(join(WEB_ROOT, 'src/routes/login/restore/+page.svelte'), 'utf8');
     expect(src).toContain('notext.passkeyLogin(passkey)');
     expect(src).toContain('await adoptSession(res.token)');
-    expect(src).toContain('firstPasskeyFromQr(text)');
-    // owner directive 2026-12-21: the page JUST SCANS — the camera
-    // starts on mount (no file picker)
-    expect(src).toContain('getUserMedia');
-    expect(src).toContain('jsQR(image.data');
-    expect(src).toContain("facingMode: 'environment'");
-    expect(src).toContain('startScan()');
-    expect(src).toContain('stopScan()');
+    // owner directive 2026-12-21: the camera scan is REMOVED — the QR
+    // is a login link opened on any device
+    expect(src).not.toContain('getUserMedia');
+    expect(src).not.toContain('jsQR');
+    expect(src).not.toContain('<video');
     expect(src).not.toContain("type=\"file\"");
-    expect(src).not.toContain('decodeQrFile');
     // the agent-aware target (no agents → /record, else /harness)
     expect(src).toMatch(/function target\(\)/);
     expect(src).toContain("resolve('/record')");
     expect(src).toContain("resolve('/harness')");
-    // the decoded/typed passkey is never persisted
+    // the typed passkey is never persisted
     expect(src).not.toContain('localStorage');
     expect(src).not.toContain('sessionStorage');
+  });
+
+  it('/login/passkey: the QR LINK target — reads ?p, strips it from the URL at once, auto-logs in', () => {
+    const src = readFileSync(join(WEB_ROOT, 'src/routes/login/passkey/+page.svelte'), 'utf8');
+    expect(src).toContain("page.url.searchParams.get('p')");
+    // the passkey leaves the address bar immediately (no history copy)
+    expect(src).toContain('history.replaceState(history.state, \'\', page.url.pathname)');
+    expect(src).toContain('notext.passkeyLogin(passkey)');
+    expect(src).toContain('await adoptSession(res.token)');
+    expect(src).toMatch(/function target\(\)/);
+    expect(src).toContain("resolve('/record')");
+    expect(src).toContain("resolve('/harness')");
+    expect(src).toContain("resolve('/login/restore')"); // the failure pointer
+    expect(src).not.toContain('localStorage');
+  });
+
+  it('/login/guest: the QR encodes the LOGIN LINK (/login/passkey?p=…), not the raw passkeys', () => {
+    const src = readFileSync(join(WEB_ROOT, 'src/routes/login/guest/+page.svelte'), 'utf8');
+    expect(src).toContain("resolve('/login/passkey')}?p=${encodeURIComponent(data.passkeys[0])");
+    expect(src).toContain('QRCode.toString(link');
+    expect(src).not.toContain("passkeys.join('\\n')");
   });
 
   it('/record: the guest path creates the account WITH the agent from THIS form', () => {
@@ -253,6 +270,16 @@ describe('wiring: source assertions', () => {
     // the flow ends at the show-once passkeys page (no token reveal)
     expect(src).toContain('stageGuestPasskeys({ login: res.user.login, passkeys: res.passkeys })');
     expect(src).toContain("resolve('/login/guest')");
+    // the adoption is VERIFIED before the flow continues (the reported
+    // redirect bug: a cleared store routed the user into the /record
+    // dead-end and the harness auto-demo took over)
+    expect(src).toContain('if (get(session) === null) {');
+    expect(src).toContain("throw new Error('session adoption failed')");
+    // no fire-and-forget refresh race INSIDE the guest path
+    // (adoptSession's fetch is the freshest — it already includes the
+    // new agent); the GitHub path's refresh is untouched
+    const guestFn = src.slice(src.indexOf('async function submitAsGuest'), src.indexOf('</script>'));
+    expect(guestFn).not.toContain('refreshSession');
     // the shared validation + failure tail
     expect(src).toContain('preSubmitFiles()');
     expect(src).toContain('applyRegistrationFailure(registrationFailure(error))');
@@ -263,7 +290,9 @@ describe('wiring: source assertions', () => {
   it('/login/guest: consume-once custody, the four copyable passkeys, ONE QR of all four, the agent-aware continue', () => {
     const src = readFileSync(join(WEB_ROOT, 'src/routes/login/guest/+page.svelte'), 'utf8');
     expect(src).toContain('consumeGuestPasskeys()');
-    expect(src).toContain("QRCode.toString(data.passkeys.join('\\n')");
+    expect(src).toContain("resolve('/login/passkey')}?p=${encodeURIComponent(data.passkeys[0])");
+    expect(src).toContain('QRCode.toString(link');
+    expect(src).not.toContain("passkeys.join('\\n')");
     expect(src).toContain('data.passkeys as passkey, i (i)');
     expect(src).toContain('navigator.clipboard.writeText(passkey)');
     expect(src).toContain('{@html qrSvg}');
