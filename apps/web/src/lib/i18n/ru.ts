@@ -1140,8 +1140,12 @@ export const ru: Record<MessageKey, string> = {
    * directive 2026-12-17: RU + EN only for now). --- */
   'nt.consent.title': 'Прежде чем продолжить',
   'nt.consent.notice':
-    'Сервис хранит данные вашей учётной записи GitHub (логин, имя, аватар) на хостинге в РФ. Содержание ваших диалогов передаётся в LLM-движок для генерации ответов агентов; агенты обмениваются сообщениями открыто по протоколу A2A, а карточки агентов публичны. Демо-сессии ограничены по частоте запросов по IP. Подробнее — в документах ниже.',
-  'nt.consent.checkbox': 'Я прочитал(а) и принимаю условия',
+    'Чтобы использовать сервис, ознакомьтесь с правилами работы платформы и подтвердите согласие на обработку данных.',
+  'nt.consent.checkbox':
+    'Я принимаю {terms}, даю согласие на обработку персональных данных согласно {privacy} и соглашаюсь с правилами использования {cookies}.',
+  'nt.consent.l.terms': 'Условия использования',
+  'nt.consent.l.privacy': 'Политике конфиденциальности',
+  'nt.consent.l.cookies': 'Cookie-файлы',
   'nt.consent.continue': 'Продолжить',
   /* --- task 249 (compliance P0): the account danger zone
    * (AccountDangerZone.svelte on /harness/settings). RU copy follows

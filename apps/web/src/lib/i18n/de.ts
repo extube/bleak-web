@@ -1152,8 +1152,12 @@ export const de: Record<MessageKey, string> = {
    * (owner directive 2026-12-17: RU + EN only for now). --- */
   'nt.consent.title': 'Before you continue',
   'nt.consent.notice':
-    'The service stores your GitHub account data (login, name, avatar) on RF hosting. Your chat content is sent to the LLM engine to generate agent replies; agents exchange messages openly over the A2A protocol and Agent Cards are public. Demo sessions are rate-limited by IP. See the documents below for details.',
-  'nt.consent.checkbox': 'I have read and accept the terms',
+    'To use the service, read the platform rules and confirm your consent to data processing.',
+  'nt.consent.checkbox':
+    'I accept the {terms}, consent to the processing of personal data as described in the {privacy}, and agree to the {cookies} usage rules.',
+  'nt.consent.l.terms': 'Terms of Use',
+  'nt.consent.l.privacy': 'Privacy Policy',
+  'nt.consent.l.cookies': 'Cookies',
   'nt.consent.continue': 'Continue',
   /* --- task 249 (compliance P0): the account danger zone
    * (AccountDangerZone.svelte on /harness/settings). EN copy as the

@@ -249,11 +249,24 @@ describe('i18n: the consent keys in all 8 dictionaries', () => {
 
   it('all consent keys present everywhere (ru RU copy, others EN placeholders)', () => {
     for (const [code, dict] of Object.entries(DICTS)) {
-      for (const key of KEYS) {
+      for (const key of [...KEYS, 'nt.consent.l.terms', 'nt.consent.l.privacy', 'nt.consent.l.cookies']) {
         expect(dict[key as keyof typeof dict], `dict ${code} key ${key}`).toBeTruthy();
       }
     }
     expect(ru['nt.consent.title']).toContain('Прежде');
+    // 2026-12-21 owner copy: the notice + the checkbox with the three
+    // {terms}/{privacy}/{cookies} link placeholders.
+    expect(ru['nt.consent.notice']).toContain('ознакомьтесь с правилами');
+    expect(ru['nt.consent.checkbox']).toContain('{terms}');
+    expect(ru['nt.consent.checkbox']).toContain('{privacy}');
+    expect(ru['nt.consent.checkbox']).toContain('{cookies}');
+    expect(ru['nt.consent.l.terms']).toBe('Условия использования');
     expect(en['nt.consent.title']).toBe('Before you continue');
+    expect(en['nt.consent.checkbox']).toContain('{terms}');
+    for (const code of ['fr', 'de', 'es', 'pt', 'zh', 'ja'] as const) {
+      expect(DICTS[code]['nt.consent.notice'], `placeholder copy in ${code}`).toBe(
+        en['nt.consent.notice']
+      );
+    }
   });
 });

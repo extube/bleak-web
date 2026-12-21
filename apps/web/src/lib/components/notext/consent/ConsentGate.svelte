@@ -5,8 +5,10 @@
    * request — the GitHub sign-in button, the /record submit, and the
    * harness boot's auto-demo all sit behind this gate. The checkbox is
    * NOT pre-checked; Continue stays disabled until it is checked; the
-   * three legal documents open in new tabs (the entry state stays
-   * intact). Acceptance records {policy_version, accepted_at}
+   * three legal documents open in new tabs — inline inside the
+   * checkbox sentence ({terms}/{privacy}/{cookies} placeholders in the
+   * nt.consent.checkbox template) AND in the docs row below.
+   * Acceptance records {policy_version, accepted_at}
    * (lib/notext/consent) and calls the host's onaccept.
    */
   import { resolve } from '$app/paths';
@@ -31,6 +33,36 @@
   const privacyLabel = $derived(translate($locale, 'lp.handle.privacy'));
   const termsLabel = $derived(translate($locale, 'lp.handle.terms'));
   const cookiesLabel = $derived(translate($locale, 'lp.handle.cookies'));
+
+  /** The doc-link labels inside the checkbox sentence (per-locale case
+   * forms live in the nt.consent.l.* keys; the hrefs resolve inline in
+   * the template — the same document pages as the docs row). */
+  const checkboxDocs = $derived({
+    terms: translate($locale, 'nt.consent.l.terms'),
+    privacy: translate($locale, 'nt.consent.l.privacy'),
+    cookies: translate($locale, 'nt.consent.l.cookies')
+  } as const);
+
+  type DocName = keyof typeof checkboxDocs;
+  type CheckboxPart = { text: string; link: DocName | null };
+
+  /** Split the nt.consent.checkbox template into plain-text segments
+   * and {terms}/{privacy}/{cookies} link placeholders. */
+  function splitCheckbox(tpl: string): CheckboxPart[] {
+    const parts: CheckboxPart[] = [];
+    const re = /\{(terms|privacy|cookies)\}/g;
+    let last = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(tpl)) !== null) {
+      if (m.index > last) parts.push({ text: tpl.slice(last, m.index), link: null });
+      parts.push({ text: '', link: m[1] as DocName });
+      last = re.lastIndex;
+    }
+    if (last < tpl.length) parts.push({ text: tpl.slice(last), link: null });
+    return parts;
+  }
+
+  const checkboxParts = $derived(splitCheckbox(checkboxLabel));
 </script>
 
 <div class="consent">
@@ -39,7 +71,13 @@
 
   <label class="check">
     <input type="checkbox" bind:checked={checked} />
-    <span>{checkboxLabel}</span>
+    <span>
+      {#each checkboxParts as part, i (i)}{#if part.link}<a
+          href={resolve('/docs/[name]/[locale]', { name: part.link, locale: $locale })}
+          target="_blank"
+          rel="noopener noreferrer">{checkboxDocs[part.link]}</a
+        >{:else}{part.text}{/if}{/each}
+    </span>
   </label>
 
   <div class="docs">
@@ -97,6 +135,15 @@
   .check input {
     margin-top: 2px;
     accent-color: var(--accent-blue);
+  }
+  .check span a {
+    color: var(--text-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .check span a:hover,
+  .check span a:focus-visible {
+    color: var(--accent-blue);
   }
   .docs {
     display: flex;
