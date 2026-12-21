@@ -10,10 +10,11 @@
    *   X 1        X = the ink hero card (left, spanning both rows)
    *   X 2        1/2 = the stacked sage squares
    *   Y Y        Y = the dark-frame feature card (full-width bottom row)
-   *   • X (ink): serif "connect harnesses" head, THE AGENTS LINE
-   *     (owner round 2026-12-21: moved here from the top-right) — the
-   *     opening trio of the pixelAgents roster standing on their 1px
-   *     ground rule inside a canvas stage, "NOTEXT.ME" mark + mono tag;
+   *   • X (ink): serif "connect harnesses" head, the CONNECTION
+   *     DIAGRAM (owner round 2026-12-21) — the agent in a round circle
+   *     (block 04 badge style) connected to three pixel devices (pc,
+   *     laptop, phone) through animated dotted lines, "NOTEXT.ME"
+   *     mark + mono tag;
    *   • 1: NO green block — the four DARK ROUNDED TILES are the block
    *     itself, filling its whole space (owner round 2026-12-21):
    *     claude-code, codex, opencode, pi — the /harness icons on
@@ -67,17 +68,78 @@
     { key: 'pi', src: piIcon }
   ];
 
-  /* The top-right block: THREE AGENTS FROM THE QUEUE (owner round
-   * 2026-12-21) — the opening trio of the desktop panorama roster
-   * (pixelAgents DESKTOP_QUEUE), rendered standing on their own 1px
-   * ground rule inside the sage card, idle-blinking via PixelAgent. */
+  /* The top-left block's diagram (owner round 2026-12-21): the AGENT
+   * IN A ROUND CIRCLE (as in block 04 — canvas ring + a BADGE_HEADS
+   * pixel head) connected to THREE PIXEL DEVICES — pc, laptop, phone —
+   * through ANIMATED DOTTED LINES (a marching-ants bus tree, the 04
+   * pulse aesthetic). The devices are hand-drawn sprite grids in the
+   * same landing palette (ink/mid/hi) rendered through PixelAgent. */
   import PixelAgent from './PixelAgent.svelte';
-  import { SPRITES, type Placement } from './pixelAgents';
+  import { BADGE_HEADS, type AgentSprite } from './pixelAgents';
 
-  const QUEUE_AGENTS: Placement[] = [
-    { sprite: 'crt', facing: 1 },
-    { sprite: 'pup', facing: 1 },
-    { sprite: 'dish', facing: 1 }
+  const AGENT_HEAD = BADGE_HEADS.headRound;
+
+  /* the three devices (grid chars: '.' transparent, 'k' ink, 'm' mid,
+   * 'h' highlight — the pixelAgents palette) */
+  const DEVICE_SPRITES: { key: string; sprite: AgentSprite; scaleM: number; scaleD: number }[] = [
+    {
+      key: 'pc',
+      scaleM: 3,
+      scaleD: 4,
+      sprite: {
+        id: 'h-pc',
+        role: '',
+        grid: [
+          'kkkkkkkkkkkkkk',
+          'khhhhhhhhhhhhk',
+          'khkkkkkkkkkkhk',
+          'khkkkkkkkkkkhk',
+          'khkkkkkkkkkkhk',
+          'khhhhhhhhhhhhk',
+          'kkkkkkkkkkkkkk',
+          '......kk......',
+          '......kk......',
+          'kkkkkkkkkkkkkk'
+        ]
+      }
+    },
+    {
+      key: 'laptop',
+      scaleM: 3,
+      scaleD: 4,
+      sprite: {
+        id: 'h-laptop',
+        role: '',
+        grid: [
+          'kkkkkkkkkkkkkkkk',
+          'khhhhhhhhhhhhhhk',
+          'khkkkkkkkkkkkkhk',
+          'khkkkkkkkkkkkkhk',
+          'khhhhhhhhhhhhhhk',
+          'kkkkkkkkkkkkkkkk',
+          '.khhhhhhhhhhhhk.',
+          'kkkkkkkkkkkkkkkk'
+        ]
+      }
+    },
+    {
+      key: 'phone',
+      scaleM: 4,
+      scaleD: 6,
+      sprite: {
+        id: 'h-phone',
+        role: '',
+        grid: [
+          'kkkkkkk',
+          'khhhhhk',
+          'khkkkhk',
+          'khkkkhk',
+          'khkkkhk',
+          'khhhhhk',
+          'kkkkkkk'
+        ]
+      }
+    }
   ];
 
   function t(key: MessageKey): string {
@@ -115,42 +177,33 @@
     </p>
 
     <div class="bento">
-      <!-- left TALL — the ink hero card; THE AGENTS LINE lives here
-           (owner round 2026-12-21): the queue trio on their ground
-           rule inside a canvas stage -->
+      <!-- left TALL — the ink hero card; the connection diagram lives
+           here (owner round 2026-12-21): the AGENT IN A ROUND CIRCLE
+           (block 04 badge style) connected to three pixel devices
+           (pc / laptop / phone) through animated dotted lines -->
       <article class="bento-card hero-card">
         <h3 class="hero-head">{cardTitle}</h3>
         <div class="agents-stage" aria-hidden="true">
-          <div class="agents-row agents-m">
-            {#each QUEUE_AGENTS as a, i (i)}
-              <span class="agents-slot">
-                <PixelAgent
-                  sprite={SPRITES[a.sprite]}
-                  facing={a.facing}
-                  scale={3}
-                  delay={i * 0.83}
-                  dur={3.4 + i * 0.55}
-                  tickDelay={i * 0.41}
-                />
+          <!-- the dotted bus tree: drop -> bus -> three drops -->
+          <span class="link link-v link-main"></span>
+          <span class="link link-h link-bus"></span>
+          <span class="link link-v link-dev d1"></span>
+          <span class="link link-v link-dev d2"></span>
+          <span class="link link-v link-dev d3"></span>
+
+          <span class="agent-orb">
+            <span class="orb-m"><PixelAgent sprite={AGENT_HEAD} scale={3} /></span>
+            <span class="orb-d"><PixelAgent sprite={AGENT_HEAD} scale={4} /></span>
+          </span>
+
+          <div class="devices">
+            {#each DEVICE_SPRITES as d (d.key)}
+              <span class="device">
+                <span class="device-m"><PixelAgent sprite={d.sprite} scale={d.scaleM} /></span>
+                <span class="device-d"><PixelAgent sprite={d.sprite} scale={d.scaleD} /></span>
               </span>
             {/each}
           </div>
-          <div class="agents-row agents-d">
-            {#each QUEUE_AGENTS as a, i (i)}
-              <span class="agents-slot">
-                <PixelAgent
-                  sprite={SPRITES[a.sprite]}
-                  facing={a.facing}
-                  scale={4}
-                  delay={i * 0.83}
-                  dur={3.4 + i * 0.55}
-                  tickDelay={i * 0.41}
-                  tip={SPRITES[a.sprite].role}
-                />
-              </span>
-            {/each}
-          </div>
-          <div class="agents-ground"></div>
         </div>
         <footer class="hero-foot">
           <span class="hero-mark">NOTEXT<span class="me">.ME</span></span>
@@ -349,36 +402,116 @@
     white-space: nowrap;
   }
 
-  /* --- the ink hero card's AGENTS LINE (moved here, owner round
-   * 2026-12-21) ---------------------------------------------------------- */
-  /* the canvas stage inside the ink card — the miniaturized queue
-   * horizon: the trio standing on their 1px ground rule (the sprites'
-   * ink outlines need the light ground to read) */
+  /* --- the ink hero card's connection diagram (owner round
+   * 2026-12-21): agent in a round circle -> dotted bus tree -> three
+   * pixel devices, all on the canvas stage ---------------------------- */
   .agents-stage {
+    position: relative;
     width: 100%;
     margin: auto;
     background: var(--lp-canvas);
     border-radius: 12px;
-    padding: 18px 12px 0;
+    height: 190px;
+    --orb-top: 10px;
+    --orb-size: 48px;
+    --bus-y: 47%;
+    --device-h: 56px;
   }
-  .agents-row {
+  /* the animated dotted lines (the 04 pulse aesthetic): marching ants */
+  .link {
+    position: absolute;
+    background-image: repeating-linear-gradient(
+      90deg,
+      var(--lp-ink) 0 3px,
+      transparent 3px 8px
+    );
+    background-size: 8px 2px;
+    height: 2px;
+    animation: link-march-x 0.8s linear infinite;
+  }
+  .link-v {
+    width: 2px;
+    height: auto;
+    background-image: repeating-linear-gradient(
+      180deg,
+      var(--lp-ink) 0 3px,
+      transparent 3px 8px
+    );
+    background-size: 2px 8px;
+    animation-name: link-march-y;
+  }
+  @keyframes link-march-x {
+    to {
+      background-position-x: 8px;
+    }
+  }
+  @keyframes link-march-y {
+    to {
+      background-position-y: 8px;
+    }
+  }
+  /* drop from the orb's bottom edge to the bus */
+  .link-main {
+    left: calc(50% - 1px);
+    top: calc(var(--orb-top) + var(--orb-size) + 3px);
+    height: calc(var(--bus-y) - var(--orb-top) - var(--orb-size) - 3px);
+  }
+  /* the horizontal bus over the three devices */
+  .link-bus {
+    left: 16.66%;
+    right: 16.66%;
+    top: var(--bus-y);
+  }
+  /* the three drops to the devices' tops (slot centers) */
+  .link-dev {
+    top: var(--bus-y);
+    bottom: var(--device-h);
+  }
+  .link-dev.d1 {
+    left: calc(16.66% - 1px);
+  }
+  .link-dev.d2 {
+    left: calc(50% - 1px);
+  }
+  .link-dev.d3 {
+    left: calc(83.33% - 1px);
+  }
+  /* the agent badge — block 04's round circle (canvas ring, ink border) */
+  .agent-orb {
+    position: absolute;
+    top: var(--orb-top);
+    left: 50%;
+    transform: translateX(-50%);
+    box-sizing: border-box;
+    width: var(--orb-size);
+    height: var(--orb-size);
+    border: 1px solid var(--lp-ink);
+    border-radius: 50%;
+    background: var(--lp-canvas);
+    display: grid;
+    place-items: center;
+  }
+  .agent-orb .orb-d,
+  .device .device-d {
+    display: none;
+  }
+  .device {
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    gap: 14px;
   }
-  /* two scale variants, switched by CSS (the AgentQueue pattern) */
-  .agents-d {
-    display: none;
+  /* the device row: three equal slots, sprites bottom-aligned */
+  .devices {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--device-h);
+    display: flex;
   }
-  .agents-slot {
-    display: inline-flex;
-    flex: none;
-  }
-  /* the agents' own 1px ground rule — the queue's horizon */
-  .agents-ground {
-    height: 1px;
-    background: var(--lp-ink);
+  .devices .device {
+    flex: 1;
+    min-width: 0;
   }
 
   /* --- the top-right block: FOUR dark tiles with the /harness icons --- */
@@ -653,19 +786,21 @@
     .tile {
       border-radius: 18px;
     }
-    /* the queue trio: scale 4 + hover role chips */
-    .agents-m {
+    /* the connection diagram, pc scale: bigger stage + orb + devices */
+    .agents-stage {
+      height: 260px;
+      --orb-top: 14px;
+      --orb-size: 64px;
+      --device-h: 78px;
+      border-radius: 14px;
+    }
+    .agent-orb .orb-m,
+    .device .device-m {
       display: none;
     }
-    .agents-d {
-      display: flex;
-    }
-    .agents-row {
-      gap: 18px;
-    }
-    .agents-stage {
-      padding: 18px 16px 0;
-      border-radius: 14px;
+    .agent-orb .orb-d,
+    .device .device-d {
+      display: inline-flex;
     }
     .feature {
       min-height: 0;
