@@ -12,10 +12,12 @@
  * redirect-to-login lives in the harness layout guard).
  */
 import { get, writable } from 'svelte/store';
+import { abortActiveStreams } from '@bleak/api-client/notext';
 import type { NotextUser, MeUsage, OwnedAgent } from '@bleak/api-client/notext';
 import { notext } from './api';
 import { clearActiveAgent } from './activeAgent';
 import { clearConsent, hasCurrentConsent, POLICY_VERSION } from './consent';
+import { streamReset } from './stream';
 import {
   clearSessionToken,
   readStoredSessionToken,
@@ -154,6 +156,14 @@ export async function logoutSession(): Promise<void> {
   } catch {
     /* the local state is cleared regardless — never trap the user */
   }
+  // The in-flight chat stream dies WITH the session (owner directive
+  // 2026-12-21, the reported bug): abort the SSE connection and reset
+  // the module-scoped view state — otherwise the pending bubble
+  // reattached into the NEXT session's chat (the demo placeholder that
+  // streamed a previous user's reply, then collapsed to the
+  // placeholder when the generation finished).
+  abortActiveStreams();
+  streamReset();
   clearSessionToken();
   // the active-agent selection dies with the session (TZ §I4 — cleared on
   // logout via the owning module; agent delete clears it the same way)

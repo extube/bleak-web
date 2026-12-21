@@ -8,6 +8,7 @@
 export {
   NotextClient,
   SseParser,
+  abortActiveStreams,
   type NotextClientOptions,
   type SessionToken
 } from './client.js';

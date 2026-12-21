@@ -106,6 +106,13 @@ import { notext } from '#lib/notext/api';
 import { adoptSession, session } from '#lib/notext/session';
 import { consumeGuestPasskeys, stageGuestPasskeys } from '#lib/notext/guestPasskeys';
 import { firstPasskeyFromQr } from '#lib/notext/guestRestore';
+import {
+  streamBegin,
+  streamDelta,
+  streamFinished,
+  streamReset,
+  streamState
+} from '#lib/notext/stream';
 import { get } from 'svelte/store';
 
 beforeEach(() => {
@@ -149,6 +156,26 @@ describe('api-client: the guest endpoints', () => {
 
     hubState.passkeyInvalid = true;
     await expect(notext.passkeyLogin('0000-0000-0000-0000')).rejects.toBeInstanceOf(NotextApiError);
+  });
+});
+
+describe('the logout stream teardown (owner directive 2026-12-21 — the demo-placeholder bug)', () => {
+  it('streamReset clears BOTH the pending bubble and the completion marker', async () => {
+    streamBegin();
+    streamDelta('partial reply');
+    streamFinished.set({ contextId: 'cx-old', outcome: 'done' });
+    streamReset();
+    const s = get(streamState);
+    expect(s.sending).toBe(false);
+    expect(s.text).toBe('');
+    expect(s.contextId).toBeNull();
+    expect(get(streamFinished)).toBeNull();
+  });
+
+  it('logoutSession wires the abort + the view reset (source)', () => {
+    const src = readFileSync(join(WEB_ROOT, 'src/lib/notext/session.ts'), 'utf8');
+    expect(src).toContain('abortActiveStreams();');
+    expect(src).toContain('streamReset();');
   });
 });
 

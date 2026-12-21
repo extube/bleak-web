@@ -72,6 +72,20 @@ import { NotextApiError, NotextNetworkError } from './errors.js';
 export * from './types.js';
 export { NotextApiError, NotextNetworkError } from './errors.js';
 
+/** The ACTIVE stream aborters (the teardown hook — owner directive
+ * 2026-12-21): every in-flight stream registers its AbortController
+ * here. `abortActiveStreams()` kills them all — a logout must not leave
+ * a stream running whose deltas would bleed into the NEXT session's
+ * chat view (the reported demo-placeholder bug). */
+const activeStreams = new Set<AbortController>();
+
+/** Abort every in-flight A2A stream (the ask-skill and the dialog send
+ * ride the same machine). Idempotent; safe at any time. */
+export function abortActiveStreams(): void {
+  for (const ac of activeStreams) ac.abort();
+  activeStreams.clear();
+}
+
 export interface NotextClientOptions {
   /** Empty (default) = same-origin relative paths. */
   baseUrl?: string;
@@ -653,6 +667,12 @@ export class NotextClient {
     if (token !== '') {
       headers['Authorization'] = `Bearer ${token}`;
     }
+    // The teardown hook (owner directive 2026-12-21): the aborter rides
+    // the ACTIVE registry — abortActiveStreams() kills every in-flight
+    // stream (the read loop throws NotextNetworkError, the caller's
+    // existing ONE-fallback handles it; no stream survives a logout).
+    const ac = new AbortController();
+    activeStreams.add(ac);
     const body = JSON.stringify({
       jsonrpc: '2.0',
       id: 1,
@@ -664,19 +684,23 @@ export class NotextClient {
       response = await this.fetchImpl(`${this.baseUrl}${path}`, {
         method: 'POST',
         headers,
-        body
+        body,
+        signal: ac.signal
       });
     } catch (cause) {
+      activeStreams.delete(ac);
       throw new NotextNetworkError(path, cause);
     }
     // START failure: non-2xx plain-JSON errors (the stream has not opened)
     if (response.status < 200 || response.status >= 300) {
+      activeStreams.delete(ac);
       const text = await response.text().catch(() => '');
       throw parseApiError(response.status, path, text);
     }
     // START failure: the response is SSE ONLY when the content type says so
     const contentType = (response.headers.get('Content-Type') ?? '').toLowerCase();
     if (!contentType.includes('text/event-stream')) {
+      activeStreams.delete(ac);
       throw new NotextApiError(
         response.status,
         'not_event_stream',
@@ -686,6 +710,7 @@ export class NotextClient {
     }
     const stream = response.body;
     if (stream === null) {
+      activeStreams.delete(ac);
       throw new NotextNetworkError(path, new Error('the response has no readable body'));
     }
     const reader = stream.getReader();
@@ -709,6 +734,8 @@ export class NotextClient {
     } catch (cause) {
       // connection drop before `done` — the caller's ONE-fallback signal
       throw new NotextNetworkError(path, cause);
+    } finally {
+      activeStreams.delete(ac);
     }
   }
 

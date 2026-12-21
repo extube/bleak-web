@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NotextClient, NotextNetworkError, SseParser } from '../src/notext/client.js';
+import { abortActiveStreams, NotextClient, NotextNetworkError, SseParser } from '../src/notext/client.js';
 import type { AskStreamFrame } from '../src/notext/types.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -383,5 +383,48 @@ describe('stream sender log hygiene (Concept §5/§2.3 — extended to the strea
     // the session token or the request body into any logging path
     const streamSection = src.slice(src.indexOf('async askStream'));
     expect(streamSection).not.toMatch(/console\./);
+  });
+});
+
+// --- the teardown hook (owner directive 2026-12-21 — the logout bug) -----
+
+describe('abortActiveStreams — no stream survives a session teardown', () => {
+  /** A response whose body delivers ONE delta and then HANGS forever
+   * (the generation is still running); the fake honors the fetch
+   * signal — an abort errors the body, like a real connection cut. */
+  const hangingResponse = (signal?: AbortSignal | null): Response => {
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode('event: delta\ndata: {"text":"Hel"}\n\n'));
+        signal?.addEventListener('abort', () => controller.error(new Error('aborted')));
+        // ...and never closes — the in-flight generation
+      }
+    });
+    return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+  };
+
+  it('abortActiveStreams kills the in-flight stream (the read loop rejects NetworkError)', async () => {
+    const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit) =>
+      hangingResponse(init?.signal ?? null)) as typeof fetch;
+    const c = new NotextClient({ fetch: fetchImpl });
+    const seen: string[] = [];
+    const flight = c
+      .dialogStream('ada', 'a2h_tok', 'm', [], undefined, {
+        onDelta: (text) => seen.push(text)
+      })
+      .then(() => {
+        throw new Error('the stream must NOT complete after the abort');
+      });
+    await new Promise((r) => setTimeout(r, 10)); // the first delta lands
+    expect(seen).toEqual(['Hel']);
+    abortActiveStreams();
+    await expect(flight).rejects.toBeInstanceOf(NotextNetworkError);
+    // idempotent: a second abort over the empty registry is a no-op
+    expect(() => abortActiveStreams()).not.toThrow();
+  });
+
+  it('abortActiveStreams with nothing in flight is a no-op', () => {
+    expect(() => abortActiveStreams()).not.toThrow();
   });
 });

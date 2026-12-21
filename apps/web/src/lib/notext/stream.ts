@@ -89,3 +89,17 @@ export function streamDelta(text: string): void {
 export function streamEnd(): void {
   streamState.set(initial());
 }
+
+/**
+ * The FULL teardown (owner directive 2026-12-21, the logout bug): the
+ * pending bubble + the completion marker die WITH the session — a
+ * logged-out in-flight stream must never reattach its bubble into the
+ * NEXT session's chat (the demo placeholder that showed a previous
+ * user's reply). The stream RESET must be paired with
+ * `abortActiveStreams()` (the api-client) — the view reset alone would
+ * leave the connection feeding deltas into the cleared state.
+ */
+export function streamReset(): void {
+  streamState.set(initial());
+  streamFinished.set(null);
+}
