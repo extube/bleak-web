@@ -588,11 +588,11 @@
       /* DEFINITE row heights (bug-example-13 fix): with `1fr` rows the
        * icons' width-sized img boxes (up to ~364px tall square
        * canvases) inflated every row — the whole top block ballooned
-       * with empty space. Fixed 200px rows keep the column compact
-       * (~410px, owner round 2026-12-21: "now make height bigger")
-       * and the tiles LANDSCAPE — width > height (pc only); the imgs
-       * size by HEIGHT below. */
-      grid-template-rows: 200px 200px auto;
+       * with empty space. Fixed 220px rows (owner round 2026-12-21:
+       * "make height little bigger again") keep the column at
+       * ~450px, the tiles LANDSCAPE — width > height (pc only); the
+       * imgs size by HEIGHT below. */
+      grid-template-rows: 220px 220px auto;
       gap: 10px;
     }
     .bento-card {
