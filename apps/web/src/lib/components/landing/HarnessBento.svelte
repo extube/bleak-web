@@ -208,7 +208,9 @@
     min-height: 100dvh;
     display: flex;
     align-items: center;
-    padding: 64px 20px;
+    /* CONSTANT gutters on phone (owner round 2026-12-21): the same
+     * 20px on all four sides — no oversized vertical padding */
+    padding: 20px;
   }
   .col {
     width: 100%;
@@ -256,8 +258,9 @@
       'hero hero'
       'mid-top mid-bot'
       'feature feature';
+    /* ONE constant gap on both axes, phone and desktop alike */
     gap: 12px;
-    margin-top: 28px;
+    margin-top: 12px;
   }
   /* NO dark borders anywhere (owner round 2026-12-21: the ink card
    * included — the blocks read by their fills, not outlines) */
@@ -282,7 +285,10 @@
   }
   .mid-bot {
     grid-area: mid-bot;
-    justify-content: flex-start;
+    /* distribute the card's content over its full height — the pill
+     * top, the list center, the CTA bottom (no dead bottom void when
+     * the tiles row runs taller on phone) */
+    justify-content: space-between;
     gap: 12px;
   }
   /* the top-right block IS the four tiles (owner round 2026-12-21:
@@ -587,10 +593,14 @@
       min-height: 0;
     }
     .mid-card {
-      padding: 18px;
-      /* the height trim (owner round 2026-12-21): the stacked column
-       * rides shorter — ≈ 420px tall instead of ≈ 500px */
-      min-height: 205px;
+      /* the ~30% height cut (owner round 2026-12-21): the stacked
+       * column rides at ~310px total (was ~500px at the first raise,
+       * ~420px after the trim) — X and the tiles follow the 1fr rows */
+      padding: 14px 16px;
+      min-height: 145px;
+    }
+    .mid-bot {
+      gap: 10px;
     }
     .hero-head {
       font-size: 27px;
@@ -608,9 +618,6 @@
     }
     /* the tiles FILL the top-right cell — no aspect ratio, the grid
      * row height rules (owner round 2026-12-21: no green container) */
-    .tiles {
-      gap: 10px;
-    }
     .tile {
       aspect-ratio: auto;
       border-radius: 18px;
@@ -626,7 +633,7 @@
       gap: 18px;
     }
     .agents-stage {
-      padding: 26px 18px 0;
+      padding: 18px 16px 0;
       border-radius: 14px;
     }
     .feature {
