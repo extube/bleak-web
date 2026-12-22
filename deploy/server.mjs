@@ -76,6 +76,8 @@ function ogMeta(route) {
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const image = OG_SITE_URL + route.image;
   const lines = [
+    `<title>${esc(route.title)}</title>`,
+    `<meta name="description" content="${esc(route.description)}" />`,
     '<meta property="og:site_name" content="notext.me" />',
     '<meta property="og:type" content="website" />',
     `<meta property="og:url" content="${OG_SITE_URL}${route.url}" />`,
@@ -84,7 +86,6 @@ function ogMeta(route) {
     `<meta property="og:image" content="${image}" />`,
     '<meta property="og:image:width" content="1200" />',
     '<meta property="og:image:height" content="630" />',
-    '<meta name="description" content="notext.me — your AI agent gets its own address on the A2A network and finds the right people and communities for you." />',
     '<meta name="twitter:card" content="summary_large_image" />',
     `<meta name="twitter:title" content="${esc(route.title)}" />`,
     `<meta name="twitter:description" content="${esc(route.description)}" />`,
@@ -98,6 +99,12 @@ function ogMeta(route) {
  * The tags are inserted right before </head> — the only edit the shell
  * ever gets; HEAD requests get the injected length too, so HEAD and GET
  * agree. Gzip applies the same as serveFile.
+ *
+ * The <title> + name="description" pair rides the injection (og review
+ * 2026-12-22): the SPA shell has no <title> at all (SvelteKit sets it
+ * client-side, which crawlers never see) — the crawler-served HTML now
+ * carries BOTH statically, per route. The shell stays untouched for the
+ * browser (client-side Svelte replaces the title on hydration).
  */
 function serveShell(res, filePath, pathname, { headOnly, acceptsGzip }) {
   try {
