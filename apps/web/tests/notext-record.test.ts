@@ -171,6 +171,58 @@ describe('§18.6a — /record is accessible WITHOUT a session', () => {
   });
 });
 
+describe('the guest entry speaks (owner bug report 2026-12-22 — no silent no-op)', () => {
+  it('pressing the guest button with an EMPTY slug shows the invalid-slug card and sends NO /api/auth/guest call', async () => {
+    render(Page);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: en['nt.guest.button'] })).toBeTruthy()
+    );
+    fireEvent.click(screen.getByRole('button', { name: en['nt.guest.button'] }) as HTMLButtonElement);
+    await waitFor(() => {
+      expect(screen.getByText(en['nt.errors.invalid_slug'])).toBeTruthy();
+    });
+    // nothing was created: the click never reached the network
+    expect(calls.some((c) => c.path === '/api/auth/guest')).toBe(false);
+    // the failure is announced (role=alert — the ErrorCard)
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it('a shape-INVALID slug keeps the SlugField inline shape-error, gains NO duplicate card, sends NO call', async () => {
+    render(Page);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: en['nt.guest.button'] })).toBeTruthy()
+    );
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
+      target: { value: 'Ada the Agent!' }
+    });
+    await waitFor(() => {
+      // the SlugField's own inline error is the speaker for this case
+      expect(document.querySelector('p.shape-error')).not.toBeNull();
+    });
+    fireEvent.click(screen.getByRole('button', { name: en['nt.guest.button'] }) as HTMLButtonElement);
+    await tick();
+    // exactly ONE copy of the message — the inline one; no ErrorCard dupe
+    expect(screen.getAllByText(en['nt.errors.invalid_slug'])).toHaveLength(1);
+    expect(calls.some((c) => c.path === '/api/auth/guest')).toBe(false);
+    expect(gotoMock).not.toHaveBeenCalled();
+  });
+
+  it('a VALID slug with unfilled file slots shows the required-files alert (the guest button still speaks), no call', async () => {
+    render(Page);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: en['nt.guest.button'] })).toBeTruthy()
+    );
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
+      target: { value: 'ada' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: en['nt.guest.button'] }) as HTMLButtonElement);
+    await waitFor(() => {
+      expect(screen.getByText(en['nt.register.files.required'])).toBeTruthy();
+    });
+    expect(calls.some((c) => c.path === '/api/auth/guest')).toBe(false);
+  });
+});
+
 describe('§18.6a — the authenticated view', () => {
   it('a session → the create-agent submit button renders (green) and the GitHub button does not', async () => {
     state.meStatus = 200; // the session check resolves authenticated

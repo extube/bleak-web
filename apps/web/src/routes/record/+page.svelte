@@ -343,7 +343,16 @@
 
   async function handleSubmit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (submitting || !isSlugShapeValid(slug)) return;
+    if (submitting) return;
+    // The create path speaks too (the same owner bug report): the
+    // disabled button blocks the pointer, but an implicit Enter
+    // submission surfaces the invalid-slug card for the empty slug —
+    // never a mute vanish (a non-empty invalid slug already shows the
+    // SlugField's inline shape-error).
+    if (!isSlugShapeValid(slug)) {
+      if (slug === '') submitError = { key: 'nt.errors.invalid_slug' as MessageKey };
+      return;
+    }
     const files = preSubmitFiles();
     if (files === null) return;
     submitting = true;
@@ -446,9 +455,23 @@
    * exists without an agent). The session is adopted, the a2h_ token
    * custody saved, the persona files uploaded best-effort, and the
    * flow opens the show-once passkeys page (the passkeys, not the
-   * token reveal, are the critical show-once artifact here). */
+   * token reveal, are the critical show-once artifact here).
+   *
+   * The pressed button is NEVER a silent no-op (owner bug report
+   * 2026-12-22): an absent or shape-invalid slug — the one REQUIRED
+   * address field — speaks, and NO API call happens. An EMPTY slug
+   * shows NO inline error in SlugField (its empty state renders the
+   * «your»-domain placeholder) — the mapped nt.errors.invalid_slug
+   * card surfaces it; a non-empty invalid slug ALREADY shows the red
+   * shape-error under the field (no duplicate card). The files check
+   * runs next (preSubmitFiles) — incomplete slots show the
+   * nt.register.files.required alert the same way. */
   async function submitAsGuest(): Promise<void> {
-    if (guestWorking || submitting || !isSlugShapeValid(slug)) return;
+    if (guestWorking || submitting) return;
+    if (!isSlugShapeValid(slug)) {
+      if (slug === '') submitError = { key: 'nt.errors.invalid_slug' as MessageKey };
+      return;
+    }
     const files = preSubmitFiles();
     if (files === null) return;
     guestWorking = true;
