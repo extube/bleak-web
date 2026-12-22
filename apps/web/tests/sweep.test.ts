@@ -708,6 +708,9 @@ describe('sweep: the legacy-name removal (Concept §24.1+§25, DESIGN §23.1)', 
     // runtime artifacts + logs (reported, never swept — §24.1.5)
     'data',
     'docs/logs',
+    // local runtime scratch (recordings, screenshots, db copies, scratch
+    // persona drafts — owner workspace, not source; same §24.1.5 category)
+    'temp',
     // devops-owned (report-only, §24.1.4)
     '.opencode',
     'scripts'

@@ -257,9 +257,10 @@ describe('§23.2 — the three compose sites consume the resolvers (source pins)
     expect(offenders, `:5173 compose in: ${offenders.join(', ')}`).toEqual([]);
   });
 
-  it('no inline `.well-known/agent-card.json` compose remains outside config.ts (excluded: a2aView — retained library, zero UI importers; i18n prose; the SubdomainPanel exclusion is LIFTED — the panel was deleted, §23.3)', () => {
+  it('no inline `.well-known/agent-card.json` compose remains outside config.ts (excluded: a2aView — retained library, zero UI importers; i18n prose; the /docs portal content — user documentation quoting the discovery paths, same prose category as the i18n dictionaries; the SubdomainPanel exclusion is LIFTED — the panel was deleted, §23.3)', () => {
     const offenders = ALL_SOURCE.filter((f) => rel(f) !== 'src/lib/config.ts')
       .filter((f) => !rel(f).startsWith('src/lib/i18n/'))
+      .filter((f) => !rel(f).startsWith('src/routes/docs/'))
       .filter((f) => rel(f) !== 'src/lib/notext/a2aView.ts')
       .filter((f) =>
         /\.well-known\/agent-card\.json/.test(noComments(readFileSync(f, 'utf8')))

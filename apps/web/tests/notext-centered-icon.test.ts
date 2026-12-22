@@ -162,7 +162,9 @@ describe('§23.4 + §26.5 — the three pages center their whole column through 
       return /\.page\s*\{[^}]*margin-inline:\s*auto/.test(src);
     }).map((f) => relative(WEB_ROOT, f).split(sep).join('/'));
     expect(centered.sort()).toEqual([
-      'src/routes/docs/+page.svelte',
+      // the /docs page left the centered-column list (owner round
+      // 2026-12-22): the docs portal is a sidebar layout, not a centered
+      // content column — no .page centering rule there anymore.
       'src/routes/profile/+page.svelte',
       'src/routes/profile/account/+page.svelte',
       'src/routes/profile/account/agent/[id]/contacts/+page.svelte',
