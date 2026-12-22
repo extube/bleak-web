@@ -50,6 +50,16 @@ export default tseslint.config(
     }
   },
   {
+    // deploy/server.mjs is a dependency-free Node runtime script (plain
+    // node: imports, process env, undici fetch) — it is NOT bundled by
+    // Vite, so it needs the node globals (it failed `make lint` on dev
+    // with no-undef before the OG feature; fixed 2026-12-22).
+    files: ['deploy/**/*.mjs', 'deploy/**/*.js'],
+    languageOptions: {
+      globals: { ...globals.node }
+    }
+  },
+  {
     files: ['**/*.test.ts', '**/*.spec.ts'],
     languageOptions: {
       globals: { ...globals.node }
