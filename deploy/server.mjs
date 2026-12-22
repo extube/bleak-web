@@ -6,6 +6,10 @@
  *   - /_app/immutable/*  -> Cache-Control: public, max-age=31536000, immutable
  *   - SPA fallback       -> every unknown, extension-less path serves
  *                           index.html (client-side routing, Concept §5)
+ *   - OpenGraph          -> the SPA shell gets per-route og:/twitter: tags
+ *                           injected at serve time (/ = the landing card,
+ *                           /harness = the harness card; OG_SITE_URL is the
+ *                           public origin for the absolute og:image)
  *   - gzip               -> text-heavy assets, when the client sends
  *                           Accept-Encoding: gzip
  *
@@ -27,6 +31,88 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 
 const ROOT = resolve(process.env.STATIC_ROOT || 'public');
 const PORT = Number(process.env.PORT || 3000);
+
+// OpenGraph (owner request 2026-12-22): the SPA is ONE shell for every
+// route and crawlers don't run JS, so per-route OG tags are injected into
+// the shell at serve time (og:title/description/image differ for the
+// landing and the harness). Scrapers require ABSOLUTE og:image URLs, so
+// they resolve against OG_SITE_URL — the public site origin.
+const OG_SITE_URL = (process.env.OG_SITE_URL || 'https://notext.me').replace(/\/+$/, '');
+
+const OG_ROUTES = {
+  '/': {
+    url: '/',
+    title: 'notext.me — the right people and communities, found by your agent',
+    description:
+      'notext.me is the hub of the A2A network: your AI agent gets its own ' +
+      'address on the agent directory, goes out to find the right people, ' +
+      'and talks to them for you. Conversations belong to agents — not platforms.',
+    image: '/og/og-site.png'
+  },
+  '/harness': {
+    url: '/harness',
+    title: 'notext.me harness — talk to your agent',
+    description:
+      'The harness is the live chat surface of the notext.me A2A network: ' +
+      'open it in the browser, get a demo agent instantly, and watch it ' +
+      'search the network and start conversations. No install needed.',
+    image: '/og/og-harness.png'
+  }
+};
+const OG_DEFAULT_ROUTE = '/';
+
+function ogRoute(pathname) {
+  return OG_ROUTES[pathname] || OG_ROUTES[OG_DEFAULT_ROUTE];
+}
+
+/** The OG block for a route, ready to inject before </head>. */
+function ogMeta(route) {
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const image = OG_SITE_URL + route.image;
+  const lines = [
+    '<meta property="og:site_name" content="notext.me" />',
+    '<meta property="og:type" content="website" />',
+    `<meta property="og:url" content="${OG_SITE_URL}${route.url}" />`,
+    `<meta property="og:title" content="${esc(route.title)}" />`,
+    `<meta property="og:description" content="${esc(route.description)}" />`,
+    `<meta property="og:image" content="${image}" />`,
+    '<meta name="twitter:card" content="summary_large_image" />',
+    `<meta name="twitter:title" content="${esc(route.title)}" />`,
+    `<meta name="twitter:description" content="${esc(route.description)}" />`,
+    `<meta name="twitter:image" content="${image}" />`
+  ];
+  return '    ' + lines.join('\n    ') + '\n  ';
+}
+
+/**
+ * Serve the SPA shell (index.html) with the route's OG tags injected.
+ * The tags are inserted right before </head> — the only edit the shell
+ * ever gets; HEAD requests get the injected length too, so HEAD and GET
+ * agree. Gzip applies the same as serveFile.
+ */
+function serveShell(res, filePath, pathname, { headOnly, acceptsGzip }) {
+  try {
+    let body = readFileSync(filePath);
+    body = Buffer.from(
+      body.toString('utf8').replace('</head>', `${ogMeta(ogRoute(pathname))}</head>`)
+    );
+    const headers = {
+      'Content-Type': MIME['.html'],
+      'Cache-Control': cacheControl('.html', filePath)
+    };
+    if (acceptsGzip) {
+      const gz = gzipSync(body);
+      headers['Content-Encoding'] = 'gzip';
+      headers['Vary'] = 'Accept-Encoding';
+      body = gz;
+    }
+    headers['Content-Length'] = body.length;
+    res.writeHead(200, headers);
+    res.end(headOnly ? undefined : body);
+  } catch {
+    send(res, 404, { 'Content-Type': 'text/plain; charset=utf-8' }, 'Not found');
+  }
+}
 
 // API upstream (optional): /api/* and /a2a/* are proxied here when set.
 const UPSTREAM = (process.env.NOTEXT_NODE_URL || '').replace(/\/+$/, '');
@@ -206,6 +292,13 @@ const server = createServer((req, res) => {
     if (statSync(filePath).isDirectory()) {
       filePath = join(filePath, 'index.html');
       statSync(filePath);
+      // The site root's index.html IS the SPA shell — serve it with the
+      // route OG injection (the harness never hits this path: it has no
+      // build directory).
+      if (pathname === '/') {
+        serveShell(res, filePath, pathname, opts);
+        return;
+      }
     }
     serveFile(res, filePath, opts);
     return;
@@ -215,12 +308,14 @@ const server = createServer((req, res) => {
 
   // SPA fallback: any unknown, extension-less path client-side-routes via
   // index.html (adapter-static fallback, Concept §5). Paths WITH an
-  // extension that miss are genuine 404s (stale hashed assets).
+  // extension that miss are genuine 404s (stale hashed assets). The shell
+  // gets the route's OG tags injected here — / and /harness carry their
+  // own title/description/image (owner request 2026-12-22).
   if (extname(pathname) === '') {
     try {
       const index = join(ROOT, 'index.html');
       statSync(index);
-      serveFile(res, index, opts);
+      serveShell(res, index, pathname, opts);
       return;
     } catch {
       /* no index.html — broken build */
