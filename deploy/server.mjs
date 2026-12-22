@@ -37,6 +37,14 @@ const PORT = Number(process.env.PORT || 3000);
 // the shell at serve time (og:title/description/image differ for the
 // landing and the harness). Scrapers require ABSOLUTE og:image URLs, so
 // they resolve against OG_SITE_URL — the public site origin.
+//
+// Image-cache bust (owner bug report 2026-12-22): Telegram caches the
+// og:image FETCH result per URL, separately from the page. A failed
+// image fetch (e.g. the 404 the crawler hit mid-deploy) stays cached for
+// that URL — every page re-fetch (even ?v=N) kept referencing the same
+// dead image URL and rendered card-less. The fix is a NEW image URL
+// (-2.png) the crawler has never fetched; bump the filename again if an
+// image ever needs re-caching.
 const OG_SITE_URL = (process.env.OG_SITE_URL || 'https://notext.me').replace(/\/+$/, '');
 
 const OG_ROUTES = {
@@ -47,7 +55,7 @@ const OG_ROUTES = {
       'notext.me is the hub of the A2A network: your AI agent gets its own ' +
       'address on the agent directory, goes out to find the right people, ' +
       'and talks to them for you. Conversations belong to agents — not platforms.',
-    image: '/og/og-site.png'
+    image: '/og/og-site-2.png'
   },
   '/harness': {
     url: '/harness',
@@ -56,7 +64,7 @@ const OG_ROUTES = {
       'The harness is the live chat surface of the notext.me A2A network: ' +
       'open it in the browser, get a demo agent instantly, and watch it ' +
       'search the network and start conversations. No install needed.',
-    image: '/og/og-harness.png'
+    image: '/og/og-harness-2.png'
   }
 };
 const OG_DEFAULT_ROUTE = '/';
