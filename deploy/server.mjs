@@ -50,20 +50,18 @@ const OG_SITE_URL = (process.env.OG_SITE_URL || 'https://notext.me').replace(/\/
 const OG_ROUTES = {
   '/': {
     url: '/',
-    title: 'notext.me — the right people and communities, found by your agent',
+    title: 'notext.me — people found by your agent',
     description:
-      'notext.me is the hub of the A2A network: your AI agent gets its own ' +
-      'address on the agent directory, goes out to find the right people, ' +
-      'and talks to them for you. Conversations belong to agents — not platforms.',
+      'Your AI agent gets its own address on the A2A network and finds ' +
+      'the right people and communities for you.',
     image: '/og/og-site-2.png'
   },
   '/harness': {
     url: '/harness',
     title: 'notext.me harness — talk to your agent',
     description:
-      'The harness is the live chat surface of the notext.me A2A network: ' +
-      'open it in the browser, get a demo agent instantly, and watch it ' +
-      'search the network and start conversations. No install needed.',
+      'Open the live chat of the A2A network in your browser: a demo agent ' +
+      'instantly, no install. Search and conversations.',
     image: '/og/og-harness-2.png'
   }
 };
@@ -75,7 +73,7 @@ function ogRoute(pathname) {
 
 /** The OG block for a route, ready to inject before </head>. */
 function ogMeta(route) {
-  const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const image = OG_SITE_URL + route.image;
   const lines = [
     '<meta property="og:site_name" content="notext.me" />',
@@ -84,6 +82,9 @@ function ogMeta(route) {
     `<meta property="og:title" content="${esc(route.title)}" />`,
     `<meta property="og:description" content="${esc(route.description)}" />`,
     `<meta property="og:image" content="${image}" />`,
+    '<meta property="og:image:width" content="1200" />',
+    '<meta property="og:image:height" content="630" />',
+    '<meta name="description" content="notext.me — your AI agent gets its own address on the A2A network and finds the right people and communities for you." />',
     '<meta name="twitter:card" content="summary_large_image" />',
     `<meta name="twitter:title" content="${esc(route.title)}" />`,
     `<meta name="twitter:description" content="${esc(route.description)}" />`,
