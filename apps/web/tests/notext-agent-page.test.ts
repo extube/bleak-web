@@ -1,0 +1,309 @@
+/**
+ * /a2a/{slug} tests (owner brief 2026-12-23): the data layer
+ * (#lib/notext/agentPage — card URL shape, the `about` skill pin, the
+ * examples-only chips, the stateless message/send payload with
+ * metadata.skill/history, the artifact-first reply extraction) and the
+ * page's two states (intro chips → dialog bubbles, tray filtering, the
+ * reset, the not-found card).
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, waitFor } from '@testing-library/svelte';
+
+import Page from '../src/routes/a2a/[slug]/+page.svelte';
+import {
+  aboutQuestions,
+  aboutSkill,
+  askAbout,
+  cardUrl,
+  fetchAgentCard,
+  replyFromTask,
+  type AgentCard
+} from '../src/lib/notext/agentPage';
+
+const { state, calls, pageMock, gotoMock, respond } = vi.hoisted(() => {
+  const state = {
+    cardStatus: 200 as number,
+    rpcStatus: 200 as number,
+    rpcBody: {
+      jsonrpc: '2.0',
+      id: 1,
+      result: {
+        id: 't1',
+        contextId: 'c1',
+        status: { state: 'completed' },
+        skillId: 'about',
+        artifacts: [{ name: 'about', parts: [{ kind: 'text', text: 'Привет, я агент!' }] }]
+      }
+    } as Record<string, unknown>
+  };
+  const calls: Array<{ method: string; path: string; body?: string; accept?: string }> = [];
+  const pageMock = { params: { slug: 'ada' }, url: new URL('http://localhost/a2a/ada') };
+  const gotoMock = vi.fn();
+  const respond = (status: number, body: unknown): Response =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  return { state, calls, pageMock, gotoMock, respond };
+});
+
+const fetchFake = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const path = String(input).replace(/^https?:\/\/[^/]+/, '');
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const headers = new Headers(init?.headers);
+  calls.push({
+    method,
+    path,
+    body: init?.body === undefined ? undefined : String(init.body),
+    accept: headers.get('accept') ?? undefined
+  });
+  if (path.startsWith('/a2a/') && path.endsWith('.well-known/agent-card.json')) {
+    if (state.cardStatus !== 200) return respond(state.cardStatus, { error: 'x' });
+    return respond(200, {
+      protocolVersion: '1.0',
+      name: 'Ada',
+      description: 'A bio',
+      skills: [
+        {
+          id: 'about',
+          name: 'About',
+          description: 'Brief self-introduction.',
+          examples: ['Кто ты?', 'Чем занимаешься?']
+        }
+      ]
+    });
+  }
+  if (path === '/a2a/ada' && method === 'POST') {
+    if (state.rpcStatus !== 200) return respond(state.rpcStatus, { error: 'x' });
+    return respond(200, state.rpcBody);
+  }
+  return respond(404, { error: { code: 'not_found', message: 'unmocked' } });
+};
+
+vi.stubGlobal('fetch', fetchFake as typeof fetch);
+vi.mock('$app/state', () => ({ page: pageMock }));
+vi.mock('$app/navigation', () => ({ goto: gotoMock, replaceState: vi.fn() }));
+vi.mock('$app/paths', () => ({ resolve: (route: string) => route }));
+
+afterEach(() => {
+  cleanup();
+  calls.length = 0;
+  gotoMock.mockClear();
+  state.cardStatus = 200;
+  state.rpcStatus = 200;
+  state.rpcBody = {
+    jsonrpc: '2.0',
+    id: 1,
+    result: {
+      id: 't1',
+      contextId: 'c1',
+      status: { state: 'completed' },
+      skillId: 'about',
+      artifacts: [{ name: 'about', parts: [{ kind: 'text', text: 'Привет, я агент!' }] }]
+    }
+  } as Record<string, unknown>;
+});
+
+/* ------------------------------------------------------------------ */
+/* (a) the data layer                                                  */
+/* ------------------------------------------------------------------ */
+
+describe('agentPage — card', () => {
+  it('pins the per-tenant card URL (encoded slug)', () => {
+    expect(cardUrl('ada')).toBe('/a2a/ada/.well-known/agent-card.json');
+    expect(cardUrl('a b')).toBe('/a2a/a%20b/.well-known/agent-card.json');
+  });
+
+  it('finds the about skill by id or name, case-insensitive', () => {
+    const card = (skills: Array<Record<string, string>>): AgentCard =>
+      ({ name: 'A', skills }) as unknown as AgentCard;
+    expect(aboutSkill(card([{ id: 'about', name: 'About' }]))?.id).toBe('about');
+    expect(aboutSkill(card([{ id: 'x', name: 'about' }]))?.id).toBe('x');
+    expect(aboutSkill(card([{ id: 'x', name: 'About' }]))?.id).toBe('x');
+    expect(aboutSkill(card([{ id: 'x', name: 'Get bonds' }]))).toBeNull();
+  });
+
+  it('chips = ONLY the about examples, trimmed and deduplicated', () => {
+    const card = {
+      name: 'A',
+      skills: [
+        {
+          id: 'about',
+          name: 'About',
+          description: 'Brief self-introduction.',
+          examples: ['  Кто ты? ', '', 'Кто ты?', 'Чем занимаешься?']
+        }
+      ]
+    } as unknown as AgentCard;
+    expect(aboutQuestions(card)).toEqual(['Кто ты?', 'Чем занимаешься?']);
+  });
+
+  it('no examples → the skill description as the single chip', () => {
+    const card = {
+      name: 'A',
+      skills: [{ id: 'about', name: 'About', description: 'Brief self-introduction.' }]
+    } as unknown as AgentCard;
+    expect(aboutQuestions(card)).toEqual(['Brief self-introduction.']);
+  });
+
+  it('no about skill → no chips', () => {
+    expect(aboutQuestions({ name: 'A', skills: [{ id: 'ask', name: 'Ask' }] })).toEqual([]);
+    expect(aboutQuestions({ name: 'A', skills: [] })).toEqual([]);
+  });
+
+  it('fetch classifies: ok / not-found / unavailable', async () => {
+    const ok = await fetchAgentCard('ada');
+    expect(ok).toEqual({ ok: true, card: expect.objectContaining({ name: 'Ada' }) });
+    state.cardStatus = 404;
+    const notFound = await fetchAgentCard('ada');
+    expect(notFound).toEqual({ ok: false, reason: 'not-found' });
+    state.cardStatus = 503;
+    const unavailable = await fetchAgentCard('ada');
+    expect(unavailable).toEqual({ ok: false, reason: 'unavailable' });
+  });
+
+  it('fetch rejects malformed cards (no name / no skills array)', async () => {
+    const original = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      (() =>
+        Promise.resolve(new Response('{"name":"","skills":[]}', { status: 200 }))) as typeof fetch
+    );
+    const bad = await fetchAgentCard('ada');
+    expect(bad).toEqual({ ok: false, reason: 'unavailable' });
+    vi.stubGlobal(
+      'fetch',
+      (() => Promise.resolve(new Response('{"name":"A"}', { status: 200 }))) as typeof fetch
+    );
+    const noSkills = await fetchAgentCard('ada');
+    expect(noSkills).toEqual({ ok: false, reason: 'unavailable' });
+    vi.stubGlobal('fetch', original);
+  });
+});
+
+describe('agentPage — the dialog turn', () => {
+  it('POSTs message/send with skill about + stateless history', async () => {
+    const reply = await askAbout('ada', 'Кто ты?', [
+      { role: 'user', text: 'old question' },
+      { role: 'agent', text: 'old answer' }
+    ]);
+    expect(reply).toBe('Привет, я агент!');
+    const call = calls[calls.length - 1]!;
+    expect(call.method).toBe('POST');
+    expect(call.path).toBe('/a2a/ada');
+    const body = JSON.parse(call.body ?? '{}') as {
+      jsonrpc: string;
+      method: string;
+      params: { message: { role: string; metadata: Record<string, unknown>; parts: unknown[] } };
+    };
+    expect(body.jsonrpc).toBe('2.0');
+    expect(body.method).toBe('message/send');
+    expect(body.params.message.role).toBe('user');
+    expect(body.params.message.metadata.skill).toBe('about');
+    expect(body.params.message.metadata.history).toEqual([
+      { role: 'user', text: 'old question' },
+      { role: 'agent', text: 'old answer' }
+    ]);
+    expect(body.params.message.parts).toEqual([{ kind: 'text', text: 'Кто ты?' }]);
+  });
+
+  it('caps the history ride-along at 20 turns', async () => {
+    const long = Array.from({ length: 30 }, (_, i): { role: 'user'; text: string } => ({
+      role: 'user',
+      text: `q${i}`
+    }));
+    await askAbout('ada', 'Кто ты?', long);
+    const body = JSON.parse(calls[calls.length - 1]!.body ?? '{}') as {
+      params: { message: { metadata: { history: unknown[] } } };
+    };
+    expect(body.params.message.metadata.history).toHaveLength(20);
+    expect(body.params.message.metadata.history![19]).toEqual({ role: 'user', text: 'q29' });
+  });
+
+  it('reply: artifact first, last agent history message as the fallback', () => {
+    expect(
+      replyFromTask({
+        artifacts: [{ name: 'about', parts: [{ kind: 'text', text: 'from artifact' }] }],
+        history: [
+          { role: 'user', parts: [{ kind: 'text', text: 'q' }] },
+          { role: 'agent', parts: [{ kind: 'text', text: 'from history' }] }
+        ]
+      })
+    ).toBe('from artifact');
+    expect(
+      replyFromTask({
+        artifacts: [],
+        history: [
+          { role: 'agent', parts: [{ kind: 'text', text: 'first' }] },
+          { role: 'agent', parts: [{ kind: 'text', text: 'second' }] }
+        ]
+      })
+    ).toBe('second');
+    expect(replyFromTask({ artifacts: [], history: [] })).toBe('');
+  });
+
+  it('rpc errors and empty replies throw', async () => {
+    state.rpcBody = { jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'bad params' } };
+    await expect(askAbout('ada', 'q', [])).rejects.toThrow('bad params');
+    state.rpcBody = { jsonrpc: '2.0', id: 1, result: { artifacts: [], history: [] } };
+    await expect(askAbout('ada', 'q', [])).rejects.toThrow('empty reply');
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (b) the page — two states                                           */
+/* ------------------------------------------------------------------ */
+
+describe('/a2a/[slug] page', () => {
+  it('intro → dialog: the asked chip rides as the bubble, the reply lands, the tray filters', async () => {
+    const { container, getByText, getAllByText, queryByText } = render(Page);
+
+    // intro: name, greeting, ALL the chips
+    await waitFor(() => expect(getByText('Ada')).toBeTruthy());
+    expect(getByText('Привет! Я AI-представитель')).toBeTruthy();
+    expect(getAllByText('Кто ты?').length).toBe(1);
+
+    // the ask
+    getAllByText('Кто ты?')[0]!.closest('button')!.click();
+
+    await waitFor(() => expect(getByText('Привет, я агент!')).toBeTruthy());
+
+    // dialog: the compact bar, the user bubble, the asked chip GONE from the tray
+    expect(getByText('AI-представитель')).toBeTruthy();
+    expect(container.querySelector('.bubble-user')?.textContent).toBe('Кто ты?');
+    expect(queryByText('Продолжить диалог:')).toBeTruthy();
+    // only the remaining chip stays in the tray
+    const trayChips = container.querySelectorAll('.chip-rest');
+    expect(trayChips).toHaveLength(1);
+    expect(trayChips[0]!.textContent).toContain('Чем занимаешься?');
+  });
+
+  it('all asked → the reset button replaces the tray; reset returns to intro', async () => {
+    const { container, getByText, queryByText, getByRole } = render(Page);
+
+    await waitFor(() => expect(getByText('Ada')).toBeTruthy());
+    getByText('Кто ты?').closest('button')!.click();
+    await waitFor(() => expect(getByText('Привет, я агент!')).toBeTruthy());
+    getByText('Чем занимаешься?').closest('button')!.click();
+    await waitFor(() => expect(queryByText('Продолжить диалог:')).toBeNull());
+
+    const resetBtn = getByRole('button', { name: 'Начать диалог заново' });
+    resetBtn.click();
+    await waitFor(() => expect(getByText('Привет! Я AI-представитель')).toBeTruthy());
+    // the transcript cleared, all chips are back
+    expect(container.querySelector('.bubble-user')).toBeNull();
+    expect(container.querySelectorAll('.chip-full')).toHaveLength(2);
+  });
+
+  it('unknown slug → the not-found card', async () => {
+    const original = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      (() => Promise.resolve(new Response('{"error":"x"}', { status: 404 }))) as typeof fetch
+    );
+    try {
+      const { getByText, findByText } = render(Page);
+      expect(await findByText('Агент не найден')).toBeTruthy();
+      expect(getByText('Такого агента нет на хабе — проверьте адрес.')).toBeTruthy();
+    } finally {
+      vi.stubGlobal('fetch', original);
+    }
+  });
+});
