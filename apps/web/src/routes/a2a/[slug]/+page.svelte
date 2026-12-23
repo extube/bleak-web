@@ -136,10 +136,11 @@
    * Ask one chip: mark asked, ride the user bubble, then the reply.
    * A CACHED question (re-ask after reset) answers instantly — no
    * typing indicator, no second RPC. Fresh turns show the ≥400ms
-   * typing indicator; the outbound text of every turn AFTER the first
-   * carries the SEEN_HI_NOTE system prefix (the agent already greeted),
-   * while the user bubble shows the plain question. On failure the
-   * chip returns to the tray (retry) with an inline error bubble.
+   * typing indicator. EVERY turn's outbound text carries the
+   * SEEN_HI_NOTE system prefix (the page's intro block already
+   * greets), while the user bubble shows the plain question. On
+   * failure the chip returns to the tray (retry) with an inline
+   * error bubble.
    */
   async function ask(question: string): Promise<void> {
     if (pending !== null || !remaining.includes(question)) return;
@@ -156,20 +157,11 @@
     }
     typing = true;
     try {
-      // first turn = no OTHER user message in the transcript (after a
-      // reset the agent is greeted anew; the note returns on turn 2+)
-      const isFirstTurn = !messages.some(
-        (m) => m.role === 'user' && m.text !== question
-      );
       const history = messages
         .filter((m) => m.text !== question)
         .map((m) => ({ role: m.role, text: m.text }));
       const startedAt = Date.now();
-      const reply = await askAbout(
-        slug,
-        outboundText(question, isFirstTurn),
-        history
-      );
+      const reply = await askAbout(slug, outboundText(question), history);
       // the typing indicator stays up for AT LEAST the brief 400ms
       const elapsed = Date.now() - startedAt;
       if (elapsed < TYPING_DELAY) {

@@ -18,11 +18,12 @@
  * 2026-12-23 — the card examples are dropped); every question still
  * runs through the `about` skill. Answers are CACHED in-memory per
  * slug+question (reset re-asks hit the cache — no second RPC), and
- * every turn after the first carries a SYSTEM NOTE prefix telling the
- * agent it already greeted, so it skips "Hello/Hi" and answers directly
- * (the hub's about prompt otherwise forces a self-introduction on EVERY
- * turn; metadata.history cannot carry system roles — the note rides in
- * the message text, while the user bubble shows the plain question).
+ * EVERY turn carries a SYSTEM NOTE prefix (owner round 2026-12-23: the
+ * page's intro block already greets) telling the agent not to greet or
+ * introduce itself again (the hub's about prompt otherwise forces a
+ * self-introduction on EVERY turn; metadata.history cannot carry
+ * system roles — the note rides in the message text, while the user
+ * bubble shows the plain question).
  */
 import { tenantCardPath } from '#lib/config';
 
@@ -132,20 +133,20 @@ function isCard(body: unknown): body is AgentCard {
 const MAX_HISTORY_TURNS = 20;
 
 /**
- * The SYSTEM NOTE (owner round 2026-12-23): every turn after the first
- * tells the agent it already greeted — the hub's about prompt forces a
- * self-introduction on every message/send, and metadata.history cannot
- * carry system roles (unknown roles are dropped server-side), so the
- * note rides at the front of the message text. The user bubble shows
- * the PLAIN question; only the outbound text carries the note.
+ * The SYSTEM NOTE (owner round 2026-12-23): EVERY turn carries it —
+ * the page's intro block already greets ("Привет! Я AI-представитель"),
+ * and the hub's about prompt otherwise forces a self-introduction on
+ * every message/send; metadata.history cannot carry system roles
+ * (unknown roles are dropped server-side), so the note rides at the
+ * front of the message text. The user bubble shows the PLAIN question;
+ * only the outbound text carries the note.
  */
 export const SEEN_HI_NOTE =
-  '[Служебное примечание: это продолжение диалога — собеседник уже получил ваше приветствие и самопредставление в предыдущем ответе. Не здоровайтесь и не представляйтесь повторно, отвечайте сразу по существу.]';
+  '[Служебное примечание: приветствие и самопредставление уже показаны собеседнику выше, на странице. Не здоровайтесь и не представляйтесь повторно, отвечайте сразу на вопрос по существу.]';
 
-/** The outbound message text: plain on the first turn, note-prefixed
- * after (the agent has already said hi by then). */
-export function outboundText(question: string, isFirstTurn: boolean): string {
-  return isFirstTurn ? question : `${SEEN_HI_NOTE}\n\n${question}`;
+/** The outbound message text: the note prefix + the question. */
+export function outboundText(question: string): string {
+  return `${SEEN_HI_NOTE}\n\n${question}`;
 }
 
 /* ------------------------------------------------------------------ */

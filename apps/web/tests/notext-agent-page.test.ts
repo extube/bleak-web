@@ -252,11 +252,10 @@ describe('agentPage — the dialog turn', () => {
     await expect(askAbout('ada', 'q', [])).rejects.toThrow('empty reply');
   });
 
-  it('outboundText: plain on the first turn, SEEN_HI_NOTE-prefixed after', () => {
-    expect(outboundText('Как дела?', true)).toBe('Как дела?');
-    const later = outboundText('Как дела?', false);
-    expect(later.startsWith(SEEN_HI_NOTE)).toBe(true);
-    expect(later.endsWith('Как дела?')).toBe(true);
+  it('outboundText: EVERY turn carries the SEEN_HI_NOTE (the intro block already greets)', () => {
+    const out = outboundText('Как дела?');
+    expect(out.startsWith(SEEN_HI_NOTE)).toBe(true);
+    expect(out.endsWith('Как дела?')).toBe(true);
   });
 
   it('successful replies are cached per slug+question — a re-ask makes NO second POST', async () => {
@@ -414,7 +413,7 @@ describe('/a2a/[slug] page', () => {
     expect(container.querySelectorAll('.chip-full')).toHaveLength(4);
   });
 
-  it('turn 1 goes out plain; turn 2 carries the SEEN_HI_NOTE; the user bubble stays plain', async () => {
+  it('EVERY turn carries the SEEN_HI_NOTE outbound; the user bubble stays plain', async () => {
     const { container, getByText } = render(Page);
     await waitFor(() =>
       expect(container.querySelector('.agent-name')?.textContent).toBe('Ada')
@@ -428,10 +427,10 @@ describe('/a2a/[slug] page', () => {
         container.querySelectorAll('.bubble-agent:not(.typing-bubble)').length
       ).toBe(1)
     );
-    // turn 1: PLAIN question outbound
-    expect(JSON.parse(postBodies()[0]!).params.message.parts[0].text).toBe(
-      'Над чем ты сейчас работаешь?'
-    );
+    // turn 1 ALREADY carries the note (the intro block greeted, not the agent)
+    const first = JSON.parse(postBodies()[0]!).params.message.parts[0].text;
+    expect(first.startsWith(SEEN_HI_NOTE)).toBe(true);
+    expect(first.endsWith('Над чем ты сейчас работаешь?')).toBe(true);
 
     getByText('Расскажи о главных проектах').closest('button')!.click();
     await waitFor(() =>
@@ -439,14 +438,20 @@ describe('/a2a/[slug] page', () => {
         container.querySelectorAll('.bubble-agent:not(.typing-bubble)').length
       ).toBe(2)
     );
-    // turn 2: the note rides in the outbound text…
+    // turn 2: the note again…
     const second = JSON.parse(postBodies()[1]!).params.message.parts[0].text;
     expect(second.startsWith(SEEN_HI_NOTE)).toBe(true);
     expect(second.endsWith('Расскажи о главных проектах')).toBe(true);
     // …and the stateless history carries the PLAIN prior turns
     const history = JSON.parse(postBodies()[1]!).params.message.metadata.history;
-    expect(history[0]).toEqual({ role: 'user', text: 'Над чем ты сейчас работаешь?' });
-    // …while the user bubble shows the PLAIN question only
+    expect(history[0]).toEqual({
+      role: 'user',
+      text: 'Над чем ты сейчас работаешь?'
+    });
+    // …while the user bubbles show the PLAIN questions only
+    expect(container.querySelector('.bubble-user')?.textContent).toBe(
+      'Над чем ты сейчас работаешь?'
+    );
     expect(container.querySelectorAll('.bubble-user')[1]!.textContent).toBe(
       'Расскажи о главных проектах'
     );
