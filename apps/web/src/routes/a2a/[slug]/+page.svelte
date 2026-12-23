@@ -37,7 +37,9 @@
   import {
     aboutSkill,
     askAbout,
+    cachedReply,
     fetchAgentCard,
+    outboundText,
     type AgentCard,
     type AgentPageError
   } from '#lib/notext/agentPage';
@@ -131,9 +133,13 @@
   });
 
   /**
-   * Ask one chip: mark asked, ride the user bubble, ≥400ms typing
-   * indicator, then the reply. On failure the chip returns to the tray
-   * (retry) with an inline error bubble.
+   * Ask one chip: mark asked, ride the user bubble, then the reply.
+   * A CACHED question (re-ask after reset) answers instantly — no
+   * typing indicator, no second RPC. Fresh turns show the ≥400ms
+   * typing indicator; the outbound text of every turn AFTER the first
+   * carries the SEEN_HI_NOTE system prefix (the agent already greeted),
+   * while the user bubble shows the plain question. On failure the
+   * chip returns to the tray (retry) with an inline error bubble.
    */
   async function ask(question: string): Promise<void> {
     if (pending !== null || !remaining.includes(question)) return;
@@ -142,13 +148,28 @@
     remaining = remaining.filter((q) => q !== question);
     asked = [...asked, question];
     messages = [...messages, { role: 'user', text: question }];
+    const cached = cachedReply(slug, question);
+    if (cached !== null) {
+      messages = [...messages, { role: 'agent', text: cached }];
+      pending = null;
+      return;
+    }
     typing = true;
     try {
+      // first turn = no OTHER user message in the transcript (after a
+      // reset the agent is greeted anew; the note returns on turn 2+)
+      const isFirstTurn = !messages.some(
+        (m) => m.role === 'user' && m.text !== question
+      );
       const history = messages
         .filter((m) => m.text !== question)
         .map((m) => ({ role: m.role, text: m.text }));
       const startedAt = Date.now();
-      const reply = await askAbout(slug, question, history);
+      const reply = await askAbout(
+        slug,
+        outboundText(question, isFirstTurn),
+        history
+      );
       // the typing indicator stays up for AT LEAST the brief 400ms
       const elapsed = Date.now() - startedAt;
       if (elapsed < TYPING_DELAY) {
@@ -243,7 +264,7 @@
           <!-- STATE 1 — the hero card + the interaction card -->
           <section class="mini-card hero-card" aria-label="О агенте">
             <span class="avatar avatar-lg">
-              <RobotAvatar scale={8} />
+              <RobotAvatar scale={8} slug={slug} />
             </span>
             <p class="greet">Привет! Я AI-представитель</p>
             <h1 class="agent-name">{card.name}</h1>
@@ -364,12 +385,31 @@
               {/each}
             </div>
           </section>
+
+          <p class="privacy-note">
+            <svg
+              class="privacy-icon"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            Диалог не сохраняется: сообщения не записываются на сервер.
+          </p>
         {:else}
           <!-- STATE 2 — the compact agent bar + the conversation card -->
           <section class="mini-card agent-bar" aria-label="Агент">
             <button class="bar-left" type="button" onclick={reset} title="Начать сначала">
               <span class="avatar avatar-bar">
-                <RobotAvatar scale={4} />
+                <RobotAvatar scale={4} slug={slug} />
               </span>
               <span class="bar-names">
                 <span class="bar-name">{card.name}</span>
@@ -782,6 +822,24 @@
     color: var(--ink-2);
     display: inline-flex;
     flex: none;
+  }
+
+  /* the privacy note UNDER the whole talk block (owner round 2026-12-23) */
+  .privacy-note {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin: 0.125rem 0.25rem 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--ink-3);
+    animation: fadeSlideUp 0.25s ease-out;
+  }
+
+  .privacy-icon {
+    flex: none;
+    margin-top: 1px;
   }
 
   .chip-label {

@@ -14,12 +14,15 @@
  * rides the task: the `about` artifact's text parts first, the last
  * agent-role history message as the fallback.
  *
- * The chips are ONLY the `about` skill's `examples[]` (owner direction:
- * the user can ask only questions served by that skill) — no free-text
- * input anywhere.
- *
- * The card-path compose lives pinned in config.ts (§23.2's
- * one-compose-site rule — tenantCardPath); this module imports it.
+ * The chips are the page's FOUR fixed questions (owner round
+ * 2026-12-23 — the card examples are dropped); every question still
+ * runs through the `about` skill. Answers are CACHED in-memory per
+ * slug+question (reset re-asks hit the cache — no second RPC), and
+ * every turn after the first carries a SYSTEM NOTE prefix telling the
+ * agent it already greeted, so it skips "Hello/Hi" and answers directly
+ * (the hub's about prompt otherwise forces a self-introduction on EVERY
+ * turn; metadata.history cannot carry system roles — the note rides in
+ * the message text, while the user bubble shows the plain question).
  */
 import { tenantCardPath } from '#lib/config';
 
@@ -129,10 +132,64 @@ function isCard(body: unknown): body is AgentCard {
 const MAX_HISTORY_TURNS = 20;
 
 /**
+ * The SYSTEM NOTE (owner round 2026-12-23): every turn after the first
+ * tells the agent it already greeted — the hub's about prompt forces a
+ * self-introduction on every message/send, and metadata.history cannot
+ * carry system roles (unknown roles are dropped server-side), so the
+ * note rides at the front of the message text. The user bubble shows
+ * the PLAIN question; only the outbound text carries the note.
+ */
+export const SEEN_HI_NOTE =
+  '[Служебное примечание: это продолжение диалога — собеседник уже получил ваше приветствие и самопредставление в предыдущем ответе. Не здоровайтесь и не представляйтесь повторно, отвечайте сразу по существу.]';
+
+/** The outbound message text: plain on the first turn, note-prefixed
+ * after (the agent has already said hi by then). */
+export function outboundText(question: string, isFirstTurn: boolean): string {
+  return isFirstTurn ? question : `${SEEN_HI_NOTE}\n\n${question}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* The reply cache (in-memory, per slug+question)                      */
+/* ------------------------------------------------------------------ */
+
+/** The cache cap (FIFO eviction — the four fixed questions per slug
+ * never come close). */
+const REPLY_CACHE_MAX = 100;
+
+/** slug + \u0000 + question → the last successful reply. */
+const replyCache = new Map<string, string>();
+
+/** The cache key (a NUL separator — questions cannot contain it). */
+function cacheKey(slug: string, question: string): string {
+  return `${slug}\u0000${question}`;
+}
+
+/** Peek the cached reply for a slug+question (null on a miss). */
+export function cachedReply(slug: string, question: string): string | null {
+  return replyCache.get(cacheKey(slug, question)) ?? null;
+}
+
+/** Test seam: wipe the in-memory cache. */
+export function clearReplyCache(): void {
+  replyCache.clear();
+}
+
+/** FIFO-cap the cache after an insert. */
+function trimReplyCache(): void {
+  while (replyCache.size > REPLY_CACHE_MAX) {
+    const oldest = replyCache.keys().next().value;
+    if (oldest === undefined) break;
+    replyCache.delete(oldest);
+  }
+}
+
+/**
  * One dialog turn: `POST /a2a/{slug}` message/send with
  * `metadata.skill = 'about'` and the caller's transcript as
  * `metadata.history` (stateless — the hub persists NO content).
  * Resolves the reply text; throws on JSON-RPC / transport errors.
+ * Successful replies are cached per slug+question (a re-ask — e.g.
+ * after the page reset — returns the cached reply with NO second RPC).
  */
 export async function askAbout(
   slug: string,
@@ -140,6 +197,9 @@ export async function askAbout(
   history: AgentPageTurn[],
   fetchImpl: typeof fetch = fetch
 ): Promise<string> {
+  const key = cacheKey(slug, question);
+  const hit = replyCache.get(key);
+  if (hit !== undefined) return hit;
   const turns = history.slice(-MAX_HISTORY_TURNS);
   let res: Response;
   try {
@@ -175,6 +235,8 @@ export async function askAbout(
   if (task === undefined || task === null) throw new Error('no result');
   const reply = replyFromTask(task);
   if (reply === '') throw new Error('empty reply');
+  replyCache.set(key, reply);
+  trimReplyCache();
   return reply;
 }
 

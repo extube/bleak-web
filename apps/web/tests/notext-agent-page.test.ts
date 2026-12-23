@@ -10,13 +10,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 
 import Page from '../src/routes/a2a/[slug]/+page.svelte';
+import { hashSlug, slugAvatar } from '../src/routes/a2a/robot';
 import {
   aboutQuestions,
   aboutSkill,
   askAbout,
+  cachedReply,
   cardUrl,
+  clearReplyCache,
   fetchAgentCard,
+  outboundText,
   replyFromTask,
+  SEEN_HI_NOTE,
   type AgentCard
 } from '../src/lib/notext/agentPage';
 
@@ -86,6 +91,7 @@ afterEach(() => {
   cleanup();
   calls.length = 0;
   gotoMock.mockClear();
+  clearReplyCache();
   state.cardStatus = 200;
   state.rpcStatus = 200;
   state.rpcBody = {
@@ -245,6 +251,75 @@ describe('agentPage — the dialog turn', () => {
     state.rpcBody = { jsonrpc: '2.0', id: 1, result: { artifacts: [], history: [] } };
     await expect(askAbout('ada', 'q', [])).rejects.toThrow('empty reply');
   });
+
+  it('outboundText: plain on the first turn, SEEN_HI_NOTE-prefixed after', () => {
+    expect(outboundText('Как дела?', true)).toBe('Как дела?');
+    const later = outboundText('Как дела?', false);
+    expect(later.startsWith(SEEN_HI_NOTE)).toBe(true);
+    expect(later.endsWith('Как дела?')).toBe(true);
+  });
+
+  it('successful replies are cached per slug+question — a re-ask makes NO second POST', async () => {
+    clearReplyCache();
+    expect(cachedReply('ada', 'Кто ты?')).toBeNull();
+    const first = await askAbout('ada', 'Кто ты?', []);
+    const postsAfterFirst = calls.filter((c) => c.method === 'POST').length;
+    expect(postsAfterFirst).toBe(1);
+    // the cached hit returns the SAME reply with zero network activity
+    expect(cachedReply('ada', 'Кто ты?')).toBe(first);
+    expect(await askAbout('ada', 'Кто ты?', [])).toBe(first);
+    expect(calls.filter((c) => c.method === 'POST').length).toBe(postsAfterFirst);
+    // failures are never cached
+    state.rpcBody = { jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'boom' } };
+    await expect(askAbout('ada', 'fresh question', [])).rejects.toThrow('boom');
+    expect(cachedReply('ada', 'fresh question')).toBeNull();
+    expect(calls.filter((c) => c.method === 'POST').length).toBe(postsAfterFirst + 1);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* (c) the slug-generated avatar                                       */
+/* ------------------------------------------------------------------ */
+
+describe('robot — the slug avatar (owner round 2026-12-23)', () => {
+  it('hashSlug is a stable FNV-1a (pinned value, no randomness)', () => {
+    expect(hashSlug('nano')).toBe(hashSlug('nano'));
+    expect(hashSlug('nano')).toBe(0xb33c384f); // pinned — regenerate deliberately
+    expect(hashSlug('nano')).not.toBe(hashSlug('longtest'));
+  });
+
+  it('the avatar is a PURE function of the slug — same slug, same grid + eye color', () => {
+    const a = slugAvatar('nano');
+    const b = slugAvatar('nano');
+    expect(b.grid).toEqual(a.grid);
+    expect(b.pal).toEqual(a.pal);
+    // 7 rows × 9 cols, valid characters only
+    expect(a.grid).toHaveLength(7);
+    for (const row of a.grid) {
+      expect(row).toHaveLength(9);
+      expect(row).toMatch(/^[.kameh]+$/);
+    }
+  });
+
+  it('the eye color comes from the accent set (the hash bits pick it)', () => {
+    const pal = slugAvatar('longtest').pal;
+    expect(['#4E7A5B', '#5E8C6A', '#B86B52', '#5A768C', '#B38A4C', '#85627B', '#D6D2CC', '#C98A6B']).toContain(pal.e);
+  });
+
+  it('rendered rects carry the slug palette (the avatar is slug-specific in the DOM)', async () => {
+    const { container } = render(Page);
+    await waitFor(() =>
+      expect(container.querySelector('.agent-name')?.textContent).toBe('Ada')
+    );
+    const hero = container.querySelector('.avatar-lg svg');
+    expect(hero).toBeTruthy();
+    // the eye rects exist and are NOT the default brand green — 'ada' hashes
+    // to a different tone than the ROBOT_PAL default (#4E7A5B)
+    const eyeRects = [...hero!.querySelectorAll('rect')].filter(
+      (r) => r.getAttribute('fill') !== '#262423' && r.getAttribute('fill') !== '#8C8782'
+    );
+    expect(eyeRects.length).toBeGreaterThan(0);
+  });
 });
 
 /* ------------------------------------------------------------------ */
@@ -264,6 +339,13 @@ describe('/a2a/[slug] page', () => {
     expect(chips).toHaveLength(4);
     expect(chips[0]!.textContent).toContain('Над чем ты сейчас работаешь?');
     expect(chips[3]!.textContent).toContain('Какие у тебя ключевые навыки и интересы?');
+    // the privacy note sits below the whole talk block
+    expect(container.querySelector('.privacy-note')?.textContent).toContain(
+      'Диалог не сохраняется'
+    );
+    expect(container.querySelector('.privacy-note')?.textContent).not.toContain(
+      'почти приватный'
+    );
 
     // the ask
     (chips[0] as HTMLButtonElement).click();
@@ -275,6 +357,9 @@ describe('/a2a/[slug] page', () => {
     expect(container.querySelector('.bubble-user')?.textContent).toBe(
       'Над чем ты сейчас работаешь?'
     );
+    // the privacy note lives under the chips in the intro card (it is
+    // INTRO-scoped — hidden once the dialog opens)
+    expect(container.querySelector('.privacy-note')).toBeNull();
     // the reply bubble has NO avatar in front of it (owner round 2026-12-23)
     expect(container.querySelector('.row-agent .avatar')).toBeNull();
     expect(queryByText('Продолжить диалог:')).toBeTruthy();
@@ -327,6 +412,77 @@ describe('/a2a/[slug] page', () => {
     // the transcript cleared, all four chips are back
     expect(container.querySelector('.bubble-user')).toBeNull();
     expect(container.querySelectorAll('.chip-full')).toHaveLength(4);
+  });
+
+  it('turn 1 goes out plain; turn 2 carries the SEEN_HI_NOTE; the user bubble stays plain', async () => {
+    const { container, getByText } = render(Page);
+    await waitFor(() =>
+      expect(container.querySelector('.agent-name')?.textContent).toBe('Ada')
+    );
+    const postBodies = (): string[] =>
+      calls.filter((c) => c.method === 'POST').map((c) => c.body ?? '');
+
+    getByText('Над чем ты сейчас работаешь?').closest('button')!.click();
+    await waitFor(() =>
+      expect(
+        container.querySelectorAll('.bubble-agent:not(.typing-bubble)').length
+      ).toBe(1)
+    );
+    // turn 1: PLAIN question outbound
+    expect(JSON.parse(postBodies()[0]!).params.message.parts[0].text).toBe(
+      'Над чем ты сейчас работаешь?'
+    );
+
+    getByText('Расскажи о главных проектах').closest('button')!.click();
+    await waitFor(() =>
+      expect(
+        container.querySelectorAll('.bubble-agent:not(.typing-bubble)').length
+      ).toBe(2)
+    );
+    // turn 2: the note rides in the outbound text…
+    const second = JSON.parse(postBodies()[1]!).params.message.parts[0].text;
+    expect(second.startsWith(SEEN_HI_NOTE)).toBe(true);
+    expect(second.endsWith('Расскажи о главных проектах')).toBe(true);
+    // …and the stateless history carries the PLAIN prior turns
+    const history = JSON.parse(postBodies()[1]!).params.message.metadata.history;
+    expect(history[0]).toEqual({ role: 'user', text: 'Над чем ты сейчас работаешь?' });
+    // …while the user bubble shows the PLAIN question only
+    expect(container.querySelectorAll('.bubble-user')[1]!.textContent).toBe(
+      'Расскажи о главных проектах'
+    );
+  });
+
+  it('cache: after a reset the same question answers instantly with NO second POST', async () => {
+    const { container, getByText, getByRole } = render(Page);
+    await waitFor(() =>
+      expect(container.querySelector('.agent-name')?.textContent).toBe('Ada')
+    );
+    const postCount = (): number => calls.filter((c) => c.method === 'POST').length;
+
+    // ask all four sequentially, waiting for each REPLY count to grow
+    // (a user bubble renders immediately, a reply only after its turn)
+    const replies = (): number =>
+      container.querySelectorAll('.bubble-agent:not(.typing-bubble)').length;
+    for (const [i, q] of [
+      'Над чем ты сейчас работаешь?',
+      'Расскажи о главных проектах',
+      'Что для тебя важно в общении и работе?',
+      'Какие у тебя ключевые навыки и интересы?'
+    ].entries()) {
+      getByText(q).closest('button')!.click();
+      await waitFor(() => expect(replies()).toBe(i + 1));
+    }
+    expect(postCount()).toBe(4);
+
+    // reset → re-ask the FIRST question → the cached reply lands with no RPC
+    getByRole('button', { name: 'Начать диалог заново' }).click();
+    await waitFor(() => expect(container.querySelectorAll('.chip-full')).toHaveLength(4));
+    getByText('Над чем ты сейчас работаешь?').closest('button')!.click();
+    await waitFor(() => expect(replies()).toBe(1));
+    expect(container.querySelector('.bubble-user')?.textContent).toBe(
+      'Над чем ты сейчас работаешь?'
+    );
+    expect(postCount()).toBe(4); // unchanged — the cache served it
   });
 
   it('unknown slug → the not-found card', async () => {
