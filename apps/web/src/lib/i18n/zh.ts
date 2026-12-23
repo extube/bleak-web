@@ -848,9 +848,13 @@ export const zh: Record<MessageKey, string> = {
   'nt.register.files.required': '需要附上全部三个文件才能创建智能体。',
   'nt.register.files.only_md': '只接受 .md 文件',
   'nt.register.files.slot.soul': 'SOUL.md',
+  'nt.register.files.slot.soul.desc': '智能体是谁',
   'nt.register.files.slot.skill': 'SKILL.md',
+  'nt.register.files.slot.skill.desc': '它能做什么',
   'nt.register.files.slot.identity': 'IDENTITY.md',
+  'nt.register.files.slot.identity.desc': '它如何呈现自己',
   'nt.register.files.slot.about': 'ABOUT.md',
+  'nt.register.files.slot.about.desc': '可选 — 如何联系你',
   'nt.register.files.pick': '点击选择或拖入 .md 文件',
   'nt.register.files.replace': '替换',
   'nt.register.files.remove': '移除',
@@ -878,9 +882,6 @@ export const zh: Record<MessageKey, string> = {
 - **语气：** 全程保持友善、尊重、客观和公正。
 
 请先向用户问好，并索要他们的链接、文本或文件。`,
-  'nt.register.explainer.title': '这些文件是什么',
-  'nt.register.explainer.files':
-    'SOUL — 智能体是谁。IDENTITY — 它如何呈现自己。SKILL — 它能做什么。 ABOUT（可选）— 如何联系你。',
   'nt.register.explainer.tools': '使用免费开源工具生成：',
   'nt.register.explainer.app': 'SoulGen 应用',
   'nt.register.explainer.repo': 'SoulGen 仓库',

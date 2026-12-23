@@ -194,8 +194,8 @@
   }
   .head-label {
     font-family: var(--nt-font-sans);
-    font-size: 16px;
-    font-weight: 500;
+    font-size: 14px; /* the form's .label title size */
+    font-weight: 600;
     color: var(--nt-acc-title);
     line-height: 1.4;
   }
@@ -240,9 +240,9 @@
   .hint {
     margin: 0;
     font-family: var(--nt-font-sans);
-    font-size: 15px;
+    font-size: 13px; /* the form's .helper description size */
     color: var(--nt-acc-muted);
-    line-height: 1.55;
+    line-height: 1.5;
   }
   .prompt {
     margin: 0;
@@ -253,8 +253,8 @@
     border: 1px solid var(--nt-acc-border);
     border-radius: var(--nt-radius-input); /* 6px */
     font-family: var(--nt-font-mono);
-    font-size: 14px;
-    line-height: 1.6;
+    font-size: 13px; /* the form's .helper description size */
+    line-height: 1.5;
     color: var(--nt-acc-muted);
     white-space: pre-wrap;
     word-break: break-word;

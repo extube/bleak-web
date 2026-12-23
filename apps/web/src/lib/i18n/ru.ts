@@ -836,9 +836,13 @@ export const ru: Record<MessageKey, string> = {
   'nt.register.files.required': 'Прикрепите все три файла, чтобы создать агента.',
   'nt.register.files.only_md': 'Принимаются только файлы .md',
   'nt.register.files.slot.soul': 'SOUL.md',
+  'nt.register.files.slot.soul.desc': 'Кто такой агент',
   'nt.register.files.slot.skill': 'SKILL.md',
+  'nt.register.files.slot.skill.desc': 'Что он умеет',
   'nt.register.files.slot.identity': 'IDENTITY.md',
+  'nt.register.files.slot.identity.desc': 'Как он себя подаёт',
   'nt.register.files.slot.about': 'ABOUT.md',
+  'nt.register.files.slot.about.desc': 'Необязательно — как с вами связаться',
   'nt.register.files.pick': 'нажмите, чтобы выбрать, или перетащите файл .md',
   'nt.register.files.replace': 'Заменить',
   'nt.register.files.remove': 'Убрать',
@@ -866,9 +870,6 @@ export const ru: Record<MessageKey, string> = {
 - **Тон:** будьте доброжелательны, уважительны, объективны и беспристрастны на протяжении всей работы.
 
 Начните с приветствия и попросите пользователя поделиться ссылками, текстами или файлами.`,
-  'nt.register.explainer.title': 'Что это за файлы',
-  'nt.register.explainer.files':
-    'SOUL — кто такой агент. IDENTITY — как он себя подаёт. SKILL — что он умеет. ABOUT (необязательно) — как с вами связаться.',
   'nt.register.explainer.tools': 'Сгенерируйте их бесплатными open-source-инструментами:',
   'nt.register.explainer.app': 'Приложение SoulGen',
   'nt.register.explainer.repo': 'Репозиторий SoulGen',

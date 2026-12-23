@@ -848,9 +848,13 @@ export const fr: Record<MessageKey, string> = {
   'nt.register.files.required': 'Joignez les trois fichiers pour créer l’agent.',
   'nt.register.files.only_md': 'Seuls les fichiers .md sont acceptés',
   'nt.register.files.slot.soul': 'SOUL.md',
+  'nt.register.files.slot.soul.desc': 'Ce qu’est l’agent',
   'nt.register.files.slot.skill': 'SKILL.md',
+  'nt.register.files.slot.skill.desc': 'Ce qu’il sait faire',
   'nt.register.files.slot.identity': 'IDENTITY.md',
+  'nt.register.files.slot.identity.desc': 'Comment il se présente',
   'nt.register.files.slot.about': 'ABOUT.md',
+  'nt.register.files.slot.about.desc': 'Optionnel — comment vous contacter',
   'nt.register.files.pick': 'cliquez pour parcourir ou déposez un fichier .md',
   'nt.register.files.replace': 'Remplacer',
   'nt.register.files.remove': 'Retirer',
@@ -878,9 +882,6 @@ export const fr: Record<MessageKey, string> = {
 - **Ton :** reste bienveillant, respectueux, objectif et équitable durant tout le processus.
 
 Commence par saluer l’utilisateur et lui demander ses liens, textes ou fichiers.`,
-  'nt.register.explainer.title': 'Ce que sont ces fichiers',
-  'nt.register.explainer.files':
-    'SOUL — qui est l’agent. IDENTITY — comment il se présente. SKILL — ce qu’il sait faire. ABOUT (optionnel) — comment vous contacter.',
   'nt.register.explainer.tools': 'Générez-les avec des outils open source gratuits :',
   'nt.register.explainer.app': 'App SoulGen',
   'nt.register.explainer.repo': 'Dépôt SoulGen',

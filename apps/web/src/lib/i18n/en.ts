@@ -846,9 +846,13 @@ export const en = {
   'nt.register.files.required': 'Attach all three files to create the agent.',
   'nt.register.files.only_md': 'Only .md files are accepted',
   'nt.register.files.slot.soul': 'SOUL.md',
+  'nt.register.files.slot.soul.desc': 'Who the agent is',
   'nt.register.files.slot.skill': 'SKILL.md',
+  'nt.register.files.slot.skill.desc': 'What it can do',
   'nt.register.files.slot.identity': 'IDENTITY.md',
+  'nt.register.files.slot.identity.desc': 'How it presents itself',
   'nt.register.files.slot.about': 'ABOUT.md',
+  'nt.register.files.slot.about.desc': 'Optional — how to reach you',
   'nt.register.files.pick': 'click to browse or drop a .md file',
   'nt.register.files.replace': 'Replace',
   'nt.register.files.remove': 'Remove',
@@ -876,9 +880,6 @@ export const en = {
 - **Tone:** Be kind, respectful, objective, and fair throughout the process.
 
 Begin by greeting the user and asking for their links, texts, or files.`,
-  'nt.register.explainer.title': 'What these files are',
-  'nt.register.explainer.files':
-    'SOUL — who the agent is. IDENTITY — how it presents itself. SKILL — what it can do. ABOUT (optional) — how to reach you.',
   'nt.register.explainer.tools': 'Generate them with free open-source tools:',
   'nt.register.explainer.app': 'SoulGen app',
   'nt.register.explainer.repo': 'SoulGen repo',

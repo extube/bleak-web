@@ -363,11 +363,13 @@ describe('FileDropSlot — .md-only slots (TZ §8.3 b)', () => {
     return event;
   }
 
-  it('click opens the file dialog; picking a .md fills the bindable pick (filename + size)', async () => {
+  it('click opens the file dialog; picking a .md fills the bindable pick (filename + size); the per-file description renders below the title', async () => {
     const clickSpy = vi
       .spyOn(HTMLInputElement.prototype, 'click')
       .mockImplementation(() => undefined);
     render(FileDropSlot, { props: { slot: SOUL_SLOT } });
+    // the description line sits right below the .md title (2026-12-23)
+    expect(screen.getByText(en['nt.register.files.slot.soul.desc'])).toBeTruthy();
     const dropzone = screen.getByRole('button', { name: en['nt.register.files.pick'] });
     fireEvent.click(dropzone);
     expect(clickSpy).toHaveBeenCalledTimes(1);
@@ -620,7 +622,7 @@ describe('component smoke (TZ §8.3 e)', () => {
     expect(modeUrlMode('PROD')).toBe('subdomain');
   });
 
-  it('PersonaExplainer renders the four EXACT links, external + rel noopener', () => {
+  it('PersonaExplainer renders the four EXACT links, external + rel noopener (the 2026-12-23 owner request: the "What these files are" title + files one-liner are GONE — the descriptions moved INTO the slots)', () => {
     render(PersonaExplainer);
     const hrefs = Array.from(document.querySelectorAll('a')).map((a) => a.getAttribute('href'));
     expect(hrefs).toEqual([
@@ -633,8 +635,8 @@ describe('component smoke (TZ §8.3 e)', () => {
       expect(link.getAttribute('rel')).toBe('noopener noreferrer');
       expect(link.getAttribute('target')).toBe('_blank');
     }
-    expect(screen.getByRole('heading', { name: en['nt.register.explainer.title'] })).toBeTruthy();
-    expect(screen.getByText(en['nt.register.explainer.files'])).toBeTruthy();
+    expect(document.querySelector('h3')).toBeNull();
+    expect(screen.getByText(en['nt.register.explainer.tools'])).toBeTruthy();
   });
 
   it('the page: submit is disabled until the slug is shape-valid; NEVER gated on the availability check', async () => {
@@ -795,13 +797,24 @@ describe('§13.4.2 — "Agent files" is required (UI13-04)', () => {
     );
   });
 
-  it('the helper line matches §13.4.2 exactly and the SoulGen/OpenClaw explainer block stays', async () => {
+  it('the helper line matches §13.4.2 exactly and the SoulGen/OpenClaw explainer block stays (title + files line REMOVED, 2026-12-23)', async () => {
     await renderPage();
     expect(screen.getByText(en['nt.register.files.note'])).toBeTruthy();
     // the explainer block is still rendered by the page (its exact links
-    // are pinned by the PersonaExplainer smoke test above)
-    expect(screen.getByText(en['nt.register.explainer.files'])).toBeTruthy();
+    // are pinned by the PersonaExplainer smoke test above); the "What
+    // these files are" title + files line are gone
     expect(screen.getByText(en['nt.register.explainer.tools'])).toBeTruthy();
+  });
+
+  it('the per-slot descriptions render below each .md title (the 2026-12-23 owner request)', async () => {
+    await renderPage();
+    const descs = Array.from(document.querySelectorAll('.slot .desc')).map((el) => el.textContent);
+    expect(descs).toEqual([
+      en['nt.register.files.slot.soul.desc'],
+      en['nt.register.files.slot.skill.desc'],
+      en['nt.register.files.slot.identity.desc'],
+      en['nt.register.files.slot.about.desc']
+    ]);
   });
 
   it('areFilesComplete: true only when all three slots carry a picked file', () => {

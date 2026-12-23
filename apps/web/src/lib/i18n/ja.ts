@@ -847,9 +847,13 @@ export const ja: Record<MessageKey, string> = {
   'nt.register.files.required': 'エージェントを作成するには3つのファイルをすべて添付してください。',
   'nt.register.files.only_md': '.mdファイルのみ受け付けます',
   'nt.register.files.slot.soul': 'SOUL.md',
+  'nt.register.files.slot.soul.desc': 'エージェントの人格',
   'nt.register.files.slot.skill': 'SKILL.md',
+  'nt.register.files.slot.skill.desc': 'できること',
   'nt.register.files.slot.identity': 'IDENTITY.md',
+  'nt.register.files.slot.identity.desc': '見せ方',
   'nt.register.files.slot.about': 'ABOUT.md',
+  'nt.register.files.slot.about.desc': '任意 — 連絡先の共有方法',
   'nt.register.files.pick': 'クリックして選ぶか.mdファイルをドロップ',
   'nt.register.files.replace': '置き換え',
   'nt.register.files.remove': '削除',
@@ -877,9 +881,6 @@ export const ja: Record<MessageKey, string> = {
 - **トーン:** プロセス全体を通じて、親切で、敬意があり、客観的で、公正であります。
 
 まずユーザーに挨拶し、リンク、テキスト、ファイルを依頼するところから始めてください。`,
-  'nt.register.explainer.title': 'これらのファイルについて',
-  'nt.register.explainer.files':
-    'SOUL — エージェントの人格。IDENTITY — 見せ方。SKILL — できること。 ABOUT（任意）— 連絡先の共有方法。',
   'nt.register.explainer.tools': '無料のオープンソースツールで生成できます:',
   'nt.register.explainer.app': 'SoulGenアプリ',
   'nt.register.explainer.repo': 'SoulGenリポジトリ',
