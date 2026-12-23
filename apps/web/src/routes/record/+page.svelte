@@ -6,18 +6,26 @@
    * the registration form itself rides the §13.3.2/§14.2.1 column below).
    *
    * The one-agent registration — slug (live check, never gating), agent
-   * name, bio, three REQUIRED .md slots, the SoulGen/OpenClaw explainer →
-   * the PINNED submit sequence (POST /api/me/agents → auto-save the token
-   * BEFORE any copy → sequential persona-file PUTs with the issued token →
-   * the reveal view). §13.4.1: the submitted url_mode follows the
-   * deployment MODE (Path in DEV, Subdomain in STAGE/PROD). §13.4.2: the
-   * files are REQUIRED. §13.4.3: the bio is hard-capped at 120 chars with
-   * the live aria-hidden counter. The 409/400 map is nt.errors.*; a 401
-   * redirects to /login?next=%2Frecord (the return literal updated with
-   * the move, §18.6a). The reveal is memory-only — a refresh never
-   * re-shows the token. The page wires no Poller of its own (TZ §I7) —
-   * the UI24-02 intro block rides the ChatEmptyState rotation (the
-   * pinned component exception).
+   * name, three REQUIRED .md slots + the OPTIONAL ABOUT.md slot, the
+   * SoulGen/OpenClaw explainer → the PINNED submit sequence (POST
+   * /api/me/agents → auto-save the token BEFORE any copy → sequential
+   * persona-file PUTs with the issued token → the reveal view).
+   * §13.4.1: the submitted url_mode follows the deployment MODE (Path in
+   * DEV, Subdomain in STAGE/PROD). §13.4.2: SOUL/SKILL/IDENTITY are
+   * REQUIRED. The 409/400 map is nt.errors.*; a 401 redirects to
+   * /login?next=%2Frecord (the return literal updated with the move,
+   * §18.6a). The reveal is memory-only — a refresh never re-shows the
+   * token. The page wires no Poller of its own (TZ §I7) — the UI24-02
+   * intro block rides the ChatEmptyState rotation (the pinned component
+   * exception).
+   *
+   * The owner request 2026-12-23: the Contacts field and the Bio LEFT the
+   * form (the backend keeps supporting both — no migration; the payloads
+   * carry neither `contacts` nor `description` any more). The contact
+   * info rides the new OPTIONAL ABOUT.md persona-file slot instead (kind
+   * `custom` — the backend has no 'about' kind). UNDER the files heading,
+   * ABOVE the slots, the FilesPromptAccordion — open it, copy the ready
+   * per-locale prompt, paste into the user's own AI to generate the files.
    *
    * §18.6a accessibility by default: on mount the page runs
    * `refreshSession()` and reads the session store (the exact /login
@@ -52,16 +60,10 @@
    * initializers seed from it) and cleared ONLY after a successful agent
    * creation.
    *
-   * §25.2 (owner §28.1): the OPTIONAL Contacts field sits ABOVE the Bio —
-   * one input by default, add-another below (cap 10 = the server
-   * maxItems), a trash-bin icon per row, the 64-char client cap with the
-   * per-row aria-hidden counter, and the verbatim disclaimer below. It
-   * NEVER gates submission; the payload rides submitRegistration (trimmed
-   * rows, explicit kind on every item incl. "other", the key OMITTED when
-   * nothing survives); a 400 bad_request naming contacts[i] renders the
-   * server's text next to the offending row; a 5xx shows the generic card
-   * with NO auto-retry. The rows join the register draft (survive step
-   * navigation, cleared on success).
+   * §25.2 (owner §28.1): the Contacts field was REMOVED from the form
+   * (owner request 2026-12-23) — its info rides the OPTIONAL ABOUT.md
+   * persona-file slot now; the backend keeps supporting the `contacts` /
+   * `description` fields untouched (no migration), the payloads omit them.
    */
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
@@ -82,15 +84,9 @@
     type RegisterDraftFile
   } from '#lib/notext/registerDraft';
   import {
-    BIO_MAX_CHARS,
-    CONTACT_MAX_CHARS,
-    CONTACT_MAX_ITEMS,
     FILE_SLOTS,
     areFilesComplete,
-    bioCounterState,
-    contactRows,
     isSlugShapeValid,
-    mapContactRowError,
     mapRegisterError,
     modeUrlMode,
     submitRegistration,
@@ -100,6 +96,7 @@
   import { registrationFailure, type RegistrationResult } from '#lib/notext/registration';
   import SlugField from '#lib/components/notext/register/SlugField.svelte';
   import FileDropSlot from '#lib/components/notext/register/FileDropSlot.svelte';
+  import FilesPromptAccordion from '#lib/components/notext/register/FilesPromptAccordion.svelte';
   import PersonaExplainer from '#lib/components/notext/register/PersonaExplainer.svelte';
   import TokenReveal from '#lib/components/notext/register/TokenReveal.svelte';
   import GithubSignInButton from '#lib/components/notext/login/GithubSignInButton.svelte';
@@ -121,23 +118,15 @@
   const restored = readRegisterDraft();
   let slug = $state(restored?.slug ?? '');
   let displayName = $state(restored?.name ?? '');
-  let description = $state(restored?.description ?? '');
-  // §25.2: the contacts rows — restored from the draft (lenient read);
-  // ONE blank row by default, never fewer than one rendered.
-  let contacts = $state<string[]>(restoreContactRows(restored));
+  // The owner request 2026-12-23: the Bio and the Contacts rows LEFT the
+  // form (and the draft) — the contact info rides the OPTIONAL ABOUT.md
+  // persona-file slot instead.
   let picked = $state<Record<string, PickedPersonaFile | null>>({
     'SOUL.md': restoreSlot(restored, 'SOUL.md'),
     'SKILL.md': restoreSlot(restored, 'SKILL.md'),
-    'IDENTITY.md': restoreSlot(restored, 'IDENTITY.md')
+    'IDENTITY.md': restoreSlot(restored, 'IDENTITY.md'),
+    'ABOUT.md': restoreSlot(restored, 'ABOUT.md')
   });
-
-  /** §25.2: the contacts rows from the draft (optional, ≤10 strings of ≤64
-   * chars, lenient read in the custody module); empty/absent → the single
-   * blank default row. */
-  function restoreContactRows(restored: ReturnType<typeof readRegisterDraft>): string[] {
-    const rows = restored?.contacts;
-    return rows !== undefined && rows.length > 0 ? rows : [''];
-  }
 
   /** Rebuild a PickedPersonaFile from the draft slice (the slot key IS the
    * path; the kind comes from FILE_SLOTS — the page's slot authority). */
@@ -158,16 +147,12 @@
     params?: Record<string, string>;
     code?: string;
   } | null>(null);
-  // §13.4.2: submitting with any slot empty flags this — the inline alert
-  // (role=alert, above the submit button) shows nt.register.files.required
-  // and NO API call happens. Cleared as soon as all three slots are filled.
+  // §13.4.2: submitting with any REQUIRED slot empty flags this — the
+  // inline alert (role=alert, above the submit button) shows
+  // nt.register.files.required and NO API call happens. Cleared as soon
+  // as the three required slots are filled (ABOUT.md is OPTIONAL — it
+  // never blocks).
   let filesRequiredShown = $state(false);
-
-  // §25.2: per-row server errors from a 400 bad_request naming contacts[i]
-  // — one entry per UI row (null = no error); the server's human text
-  // renders NEXT TO THE OFFENDING ROW (role="alert" under its input).
-  // Add/remove/submit always re-align it with the current rows.
-  let contactRowErrors = $state<(string | null)[]>([]);
 
   // The once-only reveal payload — MEMORY ONLY (a refresh never re-shows).
   let revealToken = $state<string | null>(null);
@@ -222,13 +207,6 @@
   const filesRequiredNote = $derived(
     translate($locale, 'nt.register.files.required' as MessageKey)
   );
-  const bioHelper = $derived(translate($locale, 'nt.register.bio.helper' as MessageKey));
-  const counterText = $derived(
-    translate($locale, 'nt.register.bio.counter' as MessageKey, {
-      n: String(description.length)
-    })
-  );
-  const counterState = $derived(bioCounterState(description.length));
   // the §13.4.3 bio-counter pattern, 2026-12-10 owner request: the Agent
   // name field carries a live {n}/48 counter (48 = the hard client cap)
   const NAME_MAX_CHARS = 48;
@@ -258,49 +236,7 @@
   // locale-reactive like the rest of the page copy.
   const blockParts = $derived(recordBlockCaptionParts($locale));
 
-  // §25.2: the Contacts field's copy (nt.register.contacts.* — §25.4).
-  const contactsLabel = $derived(translate($locale, 'nt.register.contacts.label' as MessageKey));
-  const contactsPlaceholder = $derived(
-    translate($locale, 'nt.register.contacts.placeholder' as MessageKey)
-  );
-  const contactsAdd = $derived(translate($locale, 'nt.register.contacts.add' as MessageKey));
-  const contactsRemove = $derived(translate($locale, 'nt.register.contacts.remove' as MessageKey));
-  const contactsDisclaimer = $derived(
-    translate($locale, 'nt.register.contacts.disclaimer' as MessageKey)
-  );
-  // §25.2: the add-another button sits BELOW the list and disables at the
-  // server's maxItems (10 rows) — the hard client cap (disclosed).
-  const canAddContact = $derived(contacts.length < CONTACT_MAX_ITEMS && !submitting);
-
-  /** The per-row {n}/64 counter (aria-hidden — the bio-counter pattern). */
-  function contactCounter(length: number): string {
-    return translate($locale, 'nt.register.contacts.counter' as MessageKey, {
-      n: String(length)
-    });
-  }
-
-  /** §25.2: add a row (the cap is enforced by canAddContact too). */
-  function addContactRow(): void {
-    if (contacts.length >= CONTACT_MAX_ITEMS) return;
-    contacts = [...contacts, ''];
-    contactRowErrors = contacts.map(() => null); // the submitted set changed
-  }
-
-  /** §25.2: the list NEVER renders fewer than ONE row — trashing the last
-   * row clears it to empty. Any add/remove resets the per-row errors. */
-  function removeContactRow(index: number): void {
-    contacts = contacts.length <= 1 ? [''] : contacts.filter((_, i) => i !== index);
-    contactRowErrors = contacts.map(() => null);
-  }
-
-  /** Editing a row clears that row's server error (it described the
-   * previous value). */
-  function clearContactRowError(index: number): void {
-    if (contactRowErrors[index] === null) return;
-    contactRowErrors = contactRowErrors.map((error, i) => (i === index ? null : error));
-  }
-
-  // §13.4.2: completing all three slots clears the required alert.
+  // §13.4.2: completing the required slots clears the required alert.
   $effect(() => {
     if (areFilesComplete(picked)) filesRequiredShown = false;
   });
@@ -314,7 +250,8 @@
     const files: Record<PersonaSlotPath, RegisterDraftFile | null> = {
       'SOUL.md': null,
       'SKILL.md': null,
-      'IDENTITY.md': null
+      'IDENTITY.md': null,
+      'ABOUT.md': null
     };
     for (const slot of FILE_SLOTS) {
       const file = picked[slot.path];
@@ -323,7 +260,7 @@
           ? null
           : { content: file.content, fileName: file.fileName, size: file.size };
     }
-    saveRegisterDraft({ slug, name: displayName, description, contacts, files });
+    saveRegisterDraft({ slug, name: displayName, files });
   });
 
   /** The live slug check — the transport is wired here (components never
@@ -357,7 +294,6 @@
     if (files === null) return;
     submitting = true;
     submitError = null;
-    contactRowErrors = contacts.map(() => null); // §25.2: a fresh attempt
     const result = await submitRegistration(
       {
         register: (body) => notext.registerMyAgent(body),
@@ -366,7 +302,7 @@
           await notext.putFile(agentId, path, { content, kind }, token);
         }
       },
-      { slug, name: displayName, description, contacts, urlMode: modeUrlMode(MODE), files }
+      { slug, name: displayName, urlMode: modeUrlMode(MODE), files }
     );
     submitting = false;
     if (result.kind === 'created') {
@@ -381,29 +317,23 @@
     await applyRegistrationFailure(result);
   }
 
-  /** The shared pre-submit validation (§13.4.2 the REQUIRED files +
-   * the phone gate, owner directive 2026-12-18): null blocks the submit
-   * with the SAME inline states as before (NO API call); the picked
+  /** The shared pre-submit validation (§13.4.2 the REQUIRED files —
+   * the owner request 2026-12-23: the contacts phone gate is GONE with
+   * the field; ABOUT.md is OPTIONAL and never blocks): null blocks the
+   * submit with the SAME inline state as before (NO API call); the picked
    * files ride on for both submit paths. */
   function preSubmitFiles(): PickedPersonaFile[] | null {
-    const files = FILE_SLOTS.map((slot) => picked[slot.path]).filter(
-      (file): file is PickedPersonaFile => file !== null
+    const missing = FILE_SLOTS.some(
+      (slot) => slot.required && picked[slot.path] === null
     );
-    if (files.length < FILE_SLOTS.length) {
+    if (missing) {
       filesRequiredShown = true;
       return null;
     }
     filesRequiredShown = false;
-    const phoneRows = contactRows(contacts).filter((row) => row.kind === 'phone');
-    if (phoneRows.length > 0) {
-      contactRowErrors = contacts.map((_, i) =>
-        phoneRows.some((row) => row.uiIndex === i)
-          ? translate($locale, 'nt.register.contacts.error.phone' as MessageKey)
-          : null
-      );
-      return null;
-    }
-    return files;
+    return FILE_SLOTS.map((slot) => picked[slot.path]).filter(
+      (file): file is PickedPersonaFile => file !== null
+    );
   }
 
   /** The shared submit-failure tail (the 401/403 login redirect, the
@@ -427,16 +357,10 @@
       await goto(`${resolve('/login')}?next=${encodeURIComponent(RETURN_PATH)}`);
       return;
     }
-    // §25.2: a 400 bad_request naming contacts[i] renders the server's
-    // human text NEXT TO THE OFFENDING ROW (the surviving rows' remembered
-    // UI indices keep i aligned after blank-dropping); an unparsable
-    // message falls through to the general area. NO auto-retry anywhere —
-    // a 5xx takes the generic card (the slug may already exist).
-    const rowError = mapContactRowError(result, contacts);
-    if (rowError !== null) {
-      contactRowErrors = contacts.map((_, i) => (i === rowError.uiIndex ? rowError.message : null));
-      return;
-    }
+    // §25.2 (removed, owner request 2026-12-23): the per-row 400
+    // contacts[i] mapping died with the Contacts field — a 400 now falls
+    // through to the general area. NO auto-retry anywhere — a 5xx takes
+    // the generic card (the slug may already exist).
     const mapped = mapRegisterError(result, slug);
     submitError = {
       key: mapped.key as MessageKey,
@@ -464,7 +388,7 @@
    * «your»-domain placeholder) — the mapped nt.errors.invalid_slug
    * card surfaces it; a non-empty invalid slug ALREADY shows the red
    * shape-error under the field (no duplicate card). The files check
-   * runs next (preSubmitFiles) — incomplete slots show the
+   * runs next (preSubmitFiles) — incomplete REQUIRED slots show the
    * nt.register.files.required alert the same way. */
   async function submitAsGuest(): Promise<void> {
     if (guestWorking || submitting) return;
@@ -477,18 +401,15 @@
     guestWorking = true;
     submitting = true;
     submitError = null;
-    contactRowErrors = contacts.map(() => null); // §25.2: a fresh attempt
     try {
-      const surviving = contactRows(contacts);
       const res = await notext.guestCreate({
         ...(consentGiven ? { policy_version: POLICY_VERSION } : {}),
         agent: {
           slug,
           ...(displayName !== '' ? { name: displayName } : {}),
-          ...(description !== '' ? { description } : {}),
-          ...(surviving.length > 0
-            ? { contacts: surviving.map((row) => ({ kind: row.kind, value: row.value })) }
-            : {}),
+          // The owner request 2026-12-23: no `description`, no `contacts`
+          // in the payload (the fields left the form; the backend keeps
+          // supporting both) — the info rides the ABOUT.md file instead.
           url_mode: modeUrlMode(MODE)
         }
       });
@@ -607,118 +528,10 @@
             </span>
           </div>
         </div>
-        <!-- §25.2 (owner §28.1): the Contacts field — OPTIONAL, NEVER gating
-             (not in canSubmit, not in the files check); the owner field
-             order (2026-12-18): title → description (the disclaimer) →
-             input + trash IN ONE LINE, the {n}/64 limit INSIDE the input
-             at its far-right edge (aria-hidden, decorative). ONE input by
-             default, the add-another button (a full-width blue dotted
-             border with a "+" glyph) BELOW the list (disabled at 10
-             rows = the server maxItems), a trash-bin icon button per row,
-             the 64-char client cap. The fieldset groups the rows; the
-             visible label is its legend. -->
-        <fieldset class="field contacts-field">
-          <legend class="label">{contactsLabel}</legend>
-          <p class="disclaimer">{contactsDisclaimer}</p>
-          <div class="contact-rows">
-            {#each contacts as contact, i (i)}
-              <div class="contact-row">
-                <div class="contact-main">
-                  <input
-                    class="input"
-                    type="text"
-                    autocomplete="off"
-                    maxlength={CONTACT_MAX_CHARS}
-                    placeholder={contactsPlaceholder}
-                    bind:value={contacts[i]}
-                    disabled={submitting}
-                    aria-label={contactsLabel}
-                    oninput={() => {
-                      // §25.2: the 64-char cap — maxlength covers real
-                      // typing/paste; the clamp also bounds any
-                      // programmatic over-set. Editing clears the row's
-                      // server error (it described the previous value).
-                      const row = contacts[i] ?? '';
-                      if (row.length > CONTACT_MAX_CHARS) {
-                        contacts[i] = row.slice(0, CONTACT_MAX_CHARS);
-                      }
-                      clearContactRowError(i);
-                    }}
-                  />
-                  {#if contactRowErrors[i]}
-                    <p class="contact-error" role="alert">{contactRowErrors[i]}</p>
-                  {/if}
-                  <!-- the owner layout (2026-12-18): the {n}/64 limit
-                       lives INSIDE the input, far right (decorative) -->
-                  <span class="contact-counter" aria-hidden="true">
-                    {contactCounter(contact.length)}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  class="contact-remove"
-                  aria-label={contactsRemove}
-                  onclick={() => removeContactRow(i)}
-                  disabled={submitting}
-                >
-                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                    <path
-                      d="M3 4.5h10M6.5 4.5V3a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1.5M4.5 4.5l.6 8.6a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-8.6M6.7 7v4.5M9.3 7v4.5"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.3"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                </button>
-              </div>
-            {/each}
-          </div>
-          <!-- §25.2: add-another — the owner layout (2026-12-18): instead
-               of the link, a FULL-WIDTH button with blue DOTTED borders,
-               the input's height and a "+" glyph to add a new contact
-               (aria-label keeps the nt.register.contacts.add name for
-               AT); disabled at 10 rows = the server maxItems. -->
-          <button
-            type="button"
-            class="add-contact"
-            onclick={addContactRow}
-            disabled={!canAddContact}
-            aria-label={contactsAdd}
-          >
-            <span class="plus" aria-hidden="true">+</span>
-          </button>
-        </fieldset>
-        <!-- §13.4.3: the Bio (API field `description` unchanged) — hard
-             120-char cap; the owner layout (2026-12-18): the {n}/120
-             limit lives INSIDE the textarea at its right-bottom corner
-             (aria-hidden; the helper carries the limit for AT). -->
-        <div class="field bio-field">
-          <label class="label" for="nt-register-description">
-            {translate($locale, 'nt.register.description.label' as MessageKey)}
-          </label>
-          <p class="helper" id="nt-register-bio-helper">{bioHelper}</p>
-          <textarea
-            id="nt-register-description"
-            class="input area"
-            rows="3"
-            maxlength={BIO_MAX_CHARS}
-            bind:value={description}
-            disabled={submitting}
-            aria-describedby="nt-register-bio-helper"
-          ></textarea>
-          <span
-            class="counter"
-            class:empty={counterState === 'empty'}
-            class:normal={counterState === 'normal'}
-            class:warn={counterState === 'warn'}
-            class:danger={counterState === 'danger'}
-            aria-hidden="true"
-          >
-            {counterText}
-          </span>
-        </div>
+        <!-- The owner request 2026-12-23: the §25.2 Contacts fieldset and
+             the §13.4.3 Bio field are GONE — their info rides the
+             OPTIONAL ABOUT.md persona-file slot below; the backend keeps
+             supporting the `contacts` / `description` fields untouched. -->
       </div>
 
       <div class="files">
@@ -726,6 +539,11 @@
           >{filesLabel}<span class="req" aria-hidden="true">*</span></span
         >
         <p class="helper">{filesNote}</p>
+        <!-- The owner request 2026-12-23: the AI prompt helper accordion —
+             BETWEEN the files heading and the slot dropzones. Open it →
+             the verbatim per-locale copy-paste prompt shows; the user
+             copies it into their own AI assistant to generate the files. -->
+        <FilesPromptAccordion />
         <div class="slots">
           {#each FILE_SLOTS as slot (slot.path)}
             <FileDropSlot {slot} bind:file={picked[slot.path]} disabled={submitting} />
@@ -905,10 +723,6 @@
     display: grid;
     gap: var(--nt-space-2);
   }
-  /* the field is the positioning context for the in-corner О себе limit */
-  .bio-field {
-    position: relative;
-  }
   /* the required-field mark (2026-12-10 owner request: no «Необязательно»
    * wording — required fields carry the red asterisk instead); a REAL
    * span — deterministic in every browser, no ::after reliance */
@@ -962,175 +776,22 @@
     line-height: 1.4;
     color: var(--text-secondary); /* normal state (the default) */
   }
-  /* the О себе variant: the limit sits at the textarea's RIGHT-BOTTOM
-   * corner (8px inset) — the textarea reserves the bottom line */
-  .bio-field .counter {
-    top: auto;
-    right: 8px;
-    bottom: 6px;
-    transform: none;
-  }
   .input:focus-visible {
     outline: 2px solid var(--accent-blue);
     outline-offset: 1px;
     box-shadow: var(--nt-focus-ring);
   }
-  .input:disabled,
-  .area:disabled {
+  .input:disabled {
     opacity: 0.6;
-  }
-  .area {
-    height: auto;
-    padding: var(--nt-space-2) var(--nt-space-3);
-    font-family: var(--nt-font-sans);
-    /* 16px — same iOS focus-zoom guard as .input */
-    font-size: 16px;
-    line-height: 1.5;
-    /* no resize grip in the corner (the owner directive 2026-12-18,
-     * bug-example-10) — the counter occupies that corner */
-    resize: none;
   }
   .counter.empty {
-    color: var(--text-tertiary); /* decorative "0/120" on an empty field */
+    color: var(--text-tertiary); /* decorative "0/48" on an empty field */
   }
   .counter.warn {
-    color: var(--warning); /* ≤20 remaining */
+    color: var(--warning); /* ≤8 remaining */
   }
   .counter.danger {
-    color: var(--danger); /* at exactly 120 */
-  }
-  /* §25.2: the Contacts field — the fieldset resets to the plain grid the
-   * other .field groups use (no native frame/padding); the legend keeps
-   * the .label look. */
-  .contacts-field {
-    border: none;
-    padding: 0;
-    margin: 0;
-    min-width: 0;
-  }
-  .contacts-field legend {
-    padding: 0;
-  }
-  .contact-rows {
-    display: grid;
-    gap: var(--nt-space-2);
-  }
-  /* the owner field order (2026-12-18): input + trash IN ONE LINE —
-   * the trash top-aligned to the 40px input (28px button + 6px offset
-   * = the input's vertical center); the {n}/64 counter sits BELOW the
-   * input, right-aligned (inside .contact-main) */
-  .contact-row {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: start;
-    gap: var(--nt-space-2);
-  }
-  /* the owner layout (2026-12-18): the counter lives INSIDE the input,
-   * far right — the .contact-main is the positioning context and the
-   * input reserves trailing space so text never runs under the counter */
-  .contact-main {
-    position: relative;
-    display: grid;
-    gap: var(--nt-space-1);
-    min-width: 0;
-  }
-  .contact-main .input {
-    padding-right: 48px;
-  }
-  .contact-counter {
-    position: absolute;
-    top: 50%;
-    right: 10px;
-    transform: translateY(-50%);
-    pointer-events: none;
-    font-family: var(--nt-font-sans);
-    font-size: 12px;
-    line-height: 1.4;
-    color: var(--text-secondary);
-  }
-  /* §25.2: the per-row server error (400 bad_request naming contacts[i])
-   * — the server's human text under the offending row's input. */
-  .contact-error {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 13px;
-    color: var(--danger);
-    line-height: 1.5;
-  }
-  /* §25.2: the trash-bin icon button — the §13.0 inline ghost icon-button
-   * contract (28px hit area on a 16px SVG, transparent bg, hover bg +
-   * brighter text, §7 focus ring, opacity .6 disabled). */
-  .contact-remove {
-    width: 28px;
-    height: 28px;
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    /* top-aligned row: 6px centers the 28px button on the 40px input */
-    margin-top: 6px;
-    padding: 0;
-    background: transparent;
-    border: none;
-    border-radius: var(--nt-radius-input);
-    color: var(--text-secondary);
-    cursor: pointer;
-  }
-  .contact-remove:hover:not(:disabled) {
-    background: var(--bg-overlay);
-    color: var(--text-primary);
-  }
-  .contact-remove:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: 2px;
-    box-shadow: var(--nt-focus-ring);
-  }
-  .contact-remove:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  /* §25.2: add-another — the owner layout (2026-12-18): a FULL-WIDTH
-   * button with blue DOTTED borders, the input block's height and a "+"
-   * glyph; §7 ring on focus; disabled at 10 rows (the server maxItems)
-   * and while submitting. */
-  .add-contact {
-    width: 100%;
-    min-height: var(--nt-control-h);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    background: transparent;
-    border: 1px dotted var(--accent-blue);
-    border-radius: var(--nt-radius-input);
-    color: var(--accent-blue);
-    cursor: pointer;
-  }
-  .add-contact .plus {
-    font-family: var(--nt-font-sans);
-    font-size: 20px;
-    font-weight: 400;
-    line-height: 1;
-  }
-  .add-contact:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent-blue) 8%, transparent);
-  }
-  .add-contact:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: 2px;
-    box-shadow: var(--nt-focus-ring);
-  }
-  .add-contact:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  /* §25.2: the disclaimer — 13px text-secondary, no glyph, below the field. */
-  .disclaimer {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 13px;
-    color: var(--text-secondary);
-    line-height: 1.5;
+    color: var(--danger); /* at exactly 48 */
   }
   /* §13.4.2: the required-files alert — inline above the submit button. */
   .files-required {

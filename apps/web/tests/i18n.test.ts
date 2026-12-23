@@ -933,7 +933,10 @@ describe('v2.5 copy sweep (Concept §11.1.3, DESIGN §4.12.3)', () => {
       'nt.register.files.note',
       'nt.agents.identity.title',
       'nt.agents.selector.desc',
-      'nt.agents.files.desc'
+      'nt.agents.files.desc',
+      // the 2026-12-23 AI prompt helper: the EN prompt is the VERBATIM
+      // owner text ("public persona") — sanctioned like the files pair
+      'nt.register.files.accordion.prompt'
     ]);
     const enHits = Object.entries(en)
       .filter(([key, value]) => !sanctioned.has(key) && /\bpersonas?\b/i.test(value))
@@ -1143,19 +1146,19 @@ describe('UI13 §13.8 — agent detail page (UI13-01) key table', () => {
 
   /**
    * UI13 §13.8 — the register form (UI13-04, Concept §13.4): the
-   * re-valued labels + helper and the new bio/files keys of this
-   * amendment's area — pinned verbatim in BOTH dictionaries.
+   * re-valued labels + helper and the files keys of this amendment's
+   * area — pinned verbatim in BOTH dictionaries. The 2026-12-23 owner
+   * request: the Bio and Contacts keys are GONE (the fields left
+   * /record; the info rides the OPTIONAL ABOUT.md persona file).
    */
   describe('UI13 §13.8 — register form (UI13-04) key table', () => {
     it('the re-valued §13.4 keys carry the verbatim owner copy in BOTH dictionaries', () => {
-      // (§13.4.4) the relabels — Nickname / Agent name / Bio
+      // (§13.4.4) the relabels — Nickname / Agent name
       // (the 2026-12-10 owner wording: «Имя пользователя» → «Никнейм»)
       expect(en['nt.register.slug.label']).toBe('Nickname');
       expect(ru['nt.register.slug.label']).toBe('Никнейм');
       expect(en['nt.register.name.label']).toBe('Agent name');
       expect(ru['nt.register.name.label']).toBe('Имя агента');
-      expect(en['nt.register.description.label']).toBe('Bio');
-      expect(ru['nt.register.description.label']).toBe('О себе');
       // (§13.4.2) the required files — the one very short helper line
       expect(en['nt.register.files.note']).toBe("Your agent's persona: who it is, what it can do.");
       expect(ru['nt.register.files.note']).toBe('Персона агента: кто он, что умеет.');
@@ -1166,20 +1169,38 @@ describe('UI13 §13.8 — agent detail page (UI13-01) key table', () => {
       );
     });
 
-    it('the NEW §13.4 keys exist in BOTH dictionaries (the helpers re-worded 2026-12-10 — no «Необязательно»; the bio helper is a small field description)', () => {
-      // (§13.4.3) the bio helper + the counter format
-      expect(en['nt.register.bio.helper']).toBe(
-        'A couple of sentences about you and who you are looking for.'
+    it('the 2026-12-23 owner request: the Bio + Contacts keys are GONE from BOTH dictionaries — the info rides the OPTIONAL ABOUT.md persona file', () => {
+      for (const key of [
+        'nt.register.description.label',
+        'nt.register.bio.helper',
+        'nt.register.bio.counter',
+        'nt.register.contacts.label',
+        'nt.register.contacts.placeholder',
+        'nt.register.contacts.add',
+        'nt.register.contacts.remove',
+        'nt.register.contacts.counter',
+        'nt.register.contacts.error.phone',
+        'nt.register.contacts.disclaimer'
+      ] as const) {
+        expect(en).not.toHaveProperty(key);
+        expect(ru).not.toHaveProperty(key);
+      }
+      // the ABOUT.md slot label exists in BOTH dictionaries
+      expect(en['nt.register.files.slot.about']).toBe('ABOUT.md');
+      expect(ru['nt.register.files.slot.about']).toBe('ABOUT.md');
+      // the AI prompt helper accordion keys exist in BOTH dictionaries
+      expect(en['nt.register.files.accordion.title']).toBe('Generate the files with AI');
+      expect(ru['nt.register.files.accordion.title']).toBe('Сгенерируйте файлы с помощью ИИ');
+      expect(en['nt.register.files.accordion.copy']).toBe('Copy prompt');
+      expect(ru['nt.register.files.accordion.copy']).toBe('Скопировать промпт');
+      // the EN prompt is the VERBATIM owner text (never changed)
+      expect(en['nt.register.files.accordion.prompt']).toContain(
+        'You are an AI Identity & Profile Architect.'
       );
-      expect(ru['nt.register.bio.helper']).toBe(
-        'Пара предложений о вас и о том, кого вы ищете.'
-      );
-      expect(en['nt.register.bio.counter']).toBe('{n}/120');
-      expect(ru['nt.register.bio.counter']).toBe('{n}/120');
-      // the contacts helper is REMOVED (2026-12-18 owner request) — the
-      // key no longer exists in any dictionary
-      expect(en['nt.register.contacts.helper' as keyof typeof en]).toBeUndefined();
-      expect(ru['nt.register.contacts.helper' as keyof typeof ru]).toBeUndefined();
+      expect(en['nt.register.files.accordion.prompt']).toContain('### Workflow');
+      expect(en['nt.register.files.accordion.prompt']).toContain('`ABOUT.md`');
+      // the RU prompt is a real translation
+      expect(ru['nt.register.files.accordion.prompt']).toContain('ИИ-архитектор');
     });
     it('the 2026-12-10 counters + the live blue domain keys exist in BOTH dictionaries', () => {
       expect(en['nt.register.slug.counter']).toBe('{n}/24');
@@ -1207,8 +1228,8 @@ describe('UI13 §13.8 — agent detail page (UI13-01) key table', () => {
     it('no old register labels remain in the dictionaries (Description / Display name)', () => {
       expect(en['nt.register.name.label']).not.toBe('Display name');
       expect(ru['nt.register.name.label']).not.toBe('Отображаемое имя');
-      expect(en['nt.register.description.label']).not.toBe('Description');
-      expect(ru['nt.register.description.label']).not.toBe('Описание');
+      // the Bio field left the form (owner request 2026-12-23) — the key
+      // itself is gone (asserted in the table above)
     });
   });
 
@@ -1270,8 +1291,7 @@ const NT_LOCALE_NEUTRAL = new Set([
   'nt.register.files.slot.soul', // SOUL.md
   'nt.register.files.slot.skill', // SKILL.md
   'nt.register.files.slot.identity', // IDENTITY.md
-  'nt.register.bio.counter', // §13.4.3: "{n}/120" — digits + a slash, not copy
-  'nt.register.contacts.counter', // §25.4: "{n}/64" in BOTH — digits + a slash, not copy
+  'nt.register.files.slot.about', // ABOUT.md (the owner request 2026-12-23)
   'nt.register.slug.counter', // 2026-12-10: "{n}/24" in BOTH — digits + a slash, not copy
   'nt.register.name.counter', // 2026-12-10: "{n}/48" in BOTH — digits + a slash, not copy
   'nt.agents.contacts.counter', // 2026-12-18: "{n}/500" in BOTH — digits + a slash, not copy

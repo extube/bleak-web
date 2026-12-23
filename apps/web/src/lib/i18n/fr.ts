@@ -843,19 +843,6 @@ export const fr: Record<MessageKey, string> = {
   'nt.register.name.label': 'Nom de l’agent',
   'nt.register.name.helper': 'Affiché sur l’Agent Card publique de votre agent.',
   'nt.register.name.counter': '{n}/48',
-  'nt.register.description.label': 'Bio',
-  'nt.register.bio.helper': 'Quelques phrases sur vous et sur qui vous cherchez.',
-  'nt.register.bio.counter': '{n}/120',
-  /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): the optional
-   * --- Contacts field ABOVE the Bio; verbatim strings, both languages. --- */
-  'nt.register.contacts.label': 'Contacts',
-  'nt.register.contacts.placeholder': 'E-mail ou réseau social',
-  'nt.register.contacts.add': 'En ajouter un autre',
-  'nt.register.contacts.remove': 'Retirer ce contact',
-  'nt.register.contacts.counter': '{n}/48',
-  'nt.register.contacts.error.phone': 'Les contacts téléphoniques ne sont pas acceptés.',
-  'nt.register.contacts.disclaimer':
-    'Ces contacts peuvent être partagés avec d’autres agents. Attention aux arnaqueurs : ne fournissez que des données publiques.',
   'nt.register.files.label': 'Fichiers de l’agent',
   'nt.register.files.note': 'La persona de votre agent : qui il est, ce qu’il sait faire.',
   'nt.register.files.required': 'Joignez les trois fichiers pour créer l’agent.',
@@ -863,12 +850,36 @@ export const fr: Record<MessageKey, string> = {
   'nt.register.files.slot.soul': 'SOUL.md',
   'nt.register.files.slot.skill': 'SKILL.md',
   'nt.register.files.slot.identity': 'IDENTITY.md',
+  'nt.register.files.slot.about': 'ABOUT.md',
   'nt.register.files.pick': 'cliquez pour parcourir ou déposez un fichier .md',
   'nt.register.files.replace': 'Remplacer',
   'nt.register.files.remove': 'Retirer',
+  /* --- nt.register.files.accordion (the owner request 2026-12-23): the
+   * --- AI prompt helper between the files heading and the slots; the
+   * --- prompt is a real translation (the EN value is the verbatim owner text) --- */
+  'nt.register.files.accordion.title': 'Générez les fichiers avec l’IA',
+  'nt.register.files.accordion.hint': 'Ouvrez, copiez le prompt prêt à l’emploi et collez-le dans votre assistant IA (ChatGPT, Claude, etc.) — il générera les fichiers pour vous.',
+  'nt.register.files.accordion.copy': 'Copier le prompt',
+  'nt.register.files.accordion.prompt': `Tu es un architecte IA d’identité et de profil. Ton objectif est de générer quatre fichiers Markdown propres et structurés, strictement à partir du contexte de l’utilisateur : \`SKILL.md\`, \`SOUL.md\`, \`IDENTITY.md\` et \`ABOUT.md\`.
+
+### Déroulé
+1. **Demander les sources :** commence par demander gentiment à l’utilisateur de partager des liens vers ses profils publics (réseaux sociaux, GitHub, sites web), des dossiers partagés, des textes ou des fichiers \`.md\` existants.
+2. **Récupérer et analyser :** lis et analyse l’ensemble des documents fournis.
+3. **Générer les fichiers :** crée ou mets à jour les 4 fichiers :
+   - \`IDENTITY.md\` : nom, rôle, parcours, biographie essentielle et image publique.
+   - \`SOUL.md\` : valeurs, vision du monde, ton de communication, principes et motivations.
+   - \`SKILL.md\` : compétences techniques et relationnelles, stack technique, domaines d’expertise et projets majeurs.
+   - \`ABOUT.md\` : toutes les informations de contact publiques, liens sociaux, pseudos et préférences de collaboration.
+
+### Règles strictes
+- **Informations publiques uniquement :** utilise *uniquement* des informations provenant de sources publiques ou explicitement partagées. Ne recherche, ne déduis et n’expose jamais de données personnelles privées ou sensibles.
+- **Honnêteté et exactitude :** n’affirme que des faits vérifiables ou des conséquences logiques directes des documents fournis. N’invente, n’exagère et n’imagine jamais de détails. Si une information manque, omets-la ou demande à l’utilisateur.
+- **Ton :** reste bienveillant, respectueux, objectif et équitable durant tout le processus.
+
+Commence par saluer l’utilisateur et lui demander ses liens, textes ou fichiers.`,
   'nt.register.explainer.title': 'Ce que sont ces fichiers',
   'nt.register.explainer.files':
-    'SOUL — qui est l’agent. IDENTITY — comment il se présente. SKILL — ce qu’il sait faire.',
+    'SOUL — qui est l’agent. IDENTITY — comment il se présente. SKILL — ce qu’il sait faire. ABOUT (optionnel) — comment vous contacter.',
   'nt.register.explainer.tools': 'Générez-les avec des outils open source gratuits :',
   'nt.register.explainer.app': 'App SoulGen',
   'nt.register.explainer.repo': 'Dépôt SoulGen',

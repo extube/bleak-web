@@ -20,12 +20,10 @@ import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/sv
 import { tick } from 'svelte';
 
 import {
-  BIO_MAX_CHARS,
   FILE_SLOTS,
   SLUG_RE,
   SlugCheckMachine,
   areFilesComplete,
-  bioCounterState,
   isSlugShapeValid,
   isMarkdownFileName,
   mapRegisterError,
@@ -162,18 +160,20 @@ async function renderPage() {
   return result;
 }
 
-/** §13.4.2: the three persona slots are REQUIRED — fill all of them via
- * the hidden file inputs (FILE_SLOTS order: SOUL, SKILL, IDENTITY). */
+/** §13.4.2 + the owner request 2026-12-23: the three persona slots are
+ * REQUIRED — fill them via the hidden file inputs (FILE_SLOTS order:
+ * SOUL, SKILL, IDENTITY, ABOUT — the last one is OPTIONAL, left empty). */
 async function fillAllSlots(): Promise<void> {
   const inputs = Array.from(
     document.querySelectorAll<HTMLInputElement>('.slot input[type="file"]')
   );
   expect(inputs).toHaveLength(FILE_SLOTS.length);
   const contents = ['# soul', '# skill', '# identity'];
-  for (let index = 0; index < inputs.length; index += 1) {
-    const slot = FILE_SLOTS[index];
-    if (!slot) throw new Error(`missing FILE_SLOTS[${String(index)}]`);
-    const input = inputs[index];
+  const required = FILE_SLOTS.filter((slot) => slot.required);
+  for (let index = 0; index < required.length; index += 1) {
+    const slot = required[index];
+    if (!slot) throw new Error(`missing required slot #${String(index)}`);
+    const input = inputs[FILE_SLOTS.indexOf(slot)];
     if (!input) throw new Error(`missing slot input #${String(index)}`);
     Object.defineProperty(input, 'files', {
       value: [new File([contents[index] ?? ''], slot.path, { type: 'text/markdown' })],
@@ -339,12 +339,14 @@ describe('FileDropSlot — .md-only slots (TZ §8.3 b)', () => {
   const SOUL_SLOT: PersonaSlot = FILE_SLOTS[0] ?? {
     path: 'SOUL.md',
     kind: 'soul',
-    labelKey: 'nt.register.files.slot.soul'
+    labelKey: 'nt.register.files.slot.soul',
+    required: true
   };
   const SKILL_SLOT: PersonaSlot = FILE_SLOTS[1] ?? {
     path: 'SKILL.md',
     kind: 'skill',
-    labelKey: 'nt.register.files.slot.skill'
+    labelKey: 'nt.register.files.slot.skill',
+    required: true
   };
   const mdFile = () => new File(['# soul content'], 'SOUL.md', { type: 'text/markdown' });
   const txtFile = () => new File(['not markdown'], 'notes.txt', { type: 'text/plain' });
@@ -832,66 +834,102 @@ describe('§13.4.2 — "Agent files" is required (UI13-04)', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* (g) §13.4.3 — Bio: the 120-char cap + the live counter               */
+/* (g) REMOVED — the Bio left the form (owner request 2026-12-23)       */
 /* ------------------------------------------------------------------ */
 
-describe('§13.4.3 — Bio: 120-char cap + live counter (UI13-04)', () => {
-  it('the textarea is hard-capped at 120 (maxlength) and the counter reads n/120', async () => {
+describe('the owner request 2026-12-23 — the Bio + Contacts are GONE, ABOUT.md is the optional 4th slot', () => {
+  it('no Bio textarea, no contacts rows remain in the form', async () => {
     await renderPage();
-    const textarea = screen.getByLabelText(en['nt.register.description.label']) as HTMLTextAreaElement;
-    expect(textarea.getAttribute('maxlength')).toBe(String(BIO_MAX_CHARS));
-    expect(textarea.getAttribute('aria-describedby')).toBe('nt-register-bio-helper');
-    // empty field → the decorative "0/120"
-    const counter = document.querySelector('.bio-field .counter') as HTMLElement;
-    expect(counter.textContent?.trim()).toBe(en['nt.register.bio.counter'].replace('{n}', '0'));
-    fireEvent.input(textarea, { target: { value: 'hello' } });
-    await tick();
-    expect(counter.textContent?.trim()).toBe(en['nt.register.bio.counter'].replace('{n}', '5'));
+    expect(screen.queryByLabelText('Bio')).toBeNull();
+    expect(document.querySelector('textarea')).toBeNull();
+    expect(document.querySelector('fieldset.contacts-field')).toBeNull();
+    expect(screen.queryByText('Contacts')).toBeNull();
   });
 
-  it('the counter color progression: empty → tertiary, normal → secondary, ≤20 remaining → warn, at 120 → danger', async () => {
+  it('ABOUT.md renders as the 4th slot; leaving it EMPTY never blocks the submit', async () => {
     await renderPage();
-    const textarea = screen.getByLabelText(en['nt.register.description.label']);
-    const counter = () => document.querySelector('.bio-field .counter') as HTMLElement;
-    const classes = () => Array.from(counter().classList);
-    // empty → muted (tertiary)
-    expect(classes()).toContain('empty');
-    fireEvent.input(textarea, { target: { value: 'a'.repeat(99) } });
-    await tick();
-    expect(classes()).toContain('normal');
-    // 100..119 → 21..1 remaining → warning
-    fireEvent.input(textarea, { target: { value: 'a'.repeat(100) } });
-    await tick();
-    expect(classes()).toContain('warn');
-    fireEvent.input(textarea, { target: { value: 'a'.repeat(119) } });
-    await tick();
-    expect(classes()).toContain('warn');
-    // at exactly the cap → danger
-    fireEvent.input(textarea, { target: { value: 'a'.repeat(120) } });
-    await tick();
-    expect(classes()).toContain('danger');
-    expect(counter().textContent?.trim()).toBe(
-      en['nt.register.bio.counter'].replace('{n}', '120')
+    const labels = Array.from(document.querySelectorAll('.slot .label')).map(
+      (el) => el.textContent
     );
+    expect(labels).toEqual(['SOUL.md', 'SKILL.md', 'IDENTITY.md', 'ABOUT.md']);
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
+      target: { value: 'ada' }
+    });
+    await tick();
+    await fillAllSlots(); // the three REQUIRED slots only — ABOUT stays empty
+    fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
+    await waitFor(() => {
+      expect(screen.getByText(ISSUED_TOKEN)).toBeTruthy();
+    });
+    // exactly three PUTs — the optional ABOUT.md was never sent
+    const puts = calls.filter((c) => c.method === 'PUT');
+    expect(puts).toHaveLength(3);
   });
 
-  it('the counter is aria-hidden (decorative); the helper line carries the limit for AT', async () => {
+  it('a picked ABOUT.md uploads as the 4th file (kind custom, no migration — the server kind set already has it)', async () => {
     await renderPage();
-    const counter = document.querySelector('.bio-field .counter') as HTMLElement;
-    expect(counter.getAttribute('aria-hidden')).toBe('true');
-    expect(screen.getByText(en['nt.register.bio.helper'])).toBeTruthy();
-    const helper = document.getElementById('nt-register-bio-helper');
-    expect(helper?.textContent).toBe(en['nt.register.bio.helper']);
+    fireEvent.input(screen.getByLabelText(en['nt.register.slug.label'], { exact: false }), {
+      target: { value: 'ada' }
+    });
+    await tick();
+    await fillAllSlots();
+    const inputs = Array.from(
+      document.querySelectorAll<HTMLInputElement>('.slot input[type="file"]')
+    );
+    const aboutInput = inputs[3];
+    if (!aboutInput) throw new Error('missing the ABOUT.md slot input');
+    Object.defineProperty(aboutInput, 'files', {
+      value: [new File(['# about me'], 'ABOUT.md', { type: 'text/markdown' })],
+      configurable: true
+    });
+    fireEvent.change(aboutInput);
+    await waitFor(() => {
+      const names = Array.from(document.querySelectorAll('.slot .file-name')).map(
+        (el) => el.textContent
+      );
+      expect(names).toEqual(['SOUL.md', 'SKILL.md', 'IDENTITY.md', 'ABOUT.md']);
+    });
+    fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
+    await waitFor(() => {
+      expect(screen.getByText(ISSUED_TOKEN)).toBeTruthy();
+    });
+    const puts = calls.filter((c) => c.method === 'PUT');
+    expect(puts).toHaveLength(4);
+    expect(puts.map((put) => put.path.split('/').pop())).toEqual([
+      'SOUL.md',
+      'SKILL.md',
+      'IDENTITY.md',
+      'ABOUT.md'
+    ]);
+    const aboutBody = puts[3]?.body as { kind?: string };
+    expect(aboutBody.kind).toBe('custom');
+    // the register payload carries NO description / NO contacts
+    const register = calls.find((c) => c.method === 'POST' && c.path === '/api/me/agents');
+    expect(register?.body).toEqual({ slug: 'ada', url_mode: 'path' });
   });
 
-  it('bioCounterState: the pinned progression table', () => {
-    expect(bioCounterState(0)).toBe('empty');
-    expect(bioCounterState(1)).toBe('normal');
-    expect(bioCounterState(99)).toBe('normal');
-    expect(bioCounterState(100)).toBe('warn'); // exactly 20 remaining
-    expect(bioCounterState(119)).toBe('warn'); // 1 remaining
-    expect(bioCounterState(120)).toBe('danger'); // at exactly the cap
-    expect(bioCounterState(121)).toBe('danger'); // defensive (maxlength blocks it)
+  it('areFilesComplete: the three REQUIRED slots decide; an empty ABOUT.md still completes', () => {
+    const one = (path: string): PickedPersonaFile => ({
+      path: path as 'SOUL.md',
+      kind: 'soul',
+      content: 'x',
+      fileName: path,
+      size: 1
+    });
+    const partial: Record<string, PickedPersonaFile | null> = {
+      'SOUL.md': one('SOUL.md'),
+      'SKILL.md': one('SKILL.md'),
+      'IDENTITY.md': null,
+      'ABOUT.md': null
+    };
+    expect(areFilesComplete(partial)).toBe(false);
+    const withAbout: Record<string, PickedPersonaFile | null> = {
+      'SOUL.md': one('SOUL.md'),
+      'SKILL.md': one('SKILL.md'),
+      'IDENTITY.md': one('IDENTITY.md'),
+      'ABOUT.md': null
+    };
+    expect(areFilesComplete(withAbout)).toBe(true);
   });
 });
 
@@ -899,12 +937,12 @@ describe('§13.4.3 — Bio: 120-char cap + live counter (UI13-04)', () => {
 /* (h) §13.4.4 — the relabels                                           */
 /* ------------------------------------------------------------------ */
 
-describe('§13.4.4 — the relabels: Nickname / Agent name / Bio (the 2026-12-10 owner wording)', () => {
-  it('the fields read Nickname / Agent name / Bio; no old labels remain', async () => {
+describe('§13.4.4 — the relabels: Nickname / Agent name (the 2026-12-10 owner wording)', () => {
+  it('the fields read Nickname / Agent name; no old labels remain (the Bio field left with the 2026-12-23 request)', async () => {
     await renderPage();
     expect(screen.getByLabelText('Nickname', { exact: false })).toBeTruthy();
     expect(screen.getByLabelText('Agent name', { exact: false })).toBeTruthy();
-    expect(screen.getByLabelText('Bio')).toBeTruthy();
+    expect(screen.queryByLabelText('Bio')).toBeNull();
     expect(screen.queryByLabelText('Display name')).toBeNull();
     expect(screen.queryByLabelText('Description')).toBeNull();
     expect(screen.queryByLabelText('Agent name (slug)')).toBeNull();

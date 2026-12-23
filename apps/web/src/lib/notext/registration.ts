@@ -44,18 +44,10 @@ export function modeUrlMode(mode: Mode): 'path' | 'subdomain' {
   return mode === 'DEV' ? 'path' : 'subdomain';
 }
 
-// --- the Contacts field (DESIGN §25.2 — owner §28.1) ----------------------------
+// --- the contact-kind inference (§25.2 — still used by the agents page's
+// --- ContactsPanel; the /record Contacts field is GONE, owner 2026-12-23) ---
 
 export type ContactKind = 'phone' | 'email' | 'social' | 'other';
-
-/** §25.2 (pinned): the server's `maxItems` on `contacts` — the add-another
- * button's hard client cap (it disables at 10 rows). */
-export const CONTACT_MAX_ITEMS = 10;
-
-/** §25.2 (pinned): the client-side row cap — aligned with the server's 48
- * (the owner directive 2026-12-18: tightened from 64; phone-shaped values
- * are REJECTED — see the submit gate in the /record page). */
-export const CONTACT_MAX_CHARS = 48;
 
 /**
  * §25.2 (pinned): the known-social host suffixes. The host of a URL-shaped
@@ -106,7 +98,9 @@ function isSocialUrl(value: string): boolean {
  *    host ends with a pinned social suffix → `social`;
  * 4. everything else → `other` (sent EXPLICITLY — the server default is
  *    never relied on for user-filled rows).
- * Pure (unit-tested); input is trimmed by the caller (contactRows).
+ * Pure (unit-tested); input is trimmed by the caller. The /record consumer
+ * is gone (owner 2026-12-23) — the agents page's ContactsPanel is the one
+ * remaining consumer.
  */
 export function inferContactKind(value: string): ContactKind {
   if (MAILTO_RE.test(value) || EMAIL_SHAPE_RE.test(value)) return 'email';
@@ -115,84 +109,45 @@ export function inferContactKind(value: string): ContactKind {
   return 'other';
 }
 
-/** One surviving contacts row: the mapped payload input + the UI index it
- * came from (remembered so a 400 `contacts[i]` can point back after the
- * blank-dropping). */
-export interface ContactRow {
-  kind: ContactKind;
-  value: string;
-  /** The row's index in the ORIGINAL UI list (pre blank-dropping). */
-  uiIndex: number;
-}
+// --- the persona files (§13.4.2 + the owner request 2026-12-23) ------------------
 
 /**
- * §25.2 (pinned): trim every row; blank/whitespace-only rows are DROPPED;
- * each survivor maps to `{ kind: inferContactKind(value), value }`. Pure
- * (unit-tested); used by BOTH submitRegistration (the payload) and the page
- * (the per-row 400 index mapping — one source of truth).
- */
-export function contactRows(rows: readonly string[]): ContactRow[] {
-  const surviving: ContactRow[] = [];
-  rows.forEach((row, uiIndex) => {
-    const value = row.trim();
-    if (value === '') return;
-    surviving.push({ kind: inferContactKind(value), value, uiIndex });
-  });
-  return surviving;
-}
-
-// --- the required persona files + the Bio cap (§13.4.2, §13.4.3) ---------------
-
-/**
- * §13.4.2 (pinned): the "Agent files" upload is REQUIRED — all three
- * slots (SOUL.md, SKILL.md, IDENTITY.md) must be filled before the agent
- * can be created. Submit is NOT disabled for it (it stays enabled while
- * the slug is shape-valid); the check runs at submit time and the alert
- * (nt.register.files.required) shows above the submit button with no API
- * call. Pure (unit-tested); the page passes its picked-slot record.
+ * §13.4.2 (pinned): the REQUIRED persona slots (SOUL.md, SKILL.md,
+ * IDENTITY.md) must be filled before the agent can be created. Submit is
+ * NOT disabled for it (it stays enabled while the slug is shape-valid);
+ * the check runs at submit time and the alert (nt.register.files.required)
+ * shows above the submit button with no API call. Pure (unit-tested); the
+ * page passes its picked-slot record.
  */
 export function areFilesComplete(
   picked: Record<string, PickedPersonaFile | null>
 ): boolean {
-  return FILE_SLOTS.every((slot) => picked[slot.path] !== null);
+  return FILE_SLOTS.every((slot) => !slot.required || picked[slot.path] !== null);
 }
 
-/** §13.4.3 (pinned): the Bio (API field `description`) is hard-capped at
- * 120 chars client-side (`maxlength="120"` on the textarea). */
-export const BIO_MAX_CHARS = 120;
+// --- the persona-file slots (DESIGN §4.4 §4 + the owner request 2026-12-23) ------
 
-export type BioCounterState = 'empty' | 'normal' | 'warn' | 'danger';
-
-/**
- * §13.4.3 (pinned): the live counter's color progression — empty field →
- * `empty` (--text-tertiary, decorative "0/120"); `normal`
- * (--text-secondary); ≤20 remaining → `warn` (--warning); at exactly the
- * cap → `danger` (--danger). Pure (unit-tested); the counter itself is
- * aria-hidden — the helper line carries the limit for AT.
- */
-export function bioCounterState(length: number): BioCounterState {
-  if (length <= 0) return 'empty';
-  if (length >= BIO_MAX_CHARS) return 'danger';
-  if (BIO_MAX_CHARS - length <= 20) return 'warn';
-  return 'normal';
-}
-
-// --- the three persona-file slots (DESIGN §4.4 §4) ----------------------------
-
-export type PersonaSlotPath = 'SOUL.md' | 'SKILL.md' | 'IDENTITY.md';
-export type PersonaSlotKind = Extract<FileKind, 'soul' | 'skill' | 'identity'>;
+export type PersonaSlotPath = 'SOUL.md' | 'SKILL.md' | 'IDENTITY.md' | 'ABOUT.md';
+export type PersonaSlotKind = Extract<FileKind, 'soul' | 'skill' | 'identity' | 'custom'>;
 
 export interface PersonaSlot {
   path: PersonaSlotPath;
   kind: PersonaSlotKind;
   /** The slot's i18n label key (DESIGN §6.2 — nt.register.files.slot.*). */
   labelKey: string;
+  /** Whether the slot must be filled before the agent can be created
+   * (§13.4.2). ABOUT.md (the owner request 2026-12-23) is OPTIONAL —
+   * it carries the contact info that used to live in the removed
+   * Contacts/Bio fields; the backend kind is `custom` (no backend
+   * migration — no 'about' kind exists server-side). */
+  required: boolean;
 }
 
 export const FILE_SLOTS: readonly PersonaSlot[] = [
-  { path: 'SOUL.md', kind: 'soul', labelKey: 'nt.register.files.slot.soul' },
-  { path: 'SKILL.md', kind: 'skill', labelKey: 'nt.register.files.slot.skill' },
-  { path: 'IDENTITY.md', kind: 'identity', labelKey: 'nt.register.files.slot.identity' }
+  { path: 'SOUL.md', kind: 'soul', labelKey: 'nt.register.files.slot.soul', required: true },
+  { path: 'SKILL.md', kind: 'skill', labelKey: 'nt.register.files.slot.skill', required: true },
+  { path: 'IDENTITY.md', kind: 'identity', labelKey: 'nt.register.files.slot.identity', required: true },
+  { path: 'ABOUT.md', kind: 'custom', labelKey: 'nt.register.files.slot.about', required: false }
 ];
 
 /** A picked file. TZ §8.3's "no IndexedDB/localStorage for files; the
@@ -308,12 +263,10 @@ export class SlugCheckMachine {
 export interface RegistrationInput {
   slug: string;
   name?: string;
-  description?: string;
-  /** §25.2: the RAW contacts rows (one entry per UI row, blanks included) —
-   * trimmed/blank-dropped/kind-mapped HERE so the payload rule has one
-   * source of truth; when nothing survives the key is OMITTED (absent =
-   * exactly the old behavior). */
-  contacts?: readonly string[];
+  /** The owner request 2026-12-23: the Contacts and Bio fields are removed
+   * from /record — the payload carries NEITHER `contacts` NOR `description`
+   * any more (the backend keeps supporting both; no data migration). The
+   * contact info rides the OPTIONAL ABOUT.md persona file instead. */
   urlMode: 'path' | 'subdomain';
   files: readonly PickedPersonaFile[];
 }
@@ -358,19 +311,9 @@ export async function submitRegistration(
 ): Promise<RegistrationResult> {
   let response: RegisterResponse;
   try {
-    // §25.2: the contacts payload — trim + blank-drop + explicit kind on
-    // EVERY item (including "other"); nothing survives → the key is OMITTED
-    // (absent/empty = EXACTLY the old behavior, test-pinned).
-    const contacts = input.contacts === undefined ? [] : contactRows(input.contacts);
     response = await deps.register({
       slug: input.slug,
       ...(input.name !== undefined && input.name !== '' ? { name: input.name } : {}),
-      ...(input.description !== undefined && input.description !== ''
-        ? { description: input.description }
-        : {}),
-      ...(contacts.length > 0
-        ? { contacts: contacts.map((row) => ({ kind: row.kind, value: row.value })) }
-        : {}),
       url_mode: input.urlMode
     });
   } catch (error) {
@@ -457,38 +400,7 @@ function serverMessage(error: NotextApiError): string {
   return error.message.startsWith(prefix) ? error.message.slice(prefix.length) : error.message;
 }
 
-// --- the per-row 400 map (DESIGN §25.2 — owner §28.1) ---------------------------
-
-/** A 400 `bad_request` naming `contacts[i]`, mapped to the offending UI row. */
-export interface ContactRowError {
-  /** The offending row's index in the page's UI row list. */
-  uiIndex: number;
-  /** The server's human text (transport prefix stripped), rendered next to
-   * the row. */
-  message: string;
-}
-
-/**
- * §25.2 (pinned): a 400 `bad_request` naming `contacts[i]` → the transport
- * prefix is stripped → the index is parsed from the message → the server's
- * human text maps back to the surviving row's remembered UI index, so the
- * page can render it NEXT TO THE OFFENDING ROW (`role="alert"` under input
- * i). An unparsable message (or an out-of-range index) → null — the caller
- * falls to the general submit-error area (the mapRegisterError path).
- * Pure (unit-tested); NO auto-retry is wired anywhere — a 5xx always takes
- * the generic error card (the slug may already exist).
- */
-export function mapContactRowError(
-  result: RegistrationResult,
-  rows: readonly string[]
-): ContactRowError | null {
-  if (result.kind !== 'http') return null;
-  const error = result.error;
-  if (error.status !== 400 || error.code !== 'bad_request') return null;
-  const message = serverMessage(error);
-  const match = /contacts\[(\d+)\]/.exec(message);
-  if (match === null) return null;
-  const offending = contactRows(rows)[Number(match[1])];
-  if (offending === undefined) return null;
-  return { uiIndex: offending.uiIndex, message };
-}
+// --- the per-row 400 map (DESIGN §25.2 — REMOVED, owner request 2026-12-23) ------
+// The Contacts field left the /record form (its info rides the OPTIONAL
+// ABOUT.md persona file instead), so the 400 `contacts[i]` row mapping has
+// no consumer — the generic mapRegisterError path handles the server copy.

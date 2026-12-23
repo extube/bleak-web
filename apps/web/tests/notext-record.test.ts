@@ -118,14 +118,13 @@ function githubButton(): HTMLButtonElement {
 }
 
 describe('§18.6a — /record is accessible WITHOUT a session', () => {
-  it('unauthenticated: the full agent form renders (slug/name/bio/three slots) PLUS the GithubSignInButton in the ACTION SLOT — no create button', async () => {
+  it('unauthenticated: the full agent form renders (slug/name/four slots) PLUS the GithubSignInButton in the ACTION SLOT — no create button', async () => {
     render(Page);
     await waitFor(() => expect(githubButton()).toBeTruthy());
     // the form is fully present
     expect(screen.getByLabelText(en['nt.register.slug.label'], { exact: false })).toBeTruthy();
     expect(screen.getByLabelText(en['nt.register.name.label'], { exact: false })).toBeTruthy();
-    expect(screen.getByLabelText(en['nt.register.description.label'])).toBeTruthy();
-    expect(document.querySelectorAll('.slot input[type="file"]')).toHaveLength(3);
+    expect(document.querySelectorAll('.slot input[type="file"]')).toHaveLength(4);
     // and the create-agent button is REPLACED in the same slot
     expect(screen.queryByRole('button', { name: en['nt.register.submit'] })).toBeNull();
   });
@@ -261,14 +260,15 @@ describe('§18.6b — the form survives the sign-in round-trip (registerDraft)',
     fireEvent.input(screen.getByLabelText(en['nt.register.name.label'], { exact: false }), {
       target: { value: 'Ada Lovelace' }
     });
-    fireEvent.input(screen.getByLabelText(en['nt.register.description.label']), {
-      target: { value: 'the first programmer' }
-    });
     await waitFor(() => {
       const draft = readRegisterDraft();
       expect(draft?.name).toBe('Ada Lovelace');
-      expect(draft?.description).toBe('the first programmer');
-      expect(draft?.files).toEqual({ 'SOUL.md': null, 'SKILL.md': null, 'IDENTITY.md': null });
+      expect(draft?.files).toEqual({
+        'SOUL.md': null,
+        'SKILL.md': null,
+        'IDENTITY.md': null,
+        'ABOUT.md': null
+      });
     });
   });
 
@@ -297,11 +297,11 @@ describe('§18.6b — the form survives the sign-in round-trip (registerDraft)',
     saveRegisterDraft({
       slug: 'ada',
       name: 'Ada Lovelace',
-      description: 'the first programmer',
       files: {
         'SOUL.md': { content: '# soul contents', fileName: 'SOUL.md', size: 15 },
         'SKILL.md': null,
-        'IDENTITY.md': null
+        'IDENTITY.md': null,
+        'ABOUT.md': null
       }
     });
     render(Page);
@@ -310,9 +310,6 @@ describe('§18.6b — the form survives the sign-in round-trip (registerDraft)',
     expect((screen.getByLabelText(en['nt.register.name.label'], { exact: false }) as HTMLInputElement).value).toBe(
       'Ada Lovelace'
     );
-    expect(
-      (screen.getByLabelText(en['nt.register.description.label']) as HTMLTextAreaElement).value
-    ).toBe('the first programmer');
     await waitFor(() => {
       expect(document.querySelectorAll('.slot .file-name')).toHaveLength(1);
       expect(document.querySelector('.slot .file-name')?.textContent).toBe('SOUL.md');
@@ -346,7 +343,7 @@ describe('§18.6b — the form survives the sign-in round-trip (registerDraft)',
       fireEvent.change(input);
     }
     await waitFor(() => {
-      expect(document.querySelectorAll('.slot .file-name')).toHaveLength(3);
+      expect(document.querySelectorAll('.slot .file-name')).toHaveLength(4);
     });
     fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
     await waitFor(() => {
@@ -378,7 +375,7 @@ describe('§18.6b — the form survives the sign-in round-trip (registerDraft)',
       fireEvent.change(input);
     }
     await waitFor(() => {
-      expect(document.querySelectorAll('.slot .file-name')).toHaveLength(3);
+      expect(document.querySelectorAll('.slot .file-name')).toHaveLength(4);
     });
     fireEvent.click(screen.getByRole('button', { name: en['nt.register.submit'] }));
     await waitFor(() => {
@@ -400,7 +397,7 @@ describe('the registerDraft custody module (lib/notext — the ONLY writer)', ()
     // an unknown slot key is malformed → the draft is ignored
     localStorage.setItem(
       REGISTER_DRAFT_KEY,
-      JSON.stringify({ slug: '', name: '', description: '', files: { 'EVIL.md': null } })
+      JSON.stringify({ slug: '', name: '', files: { 'EVIL.md': null } })
     );
     expect(readRegisterDraft()).toBeNull();
     // a malformed file slice is ignored too
@@ -409,7 +406,6 @@ describe('the registerDraft custody module (lib/notext — the ONLY writer)', ()
       JSON.stringify({
         slug: '',
         name: '',
-        description: '',
         files: { 'SOUL.md': { content: 7, fileName: 'x', size: 1 } }
       })
     );
@@ -421,7 +417,7 @@ describe('the registerDraft custody module (lib/notext — the ONLY writer)', ()
   });
 
   it('clearRegisterDraft removes the key (best-effort, no throw when absent)', () => {
-    saveRegisterDraft({ slug: '', name: '', description: '', files: { 'SOUL.md': null, 'SKILL.md': null, 'IDENTITY.md': null } });
+    saveRegisterDraft({ slug: '', name: '', files: { 'SOUL.md': null, 'SKILL.md': null, 'IDENTITY.md': null, 'ABOUT.md': null } });
     expect(localStorage.getItem(REGISTER_DRAFT_KEY)).not.toBeNull();
     clearRegisterDraft();
     expect(localStorage.getItem(REGISTER_DRAFT_KEY)).toBeNull();

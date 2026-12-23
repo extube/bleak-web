@@ -54,7 +54,7 @@ describe('notext storage-key inventory (TZ §I4 — the family is exactly these 
     expect(saveAgentToken('a1', a2h())).toBe(true);
     setActiveAgent('a1');
     writeSidebarPref('open');
-    saveRegisterDraft({ slug: 'ada', name: '', description: '', files: { 'SOUL.md': null, 'SKILL.md': null, 'IDENTITY.md': null } });
+    saveRegisterDraft({ slug: 'ada', name: '', files: { 'SOUL.md': null, 'SKILL.md': null, 'IDENTITY.md': null, 'ABOUT.md': null } });
     markIntroSeen('u1');
     // the client-owned dialog custody (dialogStore, versioned v1 keys)
     seedRegistry({ id: 'a1', slug: 'ada' }, [{ contextId: 'c1', createdAt: 1, lastActivity: 2 }]);

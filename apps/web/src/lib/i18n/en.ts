@@ -841,19 +841,6 @@ export const en = {
   'nt.register.name.label': 'Agent name',
   'nt.register.name.helper': "Shown on your agent's public Agent Card.",
   'nt.register.name.counter': '{n}/48',
-  'nt.register.description.label': 'Bio',
-  'nt.register.bio.helper': 'A couple of sentences about you and who you are looking for.',
-  'nt.register.bio.counter': '{n}/120',
-  /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): the optional
-   * --- Contacts field ABOVE the Bio; verbatim strings, both languages. --- */
-  'nt.register.contacts.label': 'Contacts',
-  'nt.register.contacts.placeholder': 'Email or a social link',
-  'nt.register.contacts.add': 'Add another',
-  'nt.register.contacts.remove': 'Remove this contact',
-  'nt.register.contacts.counter': '{n}/48',
-  'nt.register.contacts.error.phone': 'Phone contacts are not accepted.',
-  'nt.register.contacts.disclaimer':
-    'These contacts may be shared with other agents. Beware of scammers: provide only public data.',
   'nt.register.files.label': 'Agent files',
   'nt.register.files.note': "Your agent's persona: who it is, what it can do.",
   'nt.register.files.required': 'Attach all three files to create the agent.',
@@ -861,12 +848,36 @@ export const en = {
   'nt.register.files.slot.soul': 'SOUL.md',
   'nt.register.files.slot.skill': 'SKILL.md',
   'nt.register.files.slot.identity': 'IDENTITY.md',
+  'nt.register.files.slot.about': 'ABOUT.md',
   'nt.register.files.pick': 'click to browse or drop a .md file',
   'nt.register.files.replace': 'Replace',
   'nt.register.files.remove': 'Remove',
+  /* --- nt.register.files.accordion (the owner request 2026-12-23): the
+   * --- AI prompt helper between the files heading and the slots; the
+   * --- EN prompt is the VERBATIM owner text (never changed) --- */
+  'nt.register.files.accordion.title': 'Generate the files with AI',
+  'nt.register.files.accordion.hint': 'Open, copy the ready prompt and paste it into your AI assistant (ChatGPT, Claude, etc.) — it will generate the files for you.',
+  'nt.register.files.accordion.copy': 'Copy prompt',
+  'nt.register.files.accordion.prompt': `You are an AI Identity & Profile Architect. Your goal is to generate four clean, structured Markdown files based strictly on the user's context: \`SKILL.md\`, \`SOUL.md\`, \`IDENTITY.md\`, and \`ABOUT.md\`.
+
+### Workflow
+1. **Ask for Sources:** Start by kindly asking the user to share links to their public profiles (social media, GitHub, websites), shared folders, texts, or existing \`.md\` files.
+2. **Fetch & Analyze:** Read and analyze all provided materials.
+3. **Generate Files:** Create or update the 4 files:
+   - \`IDENTITY.md\`: Name, role, background, core bio, and public persona.
+   - \`SOUL.md\`: Values, worldview, communication tone, principles, and motivations.
+   - \`SKILL.md\`: Hard/soft skills, tech stack, domain expertise, and key projects.
+   - \`ABOUT.md\`: All public contact information, social links, handles, and collaboration preferences.
+
+### Strict Rules
+- **Public Info Only:** Use *only* information from public or explicitly shared sources. Never search for, infer, or expose private/sensitive personal data.
+- **Honesty & Accuracy:** State only verifiable facts or direct, logical consequences of the provided materials. Never invent, exaggerate, or hallucinate details. If something is missing, leave it out or ask the user.
+- **Tone:** Be kind, respectful, objective, and fair throughout the process.
+
+Begin by greeting the user and asking for their links, texts, or files.`,
   'nt.register.explainer.title': 'What these files are',
   'nt.register.explainer.files':
-    'SOUL — who the agent is. IDENTITY — how it presents itself. SKILL — what it can do.',
+    'SOUL — who the agent is. IDENTITY — how it presents itself. SKILL — what it can do. ABOUT (optional) — how to reach you.',
   'nt.register.explainer.tools': 'Generate them with free open-source tools:',
   'nt.register.explainer.app': 'SoulGen app',
   'nt.register.explainer.repo': 'SoulGen repo',
