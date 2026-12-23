@@ -253,43 +253,80 @@ describe('agentPage — the dialog turn', () => {
 
 describe('/a2a/[slug] page', () => {
   it('intro → dialog: the asked chip rides as the bubble, the reply lands, the tray filters', async () => {
-    const { container, getByText, getAllByText, queryByText } = render(Page);
+    const { container, getByText, queryByText } = render(Page);
 
-    // intro: name, greeting, ALL the chips
-    await waitFor(() => expect(getByText('Ada')).toBeTruthy());
+    // intro: name, greeting, the FOUR fixed questions
+    await waitFor(() =>
+      expect(container.querySelector('.agent-name')?.textContent).toBe('Ada')
+    );
     expect(getByText('Привет! Я AI-представитель')).toBeTruthy();
-    expect(getAllByText('Кто ты?').length).toBe(1);
+    const chips = container.querySelectorAll('.chip-full');
+    expect(chips).toHaveLength(4);
+    expect(chips[0]!.textContent).toContain('Над чем ты сейчас работаешь?');
+    expect(chips[3]!.textContent).toContain('Какие у тебя ключевые навыки и интересы?');
 
     // the ask
-    getAllByText('Кто ты?')[0]!.closest('button')!.click();
+    (chips[0] as HTMLButtonElement).click();
 
     await waitFor(() => expect(getByText('Привет, я агент!')).toBeTruthy());
 
     // dialog: the compact bar, the user bubble, the asked chip GONE from the tray
     expect(getByText('AI-представитель')).toBeTruthy();
-    expect(container.querySelector('.bubble-user')?.textContent).toBe('Кто ты?');
+    expect(container.querySelector('.bubble-user')?.textContent).toBe(
+      'Над чем ты сейчас работаешь?'
+    );
+    // the reply bubble has NO avatar in front of it (owner round 2026-12-23)
+    expect(container.querySelector('.row-agent .avatar')).toBeNull();
     expect(queryByText('Продолжить диалог:')).toBeTruthy();
-    // only the remaining chip stays in the tray
+    // three of the four questions remain in the tray
     const trayChips = container.querySelectorAll('.chip-rest');
-    expect(trayChips).toHaveLength(1);
-    expect(trayChips[0]!.textContent).toContain('Чем занимаешься?');
+    expect(trayChips).toHaveLength(3);
+    expect(trayChips[0]!.textContent).toContain('Расскажи о главных проектах');
+  });
+
+  it('intro talk header: two-tone mixed weight + chevron (no pixel font)', async () => {
+    const { container } = render(Page);
+    await waitFor(() =>
+      expect(container.querySelector('.agent-name')?.textContent).toBe('Ada')
+    );
+    const title = container.querySelector('.talk-title');
+    expect(title?.querySelector('.talk-name')?.textContent).toBe('Ada');
+    expect(title?.querySelector('.talk-muted')?.textContent).toContain('Поговорить с');
+    expect(title?.querySelector('.talk-chevron')).toBeTruthy();
   });
 
   it('all asked → the reset button replaces the tray; reset returns to intro', async () => {
     const { container, getByText, queryByText, getByRole } = render(Page);
 
-    await waitFor(() => expect(getByText('Ada')).toBeTruthy());
-    getByText('Кто ты?').closest('button')!.click();
-    await waitFor(() => expect(getByText('Привет, я агент!')).toBeTruthy());
-    getByText('Чем занимаешься?').closest('button')!.click();
+    await waitFor(() =>
+      expect(container.querySelector('.agent-name')?.textContent).toBe('Ada')
+    );
+    const replies = (): number =>
+      container.querySelectorAll('.bubble-agent:not(.typing-bubble)').length;
+    const askNext = (label: string): void => {
+      getByText(label).closest('button')!.click();
+    };
+
+    // each wait pins the REPLY count (excluding the typing indicator) so
+    // the previous turn has fully landed — the user bubble renders
+    // immediately and would satisfy an early matcher while `pending`
+    // is still set, swallowing the next click
+    askNext('Над чем ты сейчас работаешь?');
+    await waitFor(() => expect(replies()).toBe(1));
+    askNext('Расскажи о главных проектах');
+    await waitFor(() => expect(replies()).toBe(2));
+    askNext('Что для тебя важно в общении и работе?');
+    await waitFor(() => expect(replies()).toBe(3));
+    askNext('Какие у тебя ключевые навыки и интересы?');
+    await waitFor(() => expect(replies()).toBe(4));
     await waitFor(() => expect(queryByText('Продолжить диалог:')).toBeNull());
 
     const resetBtn = getByRole('button', { name: 'Начать диалог заново' });
     resetBtn.click();
     await waitFor(() => expect(getByText('Привет! Я AI-представитель')).toBeTruthy());
-    // the transcript cleared, all chips are back
+    // the transcript cleared, all four chips are back
     expect(container.querySelector('.bubble-user')).toBeNull();
-    expect(container.querySelectorAll('.chip-full')).toHaveLength(2);
+    expect(container.querySelectorAll('.chip-full')).toHaveLength(4);
   });
 
   it('unknown slug → the not-found card', async () => {

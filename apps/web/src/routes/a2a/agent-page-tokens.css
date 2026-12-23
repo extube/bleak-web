@@ -10,7 +10,7 @@
  */
 .page {
   --bg-backdrop: #e2ddd5;
-  --bg-header: #111111;
+  --bg-header: #262423;
   --bg-sheet: #ede8e2;
   --bg-card: #f7f4f0;
   --bg-chip: #ede8e2;
@@ -21,6 +21,7 @@
   --accent: #4e7a5b;
   --accent-hover: #3f654a;
   --white: #ffffff;
+  --sage: #5e8c6a;
   --card-border: #dcd6cd;
   --chip-border: #d4cec4;
   --agent-bubble-border: #d8d2c9;

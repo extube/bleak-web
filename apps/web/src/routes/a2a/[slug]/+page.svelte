@@ -35,7 +35,7 @@
   import { resolve } from '$app/paths';
   import { tenantCardPath } from '#lib/config';
   import {
-    aboutQuestions,
+    aboutSkill,
     askAbout,
     fetchAgentCard,
     type AgentCard,
@@ -54,6 +54,19 @@
 
   const slug = $derived(page.params.slug ?? '');
 
+  /**
+   * The FOUR fixed starter questions (owner round 2026-12-23 — the card
+   * examples are dropped; the Rust question is gone). The copy language
+   * follows the page language (RU — the page's copy language); every
+   * question still runs through the agent's public `about` skill.
+   */
+  const QUESTIONS: readonly string[] = [
+    'Над чем ты сейчас работаешь?',
+    'Расскажи о главных проектах',
+    'Что для тебя важно в общении и работе?',
+    'Какие у тебя ключевые навыки и интересы?'
+  ];
+
   let phase: 'loading' | 'error' | 'ready' = $state('loading');
   let errorKind: AgentPageError | null = $state(null);
   let card: AgentCard | null = $state(null);
@@ -68,7 +81,7 @@
   let pending: string | null = $state(null);
   let feedEl: HTMLElement | null = $state(null);
 
-  const questions = $derived(card === null ? [] : aboutQuestions(card));
+  const questions = QUESTIONS;
 
   /** The compact-bar + CTA create-agent target (the SPA register flow). */
   function createAgent(): void {
@@ -96,12 +109,12 @@
       return;
     }
     card = result.card;
-    if (aboutQuestions(card).length === 0) {
+    if (aboutSkill(card) === null) {
       errorKind = 'no-about';
       phase = 'error';
       return;
     }
-    remaining = aboutQuestions(card);
+    remaining = [...QUESTIONS];
     asked = [];
     messages = [];
     view = 'intro';
@@ -161,7 +174,12 @@
     view = 'intro';
     messages = [];
     asked = [];
-    remaining = questions;
+    remaining = [...QUESTIONS];
+  }
+
+  /** The header title opens the editorial landing (route `/`). */
+  function openLanding(): void {
+    void goto(resolve('/'));
   }
 
   /** The minimum typing-indicator duration, ms (owner brief: 400ms). */
@@ -181,12 +199,12 @@
 
 <div class="page" class:dialog-view={view === 'dialog' && phase === 'ready'}>
   <header class="topbar">
-    <div class="brand">
-      <span class="brand-icon">
-        <RobotAvatar scale={2} />
-      </span>
-      <span class="brand-name">notext.me</span>
-    </div>
+    <!-- the site title: the landing's own wordmark style (Playfair 800,
+         sage .ME) at a small size — click opens the / page (owner round
+         2026-12-23: no icon, bigger bar, landing-open) -->
+    <button class="brand-title" type="button" onclick={openLanding}>
+      NOTEXT<span class="brand-dot">.</span><span class="me">ME</span>
+    </button>
   </header>
 
   <main class="sheet">
@@ -256,10 +274,23 @@
 
           <section class="mini-card talk-card" aria-label="Поговорить с агентом">
             <div class="talk-head">
-              <span class="avatar avatar-sm">
-                <RobotAvatar scale={3} />
-              </span>
-              <h2 class="talk-title">Поговорить с {card.name}</h2>
+              <h2 class="talk-title"
+                ><span class="talk-muted">Поговорить с&nbsp;</span
+                ><span class="talk-name">{card.name}</span><svg
+                  class="talk-chevron"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </h2>
             </div>
             <div class="chip-stack">
               {#each questions as q, i (q)}
@@ -359,9 +390,6 @@
                   </div>
                 {:else}
                   <div class="row row-agent">
-                    <span class="avatar avatar-msg">
-                      <RobotAvatar scale={2} />
-                    </span>
                     <div class="bubble bubble-agent">
                       <!-- renderMarkdown is the authorized sanitized path
                            (DESIGN §17.6: html:false + validateLink) -->
@@ -373,9 +401,6 @@
               {/each}
               {#if typing}
                 <div class="row row-agent">
-                  <span class="avatar avatar-msg">
-                    <RobotAvatar scale={2} />
-                  </span>
                   <div class="bubble bubble-agent typing-bubble" aria-label="Агент печатает">
                     <span class="dot"></span>
                     <span class="dot"></span>
@@ -455,45 +480,52 @@
   .topbar {
     width: 100%;
     background: var(--bg-header);
-    padding: 1rem 0 2rem;
+    padding: 1.75rem 0 3.25rem;
     display: flex;
     justify-content: center;
     flex: none;
   }
 
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-  }
-
-  .brand-icon {
-    width: 24px;
-    height: 24px;
-    border-radius: 7px;
-    background: var(--white);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .brand-name {
+  /* The landing wordmark at a small size (Playfair 800, -0.02em;
+     .ME in the landing sage) — click opens the / page. */
+  .brand-title {
+    border: none;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    font-family: var(--serif);
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.02em;
+    line-height: 1;
     color: var(--white);
-    font-size: 15px;
-    font-weight: 500;
-    letter-spacing: 0.01em;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+
+  /* no focus ring line on the wordmark (owner round 2026-12-23) */
+  .brand-title:focus-visible {
+    outline: none;
+  }
+
+  .brand-title:hover {
+    opacity: 0.85;
+  }
+
+  .brand-title .me {
+    color: var(--sage);
   }
 
   .sheet {
     width: 100%;
-    max-width: 440px;
+    max-width: 720px;
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
     background: var(--bg-sheet);
     border-radius: 28px 28px 0 0;
-    margin-top: -16px;
+    margin-top: -24px;
     position: relative;
     z-index: 1;
   }
@@ -504,7 +536,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.875rem;
-    padding: 1rem 1rem 0;
+    padding: 0.75rem 1rem 0;
     animation: fadeSlideUp 0.25s ease-out;
   }
 
@@ -668,19 +700,39 @@
   .talk-head {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
   }
 
-  .avatar-sm {
-    width: 34px;
-    height: 34px;
-  }
-
+  /* Two-tone mixed weight (owner prompt 2026-12-23): the prefix is
+     regular muted warm gray, the name semibold deep charcoal — Inter
+     (the base.css h2 pixel font is overridden here), 17px. */
   .talk-title {
+    display: flex;
+    align-items: center;
     margin: 0;
-    font-size: 18px;
+    font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+    font-size: 17px;
+    line-height: 1.3;
+    min-width: 0;
+  }
+
+  .talk-muted {
+    font-weight: 400;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  .talk-name {
     font-weight: 600;
     color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .talk-chevron {
+    color: var(--ink-3);
+    margin-left: 4px;
+    flex: none;
   }
 
   .chip-stack {
@@ -827,11 +879,6 @@
 
   .row-agent {
     justify-content: flex-start;
-  }
-
-  .avatar-msg {
-    width: 28px;
-    height: 28px;
   }
 
   .bubble {
