@@ -859,6 +859,7 @@ export const de: Record<MessageKey, string> = {
   'nt.register.files.accordion.title': 'Dateien mit KI erstellen',
   'nt.register.files.accordion.hint': 'Aufklappen, den fertigen Prompt kopieren und in Ihren KI-Assistenten einfügen (ChatGPT, Claude usw.) — er erstellt die Dateien für Sie.',
   'nt.register.files.accordion.copy': 'Prompt kopieren',
+  'nt.register.files.accordion.copied': 'Kopiert!',
   'nt.register.files.accordion.prompt': `Du bist ein KI-Identitäts- und Profil-Architekt. Dein Ziel ist es, vier saubere, strukturierte Markdown-Dateien ausschließlich auf Grundlage des Nutzerkontexts zu erstellen: \`SKILL.md\`, \`SOUL.md\`, \`IDENTITY.md\` und \`ABOUT.md\`.
 
 ### Ablauf

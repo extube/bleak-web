@@ -63,6 +63,17 @@
    * amendment); the 64px side padding stays INSIDE the cap. */
   --nt-page-content-max: 760px;
 
+  /* --- the /record AI prompt accordion (the owner restyle 2026-12-23,
+   * reference-accordion-1.jpg — the exact owner-specified palette) ------- */
+
+  --nt-acc-surface: #1a1d24; /* the accordion card background */
+  --nt-acc-border: #2a2e39; /* the card border + the header divider */
+  --nt-acc-head-btn: #252932; /* the 28px chevron square */
+  --nt-acc-well: #13151b; /* the inner prompt box */
+  --nt-acc-muted: #8e95a5; /* the helper subtitle */
+  --nt-acc-title: #ffffff; /* the header title ink */
+  --nt-acc-copied: #22c55e; /* the copied-checkmark green */
+
   /* --- §2.3/§2.4/§2.5 component metrics (as needed by the kit) ----------- */
 
   --nt-control-h: 36px; /* buttons + inputs (40px on <768px viewports for touch) */

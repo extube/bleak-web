@@ -859,6 +859,7 @@ export const ja: Record<MessageKey, string> = {
   'nt.register.files.accordion.title': 'AIでファイルを生成',
   'nt.register.files.accordion.hint': '開いて用意済みのプロンプトをコピーし、AIアシスタント（ChatGPT、Claudeなど）に貼り付けてください——ファイルを自動生成します。',
   'nt.register.files.accordion.copy': 'プロンプトをコピー',
+  'nt.register.files.accordion.copied': 'コピーしました！',
   'nt.register.files.accordion.prompt': `あなたはAIのアイデンティティ&プロフィール・アーキテクトです。ユーザーの文脈に厳密に基づいて、整形された4つの構造化Markdownファイル（\`SKILL.md\`、\`SOUL.md\`、\`IDENTITY.md\`、\`ABOUT.md\`）を生成することを目標とします。
 
 ### ワークフロー

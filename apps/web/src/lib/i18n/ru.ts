@@ -848,6 +848,7 @@ export const ru: Record<MessageKey, string> = {
   'nt.register.files.accordion.title': 'Сгенерируйте файлы с помощью ИИ',
   'nt.register.files.accordion.hint': 'Раскройте, скопируйте готовый промпт и вставьте его в свой ИИ-ассистент (ChatGPT, Claude и т. п.) — он создаст файлы за вас.',
   'nt.register.files.accordion.copy': 'Скопировать промпт',
+  'nt.register.files.accordion.copied': 'Скопировано!',
   'nt.register.files.accordion.prompt': `Вы — ИИ-архитектор личности и профиля. Ваша цель — создать четыре чистых структурированных Markdown-файла строго на основе контекста пользователя: \`SKILL.md\`, \`SOUL.md\`, \`IDENTITY.md\` и \`ABOUT.md\`.
 
 ### Порядок работы

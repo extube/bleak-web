@@ -858,6 +858,7 @@ export const en = {
   'nt.register.files.accordion.title': 'Generate the files with AI',
   'nt.register.files.accordion.hint': 'Open, copy the ready prompt and paste it into your AI assistant (ChatGPT, Claude, etc.) — it will generate the files for you.',
   'nt.register.files.accordion.copy': 'Copy prompt',
+  'nt.register.files.accordion.copied': 'Copied!',
   'nt.register.files.accordion.prompt': `You are an AI Identity & Profile Architect. Your goal is to generate four clean, structured Markdown files based strictly on the user's context: \`SKILL.md\`, \`SOUL.md\`, \`IDENTITY.md\`, and \`ABOUT.md\`.
 
 ### Workflow

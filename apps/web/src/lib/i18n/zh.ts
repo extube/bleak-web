@@ -860,6 +860,7 @@ export const zh: Record<MessageKey, string> = {
   'nt.register.files.accordion.title': '用 AI 生成文件',
   'nt.register.files.accordion.hint': '展开后复制现成的提示词，粘贴到你的 AI 助手（ChatGPT、Claude 等）中——它会帮你生成这些文件。',
   'nt.register.files.accordion.copy': '复制提示词',
+  'nt.register.files.accordion.copied': '已复制！',
   'nt.register.files.accordion.prompt': `你是一名 AI 身份与档案架构师。你的目标是严格基于用户提供的背景信息，生成四个干净、结构化的 Markdown 文件：\`SKILL.md\`、\`SOUL.md\`、\`IDENTITY.md\` 和 \`ABOUT.md\`。
 
 ### 工作流程

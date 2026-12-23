@@ -859,6 +859,7 @@ export const pt: Record<MessageKey, string> = {
   'nt.register.files.accordion.title': 'Gere os arquivos com IA',
   'nt.register.files.accordion.hint': 'Abra, copie o prompt pronto e cole no seu assistente de IA (ChatGPT, Claude etc.) — ele gerará os arquivos para você.',
   'nt.register.files.accordion.copy': 'Copiar o prompt',
+  'nt.register.files.accordion.copied': 'Copiado!',
   'nt.register.files.accordion.prompt': `Você é um arquiteto de identidade e perfil de IA. Seu objetivo é gerar quatro arquivos Markdown limpos e estruturados com base estritamente no contexto do usuário: \`SKILL.md\`, \`SOUL.md\`, \`IDENTITY.md\` e \`ABOUT.md\`.
 
 ### Fluxo de trabalho
