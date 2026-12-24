@@ -1,9 +1,13 @@
 <script lang="ts">
   /**
-   * /profile/account (owner directive 2026-12-21): the Account menu —
-   * rows to Token management (/profile/account/tokens), the A2U
-   * sessions (/profile/account/passkeys — GUEST ONLY: the row renders
-   * for users.kind='guest') and the Advanced actions
+   * /profile/account (owner directive 2026-12-21, the 2026-12-24
+   * amendment): the Account menu — the bento-style identity card rides
+   * ABOVE the rows (the owner directive 2026-12-24: "a badge like the
+   * Help & legal card, but above it" — the circular GitHub avatar +
+   * the login + the muted «GitHub • Аккаунт» line, the reference
+   * palette). The rows: Token management (/profile/account/tokens),
+   * the A2U sessions (/profile/account/passkeys — GUEST ONLY: the row
+   * renders for users.kind='guest') and the Advanced actions
    * (/profile/account/more — export data + delete account). Back
    * navigation to /profile via the title row's icon-button.
    */
@@ -29,9 +33,14 @@
   );
   const rowMore = $derived(translate($locale, 'nt.profile.account.more' as MessageKey));
   const rowMoreDesc = $derived(translate($locale, 'nt.profile.account.more.desc' as MessageKey));
+  const heroAccount = $derived(translate($locale, 'nt.profile.hero.account' as MessageKey));
 
   /** The A2U sessions option renders ONLY for the guest user. */
   const isGuest = $derived($session?.user.kind === 'guest');
+  const user = $derived($session?.user ?? null);
+  const login = $derived(user?.login ?? '');
+  const avatarUrl = $derived(user?.avatar_url ?? '');
+  const initial = $derived(login.slice(0, 1).toUpperCase());
 </script>
 
 <section class="page">
@@ -40,6 +49,22 @@
     <h1 class="title">{title}</h1>
   </div>
   <div class="blocks">
+    {#if user !== null}
+      <!-- the identity badge card (the owner directive 2026-12-24): the
+           bento row-card style — the circular GitHub avatar, the login
+           and the muted «GitHub • Аккаунт» line, ABOVE the rows -->
+      <section class="id-card">
+        {#if avatarUrl !== ''}
+          <img class="id-avatar" src={avatarUrl} alt="" />
+        {:else}
+          <span class="id-avatar fallback" aria-hidden="true">{initial}</span>
+        {/if}
+        <span class="id-text">
+          <span class="id-title">{login}</span>
+          <span class="id-desc">{heroAccount}</span>
+        </span>
+      </section>
+    {/if}
     <BlockCard>
       <MenuRow icon="tokens" label={rowTokens} desc={rowTokensDesc} href={tokensHref} />
       {#if isGuest}
@@ -71,6 +96,53 @@
     gap: var(--nt-space-4);
     width: 100%;
     max-width: var(--nt-page-content-max);
+  }
+  /* the identity badge card (the owner directive 2026-12-24): the
+     reference bento palette, the row-card anatomy of the hub's
+     «Помощь и право» card — badge left, title + subtitle right */
+  .id-card {
+    display: flex;
+    align-items: center;
+    gap: var(--nt-space-4);
+    box-sizing: border-box;
+    width: 100%;
+    padding: var(--nt-space-5);
+    background: var(--nt-profile-card);
+    border: 1px solid var(--nt-profile-border);
+    border-radius: 16px;
+  }
+  .id-avatar {
+    width: 52px;
+    height: 52px;
+    flex: none;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .id-avatar.fallback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--nt-profile-badge);
+    color: var(--text-primary);
+    font-family: var(--nt-font-sans);
+    font-size: 20px;
+    font-weight: 600;
+  }
+  .id-text {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+  .id-title {
+    font-family: var(--nt-font-sans);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+  .id-desc {
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--nt-profile-muted);
   }
   @media (min-width: 768px) {
     .page {

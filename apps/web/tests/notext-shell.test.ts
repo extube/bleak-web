@@ -284,15 +284,15 @@ describe('the sidebar (desktop ≥768px)', () => {
         screen.getByRole('link', { name: en['nt.shell.nav.newchat'] }).getAttribute('aria-current')
       ).toBeNull();
     });
-    // the management surface moved into /profile: the nav stays neutral there
+    // the management surface moved into /profile: the shell runs BARE
+    // there (owner directive 2026-12-24 — no left panel, no nav at all)
     cleanup();
     sessions.set([]);
     pageMock.url = new URL('http://localhost/profile');
     renderShell();
     await waitFor(() => {
-      expect(
-        screen.getByRole('link', { name: en['nt.shell.nav.newchat'] }).getAttribute('aria-current')
-      ).toBeNull();
+      expect(screen.queryByRole('navigation')).toBeNull();
+      expect(document.getElementById('nt-sidebar')).toBeNull();
     });
     // the template route /harness renders NO shell (the page is self-booting)
     cleanup();
@@ -601,7 +601,7 @@ describe('the collapsible drawer (desktop ≥768px, §14.2.2)', () => {
     expect(LAYOUT_SRC).toMatch(
       /\.pane-toggle\s*\{\s*\n\s*position:\s*absolute;\s*\n\s*top:\s*var\(--nt-space-3\);\s*\n\s*left:\s*var\(--nt-space-3\);\s*\n\s*z-index:\s*20;/
     );
-    expect(LAYOUT_SRC).toMatch(/\{#if !sidebarOpen\}/);
+    expect(LAYOUT_SRC).toMatch(/\{#if !isBare && !sidebarOpen\}/);
   });
 });
 

@@ -65,6 +65,15 @@
    * INSIDE the cap. */
   --nt-page-content-max: 720px;
 
+  /* --- the /profile hub bento (the owner reference
+   *     reference-profile-settings.jpg 2026-12-24 — the exact reference
+   *     hexes, no gradients) --- */
+  --nt-profile-bg: #0f1317; /* the deep obsidian-slate page background */
+  --nt-profile-card: #161b20; /* the dark charcoal-gray rounded cards */
+  --nt-profile-border: #232930; /* the subtle thin card borders */
+  --nt-profile-muted: #7a828a; /* the muted cool-gray subtitles */
+  --nt-profile-badge: #232930; /* the dark circular icon badges */
+
   /* --- the /record AI prompt accordion (the owner restyle 2026-12-23,
    * reference-accordion-1.jpg — the exact owner-specified palette) ------- */
 

@@ -34,7 +34,7 @@ describe('Session screen — the pane is not a scroll surface on the chat route'
       /const sessionsRoute = \$derived\(page\.url\.pathname === resolve\('\/harness'\)\);/
     );
     // the class lands on the pane element
-    expect(layout).toMatch(/<main class="pane" class:sessions=\{sessionsRoute\}>/);
+    expect(layout).toMatch(/<main class="pane" class:sessions=\{sessionsRoute\} class:bare=\{isBare\}>/);
   });
 
   it('the pane.sessions rule clips the overflow — the transcript .scroller is the ONE vertical scroll on the Session screen', () => {

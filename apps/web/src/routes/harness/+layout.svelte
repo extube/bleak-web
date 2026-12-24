@@ -23,7 +23,7 @@
    * DELETED (§14.2.5) — the panel's bottom zone renders the desktop
    * UserChip at BOTH breakpoints (§18.4b).
    */
-  import { onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick, type Snippet } from 'svelte';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -54,7 +54,24 @@
   import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
   import ErrorCard from '#lib/components/notext/kit/ErrorCard.svelte';
 
-  let { children } = $props();
+  let { children }: { children: Snippet } = $props();
+
+  /**
+   * BARE mode (the owner directive 2026-12-24): the /profile tree
+   * mounts the shell WITHOUT the left panel — no HarnessSidebar, no
+   * drawer toggle, no mobile scrim. Kit route layouts accept no props,
+   * so bare mode keys on the ROUTE PATH: every /profile/* pathname
+   * runs the shell bare. The boot sequence, the guard, the session
+   * poller and the app-height driver stay (the pages depend on the
+   * session); navigation out of the tree is the hub header's back
+   * button (→ /harness) plus the per-page BackButtons. The path
+   * mapping of /profile/* is untouched.
+   */
+  const PROFILE_ROOT = resolve('/profile');
+  const isProfileRoute = $derived(
+    page.url.pathname === PROFILE_ROOT || page.url.pathname.startsWith(`${PROFILE_ROOT}/`)
+  );
+  const isBare = $derived(isProfileRoute);
 
   // The 2026-12-10 route swap: /harness IS the template page now (the
   // §22-era /viewchat sandbox, self-booting, fixed-surface — it renders
@@ -420,22 +437,24 @@
        view's header, the mobile chip row and the content pages' title
        rows can clear the open toggle (their closed clearance lives in
        this component's styles). -->
-  <div class="shell" class:sidebar-closed={!sidebarOpen}>
-    <HarnessSidebar
-      open={sidebarOpen}
-      {user}
-      {hasAgent}
-      sessions={$sessions}
-      sessionsStatus={$sessionsStatus}
-      {activeChatId}
-      onselect={selectChat}
-      ondelete={requestDelete}
-      onsettings={goProfile}
-      onclose={closeDrawer}
-      onnavigate={onShellNavigate}
-    />
-    <main class="pane" class:sessions={sessionsRoute}>
-      {#if !sidebarOpen}
+  <div class="shell" class:sidebar-closed={!sidebarOpen && !isBare}>
+    {#if !isBare}
+      <HarnessSidebar
+        open={sidebarOpen}
+        {user}
+        {hasAgent}
+        sessions={$sessions}
+        sessionsStatus={$sessionsStatus}
+        {activeChatId}
+        onselect={selectChat}
+        ondelete={requestDelete}
+        onsettings={goProfile}
+        onclose={closeDrawer}
+        onnavigate={onShellNavigate}
+      />
+    {/if}
+    <main class="pane" class:sessions={sessionsRoute} class:bare={isBare}>
+      {#if !isBare && !sidebarOpen}
         <!-- §14.2.2: the open control — top-left corner of the main
              screen, rendered ONLY while the panel is closed. -->
         <button
@@ -461,7 +480,7 @@
       {/if}
       {@render children()}
     </main>
-    {#if sidebarOpen}
+    {#if !isBare && sidebarOpen}
       <!-- §14.2.3: the mobile scrim (display:none ≥768px in CSS — the
            desktop drawer is in-flow and needs no scrim). -->
       <button type="button" class="scrim" aria-label={drawerCloseLabel} onclick={closeDrawer}>
@@ -542,6 +561,12 @@
    * `.scroller` remains the only one). */
   .pane.sessions {
     overflow: hidden;
+  }
+  /* The BARE pane (the owner directive 2026-12-24): /profile mounts the
+   * shell without the left panel — the pane paints the reference
+   * obsidian-slate across its full width (outside the centered column). */
+  .pane.bare {
+    background: var(--nt-profile-bg);
   }
   /* §14.2.2: the open toggle — top-left corner of the main screen
    * (28×28px ghost icon button per §13.0; above page content, below
