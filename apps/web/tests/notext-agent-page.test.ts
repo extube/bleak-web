@@ -295,10 +295,10 @@ describe('agentAvatar — the slug-generated punk avatar (owner template 2026-12
     expect(agentAvatarUri('nano')).not.toBe(agentAvatarUri('longtest'));
   });
 
-  it('the URI is an svg data URI; the SVG is a crispEdges viewBox 16', () => {
+  it('the URI is an svg data URI; the SVG is a crispEdges viewBox 24', () => {
     expect(agentAvatarUri('nano')).toMatch(/^data:image\/svg\+xml,/);
     const svg = agentAvatarSvg('nano');
-    expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 16 16"/);
+    expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 24 24"/);
     expect(svg).toContain('shape-rendering="crispEdges"');
   });
 
