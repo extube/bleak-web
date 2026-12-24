@@ -1,11 +1,12 @@
 /**
- * The /a2a/{slug} page's generated avatar (owner template v3
- * 2026-12-24): a 16×16 flat-pixel HUMAN portrait matching the
- * reference style — FNV-1a hash → Mulberry32 PRNG → deterministic
- * traits (8 curated flat-art palettes, 9 hair/headgear styles, 4
- * torso styles, 5 eye styles, 5 mouth styles, wide/narrow heads,
- * duotone contrast inversions). The same slug renders the same face
- * on every reload; a different slug a different face.
+ * The /a2a/{slug} page's generated avatar (owner template v4
+ * 2026-12-24): a 16×16 flat-pixel avatar with clean, separated eyes —
+ * FNV-1a hash → Mulberry32 PRNG → deterministic traits (7 high-
+ * contrast flat-art palettes, the duotone contrast inversion, 9
+ * hair/headgear styles, 4 torso styles, a FIXED 6px-wide symmetric
+ * head on columns 5..10, 5 eye styles on x=6/x=9, 5 mouth styles).
+ * The same slug renders the same face on every reload; a different
+ * slug a different face.
  *
  * The template's canvas renderer is swapped for an SVG data URI
  * (row-run rects, crispEdges — crisper <img> scaling, no canvas
@@ -33,22 +34,21 @@ export function createRng(seed: number): () => number {
 }
 
 /* ------------------------------------------------------------------ */
-/* The trait tables (the owner template v3 verbatim)                   */
+/* The trait tables (the owner template v4 verbatim)                   */
 /* ------------------------------------------------------------------ */
 
 const BG = '#EBE4E0';
 
-/** Curated flat-art palettes: [primarySkin/Chassis, darkAccent/Hair,
- * lightHighlight/White, popAccent]. */
+/** High-contrast 4-color palettes: [face/skin, dark hair/ink, crisp
+ * light/white, pop accent]. */
 const PALETTES: readonly string[][] = [
   ['#F06459', '#1B222C', '#FFFFFF', '#1584B8'], // Coral + Midnight + White + Cyan
   ['#18A4E0', '#1B222C', '#FFFFFF', '#E63946'], // Electric Cyan + Midnight + White + Red
-  ['#E63946', '#FFFFFF', '#F8AD9D', '#1D3557'], // Crimson + Crisp White + Peach + Navy
+  ['#E63946', '#FFFFFF', '#F8AD9D', '#1D3557'], // Crimson + White + Peach + Navy
   ['#1D3557', '#48CAE4', '#FFFFFF', '#F06459'], // Deep Navy + Ice Blue + White + Coral
-  ['#F4A261', '#1B222C', '#FFFFFF', '#2A9D8F'], // Warm Apricot + Black + White + Teal
-  ['#2A9D8F', '#1B222C', '#EBE4E0', '#E76F51'], // Cyber Teal + Charcoal + Off-White + Terracotta
-  ['#7209B7', '#F72585', '#FFFFFF', '#4CC9F0'], // Synth Purple + Magenta + White + Sky
-  ['#3A86FF', '#FFBE0B', '#FFFFFF', '#1B222C'] // Cobalt + Signal Yellow + White + Black
+  ['#F4A261', '#1B222C', '#FFFFFF', '#2A9D8F'], // Warm Apricot + Charcoal + White + Teal
+  ['#3A86FF', '#1B222C', '#FFFFFF', '#FFBE0B'], // Cobalt + Charcoal + White + Signal Yellow
+  ['#8338EC', '#1B222C', '#FFFFFF', '#FF006E'] // Violet + Charcoal + White + Magenta
 ];
 
 const SIZE = 16;
@@ -65,14 +65,15 @@ function buildPortraitGrid(slug: string): string[][] {
   const light = palette[2]!;
   const accent = palette[3]!;
 
-  // Swap roles occasionally for bold duotone silhouettes (like all-blue
-  // or dark-skinned agents)
-  const invertContrast = rng() > 0.72;
+  // Occasional stylized monochrome/blue/dark portraits like the reference
+  const invertContrast = rng() > 0.75;
   const faceColor = invertContrast ? dark : skin;
   const hairColor = invertContrast ? accent : dark;
   const eyeColor = invertContrast ? light : dark;
   const mouthColor = light;
-  const shirtColor = pick([accent, dark, light, skin].filter((c) => c !== BG));
+  const shirtColor = pick(
+    [accent, dark, light, skin].filter((c) => c !== BG && c !== faceColor)
+  );
   const collarColor = shirtColor === light ? accent : light;
 
   const grid: string[][] = Array.from({ length: SIZE }, () => Array<string>(SIZE).fill(BG));
@@ -86,7 +87,12 @@ function buildPortraitGrid(slug: string): string[][] {
     }
   };
 
-  // --- 1. BACK HAIR / LONG SILHOUETTE (drawn behind head) ---
+  // --- 1. HEAD DIMENSIONS (Consistent 6px wide face for clean symmetry) ---
+  // Centered on columns 5..10 (x = 5, 6, 7, 8, 9, 10)
+  // Left eye sits on x = 6, Nose bridge on x = 7..8, Right eye on x = 9
+  const headX = 5;
+  const headW = 6;
+
   const hairStyle = pick([
     'short_crop',
     'long_straight',
@@ -96,9 +102,10 @@ function buildPortraitGrid(slug: string): string[][] {
     'cap_forward',
     'fedora_hat',
     'bandana',
-    'bald_antenna'
+    'cyber_antenna'
   ] as const);
 
+  // Back hair layer (drawn behind head & shoulders)
   if (hairStyle === 'long_straight') {
     rect(4, 3, 8, 11, hairColor);
     px(3, 5, hairColor);
@@ -106,19 +113,17 @@ function buildPortraitGrid(slug: string): string[][] {
   } else if (hairStyle === 'afro_puff') {
     rect(4, 2, 8, 8, hairColor);
     rect(3, 4, 10, 5, hairColor);
-    // Floating pixel sparks like row 5 col 3 in reference
     px(3, 2, hairColor);
     px(12, 2, hairColor);
   } else if (hairStyle === 'bob_bangs') {
     rect(4, 3, 8, 8, hairColor);
   }
 
-  // --- 2. NECK & SHOULDERS (rows 11–15) ---
-  rect(7, 11, 2, 2, faceColor); // Neck
-  rect(4, 13, 8, 3, shirtColor); // Shoulders
-  rect(3, 14, 10, 2, shirtColor); // Wide torso base
+  // --- 2. NECK & SHOULDERS ---
+  rect(7, 11, 2, 2, faceColor);
+  rect(4, 13, 8, 3, shirtColor);
+  rect(3, 14, 10, 2, shirtColor);
 
-  // Collar / Chest Core Detail
   const torsoStyle = pick(['v_neck', 'collar', 'core_badge', 'suspenders'] as const);
   if (torsoStyle === 'v_neck') {
     rect(6, 13, 4, 1, collarColor);
@@ -133,23 +138,20 @@ function buildPortraitGrid(slug: string): string[][] {
     rect(10, 13, 1, 3, collarColor);
   }
 
-  // --- 3. HEAD & EARS (rows 4–10) ---
-  const headWidth = rng() > 0.35 ? 6 : 4; // Wide vs narrow geometric head
-  const headX = headWidth === 6 ? 5 : 6;
-  rect(headX, 4, headWidth, 7, faceColor);
-
-  // Pixel ears
+  // --- 3. HEAD & EARS ---
+  rect(headX, 4, headW, 7, faceColor);
   px(headX - 1, 7, faceColor);
-  px(headX + headWidth, 7, faceColor);
+  px(headX + headW, 7, faceColor);
 
-  // --- 4. TOP HAIR & HEADGEAR ---
+  // --- 4. TOP HAIR & HEADGEAR (Never drops below y=5 over the eyes) ---
   if (hairStyle === 'short_crop') {
     rect(5, 2, 6, 3, hairColor);
     px(4, 4, hairColor);
     px(11, 4, hairColor);
   } else if (hairStyle === 'long_straight') {
     rect(5, 2, 6, 2, hairColor);
-    rect(5, 4, 2, 2, hairColor); // Side bangs
+    px(5, 4, hairColor);
+    px(10, 4, hairColor);
   } else if (hairStyle === 'bob_bangs') {
     rect(5, 2, 6, 3, hairColor);
     rect(4, 4, 1, 6, hairColor);
@@ -159,51 +161,61 @@ function buildPortraitGrid(slug: string): string[][] {
   } else if (hairStyle === 'quiff_fade') {
     rect(5, 2, 7, 2, hairColor);
     rect(6, 1, 5, 1, hairColor);
-    rect(5, 4, 1, 2, hairColor);
+    px(5, 4, hairColor);
   } else if (hairStyle === 'cap_forward') {
     rect(5, 2, 6, 3, hairColor);
-    rect(6, 4, 7, 1, hairColor); // Visor brim
-    px(7, 3, light); // Cap emblem
+    rect(6, 4, 7, 1, hairColor);
+    px(7, 3, light);
   } else if (hairStyle === 'fedora_hat') {
     rect(5, 2, 6, 2, hairColor);
-    rect(3, 4, 10, 1, hairColor); // Wide hat brim
+    rect(3, 4, 10, 1, hairColor);
   } else if (hairStyle === 'bandana') {
     rect(5, 2, 6, 3, light);
-    px(11, 3, light); // Bandana tie knot
+    px(11, 3, light);
     px(12, 4, light);
-  } else if (hairStyle === 'bald_antenna') {
-    // AI agent node on clean bald head
+  } else if (hairStyle === 'cyber_antenna') {
     rect(7, 1, 2, 2, accent);
     px(7, 3, dark);
   }
 
-  // --- 5. EYES / VISORS (row 6–7) ---
+  // --- 5. EYES (Always two clearly separated eyes on x=6 and x=9) ---
   const eyeStyle = pick([
-    'standard',
-    'shades',
-    'visor_bar',
-    'cyber_mono',
-    'pixel_dots'
+    'tall_eyes',
+    'square_eyes',
+    'pixel_dots',
+    'two_lens_shades',
+    'white_shades'
   ] as const);
-  if (eyeStyle === 'standard') {
+
+  if (eyeStyle === 'tall_eyes') {
+    // Classic 1x2 vertical pixel eyes with 2px face gap between them
     rect(6, 6, 1, 2, eyeColor);
     rect(9, 6, 1, 2, eyeColor);
-  } else if (eyeStyle === 'shades') {
-    rect(5, 6, 6, 2, dark);
-    px(6, 6, light); // Lens reflection
-    px(9, 6, light);
-  } else if (eyeStyle === 'visor_bar') {
-    rect(5, 6, 6, 1, accent);
-    px(6, 6, light);
-  } else if (eyeStyle === 'cyber_mono') {
-    rect(6, 6, 4, 1, dark);
-    rect(7, 6, 2, 1, accent);
+  } else if (eyeStyle === 'square_eyes') {
+    // 1x1 eyes with subtle brow accent
+    px(6, 6, eyeColor);
+    px(9, 6, eyeColor);
+    px(6, 5, hairColor);
+    px(9, 5, hairColor);
   } else if (eyeStyle === 'pixel_dots') {
     px(6, 7, eyeColor);
     px(9, 7, eyeColor);
+  } else if (eyeStyle === 'two_lens_shades') {
+    // Two distinct 2x2 lenses separated by a 1px bridge
+    rect(5, 6, 2, 2, dark);
+    rect(9, 6, 2, 2, dark);
+    px(7, 6, dark); // Thin top bridge
+    px(8, 6, dark);
+    px(5, 6, light); // Lens glint
+    px(9, 6, light);
+  } else if (eyeStyle === 'white_shades') {
+    // Retro white-framed sunglasses from row 2 col 4 of reference
+    rect(5, 6, 6, 2, light);
+    px(6, 6, dark);
+    px(9, 6, dark);
   }
 
-  // --- 6. MOUTH & FACIAL FEATURES (rows 8–10) ---
+  // --- 6. MOUTH & FACIAL HAIR (rows 8–10) ---
   const mouthStyle = pick([
     'smile_block',
     'beard_box',
@@ -223,6 +235,7 @@ function buildPortraitGrid(slug: string): string[][] {
     rect(6, 9, 4, 1, mouthColor);
   } else if (mouthStyle === 'small_dot') {
     px(7, 9, mouthColor);
+    px(8, 9, mouthColor);
   }
 
   return grid;
