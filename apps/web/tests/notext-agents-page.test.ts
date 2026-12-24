@@ -244,9 +244,10 @@ import Page from '../src/routes/profile/agent/+page.svelte';
 import FilesPage from '../src/routes/profile/account/agent/[id]/md/+page.svelte';
 import ContactsPage from '../src/routes/profile/account/agent/[id]/contacts/+page.svelte';
 import IdentityCard from '../src/lib/components/notext/agents/IdentityCard.svelte';
+import { notext } from '../src/lib/notext/api';
 import { session } from '../src/lib/notext/session';
 import { activeAgent as activeAgentStore, setActiveAgent } from '../src/lib/notext/activeAgent';
-import { saveAgentToken, clearAgentToken, agentTokenKey } from '../src/lib/notext/agentTokens';
+import { saveAgentToken, agentTokenKey } from '../src/lib/notext/agentTokens';
 import { en } from '../src/lib/i18n/en';
 import { ru } from '../src/lib/i18n/ru';
 import { agentAddressUrl, agentCardUrl } from '../src/lib/config';
@@ -292,13 +293,36 @@ afterEach(() => {
 
 const t = (key: keyof typeof en): string => en[key];
 
+/** The 2026-12-24 owner directive removed the persona identity card from
+ * the /profile/agent hub — the §25.1 suites render the IdentityCard
+ * COMPONENT directly now (the component stays; the hub keeps only the
+ * selector chips + the per-agent rows + the danger zone). */
+const DETAIL_AGENT = {
+  id: 'a1',
+  slug: 'ada',
+  name: 'Ada',
+  description: 'The first agent',
+  status: 'active',
+  url_mode: 'path',
+  created_at: '2026-12-01T10:00:00Z'
+};
+const renderCard = () =>
+  render(IdentityCard, {
+    props: {
+      agent: DETAIL_AGENT as never,
+      loadCard: () => notext.agentCard('ada'),
+      copyLabel: t('nt.common.copy'),
+      copiedLabel: t('nt.reveal.copied')
+    }
+  });
+
 /* ------------------------------------------------------------------ */
 /* (a) identity: the §25.1 display-only rebuild (reference-2.png LAYOUT) */
 /* ------------------------------------------------------------------ */
 
 describe('page — identity card (§25.1 redesign)', () => {
   it('§25.1: the Persona header (h2) and the top-right public-card link — the §23.2 agentAddressUrl matrix (the address AT ITS ROOT; DEV opens the hub form), rel=external, title = the full URL, aria = nt.agents.identity.public', async () => {
-    render(Page);
+    renderCard();
     await waitFor(() => {
       expect(screen.getByText(t('nt.agents.identity.title'))).toBeTruthy();
     });
@@ -314,7 +338,7 @@ describe('page — identity card (§25.1 redesign)', () => {
   });
 
   it('§25.1: the removed card anatomy is GONE — no edit button/form, no Username row, no .domain boxed block, no caption node, no View-JSON button; the six keys are out of BOTH dictionaries', async () => {
-    render(Page);
+    renderCard();
     await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
     // the disclosed removals (§25.1.8 + the flagged retirements)
     expect(screen.queryByRole('button', { name: t('nt.agents.identity.card') })).toBeNull();
@@ -347,7 +371,7 @@ describe('page — identity card (§25.1 redesign)', () => {
   });
 
   it('§25.1: the head is the pixel-agent avatar LEFT (decorative) + the text column — line 1 @{slug} is a real <button> with the view_json tooltip, line 2 the canonical domain link + kept copy', async () => {
-    render(Page);
+    renderCard();
     await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
     // line 1: the heading carries @ + slug; the button opens the JSON view
     expect(screen.getByText('@ada')).toBeTruthy();
@@ -386,7 +410,7 @@ describe('page — identity card (§25.1 redesign)', () => {
       configurable: true,
       writable: true
     });
-    render(Page);
+    renderCard();
     await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
     await fireEvent.click(screen.getByRole('button', { name: t('nt.agents.identity.view_json') }));
     await waitFor(() => {
@@ -418,7 +442,7 @@ describe('page — identity card (§25.1 redesign)', () => {
   });
 
   it('§25.1: the Information section — exactly TWO rows, label left / value right: Status + the SAME green-Active chip, Created + the iso date part', async () => {
-    render(Page);
+    renderCard();
     await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
     expect(screen.getByText(t('nt.agents.identity.info'))).toBeTruthy();
     expect(ru['nt.agents.identity.info']).toBe('Информация');
@@ -437,7 +461,7 @@ describe('page — identity card (§25.1 redesign)', () => {
   });
 
   it('§25.1: the bottom links row keeps exactly ONE item — the mode-composed Agent Card external link (the §23.2 agentCardUrl matrix)', async () => {
-    render(Page);
+    renderCard();
     await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
     const card = screen.getByText(t('nt.agents.identity.card')).closest('a');
     expect(card?.getAttribute('href')).toBe(agentCardUrl('ada', 'DEV'));
@@ -457,7 +481,7 @@ describe('page — identity card (§25.1 redesign)', () => {
       configurable: true,
       writable: true
     });
-    render(Page);
+    renderCard();
     await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
     const copyButton = screen.getByRole('button', { name: t('nt.common.copy') });
     expect(copyButton.classList.contains('icon-copy')).toBe(true);
@@ -472,7 +496,7 @@ describe('page — identity card (§25.1 redesign)', () => {
   it('§25.1: the RU render — «Личность», «Информация», «Статус», «Создан»; the retired labels are gone', async () => {
     try {
       setLocale('ru');
-      render(Page);
+      renderCard();
       await waitFor(() => screen.getByText('Личность'));
       expect(screen.getByText('Информация')).toBeTruthy();
       expect(screen.getByText('Статус')).toBeTruthy();
@@ -622,14 +646,13 @@ describe('UI26-02 §26.2 — the agent-page block-description footers', () => {
    * files block on the /profile/account/agent/<id>/md sub-view. */
   const HUB_FOOTERS: Array<[string, string]> = [
     ['.selector', 'nt.agents.selector.desc'],
-    ['.card', 'nt.agents.identity.desc'],
     ['.danger', 'nt.agents.danger.desc']
   ];
   const FILES_FOOTERS: Array<[string, string]> = [['.files', 'nt.agents.files.desc']];
 
   it('every block carries the verbatim §26.2.1 description footer as its LAST child — muted small text, no interactive elements (purely additive: title + content precede it, geometry pinned)', async () => {
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
+    await waitFor(() => screen.getByText(t('nt.agents.selector.desc')));
     for (const [shell, key] of HUB_FOOTERS) {
       const block = document.querySelector(shell) as HTMLElement;
       expect(block, `shell ${shell} renders`).toBeTruthy();
@@ -676,10 +699,9 @@ describe('UI26-02 §26.2 — the agent-page block-description footers', () => {
   it('the §26.2.1 footers carry the verbatim RU copy (UI26-02 §26.4 — RU mirrors §26.2 exactly)', async () => {
     setLocale('ru');
     render(Page);
-    await waitFor(() => screen.getByText(ru['nt.agents.identity.title']));
+    await waitFor(() => screen.getByText(ru['nt.agents.selector.desc']));
     const FOOTERS_RU: Array<[string, string, string]> = [
       ['.selector', 'nt.agents.selector.desc', 'ru'],
-      ['.card', 'nt.agents.identity.desc', 'ru'],
       ['.danger', 'nt.agents.danger.desc', 'ru']
     ];
     for (const [shell, key] of FOOTERS_RU) {
@@ -750,7 +772,7 @@ describe('page — network deleted (Concept §19.1, DESIGN §20.1 — negative p
 
   it('the with-agent page renders NO Network section: no network copy, no panel between persona files and the danger zone', async () => {
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
+    await waitFor(() => screen.getByText(t('nt.agents.selector.desc')));
     // the panel is gone — no "Network" heading, no explainer, no A2A copy
     expect(screen.queryByText('Network')).toBeNull();
     expect(screen.queryByText('Сеть')).toBeNull();
@@ -758,32 +780,34 @@ describe('page — network deleted (Concept §19.1, DESIGN §20.1 — negative p
     expect(screen.queryByText('Трафика A2A пока нет.')).toBeNull();
     expect(screen.queryByLabelText('Status')).toBeNull();
     expect(screen.queryByLabelText('Context ID')).toBeNull();
-    // the surviving panel order is pinned: selector → identity →
-    // persona files → danger zone (the network slot between the persona
-    // block and the danger zone disappears)
+    // the surviving panel order is pinned: selector →
+    // the per-agent menu rows → danger zone (the 2026-12-24 owner
+    // directive: the persona identity card is REMOVED — the hub keeps
+    // only the chips for choosing the agent)
     const pageSrc = readFileSync(
       join(WEB_ROOT, 'src/routes/profile/agent/+page.svelte'),
       'utf8'
     );
     expect(pageSrc).not.toMatch(/NetworkPanel/);
-    // the hub's panel order is pinned: selector → identity → the per-agent
+    expect(pageSrc).not.toMatch(/<IdentityCard/);
+    // the hub's panel order is pinned: selector → the per-agent
     // menu rows (the sub-view links) → danger zone (the files/contacts
     // surfaces moved to the /profile/account/agent/<id> sub-views)
     const order = [
       '<AgentSelector',
-      '<IdentityCard',
       '<BlockCard',
       '<DangerZone'
     ].map((needle) => pageSrc.indexOf(needle));
-    for (const index of order) expect(index, 'all four panels render').toBeGreaterThan(-1);
+    for (const index of order) expect(index, 'all three panels render').toBeGreaterThan(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
   it('no network transport call happens on any render state of the page', async () => {
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
+    await waitFor(() => screen.getByText(t('nt.agents.selector.desc')));
     await new Promise((resolve) => setTimeout(resolve, 50)); // settle effects
-    // the Agent Card link (IdentityCard) still fires — the JSON-RPC calls do not
+    // the persona card is gone (2026-12-24) — the hub fetches nothing;
+    // the JSON-RPC calls do not happen either
     const rpc = calls.filter((c) => c.path === '/a2a/ada');
     expect(rpc, 'no tasks/list or tasks/get call to /a2a/{slug}').toEqual([]);
     expect(
@@ -1028,38 +1052,11 @@ describe('page — danger zone (delete)', () => {
 /* ------------------------------------------------------------------ */
 
 describe('page — degradation', () => {
-  it('a token-scoped 401 degrades the identity + files panels to the token-invalid state with a Settings link', async () => {
-    state.agentStatus = 401;
-    render(Page);
-    await waitFor(() => {
-      expect(screen.getAllByText(t('nt.agents.token.invalid')).length).toBeGreaterThan(0);
-    });
-    const links = screen.getAllByText(t('nt.agents.token.settings'));
-    expect(links[0]?.getAttribute('href')).toBe('/profile/account/tokens');
-    // the session-scoped panels still render (selector + danger; §20.1 —
-    // the network panel is deleted); §13.1.6: the standalone portability
-    // panel is gone — its icons live in the persona panel's header row,
-    // which is token-gated here.
-    expect(screen.getByText(t('nt.agents.danger.title'))).toBeTruthy();
-    expect(screen.queryByText('Network')).toBeNull();
-  });
-
-  it('a 403 (suspended) shows the suspended state', async () => {
-    state.agentStatus = 403;
-    render(Page);
-    await waitFor(() => {
-      expect(screen.getAllByText(t('nt.agents.token.suspended')).length).toBeGreaterThan(0);
-    });
-  });
-
-  it('a missing token shows the no-token state (Settings link)', async () => {
-    clearAgentToken('a1');
-    render(Page);
-    await waitFor(() => {
-      expect(screen.getAllByText(t('nt.agents.token.none')).length).toBeGreaterThan(0);
-    });
-  });
-
+  // The 2026-12-24 owner directive removed the persona identity card —
+  // the hub has NO token-scoped panel left: the chips, the menu rows and
+  // the danger zone are session-scoped. The token-custody degradation
+  // (§ TZ I5) lives on the sub-views (the md page pins it in its own
+  // suites). Only the session-401 guard remains here.
   it('a session 401 clears the store and redirects to /login?next=…', async () => {
     // the delete endpoint is the session call here — simulate expiry
     state.deleteStatus = 401;
@@ -1085,7 +1082,7 @@ describe('page — degradation', () => {
 describe('page — selector + ?agent= sync', () => {
   it('v1 = one chip, selected and non-clickable (no button)', async () => {
     render(Page);
-    await waitFor(() => screen.getByText(t('nt.agents.identity.title')));
+    await waitFor(() => screen.getByText(t('nt.agents.selector.desc')));
     const chip = document.querySelector('span.chip');
     expect(chip).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ada' })).toBeNull();

@@ -271,15 +271,22 @@ describe('§23.2 — the three compose sites consume the resolvers (source pins)
 });
 
 describe('§23.2 — the JSON view is UNCHANGED (the disclosed §23.2.5 interpretation)', () => {
-  it('the View JSON data path stays the same-origin client fetch: profile/agent/+page.svelte wires loadCard={() => notext.agentCard(agentSlug)}', () => {
+  it('the persona card is OFF the /profile/agent hub (owner directive 2026-12-24): the page wires NO loadCard and composes NO card URL — the IdentityCard component keeps its page-wired loadCard contract for future hosts', () => {
     const pageSrc = noComments(
       readFileSync(join(WEB_ROOT, 'src/routes/profile/agent/+page.svelte'), 'utf8')
     );
-    expect(pageSrc).toMatch(/loadCard=\{\(\) => notext\.agentCard\(agentSlug\)\}/);
-    // the page composes NO card URL of its own (the fetch goes through
-    // the same-origin client; the modal displays the fetched card only)
+    // the hub keeps only the selector chips + the per-agent rows + the
+    // danger zone — no identity card, no card fetch, no URL compose
+    expect(pageSrc).not.toMatch(/loadCard|IdentityCard/);
     expect(pageSrc).not.toMatch(/\.well-known/);
     expect(pageSrc).not.toMatch(/agentAddressUrl|agentCardUrl/);
+    // the component's own contract is unchanged (props only; the card
+    // fetch is page-wired — the compose stays in lib/config)
+    const cardSrc = noComments(
+      readFileSync(join(WEB_ROOT, 'src/lib/components/notext/agents/IdentityCard.svelte'), 'utf8')
+    );
+    expect(cardSrc).toMatch(/loadCard: \(\) => Promise<AgentCard>;/);
+    expect(cardSrc).not.toMatch(/\.well-known/);
   });
 
   it('JsonModal composes no address: it renders the fetched value only — no resolver import, no card-path, no scheme-free or absolute href machinery', () => {

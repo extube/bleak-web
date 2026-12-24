@@ -1,14 +1,16 @@
 <script lang="ts">
   /**
-   * /profile/agent (owner directive 2026-12-21): Agent Management — the
-   * header agent switcher (the exact AgentSelector + `?agent=` sync the
-   * old /harness/agents page ran), the selected agent's persona
-   * (IdentityCard), the Share-agent button (→ /profile/share?agent=…)
-   * and the per-agent menu rows: Agent name / Agent files / Contacts
-   * (the /profile/account/agent/<id>/{name,md,contacts} sub-views) and
-   * the DangerZone delete (typed-slug confirm). The token-scoped
-   * surface degrades exactly like the old page (§ TZ I5). Demos and
-   * agent-less users see the register card.
+   * /profile/agent (owner directive 2026-12-21, the 2026-12-24
+   * amendment): Agent Management — the header agent switcher (the exact
+   * AgentSelector + `?agent=` sync the old /harness/agents page ran) and
+   * the per-agent menu rows: Agent name / Agent files / Contacts (the
+   * /profile/account/agent/<id>/{name,md,contacts} sub-views) and the
+   * DangerZone delete (typed-slug confirm). The identity PERSONA CARD is
+   * REMOVED (owner directive 2026-12-24): the hub keeps ONLY the chips
+   * for choosing the agent — the token-scoped persona surface lives on
+   * the sub-views (the md/name pages degrade with the custody mapping,
+   * TZ §I5). The Share-agent button (→ /profile/share?agent=…) stays.
+   * Demos and agent-less users see the register card.
    */
   import { goto, replaceState } from '$app/navigation';
   import { page } from '$app/state';
@@ -17,23 +19,19 @@
   import { session, refreshSession } from '#lib/notext/session';
   import { activeAgent, setActiveAgent, clearActiveAgent } from '#lib/notext/activeAgent';
   import { notext } from '#lib/notext/api';
-  import { getAgentToken, clearAgentToken } from '#lib/notext/agentTokens';
-  import { isApiError, tokenFailure, humanMessage } from '#lib/notext/agentSurface';
+  import { clearAgentToken } from '#lib/notext/agentTokens';
+  import { isApiError } from '#lib/notext/agentSurface';
   import AgentSelector from '#lib/components/notext/agents/AgentSelector.svelte';
-  import IdentityCard from '#lib/components/notext/agents/IdentityCard.svelte';
   import DangerZone from '#lib/components/notext/agents/DangerZone.svelte';
   import BackButton from '#lib/components/notext/profile/BackButton.svelte';
   import BlockCard from '#lib/components/notext/profile/BlockCard.svelte';
   import MenuRow from '#lib/components/notext/profile/MenuRow.svelte';
   import IconShare from '#lib/components/notext/profile/IconShare.svelte';
-  import type { NotextAgent } from '@bleak/api-client/notext';
 
   const profileHref = resolve('/profile');
   const shareBase = resolve('/profile/share');
   const registerHref = resolve('/record');
   const harnessHref = resolve('/harness');
-  const tokensHref = resolve('/profile/account/tokens');
-  const settingsLink = $derived(translate($locale, 'nt.agents.token.settings' as MessageKey));
   const nameBase = resolve('/profile/account');
   const agentBase = `${nameBase}/agent`;
   const nameHrefPattern = (id: string) => `${agentBase}/${encodeURIComponent(id)}/name`;
@@ -47,9 +45,6 @@
   const registerLabel = $derived(translate($locale, 'nt.harness.empty.button' as MessageKey));
   const demoDesc = $derived(translate($locale, 'nt.harness.empty.desc' as MessageKey));
   const demoCreate = $derived(translate($locale, 'nt.demo.create' as MessageKey));
-  const tokenInvalid = $derived(translate($locale, 'nt.agents.token.invalid' as MessageKey));
-  const tokenSuspended = $derived(translate($locale, 'nt.agents.token.suspended' as MessageKey));
-  const tokenNone = $derived(translate($locale, 'nt.agents.token.none' as MessageKey));
   const rowName = $derived(translate($locale, 'nt.profile.row.agent.name' as MessageKey));
   const rowNameDesc = $derived(
     translate($locale, 'nt.profile.row.agent.name.desc' as MessageKey)
@@ -71,7 +66,6 @@
     const fromRoute = routeAgent !== null ? agents.find((a) => a.id === routeAgent) : undefined;
     return fromRoute ?? agents.find((a) => a.id === $activeAgent) ?? agents[0] ?? null;
   });
-  const agentSlug = $derived(agent?.slug ?? '');
 
   // the just-deleted agent id — the sync effect must NOT re-persist it
   let deletedAgentId = $state<string | null>(null);
@@ -85,49 +79,6 @@
       void replaceState(`${resolve('/profile/agent')}?agent=${encodeURIComponent(agent.id)}`, {});
     }
   });
-
-  // --- the token surface ------------------------------------------------------
-  type TokenState = 'ok' | 'invalid' | 'suspended' | 'none';
-  let tokenState = $state<TokenState>('ok');
-
-  // --- identity (the persona) ---------------------------------------------------
-  type DetailStatus = 'loading' | 'ready' | 'error';
-  let detail = $state<NotextAgent | null>(null);
-  let detailStatus = $state<DetailStatus>('loading');
-  let detailError = $state<{ message: string; code: string } | null>(null);
-
-  async function loadDetail(agentId: string, agentToken: string | null): Promise<void> {
-    if (agentToken === null) {
-      tokenState = 'none';
-      detailStatus = 'ready';
-      detail = null;
-      return;
-    }
-    detailStatus = 'loading';
-    detailError = null;
-    try {
-      detail = await notext.getAgent(agentId, agentToken);
-      tokenState = 'ok';
-      detailStatus = 'ready';
-    } catch (error) {
-      const fail = tokenFailure(error);
-      if (fail !== null) tokenState = fail;
-      detailStatus = 'error';
-      detailError = { message: humanMessage(error), code: isApiError(error) ? error.code : '' };
-    }
-  }
-
-  /** Reload the token-scoped surface when the agent changes. */
-  $effect(() => {
-    if (agent === null) return;
-    const agentId = agent.id;
-    const agentToken = getAgentToken(agentId);
-    void loadDetail(agentId, agentToken);
-  });
-
-  // --- share: the fresh bundle export feeds nothing here — the share
-  // --- button navigates to /profile/share?agent=<id> (the share page
-  // --- carries the social buttons + the copy actions).
 
   // --- danger zone ------------------------------------------------------------------
   async function deleteAgent(): Promise<void> {
@@ -158,14 +109,6 @@
     // eslint-disable-next-line svelte/no-navigation-without-resolve
     void goto(`${resolve('/login')}?next=${encodeURIComponent('/profile/agent')}`);
   }
-
-  const tokenNote = $derived(
-    tokenState === 'invalid'
-      ? tokenInvalid
-      : tokenState === 'suspended'
-        ? tokenSuspended
-        : tokenNone
-  );
 </script>
 
 <svelte:head>
@@ -208,30 +151,9 @@
         <a class="register-link" href={registerHref}>{registerLabel}</a>
       </div>
     {:else if agent !== null}
-      <!-- the header switcher — the exact old /agents behavior -->
+      <!-- the header chips — the ONE agent-picker surface (the owner
+           directive 2026-12-24: the persona card is gone, the chips stay) -->
       <AgentSelector {agents} selectedId={agent.id} onselect={setActiveAgent} />
-
-      {#if tokenState === 'ok' && detailStatus === 'ready' && detail !== null}
-        <IdentityCard
-          agent={detail}
-          loadCard={() => notext.agentCard(agentSlug)}
-          copyLabel={translate($locale, 'nt.common.copy' as MessageKey)}
-          copiedLabel={translate($locale, 'nt.reveal.copied' as MessageKey)}
-        />
-      {:else if tokenState !== 'ok'}
-        <div class="degraded" role="status">
-          <p class="note">{tokenNote}</p>
-          <!-- the tokens surface is the deep link (the 2026-12-21 hub) -->
-          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-          <a class="settings-link" href={tokensHref}>{settingsLink}</a>
-        </div>
-      {:else if detailStatus === 'error'}
-        <div class="degraded">
-          <p class="note">{detailError?.message}</p>
-        </div>
-      {:else}
-        <div class="skeleton" aria-hidden="true"></div>
-      {/if}
 
       <!-- the per-agent menu rows (the <id> rides the URL) -->
       <BlockCard>
@@ -324,35 +246,17 @@
     border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-card);
   }
-  .register-link,
-  .settings-link {
+  .register-link {
     font-family: var(--nt-font-sans);
     font-size: 14px;
     color: var(--accent-blue);
   }
   /* §7 focus discipline: the links show the focus ring */
-  .register-link:focus-visible,
-  .settings-link:focus-visible {
+  .register-link:focus-visible {
     outline: 2px solid var(--accent-blue);
     outline-offset: 2px;
     box-shadow: var(--nt-focus-ring);
     border-radius: var(--nt-radius-input);
-  }
-  .degraded {
-    display: grid;
-    gap: var(--nt-space-2);
-    justify-items: start;
-    padding: var(--nt-space-4);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-default);
-    border-left: 3px solid var(--warning);
-    border-radius: var(--nt-radius-card);
-  }
-  .skeleton {
-    height: 220px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-muted);
-    border-radius: var(--nt-radius-card);
   }
   @media (min-width: 768px) {
     .page {

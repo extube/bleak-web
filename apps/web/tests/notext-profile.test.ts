@@ -309,12 +309,14 @@ describe('the help + faq pages', () => {
 });
 
 describe('the agent hub (/profile/agent)', () => {
-  it('renders the selector + persona + the per-agent rows (the <id> rides the URLs) + the Share-agent button', async () => {
+  it('renders the selector chips + the per-agent rows (the <id> rides the URLs) + the Share-agent button — the persona card is REMOVED (owner directive 2026-12-24)', async () => {
     pageMock.url = new URL('http://localhost/profile/agent?agent=a1');
     render(AgentHub);
     await waitFor(() => {
-      expect(screen.getByText(t('nt.agents.identity.title'))).toBeTruthy();
+      expect(screen.getByText(t('nt.agents.selector.desc'))).toBeTruthy();
     });
+    // the persona identity card is GONE from the hub (the chips stay)
+    expect(screen.queryByText(t('nt.agents.identity.title'))).toBeNull();
     const hrefs = Array.from(document.querySelectorAll('a.row')).map((r) => r.getAttribute('href'));
     expect(hrefs).toContain('/profile/account/agent/a1/name');
     expect(hrefs).toContain('/profile/account/agent/a1/md');
