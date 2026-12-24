@@ -10,7 +10,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 
 import Page from '../src/routes/a2a/[slug]/+page.svelte';
-import { agentAvatarSvg, agentAvatarUri } from '../src/routes/a2a/agentAvatar';
+import {
+  agentAvatarSvg,
+  agentAvatarUri,
+  createRng,
+  hashSlug
+} from '../src/routes/a2a/agentAvatar';
 import {
   aboutQuestions,
   aboutSkill,
@@ -280,7 +285,7 @@ describe('agentPage — the dialog turn', () => {
 /* (c) the slug-generated avatar                                       */
 /* ------------------------------------------------------------------ */
 
-describe('agentAvatar — the DiceBear pixel-art avatar (owner round 2026-12-24)', () => {
+describe('agentAvatar — the slug-generated punk avatar (owner template 2026-12-24)', () => {
   it('is a PURE function of the slug — same slug, same face on every reload', () => {
     expect(agentAvatarUri('nano')).toBe(agentAvatarUri('nano'));
     expect(agentAvatarSvg('nano')).toBe(agentAvatarSvg('nano'));
@@ -290,9 +295,24 @@ describe('agentAvatar — the DiceBear pixel-art avatar (owner round 2026-12-24)
     expect(agentAvatarUri('nano')).not.toBe(agentAvatarUri('longtest'));
   });
 
-  it('the URI is an svg data URI; the SVG string is valid markup', () => {
-    expect(agentAvatarUri('nano')).toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
-    expect(agentAvatarSvg('nano')).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+  it('the URI is an svg data URI; the SVG is a crispEdges viewBox 24', () => {
+    expect(agentAvatarUri('nano')).toMatch(/^data:image\/svg\+xml,/);
+    const svg = agentAvatarSvg('nano');
+    expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 24 24"/);
+    expect(svg).toContain('shape-rendering="crispEdges"');
+  });
+
+  it('the hash + PRNG chain matches the owner template (pinned values)', () => {
+    expect(hashSlug('nano')).toBe(0xb33c384f); // FNV-1a, pinned
+    // Mulberry32 — the first five draws for the 'nano' seed, pinned
+    const rng = createRng(hashSlug('nano'));
+    expect([rng(), rng(), rng(), rng(), rng()].map((v) => v.toFixed(6))).toEqual([
+      '0.895578',
+      '0.810445',
+      '0.036954',
+      '0.424305',
+      '0.810813'
+    ]);
   });
 
   it('the page renders the avatar <img> per state (intro hero / dialog bar, filling the circles)', async () => {
@@ -311,7 +331,7 @@ describe('agentAvatar — the DiceBear pixel-art avatar (owner round 2026-12-24)
     );
     const imgs = container.querySelectorAll('img.pixel-avatar');
     expect(imgs).toHaveLength(1);
-    expect(imgs[0]!.getAttribute('src')).toMatch(/^data:image\/svg\+xml;/);
+    expect(imgs[0]!.getAttribute('src')).toMatch(/^data:image\/svg\+xml,/);
     // both states' avatars come from the SAME slug seed
     expect(imgs[0]!.closest('.avatar-bar')).toBeTruthy();
   });
