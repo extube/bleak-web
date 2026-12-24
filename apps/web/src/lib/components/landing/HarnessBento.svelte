@@ -16,10 +16,10 @@
    *     connected to three pixel devices (pc, laptop, phone) through
    *     animated dotted lines — ON THE DARK GROUND, "NOTEXT.ME" mark
    *     + mono tag;
-   *   • 1: NO green block — the four DARK ROUNDED TILES are the block
-   *     itself, filling its whole space (owner round 2026-12-21):
-   *     claude-code, codex, opencode, pi — the /harness icons on
-   *     transparent grounds;
+   *   • 1: ONE dark rounded block (owner round 2026-12-22: the four
+   *     tiles merged into a single block) — a 2×2 icon layout on one
+   *     ink ground: claude-code, codex, opencode, pi — the /harness
+   *     icons on transparent grounds;
    *   • 2: the client list + the "connect >" CTA pinned to the card's
    *     bottom edge (placeholder anchor to /docs#connect-harness — the
    *     future deep link, owner round 2026-12-21; the "any clients"
@@ -31,8 +31,9 @@
    *     OPENS /HARNESS ON CLICK (owner round 2026-12-21, resolved
    *     route path); the serif "100%" + the mono check line sit
    *     directly ON the dark ground — no off-white half.
-   * Phone: the same structure stacks — full-width hero, the two sage
-   * squares side by side, the dark-frame feature card full width.
+   * Phone: the same structure stacks — full-width hero, the icon
+   * block and the clients card side by side, the dark-frame feature
+   * card full width.
    *
    * CLASS-NAME NOTE: the cards deliberately do NOT use the bare `card`
    * class — base.css ships a GLOBAL `.card` utility (dark
@@ -53,10 +54,10 @@
   import guyPortrait from '#lib/assets/landing/harness-guy.png';
   /* The four client marks (owner round 2026-12-21, temp/harness/):
    * claude-code, codex, opencode, pi — the /harness client icons,
-   * rendered as a 2×2 photo square on transparent grounds INSIDE THE
-   * INK CARD (owner round 2026-12-21: moved out of the top-right block,
-   * in place of the diagonal stripes; openclaw swapped out for the
-   * opencode dark-square logo, owner round 2026-12-21). */
+   * rendered as a 2×2 icon layout on transparent grounds inside the
+   * ONE dark top-right block (owner round 2026-12-22: the four tiles
+   * merged; openclaw was swapped out for the opencode dark-square
+   * logo, owner round 2026-12-21). */
   import claudeCodeIcon from '#lib/assets/landing/clients/claude-code.png';
   import codexIcon from '#lib/assets/landing/clients/codex.png';
   import opencodeIcon from '#lib/assets/landing/clients/opencode-logo-dark-square.png';
@@ -232,9 +233,10 @@
         </footer>
       </article>
 
-      <!-- top-right — NO green block: the four dark tiles ARE the
-           block, filling its whole space (owner round 2026-12-21);
-           each carries one /harness client icon -->
+      <!-- top-right — ONE dark rounded block (owner round 2026-12-22:
+           the four tiles merged) carrying all four /harness client
+           icons UNIFORM (same square box, one gap, the 2×2 group
+           centered) on its ink ground -->
       <div class="tiles" aria-hidden="true">
         {#each CLIENT_ICONS as icon (icon.key)}
           <span class="tile">
@@ -363,25 +365,36 @@
     justify-content: space-between;
     gap: 12px;
   }
-  /* the top-right block IS the four tiles (owner round 2026-12-21:
-   * no green container) — a bare 2×2 grid filling its whole cell */
+  /* the top-right block: ONE dark rounded card (owner round
+   * 2026-12-22: the four tiles merged) — the four /harness icons
+   * UNIFORM (owner round 2026-12-22): every mark rides the SAME
+   * square box and ONE gap value, the 2×2 group centered in the
+   * block on the ink ground */
   .tiles {
     grid-area: mid-top;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr 1fr;
-    gap: 12px;
-  }
-  .tile {
     background: var(--lp-ink);
     border-radius: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    --icon: 64px;
+    --icon-gap: 12px;
+    display: grid;
+    grid-template-columns: repeat(2, var(--icon));
+    grid-auto-rows: var(--icon);
+    gap: var(--icon-gap);
+    place-content: center;
+    padding: 16px;
+  }
+  /* each cell is exactly the icon square; the img fills it with
+   * contain, so each mark's largest dimension = the box — uniform */
+  .tile {
+    display: grid;
+    place-items: center;
     overflow: hidden;
-    /* NOT pinned square (owner round 2026-12-21): the tiles ride the
-     * row height — on phone the icons' own height sizes the rows, on
-     * desktop the grid rows stretch the tiles to fill the cell */
+  }
+  .tile img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: contain;
   }
   .feature {
     grid-area: feature;
@@ -537,37 +550,8 @@
     min-width: 0;
   }
 
-  /* --- the top-right block: FOUR dark tiles with the /harness icons --- */
-  /* each tile: DARK rounded square, icon on a transparent ground —
-   * the colorful marks read on the dark fill, the white-on-transparent
-   * pi glyph shows white.
-   * UNIFORM SIZING (owner round 2026-12-21): every mark's LARGEST
-   * dimension renders at the same 58% of its tile — the opencode
-   * dark-square plate is the reference (its content max-dim is exactly
-   * 58% at the base 58% width); claude/codex/pi carry per-icon widths
-   * so their opaque bounding boxes match it. */
-  .tile img {
-    width: 58%;
-    height: auto;
-    display: block;
-    /* the raster keeps its intrinsic proportions — contain guarantees
-     * no stretch even if both box dimensions ever get constrained */
-    object-fit: contain;
-  }
-  /* claude: a wide flat chip (content 0.76w × 0.47h) — widen so its
-   * LONG side hits the 58% line */
-  .tile:nth-child(1) img {
-    width: 77%;
-  }
-  /* codex: a round cloud (content 0.75 square) — same treatment */
-  .tile:nth-child(2) img {
-    width: 77%;
-  }
-  /* opencode: the reference plate — base 58% width, no override */
-  /* pi: a small square glyph (content 0.59) — widen to match */
-  .tile:nth-child(4) img {
-    width: 97%;
-  }
+  /* (no per-icon sizing — every mark renders in the same square box,
+   * see .tile img above) */
 
   .pill {
     align-self: flex-start;
@@ -777,37 +761,14 @@
       font-size: 12.5px;
       padding: 8px 14px;
     }
-    /* pc: the icons size by TILE HEIGHT (bug-example-13 fix) — their
-     * square canvases are 600×600, so a width-sized box inflates the
-     * row; a height-sized box (≤ 100% of the 155px row) cannot.
-     * Uniform content max-dims (≈ 90px), tiles landscape. */
-    .tile img {
-      width: auto;
-      height: 60%;
-      /* one auto dimension + contain: the icons keep their intrinsic
-       * proportions at any row height (owner round 2026-12-21) */
-      object-fit: contain;
-    }
-    /* claude: a wide flat chip (content 0.76w × 0.47h) — tall box so
-     * its LONG side hits the ≈ 90px line */
-    .tile:nth-child(1) img {
-      height: 79%;
-    }
-    /* codex: a round cloud (content 0.75 square) — same treatment */
-    .tile:nth-child(2) img {
-      height: 79%;
-    }
-    /* opencode: content 0.8w × 1.0h — the base 60% box renders its
-     * height at ≈ 93px, the reference line */
-    /* pi: a small square glyph (content 0.59) — box 99% (152px, inside
-     * the 155px row) renders its content at ≈ 90px */
-    .tile:nth-child(4) img {
-      height: 99%;
-    }
-    /* the tiles FILL the top-right cell — no aspect ratio, the grid
-     * row height rules (owner round 2026-12-21: no green container) */
-    .tile {
+    /* the merged block, pc scale: bigger uniform icon squares and
+     * gap — 2×86px + 16px gap + 2×14px padding = 216px, centered in
+     * the fixed 220px row */
+    .tiles {
       border-radius: 18px;
+      --icon: 86px;
+      --icon-gap: 16px;
+      padding: 14px;
     }
     /* the connection diagram, pc scale: bigger stage + orb + devices */
     .agents-stage {
