@@ -13,7 +13,7 @@
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import { session } from '#lib/notext/session';
   import { notext } from '#lib/notext/api';
-  import BackButton from '#lib/components/notext/profile/BackButton.svelte';
+  import BentoPage from '#lib/components/notext/profile/BentoPage.svelte';
 
   const accountHref = resolve('/profile/account');
 
@@ -75,11 +75,7 @@
   }
 </script>
 
-<section class="page">
-  <div class="page-title">
-    <BackButton label={back} href={accountHref} />
-    <h1 class="title">{title}</h1>
-  </div>
+<BentoPage {title} backLabel={back} backHref={accountHref}>
   <div class="blocks">
     <div class="pk-card">
       <h2 class="pk-title">{pkSection}</h2>
@@ -102,24 +98,9 @@
       {/if}
     </div>
   </div>
-</section>
+</BentoPage>
 
 <style>
-  .page {
-    padding: var(--nt-space-4);
-  }
-  .page-title {
-    display: flex;
-    align-items: center;
-    gap: var(--nt-space-3);
-    margin: 0 0 var(--nt-space-6);
-  }
-  .title {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 20px;
-    color: var(--text-primary);
-  }
   .blocks {
     display: grid;
     gap: var(--nt-space-4);
@@ -131,9 +112,9 @@
     gap: var(--nt-space-3);
     justify-items: start;
     padding: var(--nt-space-5);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-default);
-    border-radius: var(--nt-radius-card);
+    background: var(--nt-profile-card);
+    border: 1px solid var(--nt-profile-border);
+    border-radius: 16px;
   }
   .pk-title {
     margin: 0;
@@ -231,13 +212,6 @@
   @media (prefers-reduced-motion: reduce) {
     .spinner {
       animation: none;
-    }
-  }
-  @media (min-width: 768px) {
-    .page {
-      padding: var(--nt-space-6) var(--nt-space-8);
-      max-width: calc(var(--nt-page-content-max) + 2 * var(--nt-space-8));
-      margin-inline: auto;
     }
   }
 </style>

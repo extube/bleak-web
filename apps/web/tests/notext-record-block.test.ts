@@ -21,7 +21,7 @@
  *
  * (2) THE SHARED CENTERED CONTENT WIDTH (§26.5) — /harness/agents,
  *     /harness/settings and /record compose their §23.4 desktop cap
- *     through the ONE token --nt-page-content-max (760px,
+ *     through the ONE token --nt-page-content-max (720px,
  *     tokens-notext.css; chats excluded).
  *
  * Source-level assertions where happy-dom resolves no layout (the
@@ -66,7 +66,8 @@ const setVisibility = (value: string | null): void => {
 const RECORD_PAGE = 'src/routes/record/+page.svelte';
 const EMPTY_STATE = 'src/lib/components/notext/sessions/ChatEmptyState.svelte';
 const COPY_MODULE = 'src/lib/notext/recordBlockCopy.ts';
-const AGENTS_PAGE = 'src/routes/profile/agent/+page.svelte';
+/** The kit: every /profile/* sub-page composes its column through it. */
+const BENTO_PAGE = 'src/lib/components/notext/profile/BentoPage.svelte';
 const SETTINGS_PAGE = 'src/routes/profile/+page.svelte';
 const CHATS_PAGE = 'src/routes/harness/+page.svelte';
 
@@ -664,7 +665,7 @@ describe('§26.1 — the block never shifts the form (the purely-presentational 
 
 describe('§26.5 — the ONE shared centered content width (agents + settings + record; chats excluded)', () => {
   it('all three pages compose the §23.4 formula through the shared token in their ≥768px blocks; no literal per-page cap survives', () => {
-    for (const file of [AGENTS_PAGE, SETTINGS_PAGE, RECORD_PAGE]) {
+    for (const file of [BENTO_PAGE, SETTINGS_PAGE, RECORD_PAGE]) {
       const src = source(file);
       const start = src.indexOf('@media (min-width: 768px)');
       expect(start, `no ≥768px media block in ${file}`).toBeGreaterThan(-1);
@@ -677,9 +678,9 @@ describe('§26.5 — the ONE shared centered content width (agents + settings + 
     }
   });
 
-  it('the token is declared ONCE with the pinned 760px value (tokens-notext.css, beside the --nt-space-* ladder) and is not a bleak-family collision', () => {
+  it('the token is declared ONCE with the pinned 720px value (tokens-notext.css, beside the --nt-space-* ladder; the owner directive 2026-12-24) and is not a bleak-family collision', () => {
     const tokens = source('src/lib/components/notext/tokens-notext.css');
-    expect(tokens).toMatch(/--nt-page-content-max:\s*760px/);
+    expect(tokens).toMatch(/--nt-page-content-max:\s*720px/);
     expect(tokens.match(/--nt-page-content-max:/g)).toHaveLength(1);
   });
 
@@ -687,5 +688,60 @@ describe('§26.5 — the ONE shared centered content width (agents + settings + 
     const chats = source(CHATS_PAGE);
     expect(chats).not.toMatch(/nt-page-content-max/);
     expect(chats).not.toMatch(/\.page\s*\{[^}]*margin-inline:\s*auto/);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* The owner directive 2026-12-24: the /profile tree carries the SAME   */
+/* shared 720px column — every /profile/* page (the hub included)       */
+/* composes the §23.4 desktop formula through the ONE token and caps    */
+/* its content blocks at var(--nt-page-content-max).                   */
+/* ------------------------------------------------------------------ */
+describe('§26.5 + the owner directive 2026-12-24 — the /profile tree shares the ONE 720px column', () => {
+  const PROFILE_PAGES = [
+    'src/routes/profile/+page.svelte',
+    'src/routes/profile/account/+page.svelte',
+    'src/routes/profile/account/tokens/+page.svelte',
+    'src/routes/profile/account/passkeys/+page.svelte',
+    'src/routes/profile/account/more/+page.svelte',
+    'src/routes/profile/agent/+page.svelte',
+    'src/routes/profile/data/+page.svelte',
+    'src/routes/profile/share/+page.svelte',
+    'src/routes/profile/help/+page.svelte',
+    'src/routes/profile/help/faq/+page.svelte',
+    'src/routes/profile/account/agent/[id]/name/+page.svelte',
+    'src/routes/profile/account/agent/[id]/md/+page.svelte',
+    'src/routes/profile/account/agent/[id]/contacts/+page.svelte'
+  ];
+  const BENTO_PAGE = 'src/lib/components/notext/profile/BentoPage.svelte';
+  const HUB = 'src/routes/profile/+page.svelte';
+
+  it('every /profile/* page composes through the shared kit or the hub — BentoPage carries the ≥768px token formula + the content cap; the hub keeps its own', () => {
+    const kit = source(BENTO_PAGE);
+    const start = kit.indexOf('@media (min-width: 768px)');
+    expect(start, 'no ≥768px media block in the kit').toBeGreaterThan(-1);
+    const media = kit.slice(start, kit.indexOf('}', kit.indexOf('}', start) + 1));
+    expect(media, 'kit token formula').toMatch(
+      /max-width:\s*calc\(var\(--nt-page-content-max\)\s*\+\s*2\s*\*\s*var\(--nt-space-8\)\)/
+    );
+    expect(kit, 'kit content cap').toMatch(/max-width:\s*var\(--nt-page-content-max\)/);
+    const hub = source(HUB);
+    expect(hub, 'hub token formula').toMatch(
+      /max-width:\s*calc\(var\(--nt-page-content-max\)\s*\+\s*2\s*\*\s*var\(--nt-space-8\)\)/
+    );
+    expect(hub, 'hub centering').toMatch(/margin-inline:\s*auto/);
+  });
+
+  it('every /profile/* page renders through the kit or IS the hub (the ONE-width rule by construction)', () => {
+    for (const file of PROFILE_PAGES) {
+      if (file === HUB) continue;
+      expect(source(file), `${file} uses BentoPage`).toMatch(/<BentoPage/);
+    }
+  });
+
+  it('no /profile page or the kit hardcodes a different px column (the 380px regression cannot return)', () => {
+    for (const file of [...PROFILE_PAGES, BENTO_PAGE]) {
+      expect(source(file), `${file} literal px max-width`).not.toMatch(/max-width:\s*\d+px/);
+    }
   });
 });

@@ -56,12 +56,36 @@
   --nt-focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent-blue) 35%, transparent);
   --nt-dot-pulse: 1.6s ease-in-out infinite;
   /* UI24-02 (Concept §26.5): the ONE shared centered content-column cap —
-   * /harness/agents, /harness/settings and /record compose their §23.4
-   * desktop formula through this token ONLY (chats excluded):
+   * /profile and every /profile/* sub-page (plus /record) compose their
+   * §23.4 desktop formula through this token ONLY (chats excluded):
    * max-width: calc(var(--nt-page-content-max) + 2 * var(--nt-space-8)).
-   * Value = 760px (the process design decision, disclosed in the
-   * amendment); the 64px side padding stays INSIDE the cap. */
-  --nt-page-content-max: 760px;
+   * Value = 720px (the owner directive 2026-12-24: every profile page —
+   * the hub included — carries the SAME 720px column, or the full screen
+   * width minus the margins below the cap); the 64px side padding stays
+   * INSIDE the cap. */
+  --nt-page-content-max: 720px;
+
+  /* --- the /profile hub bento (the owner reference
+   *     reference-profile-settings.jpg 2026-12-24 — the exact reference
+   *     hexes, no gradients) --- */
+  --nt-profile-bg: #0f1317; /* the deep obsidian-slate page background */
+  --nt-profile-card: #161b20; /* the dark charcoal-gray rounded cards */
+  --nt-profile-border: #232930; /* the subtle thin card borders */
+  --nt-profile-muted: #7a828a; /* the muted cool-gray subtitles */
+  --nt-profile-badge: #232930; /* the dark circular icon badges */
+  --nt-profile-back: #1a2026; /* the rounded-square back buttons */
+  --nt-profile-danger: #e5484d; /* the reference danger accent */
+
+  /* --- the /record AI prompt accordion (the owner restyle 2026-12-23,
+   * reference-accordion-1.jpg — the exact owner-specified palette) ------- */
+
+  --nt-acc-surface: #1a1d24; /* the accordion card background */
+  --nt-acc-border: #2a2e39; /* the card border + the header divider */
+  --nt-acc-head-btn: #252932; /* the 28px chevron square */
+  --nt-acc-well: #13151b; /* the inner prompt box */
+  --nt-acc-muted: #8e95a5; /* the helper subtitle */
+  --nt-acc-title: #ffffff; /* the header title ink */
+  --nt-acc-copied: #22c55e; /* the copied-checkmark green */
 
   /* --- §2.3/§2.4/§2.5 component metrics (as needed by the kit) ----------- */
 

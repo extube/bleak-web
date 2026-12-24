@@ -1,17 +1,18 @@
 <script lang="ts">
   /**
-   * /profile/help (owner directive 2026-12-21): Help & Legal — the legal
-   * documents at their dedicated paths (/docs/privacy|terms|cookies|
-   * license/<locale> — the task-246 machinery, extended with the license
-   * document), the dedicated FAQ sub-page (/profile/help/faq) and the
-   * Documentation link (/docs — the documents index). Back navigation
-   * to /profile via the title row's icon-button.
+   * /profile/help (owner directives 2026-12-21 + the 2026-12-24 bento
+   * restyle per temp/reference-profile-help.jpg): Help & Legal — the
+   * BentoPage shell (the back square + the bold title) and TWO bento
+   * cards of stacked rows: the SUPPORT card (the chat-bubble FAQ row
+   * + the open-book Documentation row) and the LEGAL DOCUMENTS card
+   * (four document rows — privacy, terms, license, cookies — at their
+   * dedicated paths /docs/<name>/<locale>, the task-246 machinery).
    */
   import { resolve } from '$app/paths';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
-  import BackButton from '#lib/components/notext/profile/BackButton.svelte';
-  import BlockCard from '#lib/components/notext/profile/BlockCard.svelte';
-  import MenuRow from '#lib/components/notext/profile/MenuRow.svelte';
+  import BentoPage from '#lib/components/notext/profile/BentoPage.svelte';
+  import BentoCard from '#lib/components/notext/profile/BentoCard.svelte';
+  import BentoRow from '#lib/components/notext/profile/BentoRow.svelte';
 
   const profileHref = resolve('/profile');
   const faqHref = resolve('/profile/help/faq');
@@ -39,62 +40,24 @@
   const docsDesc = $derived(translate($locale, 'nt.profile.help.docs.desc' as MessageKey));
 </script>
 
-<svelte:head>
-  <title>{title} · notext</title>
-</svelte:head>
+<BentoPage {title} backLabel={back} backHref={profileHref}>
+  <!-- the SUPPORT card (the reference): the FAQ + Documentation rows -->
+  <BentoCard rows>
+    <BentoRow icon="chat" title={faqLabel} desc={faqDesc} href={faqHref} />
+    <BentoRow icon="book" title={docsLabel} desc={docsDesc} href={docsHref} />
+  </BentoCard>
 
-<section class="page">
-  <div class="page-title">
-    <BackButton label={back} href={profileHref} />
-    <h1 class="title">{title}</h1>
-  </div>
-  <div class="blocks">
-    <BlockCard>
-      <MenuRow icon="help" label={faqLabel} desc={faqDesc} href={faqHref} />
-      <MenuRow icon="docs" label={docsLabel} desc={docsDesc} href={docsHref} />
-    </BlockCard>
-    <BlockCard>
-      <!-- the document paths are composed from the current locale (the
-           /docs/<name>/<locale> dedicated-path machinery) — not resolve()
-           route ids; the rule cannot trace the composed hrefs. -->
-      <MenuRow icon="docs" label={privacyLabel} href={privacyHref} />
-      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-      <MenuRow icon="docs" label={termsLabel} href={termsHref} />
-      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-      <MenuRow icon="docs" label={licenseLabel} desc={licenseDesc} href={licenseHref} />
-      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-      <MenuRow icon="docs" label={cookiesLabel} href={cookiesHref} />
-    </BlockCard>
-  </div>
-</section>
-
-<style>
-  .page {
-    padding: var(--nt-space-4);
-  }
-  .page-title {
-    display: flex;
-    align-items: center;
-    gap: var(--nt-space-3);
-    margin: 0 0 var(--nt-space-6);
-  }
-  .title {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 20px;
-    color: var(--text-primary);
-  }
-  .blocks {
-    display: grid;
-    gap: var(--nt-space-4);
-    width: 100%;
-    max-width: var(--nt-page-content-max);
-  }
-  @media (min-width: 768px) {
-    .page {
-      padding: var(--nt-space-6) var(--nt-space-8);
-      max-width: calc(var(--nt-page-content-max) + 2 * var(--nt-space-8));
-      margin-inline: auto;
-    }
-  }
-</style>
+  <!-- the LEGAL DOCUMENTS card (the reference): four document rows -->
+  <BentoCard rows>
+    <!-- the document paths are composed from the current locale (the
+         /docs/<name>/<locale> dedicated-path machinery) — not resolve()
+         route ids; the rule cannot trace the composed hrefs. -->
+    <BentoRow icon="doc" title={privacyLabel} href={privacyHref} />
+    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+    <BentoRow icon="doc" title={termsLabel} href={termsHref} />
+    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+    <BentoRow icon="doc" title={licenseLabel} desc={licenseDesc} href={licenseHref} />
+    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+    <BentoRow icon="doc" title={cookiesLabel} href={cookiesHref} />
+  </BentoCard>
+</BentoPage>

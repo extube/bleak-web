@@ -6,9 +6,9 @@
  *     to the content area excluding the left panel: at ≥768px each
  *     page's `.page` carries `max-width: calc(var(--nt-page-content-max)
  *     + 2 * var(--nt-space-8))` + `margin-inline: auto`. UI24-02
- *     (Concept §26.5) amends §23.4: the three per-page caps (agents 760 /
+ *     (Concept §26.5) amends §23.4: the three per-page caps (agents 720 /
  *     settings 640 / record 560, disclosed per §23.4) compose through
- *     ONE shared token — --nt-page-content-max: 760px in
+ *     ONE shared token — --nt-page-content-max: 720px in
  *     tokens-notext.css (the process design decision, disclosed in the
  *     amendment; chats excluded). Desktop-only — the rule lives
  *     inside the ≥768px media query and the base `.page` rule (mobile,
@@ -41,7 +41,8 @@ function source(relativePath: string): string {
   return readFileSync(join(WEB_ROOT, relativePath), 'utf8');
 }
 
-const AGENTS_PAGE = 'src/routes/profile/agent/+page.svelte';
+/** The kit: every /profile/* sub-page composes its column through it. */
+const BENTO_PAGE = 'src/lib/components/notext/profile/BentoPage.svelte';
 const SETTINGS_PAGE = 'src/routes/profile/+page.svelte';
 const SETTINGS_VIEW = 'src/lib/components/notext/settings/SettingsView.svelte';
 const RECORD_PAGE = 'src/routes/record/+page.svelte';
@@ -87,14 +88,14 @@ function basePageRule(src: string): string {
 }
 
 describe('§23.4 + §26.5 — the three pages center their whole column through the ONE shared cap token at ≥768px (Concept §24.4/§26.5)', () => {
-  it('the shared cap token exists with the pinned 760px value (UI24-02 §26.5 — tokens-notext.css, beside the --nt-space-* ladder)', () => {
+  it('the shared cap token exists with the pinned 720px value (UI24-02 §26.5 — tokens-notext.css, beside the --nt-space-* ladder; 720px per the owner directive 2026-12-24)', () => {
     expect(source('src/lib/components/notext/tokens-notext.css')).toMatch(
-      /--nt-page-content-max:\s*760px/
+      /--nt-page-content-max:\s*720px/
     );
   });
 
   it.each([
-    ['agents', AGENTS_PAGE],
+    ['agents (via the BentoPage kit)', BENTO_PAGE],
     ['settings', SETTINGS_PAGE],
     ['record', RECORD_PAGE]
   ])('%s: the desktop .page rule composes the SHARED token formula + margin-inline auto (%s)', (_name, file) => {
@@ -102,8 +103,8 @@ describe('§23.4 + §26.5 — the three pages center their whole column through 
     const block = desktopBlock(src, file);
     const rule = pageRule(block);
     // the §26.5-pinned formula: the ONE token composes the cap on all
-    // three pages (760px value pinned above; the §23.4 per-page caps
-    // agents 760 / settings 640 / record 560 are superseded)
+    // three pages (720px value pinned above; the §23.4 per-page caps
+    // agents 720 / settings 640 / record 560 are superseded)
     expect(rule, `${file} max-width formula`).toMatch(
       /max-width:\s*calc\(var\(--nt-page-content-max\)\s*\+\s*2\s*\*\s*var\(--nt-space-8\)\)/
     );
@@ -120,7 +121,7 @@ describe('§23.4 + §26.5 — the three pages center their whole column through 
   });
 
   it.each([
-    ['agents', AGENTS_PAGE],
+    ['agents (via the BentoPage kit)', BENTO_PAGE],
     ['settings', SETTINGS_PAGE],
     ['record', RECORD_PAGE]
   ])('%s: mobile is untouched — the base .page rule stays the §14.2.1 16px block with NO centering', (_name, file) => {
@@ -134,7 +135,7 @@ describe('§23.4 + §26.5 — the three pages center their whole column through 
   // --- §26.5 completion (owner directive 2026-12-09): the SAME BLOCK
   // --- width on the computer — the inner caps are retired ---------------
 
-  it('the inner block caps are RETIRED: SettingsView .settings and record .register carry NO max-width (the blocks fill the shared 760px column — same width as the agents blocks)', () => {
+  it('the inner block caps are RETIRED: SettingsView .settings and record .register carry NO max-width (the blocks fill the shared 720px column — same width as the agents blocks)', () => {
     const settings = source(SETTINGS_VIEW);
     const settingsRule = firstBlock(settings, '.settings');
     expect(settingsRule, 'settings: no inner cap').not.toMatch(/max-width/);
@@ -162,20 +163,11 @@ describe('§23.4 + §26.5 — the three pages center their whole column through 
       return /\.page\s*\{[^}]*margin-inline:\s*auto/.test(src);
     }).map((f) => relative(WEB_ROOT, f).split(sep).join('/'));
     expect(centered.sort()).toEqual([
-      'src/routes/docs/+page.svelte',
+      // the 2026-12-24 bento restyle: the /profile/* pages compose their
+      // column through the SHARED BentoPage kit — the only new centering
+      // rule beside the hub (which keeps its own) and /record.
+      'src/lib/components/notext/profile/BentoPage.svelte',
       'src/routes/profile/+page.svelte',
-      'src/routes/profile/account/+page.svelte',
-      'src/routes/profile/account/agent/[id]/contacts/+page.svelte',
-      'src/routes/profile/account/agent/[id]/md/+page.svelte',
-      'src/routes/profile/account/agent/[id]/name/+page.svelte',
-      'src/routes/profile/account/more/+page.svelte',
-      'src/routes/profile/account/passkeys/+page.svelte',
-      'src/routes/profile/account/tokens/+page.svelte',
-      'src/routes/profile/agent/+page.svelte',
-      'src/routes/profile/data/+page.svelte',
-      'src/routes/profile/help/+page.svelte',
-      'src/routes/profile/help/faq/+page.svelte',
-      'src/routes/profile/share/+page.svelte',
       'src/routes/record/+page.svelte'
     ]);
   });

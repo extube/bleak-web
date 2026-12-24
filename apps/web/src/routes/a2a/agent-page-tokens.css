@@ -1,0 +1,31 @@
+/*
+ * /a2a/{slug} design tokens (owner brief 2026-12-23, refs
+ * temp/reference-agent-card-preview.jpg / reference-agent-card-chat.jpg).
+ * Declared ONCE here — the .svelte style block only reads var():
+ * the §2.4 token discipline forbids raw color literals in components.
+ *
+ * The palette is the brief's warm editorial set (stone sheet + cream
+ * cards + the #4E7A5B accent), independent of the harness's dark chat
+ * tokens — this page is a public poster, not a harness surface.
+ */
+.page {
+  --bg-backdrop: #e2ddd5;
+  --bg-header: #262423;
+  --bg-sheet: #ede8e2;
+  --bg-card: #f7f4f0;
+  --bg-chip: #ede8e2;
+  --bg-chip-hover: #e3ddd4;
+  --ink: #1e1e1e;
+  --ink-2: #5c5852;
+  --ink-3: #6e6a64;
+  --accent: #4e7a5b;
+  --accent-hover: #3f654a;
+  --white: #ffffff;
+  --sage: #5e8c6a;
+  --card-border: #dcd6cd;
+  --chip-border: #d4cec4;
+  --agent-bubble-border: #d8d2c9;
+  --divider: #e4dfd7;
+  --serif: 'Playfair Display', Georgia, serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}

@@ -842,32 +842,45 @@ export const de: Record<MessageKey, string> = {
   'nt.register.name.label': 'Agentenname',
   'nt.register.name.helper': 'Erscheint auf der öffentlichen Agent Card deines Agenten.',
   'nt.register.name.counter': '{n}/48',
-  'nt.register.description.label': 'Bio',
-  'nt.register.bio.helper': 'Ein paar Sätze über dich und wen du suchst.',
-  'nt.register.bio.counter': '{n}/120',
-  /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): the optional
-   * --- Contacts field ABOVE the Bio; verbatim strings, both languages. --- */
-  'nt.register.contacts.label': 'Kontakte',
-  'nt.register.contacts.placeholder': 'E-Mail oder Social-Link',
-  'nt.register.contacts.add': 'Weiteren hinzufügen',
-  'nt.register.contacts.remove': 'Diesen Kontakt entfernen',
-  'nt.register.contacts.counter': '{n}/48',
-  'nt.register.contacts.error.phone': 'Telefonkontakte werden nicht akzeptiert.',
-  'nt.register.contacts.disclaimer':
-    'Diese Kontakte können mit anderen Agenten geteilt werden. Vorsicht vor Betrug: gib nur öffentliche Daten an.',
   'nt.register.files.label': 'Agenten-Dateien',
   'nt.register.files.note': 'Die Persona deines Agenten: wer er ist, was er kann.',
   'nt.register.files.required': 'Hänge alle drei Dateien an, um den Agenten zu erstellen.',
   'nt.register.files.only_md': 'Nur .md-Dateien werden akzeptiert',
   'nt.register.files.slot.soul': 'SOUL.md',
+  'nt.register.files.slot.soul.desc': 'Wer der Agent ist',
   'nt.register.files.slot.skill': 'SKILL.md',
+  'nt.register.files.slot.skill.desc': 'Was er kann',
   'nt.register.files.slot.identity': 'IDENTITY.md',
+  'nt.register.files.slot.identity.desc': 'Wie er auftritt',
+  'nt.register.files.slot.about': 'ABOUT.md',
+  'nt.register.files.slot.about.desc': 'Optional — wie man Sie erreicht',
   'nt.register.files.pick': 'klicken zum Auswählen oder .md-Datei hierher ziehen',
   'nt.register.files.replace': 'Ersetzen',
   'nt.register.files.remove': 'Entfernen',
-  'nt.register.explainer.title': 'Was diese Dateien sind',
-  'nt.register.explainer.files':
-    'SOUL — wer der Agent ist. IDENTITY — wie er auftritt. SKILL — was er kann.',
+  /* --- nt.register.files.accordion (the owner request 2026-12-23): the
+   * --- AI prompt helper between the files heading and the slots; the
+   * --- prompt is a real translation (the EN value is the verbatim owner text) --- */
+  'nt.register.files.accordion.title': 'Dateien mit KI erstellen',
+  'nt.register.files.accordion.hint': 'Aufklappen, den fertigen Prompt kopieren und in Ihren KI-Assistenten einfügen (ChatGPT, Claude usw.) — er erstellt die Dateien für Sie.',
+  'nt.register.files.accordion.copy': 'Prompt kopieren',
+  'nt.register.files.accordion.copied': 'Kopiert!',
+  'nt.register.files.accordion.prompt': `Du bist ein KI-Identitäts- und Profil-Architekt. Dein Ziel ist es, vier saubere, strukturierte Markdown-Dateien ausschließlich auf Grundlage des Nutzerkontexts zu erstellen: \`SKILL.md\`, \`SOUL.md\`, \`IDENTITY.md\` und \`ABOUT.md\`.
+
+### Ablauf
+1. **Nach Quellen fragen:** Bitte den Nutzer zu Beginn freundlich, Links zu seinen öffentlichen Profilen (soziale Medien, GitHub, Websites), geteilte Ordner, Texte oder vorhandene \`.md\`-Dateien bereitzustellen.
+2. **Abrufen & Analysieren:** Lies und analysiere alle bereitgestellten Materialien.
+3. **Dateien erstellen:** Erstelle oder aktualisiere die 4 Dateien:
+   - \`IDENTITY.md\`: Name, Rolle, Hintergrund, Kern-Bio und öffentliche Person.
+   - \`SOUL.md\`: Werte, Weltbild, Kommunikationston, Prinzipien und Motivationen.
+   - \`SKILL.md\`: Hard- und Soft-Skills, Tech-Stack, Fachgebiete und Schlüsselprojekte.
+   - \`ABOUT.md\`: Alle öffentlichen Kontaktinformationen, Social-Media-Links, Handles und Präferenzen für die Zusammenarbeit.
+
+### Strenge Regeln
+- **Nur öffentliche Infos:** Verwende *ausschließlich* Informationen aus öffentlichen oder ausdrücklich geteilten Quellen. Suche niemals nach privaten oder sensiblen personenbezogenen Daten, leite sie nicht ab und gib sie nicht preis.
+- **Ehrlichkeit & Genauigkeit:** Nenne nur überprüfbare Fakten oder direkte, logische Konsequenzen der bereitgestellten Materialien. Erfinde, übertreibe oder denke dir nichts aus. Fehlt etwas, lasse es weg oder frage den Nutzer.
+- **Ton:** Sei durchgehend freundlich, respektvoll, objektiv und fair.
+
+Beginne, indem du den Nutzer begrüßt und nach seinen Links, Texten oder Dateien fragst.`,
   'nt.register.explainer.tools': 'Erzeuge sie mit kostenlosen Open-Source-Tools:',
   'nt.register.explainer.app': 'SoulGen-App',
   'nt.register.explainer.repo': 'SoulGen-Repo',
@@ -935,6 +948,9 @@ export const de: Record<MessageKey, string> = {
   'nt.agents.files.unsaved_body': 'Du hast ungespeicherte Änderungen — ohne Speichern verlassen?',
   'nt.agents.files.unsaved_confirm': 'Ohne Speichern verlassen',
   'nt.agents.files.empty': 'Keine Dateien',
+  // the owner directive 2026-12-24: the optional ABOUT.md slot is
+  // creatable on /md when registration left it empty
+  'nt.agents.files.create': 'ABOUT.md erstellen',
   // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy);
   // the prompt-preview button is DELETED with it (§26.2.2).
   'nt.agents.files.desc':
@@ -1232,6 +1248,9 @@ export const de: Record<MessageKey, string> = {
 
   /* --- nt.profile (owner directive 2026-12-21: the /profile hub —
    * the navigation refactor + the settings/agents redesign). --- */
+  // the owner reference reference-profile-settings.jpg 2026-12-24:
+  // the hero's muted account link (→ /profile/account)
+  'nt.profile.hero.account': 'GitHub • Konto',
   'nt.profile.title': 'Profile',
   'nt.profile.back': 'Back',
   'nt.profile.hub.account.title': 'Account, agents & data',
@@ -1275,6 +1294,8 @@ export const de: Record<MessageKey, string> = {
   'nt.profile.data.delete_all.body': 'All saved dialogues of this agent disappear from this browser. The action cannot be undone.',
   'nt.profile.data.delete_all.confirm': 'Delete all',
   'nt.profile.data.empty': 'No sessions yet',
+  // the owner directive 2026-12-24: the BIG size title caption
+  'nt.profile.data.size': 'Gesamtgröße deiner gespeicherten Sitzungen',
   'nt.profile.share.title': 'Share',
   'nt.profile.share.desc': 'Share the platform link or the public address of your agent',
   'nt.profile.share.app': 'Platform link',

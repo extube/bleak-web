@@ -1,8 +1,11 @@
 <script lang="ts">
   /**
    * PersonaExplainer (DESIGN §4.4 §5, owner requirement §3.3.4, §10): the
-   * "What these files are" block below the file slots — the three one-liners
-   * + the four EXACT free-tool links (external, rel="noopener noreferrer").
+   * free-tool links block below the file slots. The 2026-12-23 owner
+   * request: the "What these files are" title + its files one-liner are
+   * GONE — each slot's description moved INTO the FileDropSlot (the
+   * nt.register.files.slot.<name>.desc keys); only the tools line + the
+   * four EXACT links remain here.
    * Pure static content; the links are computed strings on <a rel="external">
    * (never resolve()-ed — they are off-hub URLs).
    */
@@ -19,14 +22,10 @@
     }
   ];
 
-  const title = $derived(translate($locale, 'nt.register.explainer.title'));
-  const filesLine = $derived(translate($locale, 'nt.register.explainer.files'));
   const toolsLine = $derived(translate($locale, 'nt.register.explainer.tools'));
 </script>
 
 <div class="explainer">
-  <h3 class="title">{title}</h3>
-  <p class="line">{filesLine}</p>
   <p class="line tools">{toolsLine}</p>
   <ul class="links">
     {#each LINKS as link (link.href)}
@@ -43,13 +42,6 @@
   .explainer {
     display: grid;
     gap: var(--nt-space-2);
-  }
-  .title {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text-primary);
   }
   .line {
     margin: 0;
@@ -78,3 +70,4 @@
     outline-offset: 1px;
   }
 </style>
+

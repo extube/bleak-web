@@ -293,7 +293,7 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
   /* §17.6 (pass 3): the chat markdown module — the ONE authorized    */
   /* dependency, wired only through lib/notext/markdown.ts.           */
   /* -------------------------------------------------------------- */
-  it('markdown-it is imported ONLY by lib/notext/markdown.ts, which is consumed ONLY by MessageTurn (the renderer stays inside the /harness chunk; §17.6, §17.9 item 21)', () => {
+  it('markdown-it is imported ONLY by lib/notext/markdown.ts, which is consumed ONLY by MessageTurn + the /a2a/{slug} public agent page (the renderer stays inside the /harness chunk for the harness; the owner brief 2026-12-23 extends the ONE authorized renderer to the public agent page — its replies are the same agent-authored markdown, sanitized by the same §17.6 posture)', () => {
     const mdImporters = ALL_SOURCE.filter((f) =>
       /from\s+['"]markdown-it['"]/.test(withoutComments(readFileSync(f, 'utf8')))
     ).map(rel);
@@ -301,7 +301,10 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
     const mdModuleUsers = ALL_SOURCE.filter((f) => f !== mdModuleFile)
       .filter((f) => /lib\/notext\/markdown/.test(withoutComments(readFileSync(f, 'utf8'))))
       .map(rel);
-    expect(mdModuleUsers).toEqual(['src/lib/components/notext/sessions/MessageTurn.svelte']);
+    expect(mdModuleUsers).toEqual([
+      'src/lib/components/notext/sessions/MessageTurn.svelte',
+      'src/routes/a2a/[slug]/+page.svelte'
+    ]);
   });
 
   it('transcript honesty (amended DESIGN §4.3, architect consult on task 173): no /harness turn renders a derived or fabricated per-turn timestamp', () => {
@@ -708,6 +711,9 @@ describe('sweep: the legacy-name removal (Concept §24.1+§25, DESIGN §23.1)', 
     // runtime artifacts + logs (reported, never swept — §24.1.5)
     'data',
     'docs/logs',
+    // local runtime scratch (recordings, screenshots, db copies, scratch
+    // persona drafts — owner workspace, not source; same §24.1.5 category)
+    'temp',
     // devops-owned (report-only, §24.1.4)
     '.opencode',
     'scripts'

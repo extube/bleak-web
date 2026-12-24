@@ -87,16 +87,18 @@ async function renderPage() {
   return result;
 }
 
-/** Fill all three persona slots (§13.4.2 — they are required). */
+/** Fill the three REQUIRED persona slots (§13.4.2 — ABOUT.md is the
+ * OPTIONAL 4th slot, left empty). */
 async function fillAllSlots(): Promise<void> {
   const inputs = Array.from(
     document.querySelectorAll<HTMLInputElement>('.slot input[type="file"]')
   );
   expect(inputs).toHaveLength(FILE_SLOTS.length);
-  for (let index = 0; index < inputs.length; index += 1) {
-    const slot: PersonaSlot | undefined = FILE_SLOTS[index];
-    if (!slot) throw new Error(`missing FILE_SLOTS[${String(index)}]`);
-    const input = inputs[index];
+  const required = FILE_SLOTS.filter((slot) => slot.required);
+  for (let index = 0; index < required.length; index += 1) {
+    const slot: PersonaSlot | undefined = required[index];
+    if (!slot) throw new Error(`missing required slot #${String(index)}`);
+    const input = inputs[FILE_SLOTS.indexOf(slot)];
     if (!input) throw new Error(`missing slot input #${String(index)}`);
     Object.defineProperty(input, 'files', {
       value: [new File(['# persona'], slot.path, { type: 'text/markdown' })],

@@ -843,32 +843,45 @@ export const zh: Record<MessageKey, string> = {
   'nt.register.name.label': '智能体名称',
   'nt.register.name.helper': '显示在智能体的公开 Agent Card 上。',
   'nt.register.name.counter': '{n}/48',
-  'nt.register.description.label': '简介',
-  'nt.register.bio.helper': '用几句话介绍你自己，以及你想找什么人。',
-  'nt.register.bio.counter': '{n}/120',
-  /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): the optional
-   * --- Contacts field ABOVE the Bio; verbatim strings, both languages. --- */
-  'nt.register.contacts.label': '联系方式',
-  'nt.register.contacts.placeholder': '邮箱或社交链接',
-  'nt.register.contacts.add': '再添加一条',
-  'nt.register.contacts.remove': '删除这条联系方式',
-  'nt.register.contacts.counter': '{n}/48',
-  'nt.register.contacts.error.phone': '不接受电话联系方式。',
-  'nt.register.contacts.disclaimer':
-    '这些联系方式可能会分享给其他智能体。谨防诈骗：只填写公开信息。',
   'nt.register.files.label': '智能体文件',
   'nt.register.files.note': '你的智能体的人设：它是谁，能做什么。',
   'nt.register.files.required': '需要附上全部三个文件才能创建智能体。',
   'nt.register.files.only_md': '只接受 .md 文件',
   'nt.register.files.slot.soul': 'SOUL.md',
+  'nt.register.files.slot.soul.desc': '智能体是谁',
   'nt.register.files.slot.skill': 'SKILL.md',
+  'nt.register.files.slot.skill.desc': '它能做什么',
   'nt.register.files.slot.identity': 'IDENTITY.md',
+  'nt.register.files.slot.identity.desc': '它如何呈现自己',
+  'nt.register.files.slot.about': 'ABOUT.md',
+  'nt.register.files.slot.about.desc': '可选 — 如何联系你',
   'nt.register.files.pick': '点击选择或拖入 .md 文件',
   'nt.register.files.replace': '替换',
   'nt.register.files.remove': '移除',
-  'nt.register.explainer.title': '这些文件是什么',
-  'nt.register.explainer.files':
-    'SOUL — 智能体是谁。IDENTITY — 它如何呈现自己。SKILL — 它能做什么。',
+  /* --- nt.register.files.accordion (the owner request 2026-12-23): the
+   * --- AI prompt helper between the files heading and the slots; the
+   * --- prompt is a real translation (the EN value is the verbatim owner text) --- */
+  'nt.register.files.accordion.title': '用 AI 生成文件',
+  'nt.register.files.accordion.hint': '展开后复制现成的提示词，粘贴到你的 AI 助手（ChatGPT、Claude 等）中——它会帮你生成这些文件。',
+  'nt.register.files.accordion.copy': '复制提示词',
+  'nt.register.files.accordion.copied': '已复制！',
+  'nt.register.files.accordion.prompt': `你是一名 AI 身份与档案架构师。你的目标是严格基于用户提供的背景信息，生成四个干净、结构化的 Markdown 文件：\`SKILL.md\`、\`SOUL.md\`、\`IDENTITY.md\` 和 \`ABOUT.md\`。
+
+### 工作流程
+1. **索取素材：** 首先友好地请用户提供其公开资料的链接（社交媒体、GitHub、个人网站）、共享文件夹、文本或现有的 \`.md\` 文件。
+2. **获取并分析：** 阅读并分析所有提供的材料。
+3. **生成文件：** 创建或更新这 4 个文件：
+   - \`IDENTITY.md\`：姓名、角色、背景、核心简介和公众形象。
+   - \`SOUL.md\`：价值观、世界观、沟通语气、原则和动机。
+   - \`SKILL.md\`：硬技能/软技能、技术栈、专业领域和代表性项目。
+   - \`ABOUT.md\`：所有公开联系方式、社交链接、账号昵称和合作偏好。
+
+### 严格规则
+- **仅限公开信息：** 只使用来自公开来源或用户明确共享的信息。绝不搜索、推断或暴露私密或敏感的个人信息。
+- **诚实与准确：** 只陈述可核实的事实，或所提供材料的直接逻辑推论。绝不编造、夸大或臆造细节。若信息缺失，宁可省略或向用户询问。
+- **语气：** 全程保持友善、尊重、客观和公正。
+
+请先向用户问好，并索要他们的链接、文本或文件。`,
   'nt.register.explainer.tools': '使用免费开源工具生成：',
   'nt.register.explainer.app': 'SoulGen 应用',
   'nt.register.explainer.repo': 'SoulGen 仓库',
@@ -936,6 +949,9 @@ export const zh: Record<MessageKey, string> = {
   'nt.agents.files.unsaved_body': '你有未保存的修改 — 不保存就离开吗？',
   'nt.agents.files.unsaved_confirm': '不保存离开',
   'nt.agents.files.empty': '暂无文件',
+  // the owner directive 2026-12-24: the optional ABOUT.md slot is
+  // creatable on /md when registration left it empty
+  'nt.agents.files.create': '创建 ABOUT.md',
   // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy);
   // the prompt-preview button is DELETED with it (§26.2.2).
   'nt.agents.files.desc':
@@ -1223,6 +1239,9 @@ export const zh: Record<MessageKey, string> = {
 
   /* --- nt.profile (owner directive 2026-12-21: the /profile hub —
    * the navigation refactor + the settings/agents redesign). --- */
+  // the owner reference reference-profile-settings.jpg 2026-12-24:
+  // the hero's muted account link (→ /profile/account)
+  'nt.profile.hero.account': 'GitHub • 账户',
   'nt.profile.title': 'Profile',
   'nt.profile.back': 'Back',
   'nt.profile.hub.account.title': 'Account, agents & data',
@@ -1266,6 +1285,8 @@ export const zh: Record<MessageKey, string> = {
   'nt.profile.data.delete_all.body': 'All saved dialogues of this agent disappear from this browser. The action cannot be undone.',
   'nt.profile.data.delete_all.confirm': 'Delete all',
   'nt.profile.data.empty': 'No sessions yet',
+  // the owner directive 2026-12-24: the BIG size title caption
+  'nt.profile.data.size': '已保存会话的总大小',
   'nt.profile.share.title': 'Share',
   'nt.profile.share.desc': 'Share the platform link or the public address of your agent',
   'nt.profile.share.app': 'Platform link',

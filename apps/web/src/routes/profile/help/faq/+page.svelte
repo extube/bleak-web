@@ -1,13 +1,14 @@
 <script lang="ts">
   /**
-   * /profile/help/faq (owner directive 2026-12-21): the dedicated FAQ
-   * sub-page — three platform questions with their answers. Back
-   * navigation to /profile/help via the title row's icon-button.
+   * /profile/help/faq (owner directive 2026-12-21, the 2026-12-24
+   * bento restyle): the dedicated FAQ sub-page — three platform
+   * questions with their answers, the BentoPage shell (the reference
+   * palette). Back navigation to /profile/help.
    */
   import { resolve } from '$app/paths';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
-  import BackButton from '#lib/components/notext/profile/BackButton.svelte';
-  import BlockCard from '#lib/components/notext/profile/BlockCard.svelte';
+  import BentoPage from '#lib/components/notext/profile/BentoPage.svelte';
+  import BentoCard from '#lib/components/notext/profile/BentoCard.svelte';
 
   const helpHref = resolve('/profile/help');
 
@@ -34,37 +35,18 @@
   <title>{title} · notext</title>
 </svelte:head>
 
-<section class="page">
-  <div class="page-title">
-    <BackButton label={back} href={helpHref} />
-    <h1 class="title">{title}</h1>
-  </div>
+<BentoPage {title} backLabel={back} backHref={helpHref}>
   <div class="blocks">
     {#each items as item, index (index)}
-      <BlockCard>
+      <BentoCard>
         <h2 class="q">{item.q}</h2>
         <p class="a">{item.a}</p>
-      </BlockCard>
+      </BentoCard>
     {/each}
   </div>
-</section>
+</BentoPage>
 
 <style>
-  .page {
-    padding: var(--nt-space-4);
-  }
-  .page-title {
-    display: flex;
-    align-items: center;
-    gap: var(--nt-space-3);
-    margin: 0 0 var(--nt-space-6);
-  }
-  .title {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 20px;
-    color: var(--text-primary);
-  }
   .blocks {
     display: grid;
     gap: var(--nt-space-4);
@@ -81,14 +63,7 @@
     margin: 0;
     font-family: var(--nt-font-sans);
     font-size: 14px;
-    color: var(--text-secondary);
+    color: var(--nt-profile-muted);
     line-height: 1.6;
-  }
-  @media (min-width: 768px) {
-    .page {
-      padding: var(--nt-space-6) var(--nt-space-8);
-      max-width: calc(var(--nt-page-content-max) + 2 * var(--nt-space-8));
-      margin-inline: auto;
-    }
   }
 </style>

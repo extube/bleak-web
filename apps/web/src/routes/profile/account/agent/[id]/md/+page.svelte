@@ -1,17 +1,23 @@
 <script lang="ts">
   /**
-   * /profile/account/agent/[id]/md (owner directive 2026-12-21): the
-   * Manage-agent-files sub-view — the PersonaFiles surface (the .md
-   * knowledge/instruction files; the §13.1.1 user-file filter excludes
-   * system prompts) with the export-only PortabilityPanel in the header
-   * row. Strictly the available/allowed files: list, open/edit, save,
-   * delete (custom-kind only, server-enforced) — NO arbitrary file
-   * creation or upload surface ("New file" is deleted, §18.2c; bundle
-   * import has no UI entry, §18.2a). The <id> parameter IS the selected
-   * agent; an unknown id redirects back to /profile/agent. Back
-   * navigation to /profile/agent?agent=<id>. The token-scoped surface
-   * degrades with the custody mapping (TZ §I5): invalid/suspended/none
-   * show the token note + the tokens deep link.
+   * /profile/account/agent/[id]/md (owner directive 2026-12-21, the
+   * 2026-12-24 amendment): the Manage-agent-files sub-view — the
+   * PersonaFiles surface (the .md knowledge/instruction files; the
+   * §13.1.1 user-file filter excludes system prompts) with the
+   * export-only PortabilityPanel in the header row. Strictly the
+   * available/allowed files: list, open/edit, save, delete (custom-kind
+   * only, server-enforced). Arbitrary file creation stays deleted
+   * (§18.2c), but the OWNER DIRECTIVE 2026-12-24 adds the ONE
+   * page-driven creation: the optional ABOUT.md slot is creatable here
+   * whenever registration left it empty (a "+ Create ABOUT.md" row;
+   * changing + deleting run through the normal custom-kind editor).
+   * The /record FilesPromptAccordion rides here too (the owner
+   * directive 2026-12-24): the copy-paste AI prompt for generating the
+   * .md files, above the files panel.
+   * The <id> parameter IS the selected agent; an unknown id redirects
+   * back to /profile/agent. Back navigation to /profile/agent?agent=<id>.
+   * The token-scoped surface degrades with the custody mapping (TZ §I5):
+   * invalid/suspended/none show the token note + the tokens deep link.
    */
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
@@ -25,7 +31,8 @@
   import { assembleBundle, type A2aBundle } from '#lib/notext/bundle';
   import PersonaFiles from '#lib/components/notext/agents/PersonaFiles.svelte';
   import PortabilityPanel from '#lib/components/notext/agents/PortabilityPanel.svelte';
-  import BackButton from '#lib/components/notext/profile/BackButton.svelte';
+  import FilesPromptAccordion from '#lib/components/notext/register/FilesPromptAccordion.svelte';
+  import BentoPage from '#lib/components/notext/profile/BentoPage.svelte';
   import type { AgentFile, AgentFileMeta, FileKind } from '@bleak/api-client/notext';
 
   const agentHref = resolve('/profile/agent');
@@ -36,7 +43,12 @@
   const tokenSuspended = $derived(translate($locale, 'nt.agents.token.suspended' as MessageKey));
   const tokenNone = $derived(translate($locale, 'nt.agents.token.none' as MessageKey));
   const settingsLink = $derived(translate($locale, 'nt.agents.token.settings' as MessageKey));
+  const createLabel = $derived(translate($locale, 'nt.agents.files.create' as MessageKey));
   const tokensHref = resolve('/profile/account/tokens');
+
+  /** The starter content of a freshly created ABOUT.md (the owner
+   * directive 2026-12-24: the optional slot can be created on /md). */
+  const ABOUT_STARTER = '# About\n\n';
 
   const tokenNote = $derived.by(() => {
     if (tokenState === 'invalid') return tokenInvalid;
@@ -151,6 +163,17 @@
     }
   }
 
+  // --- the ABOUT.md creation (owner directive 2026-12-24): the optional
+  // --- slot is creatable on /md when registration left it empty — the
+  // --- same PUT the editor's save uses (kind custom), the starter text
+  // --- seeds the file. Changing + deleting already work in the editor
+  // --- (custom-kind files are editable and deletable).
+  const hasAbout = $derived(files.some((meta) => meta.path === 'ABOUT.md'));
+
+  async function createAbout(): Promise<void> {
+    await filesSaveFile('ABOUT.md', ABOUT_STARTER, 'custom');
+  }
+
   // --- portability (§18.2: export-only) -----------------------------------------
 
   async function exportBundle(): Promise<A2aBundle> {
@@ -174,20 +197,21 @@
   <title>{title} · notext</title>
 </svelte:head>
 
-<section class="page">
-  <div class="page-title">
-    <BackButton label={back} href={mdHref} />
-    <h1 class="title">{title}</h1>
-  </div>
+<BentoPage {title} backLabel={back} backHref={mdHref}>
   <div class="blocks">
     {#if agent === null}
       <p class="note">{translate($locale, 'nt.common.loading' as MessageKey)}</p>
     {:else if filesStatus === 'ready' && tokenState === 'ok'}
+      <!-- the owner directive 2026-12-24: the SAME AI prompt helper
+           accordion /record has — open it, copy the prompt, generate the
+           .md files with an external assistant -->
+      <FilesPromptAccordion />
       <PersonaFiles
         {files}
         loadFile={filesLoadFile}
         saveFile={filesSaveFile}
         deleteFile={filesDeleteFile}
+        create={hasAbout ? undefined : { label: createLabel, oncreate: createAbout }}
         onChanged={() => {
           const agentToken = tokenToken();
           if (agent !== null) void loadDetail(agent.id, agentToken);
@@ -212,24 +236,9 @@
       <div class="skeleton" aria-hidden="true"></div>
     {/if}
   </div>
-</section>
+</BentoPage>
 
 <style>
-  .page {
-    padding: var(--nt-space-4);
-  }
-  .page-title {
-    display: flex;
-    align-items: center;
-    gap: var(--nt-space-3);
-    margin: 0 0 var(--nt-space-6);
-  }
-  .title {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 20px;
-    color: var(--text-primary);
-  }
   .blocks {
     display: grid;
     gap: var(--nt-space-4);
@@ -240,7 +249,7 @@
     margin: 0;
     font-family: var(--nt-font-sans);
     font-size: 14px;
-    color: var(--text-secondary);
+    color: var(--nt-profile-muted);
     line-height: 1.6;
   }
   .degraded {
@@ -248,10 +257,10 @@
     gap: var(--nt-space-2);
     justify-items: start;
     padding: var(--nt-space-4);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-default);
+    background: var(--nt-profile-card);
+    border: 1px solid var(--nt-profile-border);
     border-left: 3px solid var(--warning);
-    border-radius: var(--nt-radius-card);
+    border-radius: 16px;
   }
   .settings-link {
     font-family: var(--nt-font-sans);
@@ -266,15 +275,8 @@
   }
   .skeleton {
     height: 220px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-muted);
-    border-radius: var(--nt-radius-card);
-  }
-  @media (min-width: 768px) {
-    .page {
-      padding: var(--nt-space-6) var(--nt-space-8);
-      max-width: calc(var(--nt-page-content-max) + 2 * var(--nt-space-8));
-      margin-inline: auto;
-    }
+    background: var(--nt-profile-card);
+    border: 1px solid var(--nt-profile-border);
+    border-radius: 16px;
   }
 </style>

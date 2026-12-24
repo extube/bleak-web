@@ -43,9 +43,24 @@ export default defineConfig({
         target: process.env.NOTEXT_NODE_URL || 'http://localhost:8080',
         changeOrigin: true
       },
+      // /a2a: BOTH the API surface AND the SPA's own public agent page
+      // (src/routes/a2a/[slug]) live under this prefix. Only
+      // browser HTML navigations (GET + Accept: text/html) are bypassed
+      // back to the dev server (the proxy would otherwise swallow the
+      // page and serve notext-node's own static agent page); the card
+      // fetch and the JSON-RPC turns (Accept: */* / application/json)
+      // keep proxying to notext-node. Vite serves the bypassed URL
+      // through its middleware chain, so SvelteKit client-routes it.
       '/a2a': {
         target: process.env.NOTEXT_NODE_URL || 'http://localhost:8080',
-        changeOrigin: true
+        changeOrigin: true,
+        bypass: (req) => {
+          const accept = req.headers.accept ?? '';
+          if (req.method === 'GET' && accept.includes('text/html')) {
+            return req.url;
+          }
+          return undefined;
+        }
       }
     }
   },

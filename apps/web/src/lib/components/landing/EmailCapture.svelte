@@ -41,8 +41,7 @@
     saveRegisterDraft({
       slug,
       name: '',
-      description: '',
-      files: { 'SOUL.md': null, 'SKILL.md': null, 'IDENTITY.md': null }
+      files: { 'SOUL.md': null, 'SKILL.md': null, 'IDENTITY.md': null, 'ABOUT.md': null }
     });
     void goto(resolve('/record'));
   }

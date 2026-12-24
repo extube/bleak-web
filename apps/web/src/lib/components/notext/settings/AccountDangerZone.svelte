@@ -136,6 +136,18 @@
 
   <div class="row">
     <button type="button" class="btn export" disabled={exporting} onclick={() => void runExport()}>
+      <!-- the down-tray export glyph (the owner directive 2026-12-24:
+           every settings item carries an icon) -->
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path
+          d="M8 7V14M5 11.5l3 3 3-3M2.5 2.5v3h11v-3"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
       {#if exporting}<span class="spinner" aria-hidden="true"></span>{/if}
       {exportLabel}
     </button>
@@ -146,10 +158,22 @@
   {/if}
 
   <div class="row">
-    <button type="button" class="btn delete" onclick={openDialog}>{deleteLabel}</button>
+    <button type="button" class="btn delete" onclick={openDialog}>
+      <!-- the trash glyph (the owner directive 2026-12-24) -->
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path
+          d="M3 4.5h10M6.5 4.5V3a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1.5M4.5 4.5l.6 8.6a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-8.6M6.7 7v4.5M9.3 7v4.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      {deleteLabel}
+    </button>
   </div>
 </section>
-
 {#if dialogOpen}
   <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && closeDialog()}>
     <div
@@ -186,18 +210,23 @@
 {/if}
 
 <style>
+  /* the reference danger card (temp/reference-profile-agent.jpg): the
+     red left accent, the red heading, the outlined red button */
   .danger {
     display: grid;
     gap: var(--nt-space-3);
     padding: var(--nt-space-5);
-    border: 1px solid var(--danger);
-    border-radius: var(--nt-radius-card);
+    background: var(--nt-profile-card);
+    border: 1px solid var(--nt-profile-border);
+    border-left: 3px solid var(--nt-profile-danger);
+    border-radius: 16px;
   }
   h2 {
     margin: 0;
     font-family: var(--nt-font-sans);
-    font-size: 15px;
-    color: var(--text-primary);
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--nt-profile-danger);
   }
   .row {
     display: grid;
@@ -216,7 +245,7 @@
     cursor: pointer;
   }
   .btn.export {
-    border: 1px solid var(--border-default);
+    border: 1px solid var(--nt-profile-border);
     background: transparent;
     color: var(--text-primary);
   }
@@ -226,14 +255,14 @@
   }
   .btn.delete,
   .btn.confirm {
-    border: 1px solid var(--danger);
+    border: 1px solid var(--nt-profile-danger);
     background: transparent;
-    color: var(--danger);
+    color: var(--nt-profile-danger);
   }
   .btn.delete:hover,
   .btn.delete:focus-visible,
   .btn.confirm:not(:disabled):hover {
-    background: var(--danger);
+    background: var(--nt-profile-danger);
     color: var(--nt-on-accent);
   }
   .btn:disabled {

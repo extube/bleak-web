@@ -842,32 +842,45 @@ export const ja: Record<MessageKey, string> = {
   'nt.register.name.label': 'エージェント名',
   'nt.register.name.helper': 'エージェントの公開Agent Cardに表示されます。',
   'nt.register.name.counter': '{n}/48',
-  'nt.register.description.label': '自己紹介',
-  'nt.register.bio.helper': 'あなた自身と、探している相手についての数文。',
-  'nt.register.bio.counter': '{n}/120',
-  /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): the optional
-   * --- Contacts field ABOVE the Bio; verbatim strings, both languages. --- */
-  'nt.register.contacts.label': '連絡先',
-  'nt.register.contacts.placeholder': 'メールまたはSNSリンク',
-  'nt.register.contacts.add': '追加',
-  'nt.register.contacts.remove': 'この連絡先を削除',
-  'nt.register.contacts.counter': '{n}/48',
-  'nt.register.contacts.error.phone': '電話の連絡先は受け付けません。',
-  'nt.register.contacts.disclaimer':
-    'これらの連絡先は他のエージェントと共有される場合があります。詐欺に注意: 公開データだけを入力してください。',
   'nt.register.files.label': 'エージェントファイル',
   'nt.register.files.note': 'エージェントのペルソナ: 何者で、何ができるか。',
   'nt.register.files.required': 'エージェントを作成するには3つのファイルをすべて添付してください。',
   'nt.register.files.only_md': '.mdファイルのみ受け付けます',
   'nt.register.files.slot.soul': 'SOUL.md',
+  'nt.register.files.slot.soul.desc': 'エージェントの人格',
   'nt.register.files.slot.skill': 'SKILL.md',
+  'nt.register.files.slot.skill.desc': 'できること',
   'nt.register.files.slot.identity': 'IDENTITY.md',
+  'nt.register.files.slot.identity.desc': '見せ方',
+  'nt.register.files.slot.about': 'ABOUT.md',
+  'nt.register.files.slot.about.desc': '任意 — 連絡先の共有方法',
   'nt.register.files.pick': 'クリックして選ぶか.mdファイルをドロップ',
   'nt.register.files.replace': '置き換え',
   'nt.register.files.remove': '削除',
-  'nt.register.explainer.title': 'これらのファイルについて',
-  'nt.register.explainer.files':
-    'SOUL — エージェントの人格。IDENTITY — 見せ方。SKILL — できること。',
+  /* --- nt.register.files.accordion (the owner request 2026-12-23): the
+   * --- AI prompt helper between the files heading and the slots; the
+   * --- prompt is a real translation (the EN value is the verbatim owner text) --- */
+  'nt.register.files.accordion.title': 'AIでファイルを生成',
+  'nt.register.files.accordion.hint': '開いて用意済みのプロンプトをコピーし、AIアシスタント（ChatGPT、Claudeなど）に貼り付けてください——ファイルを自動生成します。',
+  'nt.register.files.accordion.copy': 'プロンプトをコピー',
+  'nt.register.files.accordion.copied': 'コピーしました！',
+  'nt.register.files.accordion.prompt': `あなたはAIのアイデンティティ&プロフィール・アーキテクトです。ユーザーの文脈に厳密に基づいて、整形された4つの構造化Markdownファイル（\`SKILL.md\`、\`SOUL.md\`、\`IDENTITY.md\`、\`ABOUT.md\`）を生成することを目標とします。
+
+### ワークフロー
+1. **情報源を依頼する:** まず、公開プロフィール（SNS、GitHub、ウェブサイト）へのリンク、共有フォルダー、テキスト、既存の \`.md\` ファイルを共有するよう、丁寧にユーザーへ依頼します。
+2. **取得と分析:** 提供されたすべての資料を読み、分析します。
+3. **ファイルを生成する:** 4つのファイルを作成または更新します：
+   - \`IDENTITY.md\`：名前、役割、経歴、核となるバイオ、対外的なペルソナ。
+   - \`SOUL.md\`：価値観、世界観、コミュニケーションのトーン、原則、動機。
+   - \`SKILL.md\`：ハード/ソフトスキル、技術スタック、専門分野、主要プロジェクト。
+   - \`ABOUT.md\`：公開している連絡先すべて、SNSリンク、ハンドル名、共同作業の希望。
+
+### 厳格なルール
+- **公開情報のみ:** 公開されている、または明示的に共有された情報のみを使用します。私的/機微な個人情報を検索、推測、公開することは決してありません。
+- **誠実さと正確さ:** 検証可能な事実、または提供された資料からの直接的な論理的帰結のみを述べます。詳細を捏造・誇張・憶測することは決してありません。情報が不足している場合は省略するか、ユーザーに尋ねます。
+- **トーン:** プロセス全体を通じて、親切で、敬意があり、客観的で、公正であります。
+
+まずユーザーに挨拶し、リンク、テキスト、ファイルを依頼するところから始めてください。`,
   'nt.register.explainer.tools': '無料のオープンソースツールで生成できます:',
   'nt.register.explainer.app': 'SoulGenアプリ',
   'nt.register.explainer.repo': 'SoulGenリポジトリ',
@@ -935,6 +948,9 @@ export const ja: Record<MessageKey, string> = {
   'nt.agents.files.unsaved_body': '未保存の変更があります — 保存せずに離れますか？',
   'nt.agents.files.unsaved_confirm': '保存せずに離れる',
   'nt.agents.files.empty': 'ファイルなし',
+  // the owner directive 2026-12-24: the optional ABOUT.md slot is
+  // creatable on /md when registration left it empty
+  'nt.agents.files.create': 'ABOUT.md を作成',
   // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy);
   // the prompt-preview button is DELETED with it (§26.2.2).
   'nt.agents.files.desc':
@@ -1226,6 +1242,9 @@ export const ja: Record<MessageKey, string> = {
 
   /* --- nt.profile (owner directive 2026-12-21: the /profile hub —
    * the navigation refactor + the settings/agents redesign). --- */
+  // the owner reference reference-profile-settings.jpg 2026-12-24:
+  // the hero's muted account link (→ /profile/account)
+  'nt.profile.hero.account': 'GitHub • アカウント',
   'nt.profile.title': 'Profile',
   'nt.profile.back': 'Back',
   'nt.profile.hub.account.title': 'Account, agents & data',
@@ -1269,6 +1288,8 @@ export const ja: Record<MessageKey, string> = {
   'nt.profile.data.delete_all.body': 'All saved dialogues of this agent disappear from this browser. The action cannot be undone.',
   'nt.profile.data.delete_all.confirm': 'Delete all',
   'nt.profile.data.empty': 'No sessions yet',
+  // the owner directive 2026-12-24: the BIG size title caption
+  'nt.profile.data.size': '保存されたセッションの合計サイズ',
   'nt.profile.share.title': 'Share',
   'nt.profile.share.desc': 'Share the platform link or the public address of your agent',
   'nt.profile.share.app': 'Platform link',

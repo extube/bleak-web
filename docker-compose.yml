@@ -6,7 +6,9 @@
 #
 # The container runs a dependency-free Node server (deploy/server.mjs):
 #   - serves the static SPA (port 3000, SPA fallback for every route)
-#   - reverse-proxies /api/* and /a2a/* to NOTEXT_NODE_URL (notext-node)
+#   - reverse-proxies /api/* and the /a2a/* API surface (JSON-RPC POST,
+#     .well-known card) to NOTEXT_NODE_URL (notext-node); the browser
+#     agent page GET /a2a/{slug} stays on the SPA (per-agent OG injected)
 #
 # network_mode: host shares the host's network stack: the server listens on
 # the host's :3000 directly and reaches notext-node at 127.0.0.1:8080 — no

@@ -527,13 +527,14 @@ describe('auto-save BEFORE any copy (register page flow, TZ §8.3)', () => {
     session.set({ user: USER, agents: [], viaFallbackToken: false });
   });
 
-  /** §13.4.2: the three persona slots are REQUIRED — fill all of them. */
+  /** §13.4.2 + the owner request 2026-12-23: the three REQUIRED persona
+   * slots are filled (the OPTIONAL ABOUT.md stays empty). */
   async function fillAllSlots(): Promise<void> {
     const inputs = Array.from(
       document.querySelectorAll<HTMLInputElement>('.slot input[type="file"]')
     );
-    expect(inputs).toHaveLength(3);
-    for (const input of inputs) {
+    expect(inputs).toHaveLength(4);
+    for (const input of inputs.slice(0, 3)) {
       Object.defineProperty(input, 'files', {
         value: [new File(['# persona'], 'SOUL.md', { type: 'text/markdown' })],
         configurable: true

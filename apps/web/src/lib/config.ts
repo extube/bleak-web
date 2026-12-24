@@ -79,6 +79,18 @@ export function agentCardUrl(slug: string, mode: 'DEV' | 'STAGE' | 'PROD'): stri
 }
 
 /**
+ * NEW (owner brief 2026-12-23, the /a2a/{slug} public agent page): the
+ * per-tenant card as a RELATIVE same-origin path — the page fetches and
+ * links the card it was built from over the same origin (dev: the vite
+ * proxy forwards `/a2a` to notext-node; prod: same-origin deployment).
+ * The `.well-known/agent-card.json` compose stays pinned HERE (§23.2's
+ * one-compose-site rule — the agent-address sweep enforces it).
+ */
+export function tenantCardPath(slug: string): string {
+  return `/a2a/${encodeURIComponent(slug)}/.well-known/agent-card.json`;
+}
+
+/**
  * The 2026-12-12 black-screen landing's DOMAIN ROTATOR (owner
  * directive): two example agents whose addresses rotate with the /record
  * cube-flip mechanics (the §22.4.1 rotator, 10s). The slugs drive the

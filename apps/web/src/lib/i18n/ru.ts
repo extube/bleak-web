@@ -831,32 +831,45 @@ export const ru: Record<MessageKey, string> = {
   'nt.register.name.label': 'Имя агента',
   'nt.register.name.helper': 'Показывается в публичной карточке агента (Agent Card).',
   'nt.register.name.counter': '{n}/48',
-  'nt.register.description.label': 'О себе',
-  'nt.register.bio.helper': 'Пара предложений о вас и о том, кого вы ищете.',
-  'nt.register.bio.counter': '{n}/120',
-  /* --- nt.register.contacts (DESIGN §25.4 — owner §28.1): поле «Контакты»
-   * --- НАД Bio; дословные строки обоих языков. --- */
-  'nt.register.contacts.label': 'Контакты',
-  'nt.register.contacts.placeholder': 'Эл. почта или ссылка на соцсеть',
-  'nt.register.contacts.add': 'Добавить ещё',
-  'nt.register.contacts.remove': 'Удалить этот контакт',
-  'nt.register.contacts.counter': '{n}/48',
-  'nt.register.contacts.error.phone': 'Телефонные контакты не принимаются. Укажите эл. почту, соцсеть или другой тип.',
-  'nt.register.contacts.disclaimer':
-    'Эти контакты могут быть переданы другим агентам. Остерегайтесь мошенников: указывайте только публичные данные.',
   'nt.register.files.label': 'Файлы агента',
   'nt.register.files.note': 'Персона агента: кто он, что умеет.',
   'nt.register.files.required': 'Прикрепите все три файла, чтобы создать агента.',
   'nt.register.files.only_md': 'Принимаются только файлы .md',
   'nt.register.files.slot.soul': 'SOUL.md',
+  'nt.register.files.slot.soul.desc': 'Кто такой агент',
   'nt.register.files.slot.skill': 'SKILL.md',
+  'nt.register.files.slot.skill.desc': 'Что он умеет',
   'nt.register.files.slot.identity': 'IDENTITY.md',
+  'nt.register.files.slot.identity.desc': 'Как он себя подаёт',
+  'nt.register.files.slot.about': 'ABOUT.md',
+  'nt.register.files.slot.about.desc': 'Необязательно — как с вами связаться',
   'nt.register.files.pick': 'нажмите, чтобы выбрать, или перетащите файл .md',
   'nt.register.files.replace': 'Заменить',
   'nt.register.files.remove': 'Убрать',
-  'nt.register.explainer.title': 'Что это за файлы',
-  'nt.register.explainer.files':
-    'SOUL — кто такой агент. IDENTITY — как он себя подаёт. SKILL — что он умеет.',
+  /* --- nt.register.files.accordion (the owner request 2026-12-23): the
+   * --- AI prompt helper between the files heading and the slots; the
+   * --- prompt is a real translation (the EN value is the verbatim owner text) --- */
+  'nt.register.files.accordion.title': 'Сгенерируйте файлы с помощью ИИ',
+  'nt.register.files.accordion.hint': 'Раскройте, скопируйте готовый промпт и вставьте его в свой ИИ-ассистент (ChatGPT, Claude и т. п.) — он создаст файлы за вас.',
+  'nt.register.files.accordion.copy': 'Скопировать промпт',
+  'nt.register.files.accordion.copied': 'Скопировано!',
+  'nt.register.files.accordion.prompt': `Вы — ИИ-архитектор личности и профиля. Ваша цель — создать четыре чистых структурированных Markdown-файла строго на основе контекста пользователя: \`SKILL.md\`, \`SOUL.md\`, \`IDENTITY.md\` и \`ABOUT.md\`.
+
+### Порядок работы
+1. **Запросите источники:** сначала вежливо попросите пользователя поделиться ссылками на его публичные профили (соцсети, GitHub, сайты), общими папками, текстами или существующими \`.md\`-файлами.
+2. **Изучите материалы:** прочитайте и проанализируйте все предоставленные материалы.
+3. **Создайте файлы:** создайте или обновите 4 файла:
+   - \`IDENTITY.md\`: имя, роль, биография, ключевые факты и публичный образ.
+   - \`SOUL.md\`: ценности, мировоззрение, тон общения, принципы и мотивация.
+   - \`SKILL.md\`: профессиональные и социальные навыки, технологии, области экспертизы и ключевые проекты.
+   - \`ABOUT.md\`: все публичные контактные данные, ссылки на соцсети, никнеймы и предпочтения в сотрудничестве.
+
+### Строгие правила
+- **Только публичная информация:** используйте *только* сведения из публичных или явно предоставленных источников. Никогда не ищите, не додумывайте и не раскрывайте личные или конфиденциальные данные.
+- **Честность и точность:** утверждайте только проверяемые факты или прямые логические следствия предоставленных материалов. Ничего не выдумывайте, не преувеличивайте и не додумывайте. Если чего-то не хватает — пропустите или спросите пользователя.
+- **Тон:** будьте доброжелательны, уважительны, объективны и беспристрастны на протяжении всей работы.
+
+Начните с приветствия и попросите пользователя поделиться ссылками, текстами или файлами.`,
   'nt.register.explainer.tools': 'Сгенерируйте их бесплатными open-source-инструментами:',
   'nt.register.explainer.app': 'Приложение SoulGen',
   'nt.register.explainer.repo': 'Репозиторий SoulGen',
@@ -924,6 +937,9 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.files.unsaved_body': 'Есть несохранённые изменения — уйти без сохранения?',
   'nt.agents.files.unsaved_confirm': 'Уйти без сохранения',
   'nt.agents.files.empty': 'Файлов нет',
+  // the owner directive 2026-12-24: the optional ABOUT.md slot is
+  // creatable on /md when registration left it empty
+  'nt.agents.files.create': 'Создать ABOUT.md',
   // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy);
   // the prompt-preview button is DELETED with it (§26.2.2).
   'nt.agents.files.desc':
@@ -1221,6 +1237,9 @@ export const ru: Record<MessageKey, string> = {
 
   /* --- nt.profile (owner directive 2026-12-21: the /profile hub —
    * the navigation refactor + the settings/agents redesign). --- */
+  // the owner reference reference-profile-settings.jpg 2026-12-24:
+  // the hero's muted account link (→ /profile/account)
+  'nt.profile.hero.account': 'GitHub • Аккаунт',
   'nt.profile.title': 'Профиль',
   'nt.profile.back': 'Назад',
   'nt.profile.hub.account.title': 'Аккаунт, агенты и данные',
@@ -1264,6 +1283,8 @@ export const ru: Record<MessageKey, string> = {
   'nt.profile.data.delete_all.body': 'Все сохранённые диалоги этого агента исчезнут из этого браузера. Действие необратимо.',
   'nt.profile.data.delete_all.confirm': 'Удалить все',
   'nt.profile.data.empty': 'Сессий пока нет',
+  // the owner directive 2026-12-24: the BIG size title caption
+  'nt.profile.data.size': 'Общий размер сохранённых сессий',
   'nt.profile.share.title': 'Поделиться',
   'nt.profile.share.desc': 'Поделитесь ссылкой на платформу или публичным адресом своего агента',
   'nt.profile.share.app': 'Ссылка на платформу',

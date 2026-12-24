@@ -27,6 +27,11 @@
   let readTicket = 0;
 
   const label = $derived(translate($locale, slot.labelKey as MessageKey));
+  // the per-file description lives one dot below the label key
+  // (nt.register.files.slot.<name>.desc — the page's slot authority)
+  const desc = $derived(
+    translate($locale, `${slot.labelKey}.desc` as MessageKey)
+  );
   const pickHint = $derived(translate($locale, 'nt.register.files.pick'));
   const onlyMd = $derived(translate($locale, 'nt.register.files.only_md'));
   const replaceLabel = $derived(translate($locale, 'nt.register.files.replace'));
@@ -86,7 +91,13 @@
 </script>
 
 <div class="slot">
-  <span class="label">{label}</span>
+  <div class="head">
+    <span class="label">{label}</span>
+    <!-- the owner request 2026-12-23: the per-file description sits right
+         below the .md title (the old "What these files are" explainer
+         block's title + files line were removed with this change) -->
+    <span class="desc">{desc}</span>
+  </div>
   {#if file === null}
     <button
       type="button"
@@ -127,10 +138,23 @@
     gap: var(--nt-space-1);
     justify-items: start;
   }
+  /* the title + description block (the owner request 2026-12-23): the
+   * .md file name on top, the description line right below — the same
+   * title/description sizes as the other form fields */
+  .head {
+    display: grid;
+    gap: var(--nt-space-1);
+  }
   .label {
     font-family: var(--nt-font-mono);
     font-size: 13px;
     color: var(--text-primary);
+  }
+  .desc {
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.5;
   }
   .dropzone {
     display: inline-flex;

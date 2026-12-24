@@ -10,6 +10,13 @@
  *                           injected at serve time (/ = the landing card,
  *                           /harness = the harness card; OG_SITE_URL is the
  *                           public origin for the absolute og:image)
+ *   - agent page         -> GET /a2a/{slug} serves the SPA shell with a
+ *                           per-agent TEXT-ONLY OG block (title/description
+ *                           composed from the upstream Agent Card — the
+ *                           avatar is generated client-side, so there is
+ *                           no static og:image to advertise). POST
+ *                           /a2a/{slug} (JSON-RPC) and the .well-known
+ *                           card stay proxied to the upstream.
  *   - gzip               -> text-heavy assets, when the client sends
  *                           Accept-Encoding: gzip
  *
@@ -71,9 +78,24 @@ function ogRoute(pathname) {
   return OG_ROUTES[pathname] || OG_ROUTES[OG_DEFAULT_ROUTE];
 }
 
+/** The /a2a/{slug} agent page (browser route, not the JSON-RPC/card API). */
+const A2A_PAGE_RE = /^\/a2a\/([^/]+)\/?$/;
+
+/**
+ * The agent-page OG fallbacks (og review 2026-12-24): text-only, no
+ * og:image — the avatar is DiceBear pixel-art generated client-side, so
+ * no static image exists to advertise. The fallback title mirrors the
+ * page's own client-side titleOf(null).
+ */
+const A2A_FALLBACK_TITLE = 'AI-представитель — notext.me';
+const A2A_FALLBACK_DESCRIPTION =
+  'Поговорите с AI-представителем на A2A-сети notext.me: задайте свои вопросы агенту.';
+
+/** Escape a value for safe embedding in a text/attribute position. */
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
 /** The OG block for a route, ready to inject before </head>. */
 function ogMeta(route) {
-  const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const image = OG_SITE_URL + route.image;
   const lines = [
     `<title>${esc(route.title)}</title>`,
@@ -95,6 +117,60 @@ function ogMeta(route) {
 }
 
 /**
+ * The agent-page OG block (owner request 2026-12-24) — TEXT-ONLY: title
+ * + description composed from the agent's public Agent Card (fetched
+ * from the upstream at serve time), no og:image/twitter:image (the
+ * avatar is generated client-side; there is no static image URL to
+ * advertise). The <title> + name="description" pair rides along, same
+ * as the / and /harness cards. An unknown/unreachable slug gets the
+ * generic fallback pair — the browser page itself renders the
+ * not-found state either way.
+ */
+function ogA2aMeta(pathname, card) {
+  const name =
+    card && typeof card.name === 'string' && card.name.trim() !== ''
+      ? card.name.trim()
+      : null;
+  const description =
+    card && typeof card.description === 'string' && card.description.trim() !== ''
+      ? card.description.trim()
+      : null;
+  const title = name === null ? A2A_FALLBACK_TITLE : `${name} — notext.me`;
+  const desc = description === null ? A2A_FALLBACK_DESCRIPTION : description;
+  const lines = [
+    `<title>${esc(title)}</title>`,
+    `<meta name="description" content="${esc(desc)}" />`,
+    '<meta property="og:site_name" content="notext.me" />',
+    '<meta property="og:type" content="website" />',
+    `<meta property="og:url" content="${OG_SITE_URL}${esc(pathname)}" />`,
+    `<meta property="og:title" content="${esc(title)}" />`,
+    `<meta property="og:description" content="${esc(desc)}" />`,
+    '<meta name="twitter:card" content="summary" />',
+    `<meta name="twitter:title" content="${esc(title)}" />`,
+    `<meta name="twitter:description" content="${esc(desc)}" />`
+  ];
+  return '    ' + lines.join('\n    ') + '\n  ';
+}
+
+/** Send an HTML string (already OG-injected) with the shared gzip/HEAD
+ *  handling of serveFile. */
+function sendHtml(res, html, { headOnly, acceptsGzip }) {
+  let body = Buffer.from(html);
+  const headers = {
+    'Content-Type': MIME['.html'],
+    'Cache-Control': 'no-cache' // injected HTML changes per deploy/slug
+  };
+  if (acceptsGzip) {
+    headers['Content-Encoding'] = 'gzip';
+    headers['Vary'] = 'Accept-Encoding';
+    body = gzipSync(body);
+  }
+  headers['Content-Length'] = body.length;
+  res.writeHead(200, headers);
+  res.end(headOnly ? undefined : body);
+}
+
+/**
  * Serve the SPA shell (index.html) with the route's OG tags injected.
  * The tags are inserted right before </head> — the only edit the shell
  * ever gets; HEAD requests get the injected length too, so HEAD and GET
@@ -108,24 +184,53 @@ function ogMeta(route) {
  */
 function serveShell(res, filePath, pathname, { headOnly, acceptsGzip }) {
   try {
-    let body = readFileSync(filePath);
-    body = Buffer.from(
-      body.toString('utf8').replace('</head>', `${ogMeta(ogRoute(pathname))}</head>`)
-    );
-    const headers = {
-      'Content-Type': MIME['.html'],
-      'Cache-Control': cacheControl('.html', filePath)
-    };
-    if (acceptsGzip) {
-      const gz = gzipSync(body);
-      headers['Content-Encoding'] = 'gzip';
-      headers['Vary'] = 'Accept-Encoding';
-      body = gz;
-    }
-    headers['Content-Length'] = body.length;
-    res.writeHead(200, headers);
-    res.end(headOnly ? undefined : body);
+    const html = readFileSync(filePath)
+      .toString('utf8')
+      .replace('</head>', `${ogMeta(ogRoute(pathname))}</head>`);
+    sendHtml(res, html, { headOnly, acceptsGzip });
   } catch {
+    send(res, 404, { 'Content-Type': 'text/plain; charset=utf-8' }, 'Not found');
+  }
+}
+
+/**
+ * The agent's public Agent Card for the OG composition, or null (unknown
+ * slug / upstream down / non-JSON) — the generic fallback pair covers it.
+ * The 2s cap keeps crawler requests off the page's critical path: a slow
+ * upstream must never hold a shell response hostage.
+ */
+async function a2aCard(slug) {
+  if (!UPSTREAM) return null;
+  try {
+    const res = await fetch(
+      `${UPSTREAM}/a2a/${encodeURIComponent(slug)}/.well-known/agent-card.json`,
+      { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(2000) }
+    );
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Serve the /a2a/{slug} agent page as the SPA shell with the per-agent
+ * TEXT-ONLY OG block injected before </head> (owner request 2026-12-24:
+ * crawlers don't run JS — the og/twitter tags must ride the raw HTML).
+ * GET /a2a/{slug} takes the page over from the upstream's static page:
+ * the SPA shell IS the human-facing agent page now; the JSON-RPC POST
+ * and the .well-known card stay proxied (see the request handler).
+ */
+async function serveA2aShell(res, pathname, { headOnly, acceptsGzip }) {
+  try {
+    const slug = pathname.replace(/^\/a2a\//, '').replace(/\/+$/, '');
+    const card = await a2aCard(slug);
+    const html = readFileSync(join(ROOT, 'index.html'))
+      .toString('utf8')
+      .replace('</head>', `${ogA2aMeta(pathname, card)}</head>`);
+    sendHtml(res, html, { headOnly, acceptsGzip });
+  } catch {
+    /* no index.html — broken build */
     send(res, 404, { 'Content-Type': 'text/plain; charset=utf-8' }, 'Not found');
   }
 }
@@ -279,9 +384,21 @@ const server = createServer((req, res) => {
     return;
   }
 
-  // API proxy mode: /api/* and /a2a/* go to the upstream, never to the SPA.
-  // (Checked before the static GET/HEAD gate — the API accepts any method.)
+  const opts = {
+    headOnly: req.method === 'HEAD',
+    acceptsGzip: (req.headers['accept-encoding'] || '').includes('gzip')
+  };
+
+  // API proxy mode: /api/* and the /a2a/* API surface (JSON-RPC POST,
+  // .well-known card) go to the upstream. The ONE /a2a exception: the
+  // browser agent page — GET/HEAD /a2a/{slug} serves the SPA shell with
+  // the per-agent OG injected (og review 2026-12-24); the upstream's
+  // static GET page is superseded by the SPA agent page.
   if (UPSTREAM && /^\/(api|a2a)\//.test(pathname)) {
+    if ((req.method === 'GET' || req.method === 'HEAD') && A2A_PAGE_RE.test(pathname)) {
+      void serveA2aShell(res, pathname, opts);
+      return;
+    }
     void proxyApi(req, res, url);
     return;
   }
@@ -297,11 +414,6 @@ const server = createServer((req, res) => {
     send(res, 403, { 'Content-Type': 'text/plain' }, 'Forbidden');
     return;
   }
-
-  const opts = {
-    headOnly: req.method === 'HEAD',
-    acceptsGzip: (req.headers['accept-encoding'] || '').includes('gzip')
-  };
 
   try {
     let filePath = target;
@@ -326,11 +438,17 @@ const server = createServer((req, res) => {
   // index.html (adapter-static fallback, Concept §5). Paths WITH an
   // extension that miss are genuine 404s (stale hashed assets). The shell
   // gets the route's OG tags injected here — / and /harness carry their
-  // own title/description/image (owner request 2026-12-22).
+  // own title/description/image (owner request 2026-12-22); /a2a/{slug}
+  // carries its text-only agent OG (generic pair without an upstream —
+  // no card to fetch).
   if (extname(pathname) === '') {
     try {
       const index = join(ROOT, 'index.html');
       statSync(index);
+      if (A2A_PAGE_RE.test(pathname)) {
+        void serveA2aShell(res, pathname, opts);
+        return;
+      }
       serveShell(res, index, pathname, opts);
       return;
     } catch {
