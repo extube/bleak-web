@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 
 import Page from '../src/routes/a2a/[slug]/+page.svelte';
-import { hashSlug, slugAvatar } from '../src/routes/a2a/robot';
+import { agentAvatarSvg, agentAvatarUri } from '../src/routes/a2a/agentAvatar';
 import {
   aboutQuestions,
   aboutSkill,
@@ -280,44 +280,40 @@ describe('agentPage — the dialog turn', () => {
 /* (c) the slug-generated avatar                                       */
 /* ------------------------------------------------------------------ */
 
-describe('robot — the slug avatar (owner round 2026-12-23)', () => {
-  it('hashSlug is a stable FNV-1a (pinned value, no randomness)', () => {
-    expect(hashSlug('nano')).toBe(hashSlug('nano'));
-    expect(hashSlug('nano')).toBe(0xb33c384f); // pinned — regenerate deliberately
-    expect(hashSlug('nano')).not.toBe(hashSlug('longtest'));
+describe('agentAvatar — the DiceBear pixel-art avatar (owner round 2026-12-24)', () => {
+  it('is a PURE function of the slug — same slug, same face on every reload', () => {
+    expect(agentAvatarUri('nano')).toBe(agentAvatarUri('nano'));
+    expect(agentAvatarSvg('nano')).toBe(agentAvatarSvg('nano'));
   });
 
-  it('the avatar is a PURE function of the slug — same slug, same grid + eye color', () => {
-    const a = slugAvatar('nano');
-    const b = slugAvatar('nano');
-    expect(b.grid).toEqual(a.grid);
-    expect(b.pal).toEqual(a.pal);
-    // 7 rows × 9 cols, valid characters only
-    expect(a.grid).toHaveLength(7);
-    for (const row of a.grid) {
-      expect(row).toHaveLength(9);
-      expect(row).toMatch(/^[.kameh]+$/);
-    }
+  it('different slugs render different avatars', () => {
+    expect(agentAvatarUri('nano')).not.toBe(agentAvatarUri('longtest'));
   });
 
-  it('the eye color comes from the accent set (the hash bits pick it)', () => {
-    const pal = slugAvatar('longtest').pal;
-    expect(['#4E7A5B', '#5E8C6A', '#B86B52', '#5A768C', '#B38A4C', '#85627B', '#D6D2CC', '#C98A6B']).toContain(pal.e);
+  it('the URI is an svg data URI; the SVG string is valid markup', () => {
+    expect(agentAvatarUri('nano')).toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
+    expect(agentAvatarSvg('nano')).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
   });
 
-  it('rendered rects carry the slug palette (the avatar is slug-specific in the DOM)', async () => {
-    const { container } = render(Page);
+  it('the page renders the avatar <img> per state (intro hero / dialog bar, filling the circles)', async () => {
+    const { container, getByText } = render(Page);
     await waitFor(() =>
       expect(container.querySelector('.agent-name')?.textContent).toBe('Ada')
     );
-    const hero = container.querySelector('.avatar-lg svg');
-    expect(hero).toBeTruthy();
-    // the eye rects exist and are NOT the default brand green — 'ada' hashes
-    // to a different tone than the ROBOT_PAL default (#4E7A5B)
-    const eyeRects = [...hero!.querySelectorAll('rect')].filter(
-      (r) => r.getAttribute('fill') !== '#262423' && r.getAttribute('fill') !== '#8C8782'
+    // intro: the hero avatar
+    expect(container.querySelectorAll('img.pixel-avatar')).toHaveLength(1);
+    // dialog: the compact bar's avatar
+    getByText('Над чем ты сейчас работаешь?').closest('button')!.click();
+    await waitFor(() =>
+      expect(
+        container.querySelectorAll('.bubble-agent:not(.typing-bubble)').length
+      ).toBe(1)
     );
-    expect(eyeRects.length).toBeGreaterThan(0);
+    const imgs = container.querySelectorAll('img.pixel-avatar');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]!.getAttribute('src')).toMatch(/^data:image\/svg\+xml;/);
+    // both states' avatars come from the SAME slug seed
+    expect(imgs[0]!.closest('.avatar-bar')).toBeTruthy();
   });
 });
 

@@ -22,7 +22,8 @@
    * Visual tokens live in ./agent-page-tokens.css (the §2.4 token
    * discipline); type: Playfair Display (headings), Inter (body — the
    * layout default), JetBrains Mono (the footer JSON link). The avatar
-   * is the pixel robot (./RobotAvatar — no photo in a card).
+   * is the generated pixel-art avatar (./AgentAvatar — no photo in a
+   * card; DiceBear pixel-art seeded by the slug).
    */
   import '@fontsource/playfair-display/latin-700.css';
   import '@fontsource/playfair-display/cyrillic-700.css';
@@ -44,7 +45,7 @@
     type AgentPageError
   } from '#lib/notext/agentPage';
   import { renderMarkdown } from '#lib/notext/markdown';
-  import RobotAvatar from '../RobotAvatar.svelte';
+  import AgentAvatar from '../AgentAvatar.svelte';
 
   /** The current view of the ready page. */
   type View = 'intro' | 'dialog';
@@ -256,7 +257,7 @@
           <!-- STATE 1 — the hero card + the interaction card -->
           <section class="mini-card hero-card" aria-label="О агенте">
             <span class="avatar avatar-lg">
-              <RobotAvatar scale={8} slug={slug} />
+              <AgentAvatar {slug} />
             </span>
             <p class="greet">Привет! Я AI-представитель</p>
             <h1 class="agent-name">{card.name}</h1>
@@ -401,7 +402,7 @@
           <section class="mini-card agent-bar" aria-label="Агент">
             <button class="bar-left" type="button" onclick={reset} title="Начать сначала">
               <span class="avatar avatar-bar">
-                <RobotAvatar scale={4} slug={slug} />
+                <AgentAvatar {slug} />
               </span>
               <span class="bar-names">
                 <span class="bar-name">{card.name}</span>
@@ -651,8 +652,8 @@
   }
 
   .avatar-lg {
-    width: 76px;
-    height: 76px;
+    width: 96px;
+    height: 96px;
     box-shadow: 0 0 0 4px var(--bg-sheet);
   }
 
@@ -870,8 +871,8 @@
   }
 
   .avatar-bar {
-    width: 40px;
-    height: 40px;
+    width: 48px;
+    height: 48px;
   }
 
   .bar-names {
