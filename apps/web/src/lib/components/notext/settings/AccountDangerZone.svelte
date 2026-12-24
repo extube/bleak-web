@@ -174,7 +174,6 @@
     </button>
   </div>
 </section>
-
 {#if dialogOpen}
   <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && closeDialog()}>
     <div
@@ -211,18 +210,23 @@
 {/if}
 
 <style>
+  /* the reference danger card (temp/reference-profile-agent.jpg): the
+     red left accent, the red heading, the outlined red button */
   .danger {
     display: grid;
     gap: var(--nt-space-3);
     padding: var(--nt-space-5);
-    border: 1px solid var(--danger);
-    border-radius: var(--nt-radius-card);
+    background: var(--nt-profile-card);
+    border: 1px solid var(--nt-profile-border);
+    border-left: 3px solid var(--nt-profile-danger);
+    border-radius: 16px;
   }
   h2 {
     margin: 0;
     font-family: var(--nt-font-sans);
-    font-size: 15px;
-    color: var(--text-primary);
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--nt-profile-danger);
   }
   .row {
     display: grid;
@@ -241,7 +245,7 @@
     cursor: pointer;
   }
   .btn.export {
-    border: 1px solid var(--border-default);
+    border: 1px solid var(--nt-profile-border);
     background: transparent;
     color: var(--text-primary);
   }
@@ -251,14 +255,14 @@
   }
   .btn.delete,
   .btn.confirm {
-    border: 1px solid var(--danger);
+    border: 1px solid var(--nt-profile-danger);
     background: transparent;
-    color: var(--danger);
+    color: var(--nt-profile-danger);
   }
   .btn.delete:hover,
   .btn.delete:focus-visible,
   .btn.confirm:not(:disabled):hover {
-    background: var(--danger);
+    background: var(--nt-profile-danger);
     color: var(--nt-on-accent);
   }
   .btn:disabled {

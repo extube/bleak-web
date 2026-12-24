@@ -66,7 +66,8 @@ const setVisibility = (value: string | null): void => {
 const RECORD_PAGE = 'src/routes/record/+page.svelte';
 const EMPTY_STATE = 'src/lib/components/notext/sessions/ChatEmptyState.svelte';
 const COPY_MODULE = 'src/lib/notext/recordBlockCopy.ts';
-const AGENTS_PAGE = 'src/routes/profile/agent/+page.svelte';
+/** The kit: every /profile/* sub-page composes its column through it. */
+const BENTO_PAGE = 'src/lib/components/notext/profile/BentoPage.svelte';
 const SETTINGS_PAGE = 'src/routes/profile/+page.svelte';
 const CHATS_PAGE = 'src/routes/harness/+page.svelte';
 
@@ -664,7 +665,7 @@ describe('§26.1 — the block never shifts the form (the purely-presentational 
 
 describe('§26.5 — the ONE shared centered content width (agents + settings + record; chats excluded)', () => {
   it('all three pages compose the §23.4 formula through the shared token in their ≥768px blocks; no literal per-page cap survives', () => {
-    for (const file of [AGENTS_PAGE, SETTINGS_PAGE, RECORD_PAGE]) {
+    for (const file of [BENTO_PAGE, SETTINGS_PAGE, RECORD_PAGE]) {
       const src = source(file);
       const start = src.indexOf('@media (min-width: 768px)');
       expect(start, `no ≥768px media block in ${file}`).toBeGreaterThan(-1);
@@ -712,27 +713,34 @@ describe('§26.5 + the owner directive 2026-12-24 — the /profile tree shares t
     'src/routes/profile/account/agent/[id]/md/+page.svelte',
     'src/routes/profile/account/agent/[id]/contacts/+page.svelte'
   ];
+  const BENTO_PAGE = 'src/lib/components/notext/profile/BentoPage.svelte';
+  const HUB = 'src/routes/profile/+page.svelte';
 
-  it('every /profile/* page composes the shared token formula in its ≥768px block + caps its content blocks at the token (no literal caps)', () => {
+  it('every /profile/* page composes through the shared kit or the hub — BentoPage carries the ≥768px token formula + the content cap; the hub keeps its own', () => {
+    const kit = source(BENTO_PAGE);
+    const start = kit.indexOf('@media (min-width: 768px)');
+    expect(start, 'no ≥768px media block in the kit').toBeGreaterThan(-1);
+    const media = kit.slice(start, kit.indexOf('}', kit.indexOf('}', start) + 1));
+    expect(media, 'kit token formula').toMatch(
+      /max-width:\s*calc\(var\(--nt-page-content-max\)\s*\+\s*2\s*\*\s*var\(--nt-space-8\)\)/
+    );
+    expect(kit, 'kit content cap').toMatch(/max-width:\s*var\(--nt-page-content-max\)/);
+    const hub = source(HUB);
+    expect(hub, 'hub token formula').toMatch(
+      /max-width:\s*calc\(var\(--nt-page-content-max\)\s*\+\s*2\s*\*\s*var\(--nt-space-8\)\)/
+    );
+    expect(hub, 'hub centering').toMatch(/margin-inline:\s*auto/);
+  });
+
+  it('every /profile/* page renders through the kit or IS the hub (the ONE-width rule by construction)', () => {
     for (const file of PROFILE_PAGES) {
-      const src = source(file);
-      const start = src.indexOf('@media (min-width: 768px)');
-      expect(start, `no ≥768px media block in ${file}`).toBeGreaterThan(-1);
-      const media = src.slice(start, src.indexOf('}', src.indexOf('}', start) + 1));
-      expect(media, `${file} token formula`).toMatch(
-        /max-width:\s*calc\(var\(--nt-page-content-max\)\s*\+\s*2\s*\*\s*var\(--nt-space-8\)\)/
-      );
-      expect(media, `${file} no literal cap`).not.toMatch(/max-width:\s*calc\(\d+px/);
-      expect(media, `${file} centering`).toMatch(/margin-inline:\s*auto/);
-      // the content-block cap: some rule composes the 720px column
-      expect(src, `${file} content cap`).toMatch(
-        /max-width:\s*var\(--nt-page-content-max\)/
-      );
+      if (file === HUB) continue;
+      expect(source(file), `${file} uses BentoPage`).toMatch(/<BentoPage/);
     }
   });
 
-  it('no /profile/* page hardcodes a different px column (the 380px regression cannot return)', () => {
-    for (const file of PROFILE_PAGES) {
+  it('no /profile page or the kit hardcodes a different px column (the 380px regression cannot return)', () => {
+    for (const file of [...PROFILE_PAGES, BENTO_PAGE]) {
       expect(source(file), `${file} literal px max-width`).not.toMatch(/max-width:\s*\d+px/);
     }
   });

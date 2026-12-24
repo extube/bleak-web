@@ -368,7 +368,7 @@ describe('the help + faq pages', () => {
   it('the help page links the dedicated document paths (the CURRENT locale) + the FAQ sub-page + /docs', async () => {
     render(HelpPage);
     await waitFor(() => {
-      const hrefs = Array.from(document.querySelectorAll('a.row')).map((r) => r.getAttribute('href'));
+      const hrefs = Array.from(document.querySelectorAll('a.brow')).map((r) => r.getAttribute('href'));
       expect(hrefs).toContain('/profile/help/faq');
       expect(hrefs).toContain('/docs');
       expect(hrefs).toContain('/docs/privacy/en');
@@ -398,7 +398,7 @@ describe('the agent hub (/profile/agent)', () => {
     });
     // the persona identity card is GONE from the hub (the chips stay)
     expect(screen.queryByText(t('nt.agents.identity.title'))).toBeNull();
-    const hrefs = Array.from(document.querySelectorAll('a.row')).map((r) => r.getAttribute('href'));
+    const hrefs = Array.from(document.querySelectorAll('a.brow')).map((r) => r.getAttribute('href'));
     expect(hrefs).toContain('/profile/account/agent/a1/name');
     expect(hrefs).toContain('/profile/account/agent/a1/md');
     expect(hrefs).toContain('/profile/account/agent/a1/contacts');

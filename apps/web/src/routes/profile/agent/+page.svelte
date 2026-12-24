@@ -1,16 +1,16 @@
 <script lang="ts">
   /**
-   * /profile/agent (owner directive 2026-12-21, the 2026-12-24
-   * amendment): Agent Management — the header agent switcher (the exact
-   * AgentSelector + `?agent=` sync the old /harness/agents page ran) and
-   * the per-agent menu rows: Agent name / Agent files / Contacts (the
+   * /profile/agent (owner directives 2026-12-21 + the 2026-12-24 bento
+   * restyle per temp/reference-profile-agent.jpg): Agent Management —
+   * the BentoPage shell (rounded-square back + the bold centered
+   * title + the share icon top-right), the pill-shaped agent selector
+   * with the muted «Ваши агенты…» line below it, the stacked-rows
+   * settings card (Agent name / Agent files / Contacts — the
    * /profile/account/agent/<id>/{name,md,contacts} sub-views) and the
-   * DangerZone delete (typed-slug confirm). The identity PERSONA CARD is
-   * REMOVED (owner directive 2026-12-24): the hub keeps ONLY the chips
-   * for choosing the agent — the token-scoped persona surface lives on
-   * the sub-views (the md/name pages degrade with the custody mapping,
-   * TZ §I5). The Share-agent button (→ /profile/share?agent=…) stays.
-   * Demos and agent-less users see the register card.
+   * DangerZone delete (the red-accent bento card, typed-slug confirm).
+   * The identity PERSONA CARD is REMOVED (owner directive 2026-12-24):
+   * the hub keeps ONLY the chips for choosing the agent. Demos and
+   * agent-less users see the register card.
    */
   import { goto, replaceState } from '$app/navigation';
   import { page } from '$app/state';
@@ -23,9 +23,9 @@
   import { isApiError } from '#lib/notext/agentSurface';
   import AgentSelector from '#lib/components/notext/agents/AgentSelector.svelte';
   import DangerZone from '#lib/components/notext/agents/DangerZone.svelte';
-  import BackButton from '#lib/components/notext/profile/BackButton.svelte';
-  import BlockCard from '#lib/components/notext/profile/BlockCard.svelte';
-  import MenuRow from '#lib/components/notext/profile/MenuRow.svelte';
+  import BentoPage from '#lib/components/notext/profile/BentoPage.svelte';
+  import BentoCard from '#lib/components/notext/profile/BentoCard.svelte';
+  import BentoRow from '#lib/components/notext/profile/BentoRow.svelte';
   import IconShare from '#lib/components/notext/profile/IconShare.svelte';
 
   const profileHref = resolve('/profile');
@@ -111,16 +111,13 @@
   }
 </script>
 
-<svelte:head>
-  <title>{title} · notext</title>
-</svelte:head>
-
-<section class="page">
-  <div class="page-title">
-    <BackButton label={back} href={profileHref} />
-    <h1 class="title">{title}</h1>
+<BentoPage {title} backLabel={back} backHref={profileHref} centered>
+  {#snippet headerRight()}
     {#if agent !== null && !isDemo}
-      <!-- the Share-agent button → /profile/share?agent=<id> -->
+      <!-- the Share-agent button → /profile/share?agent=<id> (the
+           reference's minimalist top-right icon) -->
+      <!-- href composes the resolve()-ed shareBase; the rule cannot
+           trace the composed string — disabled here. -->
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
       <a
         class="share"
@@ -131,110 +128,67 @@
         <IconShare />
       </a>
     {/if}
-  </div>
+  {/snippet}
 
-  <div class="blocks">
-    {#if $session === null}
-      <p class="note">{translate($locale, 'nt.common.loading' as MessageKey)}</p>
-    {:else if isDemo}
-      <div class="no-agent">
-        <p class="note">{demoDesc}</p>
-        <!-- registerHref IS a resolve() result; the rule cannot trace
-             through the const — disabled here. -->
-        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-        <a class="register-link" href={registerHref}>{demoCreate}</a>
-      </div>
-    {:else if agents.length === 0}
-      <div class="no-agent">
-        <p class="note">{noAgent}</p>
-        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-        <a class="register-link" href={registerHref}>{registerLabel}</a>
-      </div>
-    {:else if agent !== null}
-      <!-- the header chips — the ONE agent-picker surface (the owner
-           directive 2026-12-24: the persona card is gone, the chips stay) -->
-      <AgentSelector {agents} selectedId={agent.id} onselect={setActiveAgent} />
+  {#if $session === null}
+    <p class="note">{translate($locale, 'nt.common.loading' as MessageKey)}</p>
+  {:else if isDemo}
+    <div class="no-agent">
+      <p class="note">{demoDesc}</p>
+      <!-- registerHref IS a resolve() result; the rule cannot trace
+           through the const — disabled here. -->
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+      <a class="register-link" href={registerHref}>{demoCreate}</a>
+    </div>
+  {:else if agents.length === 0}
+    <div class="no-agent">
+      <p class="note">{noAgent}</p>
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+      <a class="register-link" href={registerHref}>{registerLabel}</a>
+    </div>
+  {:else if agent !== null}
+    <!-- the TOP SECTION: the pill selector + the muted description
+         (the reference — the desc text is NOT inside a card) -->
+    <AgentSelector {agents} selectedId={agent.id} onselect={setActiveAgent} />
 
-      <!-- the per-agent menu rows (the <id> rides the URL) -->
-      <BlockCard>
-        <MenuRow
-          icon="name"
-          label={rowName}
-          desc={rowNameDesc}
-          href={nameHrefPattern(agent.id)}
-        />
-        <MenuRow
-          icon="files"
-          label={rowFiles}
-          desc={rowFilesDesc}
-          href={mdHrefPattern(agent.id)}
-        />
-        <MenuRow
-          icon="contacts"
-          label={rowContacts}
-          desc={rowContactsDesc}
-          href={contactsHrefPattern(agent.id)}
-        />
-      </BlockCard>
-
-      <DangerZone
-        agentId={agent.id}
-        slug={agent.slug}
-        name={agent.name ?? agent.slug}
-        onDelete={deleteAgent}
+    <!-- the MAIN SETTINGS CARD: the stacked rows with left icons and
+         right chevrons (the <id> rides the URLs) -->
+    <BentoCard rows>
+      <BentoRow
+        icon="user"
+        title={rowName}
+        desc={rowNameDesc}
+        href={nameHrefPattern(agent.id)}
       />
-    {/if}
-  </div>
-</section>
+      <BentoRow
+        icon="file"
+        title={rowFiles}
+        desc={rowFilesDesc}
+        href={mdHrefPattern(agent.id)}
+      />
+      <BentoRow
+        icon="contacts"
+        title={rowContacts}
+        desc={rowContactsDesc}
+        href={contactsHrefPattern(agent.id)}
+      />
+    </BentoCard>
+
+    <DangerZone
+      agentId={agent.id}
+      slug={agent.slug}
+      name={agent.name ?? agent.slug}
+      onDelete={deleteAgent}
+    />
+  {/if}
+</BentoPage>
 
 <style>
-  .page {
-    padding: var(--nt-space-4);
-  }
-  .page-title {
-    display: flex;
-    align-items: center;
-    gap: var(--nt-space-3);
-    margin: 0 0 var(--nt-space-6);
-  }
-  .title {
-    margin: 0;
-    flex: 1;
-    min-width: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 20px;
-    color: var(--text-primary);
-  }
-  .share {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    flex: none;
-    border-radius: var(--nt-radius-input);
-    color: var(--text-secondary);
-  }
-  .share:hover {
-    background: var(--bg-overlay);
-    color: var(--text-primary);
-  }
-  .share:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: 2px;
-    box-shadow: var(--nt-focus-ring);
-  }
-  .blocks {
-    display: grid;
-    gap: var(--nt-space-4);
-    width: 100%;
-    max-width: var(--nt-page-content-max);
-  }
   .note {
     margin: 0;
     font-family: var(--nt-font-sans);
     font-size: 14px;
-    color: var(--text-secondary);
+    color: var(--nt-profile-muted);
     line-height: 1.6;
   }
   .no-agent {
@@ -242,27 +196,38 @@
     gap: var(--nt-space-3);
     justify-items: start;
     padding: var(--nt-space-5);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-default);
-    border-radius: var(--nt-radius-card);
+    background: var(--nt-profile-card);
+    border: 1px solid var(--nt-profile-border);
+    border-radius: 16px;
   }
   .register-link {
     font-family: var(--nt-font-sans);
     font-size: 14px;
     color: var(--accent-blue);
   }
-  /* §7 focus discipline: the links show the focus ring */
   .register-link:focus-visible {
     outline: 2px solid var(--accent-blue);
     outline-offset: 2px;
     box-shadow: var(--nt-focus-ring);
     border-radius: var(--nt-radius-input);
   }
-  @media (min-width: 768px) {
-    .page {
-      padding: var(--nt-space-6) var(--nt-space-8);
-      max-width: calc(var(--nt-page-content-max) + 2 * var(--nt-space-8));
-      margin-inline: auto;
-    }
+  /* the reference's minimalist top-right share icon */
+  .share {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 12px;
+    color: var(--text-primary);
+  }
+  .share:hover {
+    background: var(--nt-profile-card);
+  }
+  .share:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
   }
 </style>

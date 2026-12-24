@@ -73,6 +73,8 @@
   --nt-profile-border: #232930; /* the subtle thin card borders */
   --nt-profile-muted: #7a828a; /* the muted cool-gray subtitles */
   --nt-profile-badge: #232930; /* the dark circular icon badges */
+  --nt-profile-back: #1a2026; /* the rounded-square back buttons */
+  --nt-profile-danger: #e5484d; /* the reference danger accent */
 
   /* --- the /record AI prompt accordion (the owner restyle 2026-12-23,
    * reference-accordion-1.jpg — the exact owner-specified palette) ------- */

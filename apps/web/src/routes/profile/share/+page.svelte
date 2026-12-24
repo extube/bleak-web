@@ -1,11 +1,13 @@
 <script lang="ts">
   /**
-   * /profile/share (owner directive 2026-12-21): the Sharing block —
-   * the platform link AND (when an agent is selected — the ?agent=
-   * param from /profile/agent's Share button, else the active agent)
-   * the agent's public address, each with the copy icon-button and the
-   * social share buttons (X / Telegram / WhatsApp / LinkedIn / Email —
-   * the standard web-share intent URLs).
+   * /profile/share (owner directives 2026-12-21 + the 2026-12-24 bento
+   * restyle): the Sharing block — the BentoPage shell (the back square
+   * + the bold title + the muted subtitle) and, when an agent is
+   * selected (the ?agent= param from /profile/agent's Share button,
+   * else the active agent), the agent's public address card above the
+   * platform link card — each with the copy icon-button and the social
+   * share buttons (X / Telegram / WhatsApp / LinkedIn / Email — the
+   * standard web-share intent URLs).
    */
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
@@ -15,8 +17,8 @@
   import { agentAddressUrl } from '#lib/config';
   import { MODE } from '#lib/notext/flags';
   import IconCopyButton from '#lib/components/notext/kit/IconCopyButton.svelte';
-  import BackButton from '#lib/components/notext/profile/BackButton.svelte';
-  import BlockCard from '#lib/components/notext/profile/BlockCard.svelte';
+  import BentoPage from '#lib/components/notext/profile/BentoPage.svelte';
+  import BentoCard from '#lib/components/notext/profile/BentoCard.svelte';
 
   const profileHref = resolve('/profile');
 
@@ -68,61 +70,50 @@
   }
 </script>
 
-<svelte:head>
-  <title>{title} · notext</title>
-</svelte:head>
-
-<section class="page">
-  <div class="page-title">
-    <BackButton label={back} href={profileHref} />
-    <h1 class="title">{title}</h1>
-  </div>
-  <p class="page-desc">{desc}</p>
-  <div class="blocks">
-    {#if isDemo}
-      <p class="note">{translate($locale, 'nt.harness.empty.desc' as MessageKey)}</p>
-    {:else}
-      {#if agent !== null && agentUrl !== null}
-        <BlockCard>
-          <div class="link-row">
-            <div class="link-text">
-              <span class="link-label">{agentLabel}</span>
-              <span class="link-value">{agentUrl}</span>
-            </div>
-            <IconCopyButton value={agentUrl} />
-          </div>
-          <div class="socials">
-            {#each socials(agentUrl, agentLabel) as item (item.href)}
-              <!-- the external intent URL is composed here, not a resolve()
-                   route — the navigation rule cannot trace it. -->
-              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-              <a class="social" href={item.href} target="_blank" rel="noopener noreferrer" aria-label={item.label} title={item.label}>
-                {@render SocialIcon(item.icon)}
-              </a>
-            {/each}
-          </div>
-        </BlockCard>
-      {/if}
-      <BlockCard>
+<BentoPage {title} backLabel={back} backHref={profileHref} subtitle={desc}>
+  {#if isDemo}
+    <p class="note">{translate($locale, 'nt.harness.empty.desc' as MessageKey)}</p>
+  {:else}
+    {#if agent !== null && agentUrl !== null}
+      <BentoCard>
         <div class="link-row">
           <div class="link-text">
-            <span class="link-label">{appLabel}</span>
-            <span class="link-value">{appUrl}</span>
+            <span class="link-label">{agentLabel}</span>
+            <span class="link-value">{agentUrl}</span>
           </div>
-          <IconCopyButton value={appUrl} />
+          <IconCopyButton value={agentUrl} />
         </div>
         <div class="socials">
-          {#each socials(appUrl, appLabel) as item (item.href)}
+          {#each socials(agentUrl, agentLabel) as item (item.href)}
+            <!-- the external intent URL is composed here, not a resolve()
+                 route — the navigation rule cannot trace it. -->
             <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
             <a class="social" href={item.href} target="_blank" rel="noopener noreferrer" aria-label={item.label} title={item.label}>
               {@render SocialIcon(item.icon)}
             </a>
           {/each}
         </div>
-      </BlockCard>
+      </BentoCard>
     {/if}
-  </div>
-</section>
+    <BentoCard>
+      <div class="link-row">
+        <div class="link-text">
+          <span class="link-label">{appLabel}</span>
+          <span class="link-value">{appUrl}</span>
+        </div>
+        <IconCopyButton value={appUrl} />
+      </div>
+      <div class="socials">
+        {#each socials(appUrl, appLabel) as item (item.href)}
+          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+          <a class="social" href={item.href} target="_blank" rel="noopener noreferrer" aria-label={item.label} title={item.label}>
+            {@render SocialIcon(item.icon)}
+          </a>
+        {/each}
+      </div>
+    </BentoCard>
+  {/if}
+</BentoPage>
 
 {#snippet SocialIcon(icon: 'x' | 'telegram' | 'whatsapp' | 'linkedin' | 'email')}
   <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -144,40 +135,19 @@
 {/snippet}
 
 <style>
-  .page {
-    padding: var(--nt-space-4);
-  }
-  .page-title {
-    display: flex;
-    align-items: center;
-    gap: var(--nt-space-3);
-    margin: 0 0 var(--nt-space-2);
-  }
-  .title {
+  .note {
     margin: 0;
     font-family: var(--nt-font-sans);
-    font-size: 20px;
-    color: var(--text-primary);
-  }
-  .page-desc {
-    margin: 0 0 var(--nt-space-6);
-    font-family: var(--nt-font-sans);
-    font-size: 13px;
-    color: var(--text-secondary);
+    font-size: 14px;
+    color: var(--nt-profile-muted);
     line-height: 1.6;
-  }
-  .blocks {
-    display: grid;
-    gap: var(--nt-space-4);
-    width: 100%;
-    max-width: var(--nt-page-content-max);
   }
   .link-row {
     display: flex;
     align-items: center;
     gap: var(--nt-space-3);
     width: 100%;
-    padding: var(--nt-space-2) var(--nt-space-4);
+    padding: 0 0 var(--nt-space-2);
   }
   .link-text {
     flex: 1;
@@ -194,7 +164,7 @@
   .link-value {
     font-family: var(--nt-font-sans);
     font-size: 12px;
-    color: var(--text-tertiary);
+    color: var(--nt-profile-muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -202,7 +172,7 @@
   .socials {
     display: flex;
     gap: var(--nt-space-2);
-    padding: 0 var(--nt-space-4) var(--nt-space-1);
+    padding-top: var(--nt-space-2);
   }
   .social {
     display: inline-flex;
@@ -210,31 +180,17 @@
     justify-content: center;
     width: 32px;
     height: 32px;
-    border: 1px solid var(--border-default);
+    border: 1px solid var(--nt-profile-border);
     border-radius: var(--nt-radius-input);
-    color: var(--text-secondary);
+    color: var(--nt-profile-muted);
   }
   .social:hover {
-    background: var(--bg-overlay);
+    background: var(--nt-profile-badge);
     color: var(--text-primary);
   }
   .social:focus-visible {
     outline: 2px solid var(--accent-blue);
     outline-offset: 2px;
     box-shadow: var(--nt-focus-ring);
-  }
-  .note {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 14px;
-    color: var(--text-secondary);
-    line-height: 1.6;
-  }
-  @media (min-width: 768px) {
-    .page {
-      padding: var(--nt-space-6) var(--nt-space-8);
-      max-width: calc(var(--nt-page-content-max) + 2 * var(--nt-space-8));
-      margin-inline: auto;
-    }
   }
 </style>

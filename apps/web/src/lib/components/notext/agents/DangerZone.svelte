@@ -184,35 +184,37 @@
 <style>
   .danger {
     display: grid;
-    gap: var(--nt-space-3);
-    justify-items: start;
+    gap: var(--nt-space-4);
+    justify-items: stretch;
     padding: var(--nt-space-5);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-default);
-    border-left: 3px solid var(--danger);
-    border-radius: var(--nt-radius-card);
+    background: var(--nt-profile-card);
+    border: 1px solid var(--nt-profile-border);
+    border-left: 3px solid var(--nt-profile-danger);
+    border-radius: 16px;
   }
   .panel-title {
     margin: 0;
     font-family: var(--nt-font-sans);
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--danger);
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--nt-profile-danger);
   }
+  /* the reference outlined red button — full-width */
   .delete {
-    min-height: var(--nt-control-h);
+    min-height: 46px;
+    width: 100%;
     padding: 0 var(--nt-space-5);
     background: transparent;
-    border: 1px solid var(--danger);
-    border-radius: var(--nt-radius-input);
+    border: 1px solid var(--nt-profile-danger);
+    border-radius: 12px;
     font-family: var(--nt-font-sans);
     font-size: 14px;
-    font-weight: 500;
-    color: var(--danger);
+    font-weight: 600;
+    color: var(--nt-profile-danger);
     cursor: pointer;
   }
   .delete:hover {
-    background: color-mix(in srgb, var(--danger) 12%, transparent);
+    background: color-mix(in srgb, var(--nt-profile-danger) 12%, transparent);
   }
   .delete:focus-visible {
     outline: 2px solid var(--accent-blue);
@@ -315,13 +317,13 @@
     opacity: 0.5;
     cursor: default;
   }
-  /* UI26-02 (§26.2.1): the block-description footer — muted small text,
-     the block shell's last child */
+  /* UI26-02 (§26.2.1): the block-description footer — the muted warning
+     caption (the reference), the block shell's last child */
   .block-desc {
     margin: 0;
     font-family: var(--nt-font-sans);
     font-size: 13px;
-    color: var(--text-secondary);
+    color: var(--nt-profile-muted);
     line-height: 1.6;
   }
 </style>

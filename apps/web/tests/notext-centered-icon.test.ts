@@ -41,7 +41,8 @@ function source(relativePath: string): string {
   return readFileSync(join(WEB_ROOT, relativePath), 'utf8');
 }
 
-const AGENTS_PAGE = 'src/routes/profile/agent/+page.svelte';
+/** The kit: every /profile/* sub-page composes its column through it. */
+const BENTO_PAGE = 'src/lib/components/notext/profile/BentoPage.svelte';
 const SETTINGS_PAGE = 'src/routes/profile/+page.svelte';
 const SETTINGS_VIEW = 'src/lib/components/notext/settings/SettingsView.svelte';
 const RECORD_PAGE = 'src/routes/record/+page.svelte';
@@ -94,7 +95,7 @@ describe('§23.4 + §26.5 — the three pages center their whole column through 
   });
 
   it.each([
-    ['agents', AGENTS_PAGE],
+    ['agents (via the BentoPage kit)', BENTO_PAGE],
     ['settings', SETTINGS_PAGE],
     ['record', RECORD_PAGE]
   ])('%s: the desktop .page rule composes the SHARED token formula + margin-inline auto (%s)', (_name, file) => {
@@ -120,7 +121,7 @@ describe('§23.4 + §26.5 — the three pages center their whole column through 
   });
 
   it.each([
-    ['agents', AGENTS_PAGE],
+    ['agents (via the BentoPage kit)', BENTO_PAGE],
     ['settings', SETTINGS_PAGE],
     ['record', RECORD_PAGE]
   ])('%s: mobile is untouched — the base .page rule stays the §14.2.1 16px block with NO centering', (_name, file) => {
@@ -162,22 +163,11 @@ describe('§23.4 + §26.5 — the three pages center their whole column through 
       return /\.page\s*\{[^}]*margin-inline:\s*auto/.test(src);
     }).map((f) => relative(WEB_ROOT, f).split(sep).join('/'));
     expect(centered.sort()).toEqual([
-      // the /docs page left the centered-column list (owner round
-      // 2026-12-22): the docs portal is a sidebar layout, not a centered
-      // content column — no .page centering rule there anymore.
+      // the 2026-12-24 bento restyle: the /profile/* pages compose their
+      // column through the SHARED BentoPage kit — the only new centering
+      // rule beside the hub (which keeps its own) and /record.
+      'src/lib/components/notext/profile/BentoPage.svelte',
       'src/routes/profile/+page.svelte',
-      'src/routes/profile/account/+page.svelte',
-      'src/routes/profile/account/agent/[id]/contacts/+page.svelte',
-      'src/routes/profile/account/agent/[id]/md/+page.svelte',
-      'src/routes/profile/account/agent/[id]/name/+page.svelte',
-      'src/routes/profile/account/more/+page.svelte',
-      'src/routes/profile/account/passkeys/+page.svelte',
-      'src/routes/profile/account/tokens/+page.svelte',
-      'src/routes/profile/agent/+page.svelte',
-      'src/routes/profile/data/+page.svelte',
-      'src/routes/profile/help/+page.svelte',
-      'src/routes/profile/help/faq/+page.svelte',
-      'src/routes/profile/share/+page.svelte',
       'src/routes/record/+page.svelte'
     ]);
   });

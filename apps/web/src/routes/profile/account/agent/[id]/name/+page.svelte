@@ -17,7 +17,7 @@
   import { getAgentToken } from '#lib/notext/agentTokens';
   import { notext } from '#lib/notext/api';
   import { humanMessage } from '#lib/notext/agentSurface';
-  import BackButton from '#lib/components/notext/profile/BackButton.svelte';
+  import BentoPage from '#lib/components/notext/profile/BentoPage.svelte';
 
   const agentHref = resolve('/profile/agent');
 
@@ -89,11 +89,7 @@
   <title>{title} · notext</title>
 </svelte:head>
 
-<section class="page">
-  <div class="page-title">
-    <BackButton label={back} href={nameHref} />
-    <h1 class="title">{title}</h1>
-  </div>
+<BentoPage {title} backLabel={back} backHref={nameHref}>
   {#if agent !== null}
     <form
       class="card"
@@ -123,24 +119,9 @@
       </div>
     </form>
   {/if}
-</section>
+</BentoPage>
 
 <style>
-  .page {
-    padding: var(--nt-space-4);
-  }
-  .page-title {
-    display: flex;
-    align-items: center;
-    gap: var(--nt-space-3);
-    margin: 0 0 var(--nt-space-6);
-  }
-  .title {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 20px;
-    color: var(--text-primary);
-  }
   .card {
     display: grid;
     gap: var(--nt-space-3);
@@ -148,9 +129,9 @@
     width: 100%;
     max-width: var(--nt-page-content-max);
     padding: var(--nt-space-5);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-default);
-    border-radius: var(--nt-radius-card);
+    background: var(--nt-profile-card);
+    border: 1px solid var(--nt-profile-border);
+    border-radius: 16px;
   }
   .field-label {
     font-family: var(--nt-font-sans);
@@ -213,12 +194,5 @@
     font-family: var(--nt-font-sans);
     font-size: 13px;
     color: var(--danger);
-  }
-  @media (min-width: 768px) {
-    .page {
-      padding: var(--nt-space-6) var(--nt-space-8);
-      max-width: calc(var(--nt-page-content-max) + 2 * var(--nt-space-8));
-      margin-inline: auto;
-    }
   }
 </style>

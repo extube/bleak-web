@@ -795,7 +795,7 @@ describe('page — network deleted (Concept §19.1, DESIGN §20.1 — negative p
     // surfaces moved to the /profile/account/agent/<id> sub-views)
     const order = [
       '<AgentSelector',
-      '<BlockCard',
+      '<BentoCard',
       '<DangerZone'
     ].map((needle) => pageSrc.indexOf(needle));
     for (const index of order) expect(index, 'all three panels render').toBeGreaterThan(-1);

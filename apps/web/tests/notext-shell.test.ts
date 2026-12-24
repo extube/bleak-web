@@ -751,32 +751,36 @@ describe('global layout (§13.3.1 pane scroll + §14.2.1 margins)', () => {
     expect(SIDEBAR_SRC).toMatch(/width:\s*240px;\s*\n\s*flex:\s*none;\s*\n\s*height:\s*100%/);
   });
 
+  /** The kit source — every /profile/* sub-page composes its shell
+   * through it (the 2026-12-24 bento restyle). */
+  const BENTO_PAGE_SRC = readFileSync(
+    join(WEB_ROOT, 'src/lib/components/notext/profile/BentoPage.svelte'),
+    'utf8'
+  );
+
   it.each([
     ['Profile hub', SETTINGS_PAGE_SRC],
-    ['Agent hub', AGENTS_PAGE_SRC],
-    ['Tokens', TOKEN_PAGE_SRC]
-  ])('the %s page content column carries 16px all round below 768px (§14.2.1)', (_name, src) => {
+    ['the BentoPage kit (the /profile/* sub-pages)', BENTO_PAGE_SRC]
+  ])('the %s content column carries 16px all round below 768px (§14.2.1)', (_name, src) => {
     expect(src).toMatch(/\.page\s*\{\s*\n\s*padding:\s*var\(--nt-space-4\);/);
   });
 
   it.each([
     ['Profile hub', SETTINGS_PAGE_SRC],
-    ['Agent hub', AGENTS_PAGE_SRC],
-    ['Tokens', TOKEN_PAGE_SRC]
-  ])('the %s page gains the 64px left AND right + 32px top and bottom margins at ≥768px (§14.8 item 4)', (_name, src) => {
+    ['the BentoPage kit (the /profile/* sub-pages)', BENTO_PAGE_SRC]
+  ])('the %s gains the 64px left AND right + 32px top and bottom margins at ≥768px (§14.8 item 4)', (_name, src) => {
     expect(src).toMatch(
       /@media\s*\(min-width:\s*768px\)\s*\{\s*\.page\s*\{\s*\n\s*padding:\s*var\(--nt-space-6\)\s*var\(--nt-space-8\);/
     );
   });
 
-  it.each([
-    ['Profile hub', SETTINGS_PAGE_SRC],
-    ['Agent hub', AGENTS_PAGE_SRC],
-    ['Tokens', TOKEN_PAGE_SRC]
-  ])('the %s page title keeps the 32px gap below it (§13.3.2, on top of the §14.2.1 margins)', (_name, src) => {
-    expect(src).toMatch(
-      /\.page-title\s*\{[^}]*margin:\s*0 0 var\(--nt-space-6\);/
-    );
+  it('the BentoPage kit header keeps the muted subtitle slot (the reference header of the data page)', () => {
+    expect(BENTO_PAGE_SRC).toMatch(/class="head-sub"/);
+    expect(BENTO_PAGE_SRC).toMatch(/color:\s*var\(--nt-profile-muted\)/);
+  });
+
+  it('the Profile hub title keeps the 32px gap below it (§13.3.2, on top of the §14.2.1 margins)', () => {
+    expect(SETTINGS_PAGE_SRC).toMatch(/\.page-title\s*\{[^}]*margin:\s*0 0 var\(--nt-space-6\);/);
   });
 
   it('the Sessions chat view keeps its internal padding scheme and gains NO content-column margins (§14.2.1)', () => {
@@ -797,17 +801,19 @@ describe('global layout (§13.3.1 pane scroll + §14.2.1 margins)', () => {
     expect(LAYOUT_SRC.match(/:global\(\.page \.page-title\)/g)).toHaveLength(1);
   });
 
-  it('§18.4 the profile pages ride the SAME shell clearance: every title row lives inside .page > .page-title (the shell shifts it right of the open toggle while the panel is closed, both breakpoints)', () => {
-    // the hub keeps the bare h1.page-title; the nested views carry the
-    // back icon-button INSIDE a div.page-title (the same rule target)
+  it('§18.4 the profile pages ride the shell clearance ONLY where the toggle exists: the hub keeps the bare h1.page-title; the sub-pages render the BentoPage kit header (the /profile tree runs the shell BARE — no toggle, no clearance needed)', () => {
+    // the hub keeps the bare h1.page-title
     expect(SETTINGS_PAGE_SRC).toMatch(/<h1 class="page-title">/);
+    // the sub-pages render the kit's rounded-square back button + title
     for (const src of [AGENTS_PAGE_SRC, TOKEN_PAGE_SRC]) {
-      expect(src).toMatch(/<div class="page-title">/);
-      expect(src).toMatch(/\.page\s*\{\s*\n\s*padding:\s*var\(--nt-space-4\);/);
-      // the pages add NO own toggle-slot reservation — the shell's
-      // conditional rule is the only clearance (identical mechanism)
+      expect(src).toMatch(/<BentoPage/);
+      // the pages add NO own toggle-slot reservation — the /profile tree
+      // is BARE (no toggle exists there at all)
       expect(src).not.toMatch(/padding-left:\s*calc/);
     }
+    // the kit header: the back square + the title (the reference header)
+    expect(BENTO_PAGE_SRC).toMatch(/class="back"/);
+    expect(BENTO_PAGE_SRC).toMatch(/<h1 class="page-title">\{title\}<\/h1>/);
   });
 });
 

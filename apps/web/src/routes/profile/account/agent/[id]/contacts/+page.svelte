@@ -16,7 +16,7 @@
   import { session } from '#lib/notext/session';
   import { humanMessage, isApiError } from '#lib/notext/agentSurface';
   import ContactsPanel from '#lib/components/notext/agents/ContactsPanel.svelte';
-  import BackButton from '#lib/components/notext/profile/BackButton.svelte';
+  import BentoPage from '#lib/components/notext/profile/BentoPage.svelte';
   import type { ContactInput, OwnerContact } from '@bleak/api-client/notext';
 
   const agentHref = resolve('/profile/agent');
@@ -84,11 +84,7 @@
   <title>{title} · notext</title>
 </svelte:head>
 
-<section class="page">
-  <div class="page-title">
-    <BackButton label={back} href={contactsHref} />
-    <h1 class="title">{title}</h1>
-  </div>
+<BentoPage {title} backLabel={back} backHref={contactsHref}>
   <div class="blocks">
     {#if agent === null}
       <p class="note">{translate($locale, 'nt.common.loading' as MessageKey)}</p>
@@ -107,24 +103,9 @@
       <div class="skeleton" aria-hidden="true"></div>
     {/if}
   </div>
-</section>
+</BentoPage>
 
 <style>
-  .page {
-    padding: var(--nt-space-4);
-  }
-  .page-title {
-    display: flex;
-    align-items: center;
-    gap: var(--nt-space-3);
-    margin: 0 0 var(--nt-space-6);
-  }
-  .title {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 20px;
-    color: var(--text-primary);
-  }
   .blocks {
     display: grid;
     gap: var(--nt-space-4);
@@ -135,7 +116,7 @@
     margin: 0;
     font-family: var(--nt-font-sans);
     font-size: 14px;
-    color: var(--text-secondary);
+    color: var(--nt-profile-muted);
     line-height: 1.6;
   }
   .degraded {
@@ -143,22 +124,15 @@
     gap: var(--nt-space-2);
     justify-items: start;
     padding: var(--nt-space-4);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-default);
+    background: var(--nt-profile-card);
+    border: 1px solid var(--nt-profile-border);
     border-left: 3px solid var(--warning);
-    border-radius: var(--nt-radius-card);
+    border-radius: 16px;
   }
   .skeleton {
     height: 220px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-muted);
-    border-radius: var(--nt-radius-card);
-  }
-  @media (min-width: 768px) {
-    .page {
-      padding: var(--nt-space-6) var(--nt-space-8);
-      max-width: calc(var(--nt-page-content-max) + 2 * var(--nt-space-8));
-      margin-inline: auto;
-    }
+    background: var(--nt-profile-card);
+    border: 1px solid var(--nt-profile-border);
+    border-radius: 16px;
   }
 </style>

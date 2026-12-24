@@ -1,22 +1,22 @@
 <script lang="ts">
   /**
-   * /profile/account (owner directive 2026-12-21, the 2026-12-24
-   * amendment): the Account menu — the bento-style identity card rides
-   * ABOVE the rows (the owner directive 2026-12-24: "a badge like the
-   * Help & legal card, but above it" — the circular GitHub avatar +
-   * the login + the muted «GitHub • Аккаунт» line, the reference
-   * palette). The rows: Token management (/profile/account/tokens),
-   * the A2U sessions (/profile/account/passkeys — GUEST ONLY: the row
-   * renders for users.kind='guest') and the Advanced actions
-   * (/profile/account/more — export data + delete account). Back
-   * navigation to /profile via the title row's icon-button.
+   * /profile/account (owner directives 2026-12-21 + the 2026-12-24
+   * bento restyle): the Account menu — the bento-style identity card
+   * rides ABOVE the rows (the owner directive 2026-12-24: "a badge
+   * like the Help & legal card, but above it" — the circular GitHub
+   * avatar + the login + the muted «GitHub • Аккаунт» line, the
+   * reference palette). The stacked rows card: Token management
+   * (/profile/account/tokens), the A2U sessions
+   * (/profile/account/passkeys — GUEST ONLY: the row renders for
+   * users.kind='guest') and the Advanced actions
+   * (/profile/account/more — export data + delete account).
    */
   import { resolve } from '$app/paths';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import { session } from '#lib/notext/session';
-  import BlockCard from '#lib/components/notext/profile/BlockCard.svelte';
-  import MenuRow from '#lib/components/notext/profile/MenuRow.svelte';
-  import BackButton from '#lib/components/notext/profile/BackButton.svelte';
+  import BentoPage from '#lib/components/notext/profile/BentoPage.svelte';
+  import BentoCard from '#lib/components/notext/profile/BentoCard.svelte';
+  import BentoRow from '#lib/components/notext/profile/BentoRow.svelte';
 
   const tokensHref = resolve('/profile/account/tokens');
   const passkeysHref = resolve('/profile/account/passkeys');
@@ -25,6 +25,7 @@
 
   const title = $derived(translate($locale, 'nt.profile.account.title' as MessageKey));
   const back = $derived(translate($locale, 'nt.profile.back' as MessageKey));
+  const heroAccount = $derived(translate($locale, 'nt.profile.hero.account' as MessageKey));
   const rowTokens = $derived(translate($locale, 'nt.profile.account.tokens' as MessageKey));
   const rowTokensDesc = $derived(translate($locale, 'nt.profile.account.tokens.desc' as MessageKey));
   const rowPasskeys = $derived(translate($locale, 'nt.profile.account.passkeys' as MessageKey));
@@ -33,7 +34,6 @@
   );
   const rowMore = $derived(translate($locale, 'nt.profile.account.more' as MessageKey));
   const rowMoreDesc = $derived(translate($locale, 'nt.profile.account.more.desc' as MessageKey));
-  const heroAccount = $derived(translate($locale, 'nt.profile.hero.account' as MessageKey));
 
   /** The A2U sessions option renders ONLY for the guest user. */
   const isGuest = $derived($session?.user.kind === 'guest');
@@ -43,11 +43,7 @@
   const initial = $derived(login.slice(0, 1).toUpperCase());
 </script>
 
-<section class="page">
-  <div class="page-title">
-    <BackButton label={back} href={profileHref} />
-    <h1 class="title">{title}</h1>
-  </div>
+<BentoPage {title} backLabel={back} backHref={profileHref}>
   <div class="blocks">
     {#if user !== null}
       <!-- the identity badge card (the owner directive 2026-12-24): the
@@ -65,32 +61,17 @@
         </span>
       </section>
     {/if}
-    <BlockCard>
-      <MenuRow icon="tokens" label={rowTokens} desc={rowTokensDesc} href={tokensHref} />
+    <BentoCard rows>
+      <BentoRow icon="tokens" title={rowTokens} desc={rowTokensDesc} href={tokensHref} />
       {#if isGuest}
-        <MenuRow icon="passkeys" label={rowPasskeys} desc={rowPasskeysDesc} href={passkeysHref} />
+        <BentoRow icon="passkeys" title={rowPasskeys} desc={rowPasskeysDesc} href={passkeysHref} />
       {/if}
-      <MenuRow icon="more" label={rowMore} desc={rowMoreDesc} href={moreHref} />
-    </BlockCard>
+      <BentoRow icon="dots" title={rowMore} desc={rowMoreDesc} href={moreHref} />
+    </BentoCard>
   </div>
-</section>
+</BentoPage>
 
 <style>
-  .page {
-    padding: var(--nt-space-4);
-  }
-  .page-title {
-    display: flex;
-    align-items: center;
-    gap: var(--nt-space-3);
-    margin: 0 0 var(--nt-space-6);
-  }
-  .title {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 20px;
-    color: var(--text-primary);
-  }
   .blocks {
     display: grid;
     gap: var(--nt-space-4);
@@ -143,12 +124,5 @@
     font-family: var(--nt-font-sans);
     font-size: 13px;
     color: var(--nt-profile-muted);
-  }
-  @media (min-width: 768px) {
-    .page {
-      padding: var(--nt-space-6) var(--nt-space-8);
-      max-width: calc(var(--nt-page-content-max) + 2 * var(--nt-space-8));
-      margin-inline: auto;
-    }
   }
 </style>

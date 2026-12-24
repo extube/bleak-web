@@ -1,14 +1,17 @@
 <script lang="ts">
   /**
-   * /profile/data (owner directive 2026-12-21, the 2026-12-24 amendment):
-   * Data & Sessions — the saved dialogues of the ACTIVE agent (the
-   * client-owned registry, the 2026-12-20 TWO-OWNER SPLIT). The session
-   * LIST is REMOVED (owner directive 2026-12-24): the page leads with a
-   * BIG size title — the total byte size of the saved transcripts,
-   * formatted B/KB/MB/GB — followed by the portability pair — Export
-   * sessions (JSON / Markdown) + Import sessions (the validated
+   * /profile/data (owner directives 2026-12-21 + the 2026-12-24 bento
+   * restyle per temp/reference-profile-data.jpg): Data & Sessions —
+   * the BentoPage shell (the back square + the bold title + the muted
+   * subtitle), the WIDE STORAGE STAT CARD (the big bold size metric
+   * above the muted label) and the ACTIONS CARD — the stacked rows
+   * with left icons and right chevrons: Export sessions (JSON),
+   * Export sessions (Markdown), Import sessions (the validated
    * notext-sessions JSON; re-seeds the registry with the imported
-   * transcripts) — and the tombstone Delete-all (the ConfirmDialog).
+   * transcripts) and the red tombstone Delete-all (the ConfirmDialog).
+   * The session LIST is REMOVED (owner directive 2026-12-24): the size
+   * title IS the lead. The saved dialogues belong to the ACTIVE agent
+   * (the client-owned registry, the 2026-12-20 TWO-OWNER SPLIT).
    */
   import { resolve } from '$app/paths';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
@@ -29,9 +32,9 @@
     type TranscriptEntry
   } from '#lib/notext/dialogStore';
   import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
-  import BackButton from '#lib/components/notext/profile/BackButton.svelte';
-  import BlockCard from '#lib/components/notext/profile/BlockCard.svelte';
-  import MenuRow from '#lib/components/notext/profile/MenuRow.svelte';
+  import BentoPage from '#lib/components/notext/profile/BentoPage.svelte';
+  import BentoCard from '#lib/components/notext/profile/BentoCard.svelte';
+  import BentoRow from '#lib/components/notext/profile/BentoRow.svelte';
 
   const profileHref = resolve('/profile');
 
@@ -268,121 +271,90 @@
   }
 </script>
 
-<svelte:head>
-  <title>{title} · notext</title>
-</svelte:head>
-
-<section class="page">
-  <div class="page-title">
-    <BackButton label={back} href={profileHref} />
-    <h1 class="title">{title}</h1>
-  </div>
-  <p class="page-desc">{desc}</p>
-  <div class="blocks">
-    {#if isDemo}
-      <p class="note">{translate($locale, 'nt.harness.empty.desc' as MessageKey)}</p>
-    {:else if agent === null}
-      <p class="note">{emptyLabel}</p>
-    {:else}
-      <BlockCard>
-        <div class="stat">
-          <!-- the BIG size title (owner directive 2026-12-24): the total
-               byte size of the saved sessions, B/KB/MB/GB -->
-          {#if status === 'loading'}
-            <span class="stat-value muted" aria-hidden="true">—</span>
-          {:else}
-            <span class="stat-value">{sizeTitle}</span>
-          {/if}
-          <span class="stat-label">{sizeLabel}</span>
-        </div>
-        {#if status !== 'loading' && list.length === 0}
-          <p class="note">{emptyLabel}</p>
+<BentoPage {title} backLabel={back} backHref={profileHref} subtitle={desc}>
+  {#if isDemo}
+    <p class="note">{translate($locale, 'nt.harness.empty.desc' as MessageKey)}</p>
+  {:else if agent === null}
+    <p class="note">{emptyLabel}</p>
+  {:else}
+    <!-- the STORAGE STAT CARD (the reference): the big bold metric
+         above the muted label -->
+    <BentoCard>
+      <div class="stat">
+        {#if status === 'loading'}
+          <span class="stat-value muted" aria-hidden="true">—</span>
+        {:else}
+          <span class="stat-value">{sizeTitle}</span>
         {/if}
-      </BlockCard>
-      <BlockCard>
-        <MenuRow icon="data" label={exportLabel} onclick={exportJson} />
-        <MenuRow icon="docs" label={exportMdLabel} onclick={exportMarkdown} />
-        <MenuRow icon="more" label={importLabel} desc={importFeedback?.text} onclick={pickImport} />
-        <MenuRow icon="logout" label={deleteAllLabel} danger onclick={requestDeleteAll} />
-      </BlockCard>
-    {/if}
-  </div>
-  <input
-    bind:this={importInput}
-    class="import-input"
-    type="file"
-    accept="application/json"
-    onchange={(event) => void onImportFile(event)}
-  />
-  <ConfirmDialog
-    open={confirmAll}
-    title={deleteAllTitle}
-    body={deleteAllBody}
-    confirmLabel={deleteAllConfirm}
-    {cancelLabel}
-    danger
-    onconfirm={deleteAll}
-    oncancel={() => (confirmAll = false)}
-  />
-</section>
+        <span class="stat-label">{sizeLabel}</span>
+      </div>
+      {#if status !== 'loading' && list.length === 0}
+        <p class="note">{emptyLabel}</p>
+      {/if}
+    </BentoCard>
+
+    <!-- the ACTIONS CARD: the stacked rows with left icons and right
+         chevrons (the reference); the delete row is the red danger -->
+    <BentoCard rows>
+      <BentoRow icon="db" title={exportLabel} onclick={exportJson} />
+      <BentoRow icon="doc-md" title={exportMdLabel} onclick={exportMarkdown} />
+      <BentoRow
+        icon="import"
+        title={importLabel}
+        desc={importFeedback?.text}
+        onclick={pickImport}
+      />
+      <BentoRow icon="trash" title={deleteAllLabel} danger onclick={requestDeleteAll} />
+    </BentoCard>
+  {/if}
+</BentoPage>
+
+<input
+  bind:this={importInput}
+  class="import-input"
+  type="file"
+  accept="application/json"
+  onchange={(event) => void onImportFile(event)}
+/>
+<ConfirmDialog
+  open={confirmAll}
+  title={deleteAllTitle}
+  body={deleteAllBody}
+  confirmLabel={deleteAllConfirm}
+  {cancelLabel}
+  danger
+  onconfirm={deleteAll}
+  oncancel={() => (confirmAll = false)}
+/>
 
 <style>
-  .page {
-    padding: var(--nt-space-4);
-  }
-  .page-title {
-    display: flex;
-    align-items: center;
-    gap: var(--nt-space-3);
-    margin: 0 0 var(--nt-space-2);
-  }
-  .title {
-    margin: 0;
-    font-family: var(--nt-font-sans);
-    font-size: 20px;
-    color: var(--text-primary);
-  }
-  .page-desc {
-    margin: 0 0 var(--nt-space-6);
-    font-family: var(--nt-font-sans);
-    font-size: 13px;
-    color: var(--text-secondary);
-    line-height: 1.6;
-  }
-  .blocks {
-    display: grid;
-    gap: var(--nt-space-4);
-    width: 100%;
-    max-width: var(--nt-page-content-max);
-  }
-  /* the BIG size title (owner directive 2026-12-24) */
+  /* the STORAGE STAT CARD (the reference): the big bold metric */
   .stat {
     display: grid;
     gap: var(--nt-space-1);
     justify-items: start;
-    padding: var(--nt-space-2) var(--nt-space-4);
   }
   .stat-value {
     font-family: var(--nt-font-sans);
-    font-size: 40px;
+    font-size: 34px;
     font-weight: 700;
     line-height: 1.1;
     color: var(--text-primary);
     font-variant-numeric: tabular-nums;
   }
   .stat-value.muted {
-    color: var(--text-tertiary);
+    color: var(--nt-profile-muted);
   }
   .stat-label {
     font-family: var(--nt-font-sans);
-    font-size: 13px;
-    color: var(--text-secondary);
+    font-size: 14px;
+    color: var(--nt-profile-muted);
   }
   .note {
     margin: 0;
     font-family: var(--nt-font-sans);
     font-size: 14px;
-    color: var(--text-secondary);
+    color: var(--nt-profile-muted);
     line-height: 1.6;
   }
   .import-input {
@@ -391,12 +363,5 @@
     height: 1px;
     opacity: 0;
     pointer-events: none;
-  }
-  @media (min-width: 768px) {
-    .page {
-      padding: var(--nt-space-6) var(--nt-space-8);
-      max-width: calc(var(--nt-page-content-max) + 2 * var(--nt-space-8));
-      margin-inline: auto;
-    }
   }
 </style>

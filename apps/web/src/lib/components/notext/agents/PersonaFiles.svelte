@@ -322,9 +322,9 @@
     display: grid;
     gap: var(--nt-space-4);
     padding: var(--nt-space-5);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-default);
-    border-radius: var(--nt-radius-card);
+    background: var(--nt-profile-card);
+    border: 1px solid var(--nt-profile-border);
+    border-radius: 16px;
   }
   .panel-head {
     display: flex;
