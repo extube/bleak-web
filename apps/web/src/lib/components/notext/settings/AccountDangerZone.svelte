@@ -136,6 +136,18 @@
 
   <div class="row">
     <button type="button" class="btn export" disabled={exporting} onclick={() => void runExport()}>
+      <!-- the down-tray export glyph (the owner directive 2026-12-24:
+           every settings item carries an icon) -->
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path
+          d="M8 7V14M5 11.5l3 3 3-3M2.5 2.5v3h11v-3"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
       {#if exporting}<span class="spinner" aria-hidden="true"></span>{/if}
       {exportLabel}
     </button>
@@ -146,7 +158,20 @@
   {/if}
 
   <div class="row">
-    <button type="button" class="btn delete" onclick={openDialog}>{deleteLabel}</button>
+    <button type="button" class="btn delete" onclick={openDialog}>
+      <!-- the trash glyph (the owner directive 2026-12-24) -->
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path
+          d="M3 4.5h10M6.5 4.5V3a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1.5M4.5 4.5l.6 8.6a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-8.6M6.7 7v4.5M9.3 7v4.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      {deleteLabel}
+    </button>
   </div>
 </section>
 

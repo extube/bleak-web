@@ -21,7 +21,7 @@
  *
  * (2) THE SHARED CENTERED CONTENT WIDTH (§26.5) — /harness/agents,
  *     /harness/settings and /record compose their §23.4 desktop cap
- *     through the ONE token --nt-page-content-max (760px,
+ *     through the ONE token --nt-page-content-max (720px,
  *     tokens-notext.css; chats excluded).
  *
  * Source-level assertions where happy-dom resolves no layout (the
@@ -677,9 +677,9 @@ describe('§26.5 — the ONE shared centered content width (agents + settings + 
     }
   });
 
-  it('the token is declared ONCE with the pinned 760px value (tokens-notext.css, beside the --nt-space-* ladder) and is not a bleak-family collision', () => {
+  it('the token is declared ONCE with the pinned 720px value (tokens-notext.css, beside the --nt-space-* ladder; the owner directive 2026-12-24) and is not a bleak-family collision', () => {
     const tokens = source('src/lib/components/notext/tokens-notext.css');
-    expect(tokens).toMatch(/--nt-page-content-max:\s*760px/);
+    expect(tokens).toMatch(/--nt-page-content-max:\s*720px/);
     expect(tokens.match(/--nt-page-content-max:/g)).toHaveLength(1);
   });
 
@@ -687,5 +687,53 @@ describe('§26.5 — the ONE shared centered content width (agents + settings + 
     const chats = source(CHATS_PAGE);
     expect(chats).not.toMatch(/nt-page-content-max/);
     expect(chats).not.toMatch(/\.page\s*\{[^}]*margin-inline:\s*auto/);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* The owner directive 2026-12-24: the /profile tree carries the SAME   */
+/* shared 720px column — every /profile/* page (the hub included)       */
+/* composes the §23.4 desktop formula through the ONE token and caps    */
+/* its content blocks at var(--nt-page-content-max).                   */
+/* ------------------------------------------------------------------ */
+describe('§26.5 + the owner directive 2026-12-24 — the /profile tree shares the ONE 720px column', () => {
+  const PROFILE_PAGES = [
+    'src/routes/profile/+page.svelte',
+    'src/routes/profile/account/+page.svelte',
+    'src/routes/profile/account/tokens/+page.svelte',
+    'src/routes/profile/account/passkeys/+page.svelte',
+    'src/routes/profile/account/more/+page.svelte',
+    'src/routes/profile/agent/+page.svelte',
+    'src/routes/profile/data/+page.svelte',
+    'src/routes/profile/share/+page.svelte',
+    'src/routes/profile/help/+page.svelte',
+    'src/routes/profile/help/faq/+page.svelte',
+    'src/routes/profile/account/agent/[id]/name/+page.svelte',
+    'src/routes/profile/account/agent/[id]/md/+page.svelte',
+    'src/routes/profile/account/agent/[id]/contacts/+page.svelte'
+  ];
+
+  it('every /profile/* page composes the shared token formula in its ≥768px block + caps its content blocks at the token (no literal caps)', () => {
+    for (const file of PROFILE_PAGES) {
+      const src = source(file);
+      const start = src.indexOf('@media (min-width: 768px)');
+      expect(start, `no ≥768px media block in ${file}`).toBeGreaterThan(-1);
+      const media = src.slice(start, src.indexOf('}', src.indexOf('}', start) + 1));
+      expect(media, `${file} token formula`).toMatch(
+        /max-width:\s*calc\(var\(--nt-page-content-max\)\s*\+\s*2\s*\*\s*var\(--nt-space-8\)\)/
+      );
+      expect(media, `${file} no literal cap`).not.toMatch(/max-width:\s*calc\(\d+px/);
+      expect(media, `${file} centering`).toMatch(/margin-inline:\s*auto/);
+      // the content-block cap: some rule composes the 720px column
+      expect(src, `${file} content cap`).toMatch(
+        /max-width:\s*var\(--nt-page-content-max\)/
+      );
+    }
+  });
+
+  it('no /profile/* page hardcodes a different px column (the 380px regression cannot return)', () => {
+    for (const file of PROFILE_PAGES) {
+      expect(source(file), `${file} literal px max-width`).not.toMatch(/max-width:\s*\d+px/);
+    }
   });
 });

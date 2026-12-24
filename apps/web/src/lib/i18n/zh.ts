@@ -949,6 +949,9 @@ export const zh: Record<MessageKey, string> = {
   'nt.agents.files.unsaved_body': '你有未保存的修改 — 不保存就离开吗？',
   'nt.agents.files.unsaved_confirm': '不保存离开',
   'nt.agents.files.empty': '暂无文件',
+  // the owner directive 2026-12-24: the optional ABOUT.md slot is
+  // creatable on /md when registration left it empty
+  'nt.agents.files.create': '创建 ABOUT.md',
   // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy);
   // the prompt-preview button is DELETED with it (§26.2.2).
   'nt.agents.files.desc':
@@ -1279,6 +1282,8 @@ export const zh: Record<MessageKey, string> = {
   'nt.profile.data.delete_all.body': 'All saved dialogues of this agent disappear from this browser. The action cannot be undone.',
   'nt.profile.data.delete_all.confirm': 'Delete all',
   'nt.profile.data.empty': 'No sessions yet',
+  // the owner directive 2026-12-24: the BIG size title caption
+  'nt.profile.data.size': '已保存会话的总大小',
   'nt.profile.share.title': 'Share',
   'nt.profile.share.desc': 'Share the platform link or the public address of your agent',
   'nt.profile.share.app': 'Platform link',

@@ -3,10 +3,11 @@
    * UserChip (DESIGN §10, §3.1): GitHub avatar (24px, radius 6px) + login
    * (ellipsis) + a ghost SETTINGS icon button. NAV REFACTOR (owner
    * directive 2026-12-21): the old ghost Log out button is REPLACED —
-   * the gear icon-button navigates to /profile (the unified settings
+   * the icon-button navigates to /profile (the unified settings
    * hub; the Log out button lives in the hub's session-exit block now).
-   * The navigation itself is the layout's job (this component only
-   * announces).
+   * Owner directive 2026-12-24: the glyph is the PROFILE-ACCOUNT person
+   * icon (not the old gear). The navigation itself is the layout's job
+   * (this component only announces).
    */
   import type { NotextUser } from '@bleak/api-client/notext';
   import { locale, translate } from '#lib/i18n/locale';
@@ -31,10 +32,13 @@
   {/if}
   <span class="login">{user.login}</span>
   <button type="button" class="settings" aria-label={settingsLabel} title={settingsLabel} onclick={onsettings}>
+    <!-- the profile-account glyph (the owner directive 2026-12-24: the
+         bottom-zone button shows the person icon, not the gear) -->
     <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-      <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3" />
+      <circle cx="8" cy="5.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.3" />
       <path
-        d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"
+        d="M2.5 13.5c0-2.5 2.5-4 5.5-4s5.5 1.5 5.5 4"
+        fill="none"
         stroke="currentColor"
         stroke-width="1.3"
         stroke-linecap="round"

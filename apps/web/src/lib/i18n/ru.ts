@@ -937,6 +937,9 @@ export const ru: Record<MessageKey, string> = {
   'nt.agents.files.unsaved_body': 'Есть несохранённые изменения — уйти без сохранения?',
   'nt.agents.files.unsaved_confirm': 'Уйти без сохранения',
   'nt.agents.files.empty': 'Файлов нет',
+  // the owner directive 2026-12-24: the optional ABOUT.md slot is
+  // creatable on /md when registration left it empty
+  'nt.agents.files.create': 'Создать ABOUT.md',
   // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy);
   // the prompt-preview button is DELETED with it (§26.2.2).
   'nt.agents.files.desc':
@@ -1277,6 +1280,8 @@ export const ru: Record<MessageKey, string> = {
   'nt.profile.data.delete_all.body': 'Все сохранённые диалоги этого агента исчезнут из этого браузера. Действие необратимо.',
   'nt.profile.data.delete_all.confirm': 'Удалить все',
   'nt.profile.data.empty': 'Сессий пока нет',
+  // the owner directive 2026-12-24: the BIG size title caption
+  'nt.profile.data.size': 'Общий размер сохранённых сессий',
   'nt.profile.share.title': 'Поделиться',
   'nt.profile.share.desc': 'Поделитесь ссылкой на платформу или публичным адресом своего агента',
   'nt.profile.share.app': 'Ссылка на платформу',

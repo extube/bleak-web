@@ -7,12 +7,17 @@
    * ConfirmDialog) and the unsaved-changes guard (confirm on switching
    * rows; beforeunload on leaving). The header row still hosts the page's
    * actions snippet (the export-only PortabilityPanel, §13.1.6/§18.2).
-   * "New file" is DELETED (§18.2c — UI-only; the backend files API is
-   * untouched). UI26-02 (§26.2.2): the "Preview persona prompt" button and
-   * its PromptPreviewModal are DELETED — the footer keeps NO interactive
-   * controls; it carries the §26.2.1 block-description footer only. The
-   * load-File machinery itself STAYS (used by the file viewer). No fetch
-   * (TZ §I3) — all I/O arrives as props from the page.
+   * Arbitrary "New file" stays DELETED (§18.2c — UI-only); the OWNER
+   * DIRECTIVE 2026-12-24 adds the ONE page-driven create affordance
+   * (`create`) — the /profile/account/agent/[id]/md page passes it only
+   * while ABOUT.md is missing (creating the optional ABOUT.md slot is
+   * the owner's ask; the page owns the PUT, the component only renders
+   * the row + the in-flight pin). UI26-02 (§26.2.2): the "Preview persona
+   * prompt" button and its PromptPreviewModal are DELETED — the footer
+   * keeps NO interactive controls; it carries the §26.2.1
+   * block-description footer only. The load-File machinery itself STAYS
+   * (used by the file viewer). No fetch (TZ §I3) — all I/O arrives as
+   * props from the page.
    */
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import type { Snippet } from 'svelte';
@@ -34,9 +39,14 @@
     /** The header-row actions snippet — the export-only PortabilityPanel
      * (§13.1.6/§18.2), page-wired. */
     actions?: Snippet;
+    /** The page-driven create affordance (the 2026-12-24 owner
+     * directive): a quiet "+ label" row under the list, rendered ONLY
+     * when the page passes it (the md page: ABOUT.md is missing). */
+    create?: { label: string; oncreate: () => Promise<void> };
   }
 
-  let { files, loadFile, saveFile, deleteFile, onChanged, actions }: Props = $props();
+  let { files, loadFile, saveFile, deleteFile, onChanged, actions, create = undefined }: Props =
+    $props();
 
   // --- i18n ------------------------------------------------------------------
   const title = $derived(translate($locale, 'nt.agents.files.title' as MessageKey));
@@ -146,6 +156,20 @@
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   });
 
+  // --- the page-driven create row (the 2026-12-24 owner directive) ---------------
+  let creating = $state(false);
+
+  async function runCreate(): Promise<void> {
+    if (create === undefined || creating) return;
+    creating = true;
+    try {
+      await create.oncreate();
+      onChanged();
+    } finally {
+      creating = false;
+    }
+  }
+
   // --- delete (custom-kind only, confirmed) ---------------------------------------
   let confirmDelete = $state(false);
   let deleteTarget: string | null = $state(null);
@@ -251,6 +275,18 @@
     </ul>
   {/if}
 
+  {#if create}
+    <!-- the page-driven create row (the 2026-12-24 owner directive):
+         a quiet full-width "+ label" affordance under the list — the
+         page passes it only while ABOUT.md is missing -->
+    <button type="button" class="create-row" disabled={creating} onclick={() => void runCreate()}>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      {create.label}
+    </button>
+  {/if}
+
   <!-- UI26-02 (§26.2.1): the block-description footer — the block shell's
        last child (purely additive, muted small text, NO interactive
        controls: the prompt-preview button is deleted, §26.2.2) -->
@@ -322,6 +358,39 @@
   .item {
     display: grid;
     gap: var(--nt-space-2);
+  }
+  /* the page-driven create row (the 2026-12-24 owner directive): the
+     full-width quiet "+ label" surface, the MenuRow visual weight */
+  .create-row {
+    display: flex;
+    align-items: center;
+    gap: var(--nt-space-3);
+    width: 100%;
+    min-height: 44px;
+    padding: var(--nt-space-2) var(--nt-space-3);
+    box-sizing: border-box;
+    background: transparent;
+    border: 1px dashed var(--border-default);
+    border-radius: var(--nt-radius-input);
+    color: var(--text-secondary);
+    text-align: left;
+    font-family: var(--nt-font-sans);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .create-row:hover:not(:disabled) {
+    background: var(--bg-overlay);
+    color: var(--text-primary);
+  }
+  .create-row:focus-visible {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+    box-shadow: var(--nt-focus-ring);
+  }
+  .create-row:disabled {
+    opacity: 0.6;
+    cursor: default;
   }
   .editor-slot {
     padding: var(--nt-space-3);

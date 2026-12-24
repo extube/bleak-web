@@ -949,6 +949,9 @@ Commence par saluer l’utilisateur et lui demander ses liens, textes ou fichier
   'nt.agents.files.unsaved_body': 'Vous avez des modifications non enregistrées — partir sans enregistrer ?',
   'nt.agents.files.unsaved_confirm': 'Partir sans enregistrer',
   'nt.agents.files.empty': 'Aucun fichier',
+  // the owner directive 2026-12-24: the optional ABOUT.md slot is
+  // creatable on /md when registration left it empty
+  'nt.agents.files.create': 'Créer ABOUT.md',
   // UI26-02 (§26.2.1): the block-description footer (verbatim owner copy);
   // the prompt-preview button is DELETED with it (§26.2.2).
   'nt.agents.files.desc':
@@ -1286,6 +1289,8 @@ Commence par saluer l’utilisateur et lui demander ses liens, textes ou fichier
   'nt.profile.data.delete_all.body': 'All saved dialogues of this agent disappear from this browser. The action cannot be undone.',
   'nt.profile.data.delete_all.confirm': 'Delete all',
   'nt.profile.data.empty': 'No sessions yet',
+  // the owner directive 2026-12-24: the BIG size title caption
+  'nt.profile.data.size': 'Taille totale de vos sessions enregistrées',
   'nt.profile.share.title': 'Share',
   'nt.profile.share.desc': 'Share the platform link or the public address of your agent',
   'nt.profile.share.app': 'Platform link',

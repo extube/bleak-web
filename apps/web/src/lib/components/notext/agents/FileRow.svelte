@@ -27,6 +27,12 @@
   aria-controls={`nt-file-editor-${meta.path}`}
   onclick={ontoggle}
 >
+  <!-- the doc glyph (the owner directive 2026-12-24: every settings
+       item carries an icon — the file rows included) -->
+  <svg class="glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+    <path d="M4 1.5h5.5L13 5v9.5H4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+    <path d="M9.5 1.5V5H13" fill="none" stroke="currentColor" stroke-width="1.1" />
+  </svg>
   <span class="path">{meta.path}</span>
   <span class="kind">{meta.kind}</span>
   {#if dateLabel(meta.updated_at) !== ''}
@@ -56,6 +62,10 @@
     outline: 2px solid var(--accent-blue);
     outline-offset: 2px;
     box-shadow: var(--nt-focus-ring);
+  }
+  .glyph {
+    flex: none;
+    color: var(--text-secondary);
   }
   .path {
     font-family: var(--nt-font-mono);

@@ -385,6 +385,19 @@
     <ul class="rows">
       {#each sorted as token (token.id)}
         <li class="row" class:current={token.id === currentId}>
+          <!-- the key glyph (the owner directive 2026-12-24: every
+               settings item carries an icon — the token rows included) -->
+          <svg class="glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <circle cx="5.5" cy="10.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.3" />
+            <path
+              d="M7.4 8.6 13 3M10.5 5.5 12 7M12 3.5 13.5 5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
           <MaskedToken {masked} />
           <span class="created" title={token.created_at}>{createdLabel(token.created_at)}</span>
           <button
@@ -630,6 +643,10 @@
   }
   .row:hover {
     background: var(--bg-overlay);
+  }
+  .glyph {
+    flex: none;
+    color: var(--text-secondary);
   }
   /* §26.2: the CURRENT row (the browser-stored pair's id) is
      highlighted — the surface overlay + the accent left rule; never

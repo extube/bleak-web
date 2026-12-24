@@ -141,6 +141,18 @@ describe('the /profile hub — the three blocks', () => {
     expect(logoutRow).toBeTruthy();
   });
 
+  it('BUG 2026-12-24 (temp/bug-example-14.png): every settings row renders its ICON — the ProfileIcon glyphs live inside a real <svg> (the raw circle/path children without an svg parent drew blank tiles)', async () => {
+    render(ProfileHub);
+    await waitFor(() => screen.getByText(t('nt.profile.row.account')));
+    const icons = document.querySelectorAll('.row .icon');
+    expect(icons.length).toBeGreaterThanOrEqual(6); // the hub's six rows
+    for (const icon of Array.from(icons)) {
+      const svg = icon.querySelector('svg');
+      expect(svg, 'the icon tile carries an <svg>').toBeTruthy();
+      expect(svg!.children.length, 'the svg carries the drawn glyph shapes').toBeGreaterThan(0);
+    }
+  });
+
   it('the Log out row runs the same exit flow: POST /api/auth/logout → the landing (no confirm)', async () => {
     render(ProfileHub);
     const logoutRow = await screen.findByRole('button', {
@@ -194,31 +206,50 @@ describe('the passkeys route guard (/profile/account/passkeys)', () => {
 });
 
 describe('the data page (/profile/data)', () => {
-  it('renders the saved dialogues of the active agent; selecting one opens /harness?chat=', async () => {
+  it('the owner directive 2026-12-24: the session LIST is gone — the page leads with the BIG size title of the saved sessions (B/KB/MB/GB)', async () => {
+    const { seedRegistry, seedTranscript } = await import('../src/lib/notext/dialogStore');
+    const agent = { id: 'a1', slug: 'ada' };
+    seedRegistry(agent, [
+      {
+        contextId: 'c1',
+        createdAt: Date.parse('2026-12-02T12:00:00Z'),
+        lastActivity: Date.parse('2026-12-02T12:00:00Z')
+      }
+    ]);
+    seedTranscript(agent, 'c1', [{ role: 'user', text: 'hello', at: 0 }]);
     sessionsStore.set([
-      { id: 'c1', title: 'First', updated_at: '2026-12-02T12:00:00Z' } as never,
-      { id: 'c2', title: 'Older', updated_at: '2026-12-01T09:00:00Z' } as never
+      { id: 'c1', title: 'First', updated_at: '2026-12-02T12:00:00Z' } as never
     ]);
     render(DataPage);
     await waitFor(() => {
-      expect(screen.getByText('First')).toBeTruthy();
-      expect(screen.getByText('Older')).toBeTruthy();
+      // the BIG title: the total byte size of the saved transcripts
+      const expected = new TextEncoder().encode(
+        JSON.stringify([{ role: 'user', text: 'hello', at: 0 }])
+      ).length;
+      expect(screen.getByText(`${expected} B`)).toBeTruthy();
+      expect(screen.getByText(t('nt.profile.data.size'))).toBeTruthy();
     });
-    fireEvent.click(screen.getByText('First'));
-    await waitFor(() => {
-      expect(gotoMock).toHaveBeenCalledWith('/harness?chat=c1');
-    });
+    // the list rows are GONE — no session titles, no /harness deep links
+    expect(screen.queryByText('First')).toBeNull();
+    expect(document.querySelector('a[href="/harness?chat=c1"]')).toBeNull();
   });
 
-  it('Delete all goes through the confirm dialog → the tombstone loop → the list empties', async () => {
+  it('Delete all goes through the confirm dialog → the tombstone loop → the size title drops to 0 B + the empty note', async () => {
     sessionsStore.set([{ id: 'c1', title: 'First', updated_at: '2026-12-02T12:00:00Z' } as never]);
-    // seed the registry so the tombstone loop has rows to delete
-    const { seedRegistry } = await import('../src/lib/notext/dialogStore');
-    seedRegistry({ id: 'a1', slug: 'ada' }, [
+    // seed the registry so the tombstone loop has rows to delete; the
+    // transcript store is seeded too (the module state survives across
+    // tests in this file) — the expected byte size is computed in-test
+    const { seedRegistry, seedTranscript } = await import('../src/lib/notext/dialogStore');
+    const agent = { id: 'a1', slug: 'ada' };
+    seedRegistry(agent, [
       { contextId: 'c1', createdAt: Date.parse('2026-12-02T12:00:00Z'), lastActivity: Date.parse('2026-12-02T12:00:00Z') }
     ]);
+    seedTranscript(agent, 'c1', [{ role: 'agent', text: 'hi there', at: 0 }]);
     render(DataPage);
-    await waitFor(() => screen.getByText('First'));
+    const seededBytes = new TextEncoder().encode(
+      JSON.stringify([{ role: 'agent', text: 'hi there', at: 0 }])
+    ).length;
+    await waitFor(() => screen.getByText(`${seededBytes} B`));
     fireEvent.click(screen.getByRole('button', { name: t('nt.profile.data.delete_all') }));
     const dialog = await waitFor(() => screen.getByRole('dialog'));
     expect(within(dialog).getByText(t('nt.profile.data.delete_all.body'))).toBeTruthy();
@@ -226,6 +257,7 @@ describe('the data page (/profile/data)', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(screen.getByText(t('nt.profile.data.empty'))).toBeTruthy();
+      expect(screen.getByText('0 B')).toBeTruthy();
     });
   });
 });

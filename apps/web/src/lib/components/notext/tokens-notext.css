@@ -56,12 +56,14 @@
   --nt-focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent-blue) 35%, transparent);
   --nt-dot-pulse: 1.6s ease-in-out infinite;
   /* UI24-02 (Concept §26.5): the ONE shared centered content-column cap —
-   * /harness/agents, /harness/settings and /record compose their §23.4
-   * desktop formula through this token ONLY (chats excluded):
+   * /profile and every /profile/* sub-page (plus /record) compose their
+   * §23.4 desktop formula through this token ONLY (chats excluded):
    * max-width: calc(var(--nt-page-content-max) + 2 * var(--nt-space-8)).
-   * Value = 760px (the process design decision, disclosed in the
-   * amendment); the 64px side padding stays INSIDE the cap. */
-  --nt-page-content-max: 760px;
+   * Value = 720px (the owner directive 2026-12-24: every profile page —
+   * the hub included — carries the SAME 720px column, or the full screen
+   * width minus the margins below the cap); the 64px side padding stays
+   * INSIDE the cap. */
+  --nt-page-content-max: 720px;
 
   /* --- the /record AI prompt accordion (the owner restyle 2026-12-23,
    * reference-accordion-1.jpg — the exact owner-specified palette) ------- */

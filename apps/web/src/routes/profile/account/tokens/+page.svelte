@@ -68,6 +68,9 @@
     background: var(--bg-surface);
     border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-card);
+    /* the ONE shared content column (the owner directive 2026-12-24:
+     * every /profile/* content block carries the same 720px cap) */
+    max-width: var(--nt-page-content-max);
   }
   .note {
     margin: 0;

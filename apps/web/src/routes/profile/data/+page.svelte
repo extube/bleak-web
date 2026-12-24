@@ -1,15 +1,15 @@
 <script lang="ts">
   /**
-   * /profile/data (owner directive 2026-12-21): Data & Sessions — the
-   * saved dialogues of the ACTIVE agent (the client-owned registry, the
-   * 2026-12-20 TWO-OWNER SPLIT): the list (the shell's SessionList),
-   * delete individual / ALL (the tombstone delete + the ConfirmDialog),
-   * and the portability pair — Export sessions (JSON / Markdown) +
-   * Import sessions (the validated notext-sessions JSON; re-seeds the
-   * registry with the imported transcripts). Selecting a session opens
-   * it on /harness?chat=<id>.
+   * /profile/data (owner directive 2026-12-21, the 2026-12-24 amendment):
+   * Data & Sessions — the saved dialogues of the ACTIVE agent (the
+   * client-owned registry, the 2026-12-20 TWO-OWNER SPLIT). The session
+   * LIST is REMOVED (owner directive 2026-12-24): the page leads with a
+   * BIG size title — the total byte size of the saved transcripts,
+   * formatted B/KB/MB/GB — followed by the portability pair — Export
+   * sessions (JSON / Markdown) + Import sessions (the validated
+   * notext-sessions JSON; re-seeds the registry with the imported
+   * transcripts) — and the tombstone Delete-all (the ConfirmDialog).
    */
-  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { locale, translate, type MessageKey } from '#lib/i18n/locale';
   import { get } from 'svelte/store';
@@ -28,19 +28,18 @@
     seedTranscript,
     type TranscriptEntry
   } from '#lib/notext/dialogStore';
-  import SessionList from '#lib/components/notext/shell/SessionList.svelte';
   import ConfirmDialog from '#lib/components/notext/kit/ConfirmDialog.svelte';
   import BackButton from '#lib/components/notext/profile/BackButton.svelte';
   import BlockCard from '#lib/components/notext/profile/BlockCard.svelte';
   import MenuRow from '#lib/components/notext/profile/MenuRow.svelte';
 
   const profileHref = resolve('/profile');
-  const harnessHref = resolve('/harness');
 
   const title = $derived(translate($locale, 'nt.profile.data.title' as MessageKey));
   const back = $derived(translate($locale, 'nt.profile.back' as MessageKey));
   const desc = $derived(translate($locale, 'nt.profile.data.desc' as MessageKey));
   const emptyLabel = $derived(translate($locale, 'nt.profile.data.empty' as MessageKey));
+  const sizeLabel = $derived(translate($locale, 'nt.profile.data.size' as MessageKey));
   const exportLabel = $derived(translate($locale, 'nt.profile.data.export' as MessageKey));
   const exportMdLabel = $derived(translate($locale, 'nt.profile.data.export_md' as MessageKey));
   const importLabel = $derived(translate($locale, 'nt.profile.data.import' as MessageKey));
@@ -74,16 +73,32 @@
     return agent !== null ? { id: agent.id, slug: agent.slug } : null;
   }
 
-  function selectChat(id: string): void {
-    // eslint-disable-next-line svelte/no-navigation-without-resolve
-    void goto(`${harnessHref}?chat=${encodeURIComponent(id)}`);
+  // --- the BIG size title (owner directive 2026-12-24) ---------------------------
+  /** The total byte size of the agent's saved transcripts (the JSON
+   * serialization of each transcript, UTF-8 encoded). */
+  const totalBytes = $derived.by(() => {
+    const ref = agentRef();
+    if (ref === null) return 0;
+    const encoder = new TextEncoder();
+    let bytes = 0;
+    for (const row of list) {
+      const transcript = getTranscript(ref, row.id);
+      bytes += encoder.encode(JSON.stringify(transcript)).length;
+    }
+    return bytes;
+  });
+
+  /** B → KB → MB → GB, one decimal above the byte tier. */
+  function formatSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    const kb = bytes / 1024;
+    if (kb < 1024) return `${kb.toFixed(1)} KB`;
+    const mb = kb / 1024;
+    if (mb < 1024) return `${mb.toFixed(1)} MB`;
+    return `${(mb / 1024).toFixed(1)} GB`;
   }
 
-  function removeChat(id: string): void {
-    const ref = agentRef();
-    if (ref === null) return;
-    deleteDialog(ref, id);
-  }
+  const sizeTitle = $derived(formatSize(totalBytes));
 
   // --- export -------------------------------------------------------------------
   type ExportEntry = { role: 'user' | 'agent'; text: string; at: number };
@@ -270,15 +285,19 @@
       <p class="note">{emptyLabel}</p>
     {:else}
       <BlockCard>
-        <div class="list-area">
+        <div class="stat">
+          <!-- the BIG size title (owner directive 2026-12-24): the total
+               byte size of the saved sessions, B/KB/MB/GB -->
           {#if status === 'loading'}
-            <div class="skeleton" aria-hidden="true"></div>
-          {:else if list.length === 0}
-            <p class="note">{emptyLabel}</p>
+            <span class="stat-value muted" aria-hidden="true">—</span>
           {:else}
-            <SessionList sessions={list} activeChatId={null} onselect={selectChat} ondelete={removeChat} />
+            <span class="stat-value">{sizeTitle}</span>
           {/if}
+          <span class="stat-label">{sizeLabel}</span>
         </div>
+        {#if status !== 'loading' && list.length === 0}
+          <p class="note">{emptyLabel}</p>
+        {/if}
       </BlockCard>
       <BlockCard>
         <MenuRow icon="data" label={exportLabel} onclick={exportJson} />
@@ -336,10 +355,28 @@
     width: 100%;
     max-width: var(--nt-page-content-max);
   }
-  .list-area {
+  /* the BIG size title (owner directive 2026-12-24) */
+  .stat {
     display: grid;
-    gap: var(--nt-space-2);
-    width: 100%;
+    gap: var(--nt-space-1);
+    justify-items: start;
+    padding: var(--nt-space-2) var(--nt-space-4);
+  }
+  .stat-value {
+    font-family: var(--nt-font-sans);
+    font-size: 40px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-value.muted {
+    color: var(--text-tertiary);
+  }
+  .stat-label {
+    font-family: var(--nt-font-sans);
+    font-size: 13px;
+    color: var(--text-secondary);
   }
   .note {
     margin: 0;
@@ -347,11 +384,6 @@
     font-size: 14px;
     color: var(--text-secondary);
     line-height: 1.6;
-  }
-  .skeleton {
-    height: 120px;
-    border-radius: var(--nt-radius-input);
-    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
   }
   .import-input {
     position: absolute;

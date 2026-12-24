@@ -537,6 +537,23 @@ describe('page — agent files (editor rules)', () => {
     });
   });
 
+  it('the owner directive 2026-12-24: ABOUT.md is creatable on /md — the "+ Create ABOUT.md" row PUTs the optional slot (kind custom, starter content) while it is missing', async () => {
+    render(FilesPage);
+    // the fixture has NO ABOUT.md — the create row renders
+    const createBtn = await waitFor(() => screen.getByRole('button', { name: t('nt.agents.files.create') }));
+    expect(createBtn).toBeTruthy();
+    await fireEvent.click(createBtn);
+    await waitFor(() => {
+      const put = calls.find(
+        (c) => c.method === 'PUT' && c.path === '/api/agents/a1/files/ABOUT.md'
+      );
+      expect(put).toBeTruthy();
+      expect((put?.body as { content?: string })?.content).toBe('# About\n\n');
+      expect((put?.body as { kind?: string })?.kind).toBe('custom');
+      expect(put?.auth).toBe(`Bearer ${TOKEN}`);
+    });
+  });
+
   it('§18.2c + §26.2.2: "New file" AND the prompt-preview button are deleted — the footer keeps NO interactive controls (the §26.2.1 description footer only)', async () => {
     render(FilesPage);
     await waitFor(() => screen.getByText('SOUL.md'));
