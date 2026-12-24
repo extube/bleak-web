@@ -13,7 +13,6 @@ import Page from '../src/routes/a2a/[slug]/+page.svelte';
 import {
   agentAvatarSvg,
   agentAvatarUri,
-  createRng,
   hashSlug
 } from '../src/routes/a2a/agentAvatar';
 import {
@@ -295,24 +294,23 @@ describe('agentAvatar — the slug-generated punk avatar (owner template 2026-12
     expect(agentAvatarUri('nano')).not.toBe(agentAvatarUri('longtest'));
   });
 
-  it('the URI is an svg data URI; the SVG is a crispEdges viewBox 16', () => {
+  it('the URI is an svg data URI; the SVG is a crispEdges viewBox 12', () => {
     expect(agentAvatarUri('nano')).toMatch(/^data:image\/svg\+xml,/);
     const svg = agentAvatarSvg('nano');
-    expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 16 16"/);
+    expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 12 12"/);
     expect(svg).toContain('shape-rendering="crispEdges"');
   });
 
-  it('the hash + PRNG chain matches the owner template (pinned values)', () => {
+  it('the hash + bit-shift trait picks match the owner template (pinned values)', () => {
     expect(hashSlug('nano')).toBe(0xb33c384f); // FNV-1a, pinned
-    // Mulberry32 — the first five draws for the 'nano' seed, pinned
-    const rng = createRng(hashSlug('nano'));
-    expect([rng(), rng(), rng(), rng(), rng()].map((v) => v.toFixed(6))).toEqual([
-      '0.895578',
-      '0.810445',
-      '0.036954',
-      '0.424305',
-      '0.810813'
-    ]);
+    // 'nano' → skin 2, hair color 3, body color 3, hair style 5 (beanie),
+    // body style 0 (jacket) — the template's bit-shift chain, pinned
+    const svg = agentAvatarSvg('nano');
+    expect(svg).toContain('fill="#E0A882"'); // skin 3
+    expect(svg).toContain('fill="#E64A19"'); // ginger hair
+    expect(svg).toContain('fill="#26C6DA"'); // hair accent
+    expect(svg).toContain('fill="#00BFA5"'); // teal body
+    expect(svg).not.toContain('fill="#FF4081"'); // other hair accent — absent
   });
 
   it('the page renders the avatar <img> per state (intro hero / dialog bar, filling the circles)', async () => {
