@@ -1,14 +1,15 @@
 /**
- * The /a2a/{slug} page's generated avatar (owner template v7
- * 2026-12-24): a 12×12 layered pixel-art face — FNV-1a 32-bit hash
- * with trait picks by BIT SHIFTS (no PRNG): skin (hash%3), hair color
+ * The /a2a/{slug} page's generated avatar (owner template v8
+ * 2026-12-24): a 12×12 layered pixel-art face with SYMMETRIC 1px eyes
+ * and its own #E2DDD5 background rect — FNV-1a 32-bit hash with trait
+ * picks by BIT SHIFTS (no PRNG): skin (hash%3), hair color
  * ((hash>>>4)%7), body color ((hash>>>8)%7), hair style
  * ((hash>>>12)%6), body style ((hash>>>16)%4). Layers: a FIXED base
- * face grid (rows 2–8: forehead, ears, eyes, mouth, chin), hair
- * templates overriding rows 0–5, body templates overriding rows 9–11.
- * Legend: '.' transparent | 'S' skin | 's' skin shadow | 'E' eyes |
- * 'M' mouth | 'H' hair | 'h' hair accent/band | 'B' shirt | 'b' shirt
- * accent.
+ * face grid (rows 2–8: forehead, symmetric eyes at x=4/x=7, mouth,
+ * chin, neck shadow), hair templates overriding rows 0–5, body
+ * templates overriding rows 9–11. Legend: '.' transparent | 'S' skin
+ * | 's' skin shadow | 'E' eyes | 'M' mouth | 'H' hair | 'h' hair
+ * accent/band | 'B' shirt | 'b' shirt accent.
  *
  * The same slug renders the same face on every reload; a different
  * slug a different face.
@@ -124,29 +125,32 @@ const BODY_STYLES = [
   ['...BBssBB...', '..BBbbbbBB..', '..BBbbbbBB..']
 ];
 
-// 4. Composite layers onto a 12x12 grid
-// Fixed face rows (indices 2 to 8)
-const FACE_GRID: readonly string[][] = [
-  '............', // 0
-  '............', // 1
-  '...SSSSSS...', // 2 (forehead)
-  '...SSSSSS...', // 3 (brow)
-  '..SSEESESS..', // 4 (ears + eyes)
-  '...SSSSSS...', // 5 (cheeks)
-  '...SSMMSS...', // 6 (mouth)
-  '....SSSS....', // 7 (chin)
-  '.....ss.....', // 8 (neck shadow)
-  '............', // 9
-  '............', // 10
-  '............' // 11
-].map((row) => row.split(''));
+  // 4. Fixed Base Face (Symmetric 1px eyes at x=4 and x=7)
+  const FACE_GRID: readonly string[][] = [
+    '............',
+    '............',
+    '...SSSSSS...',
+    '...SSSSSS...',
+    '..SSESSESS..',
+    '...SSSSSS...',
+    '...SSMMSS...',
+    '....SSSS....',
+    '.....ss.....',
+    '............',
+    '............',
+    '............'
+  ].map((row) => row.split(''));
 
 const SIZE = 12;
 
 /** The raw SVG string (the template verbatim — the only fix is the
  * xmlns, whose 'http://w3.org' typo would render a blank image; the
  * correct namespace is http://www.w3.org/2000/svg). */
-export function agentAvatarSvg(slug: string, size = 120): string {
+export function agentAvatarSvg(
+  slug: string,
+  size = 120,
+  bgColor = '#E2DDD5'
+): string {
   const hash = hashSlug(slug.toLowerCase().trim());
 
   // 3. Deterministically pick traits using bit shifts from the hash
@@ -167,7 +171,7 @@ export function agentAvatarSvg(slug: string, size = 120): string {
     b: bodyColor.accent
   };
 
-  let rects = '';
+  let rects = `<rect width="${SIZE}" height="${SIZE}" fill="${bgColor}" />`;
 
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
