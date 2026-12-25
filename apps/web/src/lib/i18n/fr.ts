@@ -698,7 +698,7 @@ export const fr: Record<MessageKey, string> = {
   'nt.shell.nav.agents': 'Agents',
   'nt.shell.nav.settings': 'Paramètres',
   /* §22.4.3: Sessions → Chats (the list label + the chip-row aria-label). */
-  'nt.shell.sessions.label': 'Dialogues ask',
+  'nt.shell.sessions.label': 'Demandes',
   'nt.shell.sessions.empty.noagent': 'Pas encore d’agent',
   'nt.shell.sessions.empty.nochat': 'Pas encore de dialogues',
   'nt.shell.sessions.delete': 'Supprimer le dialogue {title}',
@@ -1248,7 +1248,7 @@ Commence par saluer l’utilisateur et lui demander ses liens, textes ou fichier
    * the navigation refactor + the settings/agents redesign). --- */
   // the owner reference reference-profile-settings.jpg 2026-12-24:
   // the hero's muted account link (→ /profile/account)
-  'nt.profile.hero.account': 'GitHub • Compte',
+  'nt.profile.hero.account': 'Compte',
   'nt.profile.title': 'Profile',
   'nt.profile.back': 'Back',
   'nt.profile.hub.account.title': 'Account, agents & data',

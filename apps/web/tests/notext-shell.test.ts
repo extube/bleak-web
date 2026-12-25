@@ -779,8 +779,9 @@ describe('global layout (§13.3.1 pane scroll + §14.2.1 margins)', () => {
     expect(BENTO_PAGE_SRC).toMatch(/color:\s*var\(--nt-profile-muted\)/);
   });
 
-  it('the Profile hub title keeps the 32px gap below it (§13.3.2, on top of the §14.2.1 margins)', () => {
-    expect(SETTINGS_PAGE_SRC).toMatch(/\.page-title\s*\{[^}]*margin:\s*0 0 var\(--nt-space-6\);/);
+  it('the Profile hub title keeps the 32px gap below the header row (§13.3.2, on top of the §14.2.1 margins) — the gap rides the ROW margin so the title centers against the back button (owner bug-example-17)', () => {
+    expect(SETTINGS_PAGE_SRC).toMatch(/\.head-row\s*\{[^}]*margin:\s*0 0 var\(--nt-space-6\);/);
+    expect(SETTINGS_PAGE_SRC).toMatch(/\.page-title\s*\{[^}]*margin:\s*0;/);
   });
 
   it('the Sessions chat view keeps its internal padding scheme and gains NO content-column margins (§14.2.1)', () => {
@@ -868,9 +869,9 @@ describe('§17.2: the panel nav item is "New chat" (UI16-02)', () => {
     expect(SIDEBAR_SRC).not.toMatch(/'nt\.shell\.nav\.sessions'/);
   });
 
-  it('the lower uppercase list label is nt.shell.sessions.label — RE-VALUED to the ask-dialogue wording (2026-12-19), still rendered in the panel', async () => {
-    expect(en['nt.shell.sessions.label']).toBe('Ask dialogues');
-    expect(ru['nt.shell.sessions.label']).toBe('Ask-диалоги');
+  it('the lower list label is nt.shell.sessions.label — RE-VALUED to the requests wording (2026-12-24: ASK-Диалоги → Запросы), still rendered in the panel', async () => {
+    expect(en['nt.shell.sessions.label']).toBe('Requests');
+    expect(ru['nt.shell.sessions.label']).toBe('Запросы');
     expect(SIDEBAR_SRC).toMatch(/'nt\.shell\.sessions\.label'/);
     renderShell();
     await waitFor(() => {

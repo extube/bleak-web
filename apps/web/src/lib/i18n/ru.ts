@@ -688,7 +688,7 @@ export const ru: Record<MessageKey, string> = {
   'nt.shell.nav.agents': 'Агенты',
   'nt.shell.nav.settings': 'Настройки',
   /* §22.4.3: Сессии → Чаты (метка списка + aria-label чип-строки). */
-  'nt.shell.sessions.label': 'Ask-диалоги',
+  'nt.shell.sessions.label': 'Запросы',
   'nt.shell.sessions.empty.noagent': 'Агента пока нет',
   'nt.shell.sessions.empty.nochat': 'Диалогов пока нет',
   'nt.shell.sessions.delete': 'Удалить диалог {title}',
@@ -1239,7 +1239,7 @@ export const ru: Record<MessageKey, string> = {
    * the navigation refactor + the settings/agents redesign). --- */
   // the owner reference reference-profile-settings.jpg 2026-12-24:
   // the hero's muted account link (→ /profile/account)
-  'nt.profile.hero.account': 'GitHub • Аккаунт',
+  'nt.profile.hero.account': 'Аккаунт',
   'nt.profile.title': 'Профиль',
   'nt.profile.back': 'Назад',
   'nt.profile.hub.account.title': 'Аккаунт, агенты и данные',

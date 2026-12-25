@@ -71,8 +71,10 @@
     border-radius: var(--nt-radius-input);
   }
   .item.active {
-    background: var(--bg-overlay);
-    box-shadow: inset 2px 0 0 0 var(--accent-blue);
+    /* 2026-12-25 owner directive (bug-example-15 round 3): the left
+     * border block is REMOVED entirely — the chosen row carries only the
+     * subtle active tint, no edge of any color. */
+    background: color-mix(in srgb, var(--text-primary) 5%, transparent);
   }
   .row {
     display: grid;
@@ -90,7 +92,7 @@
     min-width: 0;
   }
   .row:hover {
-    background: var(--bg-overlay);
+    background: color-mix(in srgb, var(--text-primary) 5%, transparent);
   }
   .row:focus-visible {
     outline: 2px solid var(--accent-blue);
@@ -101,7 +103,7 @@
     color: var(--text-primary);
   }
   .item.active .row:hover {
-    background: transparent;
+    background: color-mix(in srgb, var(--text-primary) 5%, transparent);
   }
   .title {
     font-size: 14px;

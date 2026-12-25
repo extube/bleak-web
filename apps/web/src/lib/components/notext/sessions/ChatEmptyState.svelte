@@ -602,7 +602,10 @@
     padding: 0;
     margin: 0;
     font: inherit;
-    color: var(--accent-blue);
+    /* the link ink is scope-injectable: the harness's obsidian skin sets
+     * --nt-link = white ("instead blue links -> white links"); the
+     * /record instance outside the scope keeps the §6 accent blue. */
+    color: var(--nt-link, var(--accent-blue));
     text-decoration: none;
     cursor: pointer;
   }
@@ -621,7 +624,7 @@
     pointer-events: auto;
     display: inline;
     font: inherit;
-    color: var(--accent-blue);
+    color: var(--nt-link, var(--accent-blue)); /* the scope-injectable link ink */
     text-decoration: none;
     cursor: pointer;
   }

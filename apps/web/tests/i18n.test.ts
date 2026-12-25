@@ -1376,9 +1376,9 @@ describe('UI16 §17.8 — the panel nav key (UI16-02) + collision guards', () =>
     expect(ru['nt.shell.nav.sessions']).toBe('Ask-диалоги');
   });
 
-  it('nt.shell.sessions.label is RE-VALUED to the ask-dialogue wording (2026-12-19 — the lower uppercase list label)', () => {
-    expect(en['nt.shell.sessions.label']).toBe('Ask dialogues');
-    expect(ru['nt.shell.sessions.label']).toBe('Ask-диалоги');
+  it('nt.shell.sessions.label is RE-VALUED to the requests wording (2026-12-24 owner directive: ASK-Диалоги → Запросы — the lower list label)', () => {
+    expect(en['nt.shell.sessions.label']).toBe('Requests');
+    expect(ru['nt.shell.sessions.label']).toBe('Запросы');
   });
 
   it('the delta is exactly +1 key: only nt.shell.nav.newchat was added to the nt.shell.nav.* group (no other nav key added/removed — the §22.4.3 rename re-values VALUES only, key names stay)', () => {
@@ -1398,9 +1398,9 @@ describe('the ask-dialogue relabel (2026-12-19 — six keys, both locales)', () 
     // 1 — the /harness document title only
     expect(en['nt.shell.nav.sessions']).toBe('Ask dialogues');
     expect(ru['nt.shell.nav.sessions']).toBe('Ask-диалоги');
-    // 2 — the list label
-    expect(en['nt.shell.sessions.label']).toBe('Ask dialogues');
-    expect(ru['nt.shell.sessions.label']).toBe('Ask-диалоги');
+    // 2 — the list label (2026-12-24 owner directive: ASK-Диалоги → Запросы)
+    expect(en['nt.shell.sessions.label']).toBe('Requests');
+    expect(ru['nt.shell.sessions.label']).toBe('Запросы');
     // 3 — the empty-list line
     expect(en['nt.shell.sessions.empty.nochat']).toBe('No dialogues yet');
     expect(ru['nt.shell.sessions.empty.nochat']).toBe('Диалогов пока нет');

@@ -273,7 +273,9 @@
     cursor: pointer;
   }
   .panel-close:hover {
-    background: var(--bg-overlay);
+    /* the obsidian skin: --bg-overlay equals the sidebar surface, so the
+     * hover reads on a white mix (§6's overlay hover is invisible here) */
+    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
     color: var(--text-primary);
   }
   .panel-close:focus-visible {
@@ -287,11 +289,16 @@
     gap: var(--nt-space-1);
   }
   .nav-item {
+    /* the reference's full-width OUTLINED button (2026-12-24): the
+     * --nt-profile-back fill + the 1px border — the palette
+     * rides the /profile tokens, the shape is unchanged. */
     display: flex;
     align-items: center;
     gap: var(--nt-space-2);
     min-height: 36px;
     padding: 0 var(--nt-space-2);
+    background: var(--nt-profile-back);
+    border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-input);
     color: var(--text-secondary);
     text-decoration: none;
@@ -299,7 +306,7 @@
     font-size: 14px;
   }
   .nav-item:hover {
-    background: var(--bg-overlay);
+    background: var(--nt-profile-badge);
     color: var(--text-primary);
   }
   .nav-item:focus-visible {
@@ -307,10 +314,11 @@
     outline-offset: 2px;
     box-shadow: var(--nt-focus-ring);
   }
+  /* the active route keeps the button's own look — the reference shows
+   * NO accent edge on the outlined button (the blue inset edge is
+   * retired with the skin) */
   .nav-item.active {
-    background: var(--bg-overlay);
     color: var(--text-primary);
-    box-shadow: inset 2px 0 0 0 var(--accent-blue);
   }
   .icon {
     display: inline-flex;
@@ -333,9 +341,10 @@
     margin: 0;
     font-family: var(--nt-font-sans);
     font-size: 12px;
-    text-transform: uppercase;
+    /* the reference renders «Запросы» in sentence case — no uppercase
+     * transform (owner directive 2026-12-24: ASK-Диалоги → Запросы) */
     letter-spacing: 0.04em;
-    color: var(--text-tertiary);
+    color: var(--text-secondary);
   }
   .muted {
     margin: 0;
@@ -364,7 +373,7 @@
     padding: var(--nt-space-2) var(--nt-space-3);
     font-family: var(--nt-font-sans);
     font-size: 14px;
-    color: var(--accent-blue);
+    color: var(--nt-link, var(--accent-blue)); /* white link ink on the harness */
     text-align: center;
     border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-input);

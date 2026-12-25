@@ -460,7 +460,10 @@ describe('§27.2 — the agents-variant faces are REAL agent addresses (supersed
     // the anchors carry the §20.3 accent styling (live interactive base)
     const base = css.match(/\.empty-address\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(base).toMatch(/pointer-events:\s*auto/);
-    expect(base).toMatch(/color:\s*var\(--accent-blue\)/);
+    // the §20.3 accent ink is scope-injectable now (2026-12-24): the
+    // harness's obsidian skin sets --nt-link = white; outside the scope
+    // (the /record instance) the fallback stays --accent-blue.
+    expect(base).toMatch(/color:\s*var\(--nt-link,\s*var\(--accent-blue\)\)/);
     expect(base).toMatch(/text-decoration:\s*none/);
     expect(base).toMatch(/cursor:\s*pointer/);
     // the anchors share the §22.4.1 face mechanics (the .face class)

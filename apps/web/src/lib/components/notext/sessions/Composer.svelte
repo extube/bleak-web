@@ -183,7 +183,10 @@
     min-width: 36px;
     min-height: var(--nt-control-h);
     padding: 0 var(--nt-space-3);
-    background: var(--accent-blue);
+    /* the muted slate send button (the 2026-12-24 harness references,
+     * bottom-right muted slate) — the fallback keeps the §6 blue fill for
+     * any out-of-scope render. */
+    background: var(--nt-send, var(--accent-blue));
     border: 1px solid transparent;
     border-radius: var(--nt-radius-input);
     color: var(--nt-on-accent);
@@ -193,7 +196,7 @@
     cursor: pointer;
   }
   .send:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent-blue) 88%, var(--nt-on-accent));
+    background: color-mix(in srgb, var(--nt-send, var(--accent-blue)) 88%, var(--nt-on-accent));
   }
   .send:disabled {
     opacity: 0.55;

@@ -696,7 +696,7 @@ export const en = {
   'nt.shell.nav.agents': 'Agents',
   'nt.shell.nav.settings': 'Settings',
   /* §22.4.3: Sessions → Chats (the list label + the chip-row aria-label). */
-  'nt.shell.sessions.label': 'Ask dialogues',
+  'nt.shell.sessions.label': 'Requests',
   'nt.shell.sessions.empty.noagent': 'No agent yet',
   'nt.shell.sessions.empty.nochat': 'No dialogues yet',
   'nt.shell.sessions.delete': 'Delete dialogue {title}',
@@ -1249,7 +1249,7 @@ Begin by greeting the user and asking for their links, texts, or files.`,
    * the navigation refactor + the settings/agents redesign). --- */
   // the owner reference reference-profile-settings.jpg 2026-12-24:
   // the hero's muted account link (→ /profile/account)
-  'nt.profile.hero.account': 'GitHub • Account',
+  'nt.profile.hero.account': 'Account',
   'nt.profile.title': 'Profile',
   'nt.profile.back': 'Back',
   'nt.profile.hub.account.title': 'Account, agents & data',

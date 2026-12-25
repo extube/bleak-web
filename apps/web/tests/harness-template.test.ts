@@ -149,7 +149,7 @@ describe('/harness — the template with the real API interactions', () => {
     // the scrim is INSIDE .red (round 2 fix): the drawer's z-index lives
     // in .red's stacking context — a sibling scrim would stack above the
     // drawer and swallow every tap
-    expect(src).toMatch(/<div class="red" bind:this=\{redEl\}>[\s\S]*class="scrim"[\s\S]*<\/div>\s*<ConfirmDialog/);
+    expect(src).toMatch(/<div class="red nt-obsidian" bind:this=\{redEl\}>[\s\S]*class="scrim"[\s\S]*<\/div>\s*<ConfirmDialog/);
     // the drawer state + the SAME persisted preference as the harness shell
     expect(src).toMatch(/readSidebarPref\(\) !== 'closed'/);
     expect(src).toMatch(/writeSidebarPref\('(open|closed)'\)/);

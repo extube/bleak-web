@@ -697,7 +697,7 @@ export const de: Record<MessageKey, string> = {
   'nt.shell.nav.agents': 'Agenten',
   'nt.shell.nav.settings': 'Einstellungen',
   /* §22.4.3: Sessions → Chats (the list label + the chip-row aria-label). */
-  'nt.shell.sessions.label': 'Ask-Dialoge',
+  'nt.shell.sessions.label': 'Anfragen',
   'nt.shell.sessions.empty.noagent': 'Noch kein Agent',
   'nt.shell.sessions.empty.nochat': 'Noch keine Dialoge',
   'nt.shell.sessions.delete': 'Dialog {title} löschen',
@@ -1250,7 +1250,7 @@ Beginne, indem du den Nutzer begrüßt und nach seinen Links, Texten oder Dateie
    * the navigation refactor + the settings/agents redesign). --- */
   // the owner reference reference-profile-settings.jpg 2026-12-24:
   // the hero's muted account link (→ /profile/account)
-  'nt.profile.hero.account': 'GitHub • Konto',
+  'nt.profile.hero.account': 'Konto',
   'nt.profile.title': 'Profile',
   'nt.profile.back': 'Back',
   'nt.profile.hub.account.title': 'Account, agents & data',

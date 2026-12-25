@@ -57,7 +57,8 @@
   .avatar {
     width: 24px;
     height: 24px;
-    border-radius: 6px;
+    /* the reference footer's CIRCULAR avatar badge (2026-12-24) */
+    border-radius: 50%;
     flex: none;
     object-fit: cover;
   }
@@ -65,7 +66,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--bg-overlay);
+    background: var(--nt-profile-badge);
     border: 1px solid var(--border-default);
     color: var(--text-secondary);
     font-family: var(--nt-font-sans);
@@ -97,7 +98,7 @@
   }
   .settings:hover {
     color: var(--text-primary);
-    background: var(--bg-overlay);
+    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
   }
   .settings:focus-visible {
     outline: 2px solid var(--accent-blue);

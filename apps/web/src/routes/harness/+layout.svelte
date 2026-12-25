@@ -418,18 +418,18 @@
        owns its own sidebar + driver + poller) -->
   {@render children()}
 {:else if bootFailed}
-  <div class="boot">
+  <div class="boot" class:nt-obsidian={!isBare}>
     <ErrorCard message={bootError} retryLabel={retryLabel} onretry={() => void boot()} />
   </div>
 {:else if consentNeeded}
   <!-- task 247 (compliance P0): the entry consent gate — precedes the
        demo POST (the acceptance rides {policy_version}); acceptance
        re-runs the boot. -->
-  <div class="boot">
+  <div class="boot" class:nt-obsidian={!isBare}>
     <ConsentGate onaccept={() => { consentNeeded = false; void boot(); }} />
   </div>
 {:else if !ready}
-  <div class="boot" role="status" aria-live="polite">
+  <div class="boot" class:nt-obsidian={!isBare} role="status" aria-live="polite">
     <span class="spinner" aria-hidden="true"></span>
   </div>
 {:else}
@@ -437,7 +437,11 @@
        view's header, the mobile chip row and the content pages' title
        rows can clear the open toggle (their closed clearance lives in
        this component's styles). -->
-  <div class="shell" class:sidebar-closed={!sidebarOpen && !isBare}>
+  <!-- the OBSIDIAN SKIN scopes to the harness routes only: the bare
+       /profile tree (isBare) runs its own --nt-profile-* palette and
+       must never inherit the remapped section-6 tokens (owner directive
+       2026-12-24: "change only the /harness spaces and codes"). -->
+  <div class="shell" class:nt-obsidian={!isBare} class:sidebar-closed={!sidebarOpen && !isBare}>
     {#if !isBare}
       <HarnessSidebar
         open={sidebarOpen}

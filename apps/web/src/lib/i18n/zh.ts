@@ -698,7 +698,7 @@ export const zh: Record<MessageKey, string> = {
   'nt.shell.nav.agents': '智能体',
   'nt.shell.nav.settings': '设置',
   /* §22.4.3: Sessions → Chats (the list label + the chip-row aria-label). */
-  'nt.shell.sessions.label': 'ask 对话',
+  'nt.shell.sessions.label': '请求',
   'nt.shell.sessions.empty.noagent': '还没有智能体',
   'nt.shell.sessions.empty.nochat': '还没有对话',
   'nt.shell.sessions.delete': '删除对话 {title}',
@@ -1241,7 +1241,7 @@ export const zh: Record<MessageKey, string> = {
    * the navigation refactor + the settings/agents redesign). --- */
   // the owner reference reference-profile-settings.jpg 2026-12-24:
   // the hero's muted account link (→ /profile/account)
-  'nt.profile.hero.account': 'GitHub • 账户',
+  'nt.profile.hero.account': '账户',
   'nt.profile.title': 'Profile',
   'nt.profile.back': 'Back',
   'nt.profile.hub.account.title': 'Account, agents & data',
