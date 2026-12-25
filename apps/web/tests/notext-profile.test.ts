@@ -266,7 +266,12 @@ describe('the account menu (/profile/account)', () => {
     expect(idCard?.querySelector('img.avatar, img.id-avatar')).toBeNull(); // avatar_url: ''
     expect(idCard?.querySelector('.id-avatar.fallback')?.textContent).toBe('O');
     expect(screen.getByText('octo')).toBeTruthy();
-    expect(screen.getByText(t('nt.profile.hero.account'))).toBeTruthy();
+    // 2026-12-25: the account line reads just "Account" now (the owner
+    // retired the "GitHub • " bullet), so it equals the page title —
+    // scope the assertion to the identity card's own muted line
+    expect(idCard?.querySelector('.id-desc')?.textContent).toBe(
+      t('nt.profile.hero.account')
+    );
     cleanup();
     // the guest sees it
     session.set({ user: state.GUEST as never, agents: [] as never, viaFallbackToken: false });
