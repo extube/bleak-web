@@ -71,11 +71,10 @@
     border-radius: var(--nt-radius-input);
   }
   .item.active {
-    /* 2026-12-25 owner correction (bug-example-15): NOT a white fill —
-     * the chosen row keeps the subtle active tint and ONLY the left
-     * border turns WHITE (was the blue accent edge). */
+    /* 2026-12-25 owner directive (bug-example-15 round 3): the left
+     * border block is REMOVED entirely — the chosen row carries only the
+     * subtle active tint, no edge of any color. */
     background: color-mix(in srgb, var(--text-primary) 5%, transparent);
-    box-shadow: inset 2px 0 0 0 var(--text-primary);
   }
   .row {
     display: grid;
