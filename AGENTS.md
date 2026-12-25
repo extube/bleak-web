@@ -76,7 +76,7 @@ The workflow is based on a `dev` branch with feature and bugfix branches.
 
 | Rule | Detail |
 | --- | --- |
-| Pushing `main` | Only with the user's explicit direction — mechanically gated: `git push * main` / `git push * main:*` trigger an interactive approval prompt; an approval is the user's consent. |
+| Pushing `main` | **NEVER. Pushing `main` is FORBIDDEN outright** (owner directive 2026-12-25 — "NEVER NEVER NEVER", repealing the old approval-gate): no agent, no command, no exception. `main` receives updates ONLY through GitHub pull requests from `dev` (opened outside this environment's pushes); a direct `git push … main` must never be attempted. |
 | Don't merge into `main` | Never merge any branch into `main`. |
 | Don't commit to `dev` | Never commit directly on the `dev` branch. |
 | Pushing `dev` and feat/sub/bug branches | Allowed to the project remote at the user's direction. |
@@ -96,8 +96,9 @@ The workflow is based on a `dev` branch with feature and bugfix branches.
   them:
   - **root** — universal full-access agent (owner directive 2026-11-17):
     can do anything, never asks for permission, may offer the owner options
-    when a decision is genuinely theirs; the only gate it keeps is the
-    approval prompt on pushing `main` (that prompt IS the owner's consent);
+    when a decision is genuinely theirs; it keeps NO push gates —
+    `main` is never pushed (owner directive 2026-12-25), `dev` pushes are
+    owner-directed;
   - **concept** — when the user wants to change or drive the **product**
     (concept, reviews, approvals, build-loop decisions);
   - **devops** — when the user wants to change the **environment** (system
@@ -147,9 +148,10 @@ The workflow is based on a `dev` branch with feature and bugfix branches.
   the environment authenticates via the SSH key `/root/.ssh/id_a_key`,
   configured for `github.com` in `/root/.ssh/config` — key and config are
   environment, owned by devops).
-- `main` is the published branch. The old bleak-node "never push main" rule
-  was adapted for publishing: pushes to `main` happen only when the user
-  explicitly asks, enforced by the approval prompt on the push command.
+- `main` is the published branch, updated ONLY through GitHub pull requests
+  from `dev` — a direct `git push … main` is forbidden outright (owner
+  directive 2026-12-25; it repeals the old approval-gate adaptation of the
+  bleak-node "never push main" rule).
 - `main` already exists with the correct name; never run
   `git branch -M main`-style renames while other branches exist.
 
@@ -195,8 +197,9 @@ from it** — the hierarchy lives only while the feature is in flight.
 
 ### Core rules
 
-1. **Pushes to `main` only at the user's explicit direction** (approval-prompt
-   gated, see Branches). Pushing `dev` and feat/sub/bug branches is allowed at
+1. **Pushes to `main` NEVER happen** — forbidden outright (owner directive
+   2026-12-25, repealing the old approval-gate); `main` is updated only via
+   GitHub PRs from `dev`. Pushing `dev` and feat/sub/bug branches is allowed at
    the user's direction.
 2. **Never merge into `main`.**
 3. **Never commit directly on `dev`.** All work happens on
