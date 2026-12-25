@@ -46,6 +46,26 @@
 </script>
 
 <header class="header">
+  {#snippet tabLine()}
+    {#if quotaPercent === null}
+      <!-- 2026-12-25 owner correction (bug-example-15): the white tab
+           line IS the token-limit line — the separate blue strip is
+           retired. With no quota tracking the line stays the plain full
+           tab underline; with a quota its width = the burned percent
+           (100% = the full tab underline). -->
+      <span class="tab-line plain" aria-hidden="true"></span>
+    {:else}
+      <span
+        class="tab-line"
+        role="progressbar"
+        aria-label={translate($locale, 'nt.chat.quota.bar')}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={quotaPercent}
+        style:width="{Math.min(100, Math.max(quotaPercent ?? 0, 0))}%"
+      ></span>
+    {/if}
+  {/snippet}
   {#if demo}
     <!-- DEMO: the sandbox agent's public page is a 404 (hidden agent) —
          the name link is replaced by the register-agent button
@@ -56,11 +76,13 @@
     <a class="agent" href={url} target="_blank" rel="external" title={url} aria-label={openLabel}>
       <span class="icon"><img src={agentIcon} alt="" width="20" height="20" /></span>
       <span class="name">{name}</span>
+      {@render tabLine()}
     </a>
   {:else}
     <span class="agent plain">
       <span class="icon"><img src={agentIcon} alt="" width="20" height="20" /></span>
       <span class="name">{name}</span>
+      {@render tabLine()}
     </span>
   {/if}
   <span class="status">
@@ -73,20 +95,6 @@
       <StatusChip status={status === 'connected' ? 'active' : status} label={statusLabel} />
     {/if}
   </span>
-  {#if quotaPercent !== null}
-    <!-- §QUOTA: the burned-limit bar — the header's bottom-border line
-         becomes the delimiter AND the progress: the same 1px height, the
-         blue accent over the muted line, the width = the burned percent. -->
-    <div
-      class="quota-bar"
-      role="progressbar"
-      aria-label={translate($locale, 'nt.chat.quota.bar')}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={quotaPercent}
-      style:width="{quotaPercent}%"
-    ></div>
-  {/if}
 </header>
 
 <style>
@@ -99,18 +107,7 @@
     padding: 0 var(--nt-space-4);
     border-bottom: 1px solid var(--border-muted);
     min-width: 0;
-    /* §QUOTA: the burned-limit bar anchors to the header's bottom-border
-     * line — the strip paints OVER the muted delimiter (same 1px). */
     position: relative;
-  }
-  .quota-bar {
-    position: absolute;
-    bottom: -1px;
-    left: 0;
-    height: 1px;
-    background: var(--accent-blue);
-    z-index: 1;
-    transition: width 400ms ease-out;
   }
   .agent {
     display: inline-flex;
@@ -119,21 +116,29 @@
     min-width: 0;
     text-decoration: none;
     color: var(--text-primary);
-    /* the ACTIVE TAB indicator (2026-12-24 reference): the crisp white
-     * underline rides the header's bottom border under the tab. The
-     * stretch pins the ::after to the header's exact bottom edge. */
+    /* the tab line anchors to the header's bottom border under the tab
+     * (the stretch pins the line to the header's exact bottom edge) */
     align-self: stretch;
     position: relative;
   }
-  .agent::after {
-    content: '';
+  /* THE TOKEN-LIMIT LINE (2026-12-25 owner correction, bug-example-15):
+   * the white line under the agent name IS the burned-limit bar — the
+   * old blue strip is gone. Width = the token consumption percent of the
+   * tab's width (100% = the full tab underline); 400ms ease-out on
+   * refreshes (the old §QUOTA bar's motion, now in white). */
+  .tab-line {
     position: absolute;
     left: 0;
-    right: 0;
     bottom: 0;
     height: 2px;
     background: var(--text-primary);
     border-radius: 1px 1px 0 0;
+    transition: width 400ms ease-out;
+    pointer-events: none;
+  }
+  /* no quota tracking → the plain full tab underline (the references) */
+  .tab-line.plain {
+    width: 100%;
   }
   /* The demo branch's register-agent button (compact, the same 48px
    * header row). */
