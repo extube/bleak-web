@@ -46,26 +46,6 @@
 </script>
 
 <header class="header">
-  {#snippet tabLine()}
-    {#if quotaPercent === null}
-      <!-- 2026-12-25 owner correction (bug-example-15): the white tab
-           line IS the token-limit line — the separate blue strip is
-           retired. With no quota tracking the line stays the plain full
-           tab underline; with a quota its width = the burned percent
-           (100% = the full tab underline). -->
-      <span class="tab-line plain" aria-hidden="true"></span>
-    {:else}
-      <span
-        class="tab-line"
-        role="progressbar"
-        aria-label={translate($locale, 'nt.chat.quota.bar')}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={quotaPercent}
-        style:width="{Math.min(100, Math.max(quotaPercent ?? 0, 0))}%"
-      ></span>
-    {/if}
-  {/snippet}
   {#if demo}
     <!-- DEMO: the sandbox agent's public page is a 404 (hidden agent) —
          the name link is replaced by the register-agent button
@@ -76,13 +56,11 @@
     <a class="agent" href={url} target="_blank" rel="external" title={url} aria-label={openLabel}>
       <span class="icon"><img src={agentIcon} alt="" width="20" height="20" /></span>
       <span class="name">{name}</span>
-      {@render tabLine()}
     </a>
   {:else}
     <span class="agent plain">
       <span class="icon"><img src={agentIcon} alt="" width="20" height="20" /></span>
       <span class="name">{name}</span>
-      {@render tabLine()}
     </span>
   {/if}
   <span class="status">
@@ -95,6 +73,28 @@
       <StatusChip status={status === 'connected' ? 'active' : status} label={statusLabel} />
     {/if}
   </span>
+  {#if quotaPercent === null}
+    <!-- 2026-12-25 owner correction (bug-example-15): the white line IS
+         the token-limit bar — the separate blue strip is retired. It
+         spans the WHOLE header width except the left/right padding
+         intervals; with a quota the fill's width = the burned percent,
+         with no quota tracking it stays the plain full line. -->
+    <span class="tab-track plain" aria-hidden="true"><span class="tab-fill"></span></span>
+  {:else}
+    <span
+      class="tab-track"
+      role="progressbar"
+      aria-label={translate($locale, 'nt.chat.quota.bar')}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={quotaPercent}
+    >
+      <span
+        class="tab-fill"
+        style:width="{Math.min(100, Math.max(quotaPercent ?? 0, 0))}%"
+      ></span>
+    </span>
+  {/if}
 </header>
 
 <style>
@@ -116,28 +116,31 @@
     min-width: 0;
     text-decoration: none;
     color: var(--text-primary);
-    /* the tab line anchors to the header's bottom border under the tab
-     * (the stretch pins the line to the header's exact bottom edge) */
-    align-self: stretch;
-    position: relative;
   }
   /* THE TOKEN-LIMIT LINE (2026-12-25 owner correction, bug-example-15):
-   * the white line under the agent name IS the burned-limit bar — the
-   * old blue strip is gone. Width = the token consumption percent of the
-   * tab's width (100% = the full tab underline); 400ms ease-out on
-   * refreshes (the old §QUOTA bar's motion, now in white). */
-  .tab-line {
+   * the white line under the header IS the burned-limit bar — the old
+   * blue strip is gone. The track spans the WHOLE header width except
+   * the left/right padding intervals (the same --nt-space-4 the header
+   * content is inset by); the fill's width = the token consumption
+   * percent of the track, 400ms ease-out on refreshes (the old §QUOTA
+   * bar's motion, now in white). */
+  .tab-track {
     position: absolute;
-    left: 0;
+    left: var(--nt-space-4);
+    right: var(--nt-space-4);
     bottom: 0;
     height: 2px;
+    pointer-events: none;
+  }
+  .tab-fill {
+    display: block;
+    height: 100%;
     background: var(--text-primary);
     border-radius: 1px 1px 0 0;
     transition: width 400ms ease-out;
-    pointer-events: none;
   }
-  /* no quota tracking → the plain full tab underline (the references) */
-  .tab-line.plain {
+  /* no quota tracking → the plain full line (the references) */
+  .tab-track.plain .tab-fill {
     width: 100%;
   }
   /* The demo branch's register-agent button (compact, the same 48px
