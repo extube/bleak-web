@@ -228,6 +228,12 @@
     display: flex;
     align-items: center;
     gap: var(--nt-space-4);
+    /* the §13.3.2 32px gap lives on the ROW now (owner correction,
+     * bug-example-17): on the title's margin it broke the flex centering
+     * — the asymmetric box put the title text at the button's TOP. The
+     * gap rides the row's bottom margin; the title centers against the
+     * 44px button's height. */
+    margin: 0 0 var(--nt-space-6);
   }
   .back {
     display: inline-flex;
@@ -250,7 +256,7 @@
     box-shadow: var(--nt-focus-ring);
   }
   .page-title {
-    margin: 0 0 var(--nt-space-6);
+    margin: 0;
     font-family: var(--nt-font-sans);
     font-size: 20px;
     font-weight: 600;

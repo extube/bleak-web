@@ -779,8 +779,9 @@ describe('global layout (§13.3.1 pane scroll + §14.2.1 margins)', () => {
     expect(BENTO_PAGE_SRC).toMatch(/color:\s*var\(--nt-profile-muted\)/);
   });
 
-  it('the Profile hub title keeps the 32px gap below it (§13.3.2, on top of the §14.2.1 margins)', () => {
-    expect(SETTINGS_PAGE_SRC).toMatch(/\.page-title\s*\{[^}]*margin:\s*0 0 var\(--nt-space-6\);/);
+  it('the Profile hub title keeps the 32px gap below the header row (§13.3.2, on top of the §14.2.1 margins) — the gap rides the ROW margin so the title centers against the back button (owner bug-example-17)', () => {
+    expect(SETTINGS_PAGE_SRC).toMatch(/\.head-row\s*\{[^}]*margin:\s*0 0 var\(--nt-space-6\);/);
+    expect(SETTINGS_PAGE_SRC).toMatch(/\.page-title\s*\{[^}]*margin:\s*0;/);
   });
 
   it('the Sessions chat view keeps its internal padding scheme and gains NO content-column margins (§14.2.1)', () => {
