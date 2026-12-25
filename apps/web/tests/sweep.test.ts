@@ -293,7 +293,7 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
   /* §17.6 (pass 3): the chat markdown module — the ONE authorized    */
   /* dependency, wired only through lib/notext/markdown.ts.           */
   /* -------------------------------------------------------------- */
-  it('markdown-it is imported ONLY by lib/notext/markdown.ts, which is consumed ONLY by MessageTurn + the /a2a/{slug} public agent page (the renderer stays inside the /harness chunk for the harness; the owner brief 2026-12-23 extends the ONE authorized renderer to the public agent page — its replies are the same agent-authored markdown, sanitized by the same §17.6 posture)', () => {
+  it('markdown-it is imported ONLY by lib/notext/markdown.ts, which is consumed ONLY by MessageTurn (the renderer stays inside the /harness chunk; the /a2a/{slug} public agent page moved into the notext-node bundle 2026-12-24 — the SAME markdown-it 14 renderer with the SAME §17.6 overrides now lives in the backend pageassets and ships inside that bundle)', () => {
     const mdImporters = ALL_SOURCE.filter((f) =>
       /from\s+['"]markdown-it['"]/.test(withoutComments(readFileSync(f, 'utf8')))
     ).map(rel);
@@ -302,8 +302,7 @@ describe('sweep: notext invariants (TZ §I7 + §8.7 — token custody, routing, 
       .filter((f) => /lib\/notext\/markdown/.test(withoutComments(readFileSync(f, 'utf8'))))
       .map(rel);
     expect(mdModuleUsers).toEqual([
-      'src/lib/components/notext/sessions/MessageTurn.svelte',
-      'src/routes/a2a/[slug]/+page.svelte'
+      'src/lib/components/notext/sessions/MessageTurn.svelte'
     ]);
   });
 
