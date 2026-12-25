@@ -76,6 +76,7 @@
   --nt-profile-back: #1a2026; /* the rounded-square back buttons */
   --nt-profile-danger: #e5484d; /* the reference danger accent */
 
+
   /* --- the /record AI prompt accordion (the owner restyle 2026-12-23,
    * reference-accordion-1.jpg — the exact owner-specified palette) ------- */
 
@@ -94,3 +95,32 @@
   --nt-on-accent: #ffffff; /* label text on green/blue fills */
   --nt-shadow-modal: 0 8px 24px rgba(0, 0, 0, 0.4); /* the single modal/popover elevation */
 }
+
+  /* --- the /harness obsidian-slate skin (owner reference
+   *     reference-harness-*.jpg 2026-12-24: the harness reads the SAME
+   *     palette as the /profile pages — "colors should be the same as
+   *     for /profile pages") ---
+   * The §6 palette stays untouched for every other notext page: the
+   * skin is a SCOPE CLASS that remaps the semantic tokens, applied only
+   * on the /harness + /harness/* surfaces (the template route's .red +
+   * stage sections, the shell routes' .shell/.boot — never on the bare
+   * /profile tree). Components keep reading the semantic tokens, so a
+   * harness-scoped surface inherits the remap through the cascade. */
+  .nt-obsidian {
+    --bg-canvas: var(--nt-profile-bg); /* #0f1317 main background */
+    --bg-surface: var(--nt-profile-card); /* #161b20 sidebar + cards */
+    --bg-overlay: var(--nt-profile-card); /* #161b20 composer/input surfaces */
+    --border-default: var(--nt-profile-border); /* #232930 1px borders */
+    --border-muted: var(--nt-profile-border); /* #232930 inner dividers */
+    --text-primary: #ffffff;
+    --text-secondary: var(--nt-profile-muted); /* #7a828a secondary text */
+    --text-tertiary: var(--nt-profile-muted); /* placeholders ride the muted gray */
+    /* links render WHITE on the harness (owner directive 2026-12-24:
+     * "instead blue links -> white links" — the /profile-pages link
+     * convention is the primary text ink). Components read
+     * var(--nt-link, var(--accent-blue)), so out-of-scope instances
+     * (e.g. the /record empty-state) keep the §6 blue. */
+    --nt-link: #ffffff;
+    /* the muted slate send button (both references, bottom-right). */
+    --nt-send: #2b333b;
+  }

@@ -1016,7 +1016,7 @@
 <svelte:window onkeydown={onPageKeydown} />
 
 {#if stage === 'A'}
-  <section class="stateA">
+  <section class="stateA nt-obsidian">
     <div class="card">
       <h1>{translate($locale, 'nt.harness.empty.title')}</h1>
       <p class="desc">{translate($locale, 'nt.harness.empty.desc')}</p>
@@ -1024,11 +1024,11 @@
     </div>
   </section>
 {:else if stage === 'boot'}
-  <section class="center" role="status" aria-live="polite">
+  <section class="center nt-obsidian" role="status" aria-live="polite">
     <span class="spinner" aria-hidden="true"></span>
   </section>
 {:else if stage === 'boot-error'}
-  <section class="center">
+  <section class="center nt-obsidian">
     <ErrorCard
       message={translate($locale, 'nt.common.error.generic')}
       retryLabel={translate($locale, 'nt.common.retry')}
@@ -1036,7 +1036,7 @@
     />
   </section>
 {:else if stage === 'sign-in'}
-  <section class="center">
+  <section class="center nt-obsidian">
     <div class="card">
       <h1>{translate($locale, 'nt.login.title')}</h1>
       <div class="sign-in">
@@ -1051,13 +1051,13 @@
   <!-- task 247 (compliance P0): the entry consent gate — precedes the
        demo POST (the acceptance rides {policy_version}); acceptance
        re-runs this boot. -->
-  <section class="center">
+  <section class="center nt-obsidian">
     <div class="card">
       <ConsentGate onaccept={acceptConsent} />
     </div>
   </section>
 {:else if stage === 'list-error'}
-  <section class="center">
+  <section class="center nt-obsidian">
     <ErrorCard
       message={listErrorText}
       retryLabel={translate($locale, 'nt.common.retry')}
@@ -1067,7 +1067,7 @@
     />
   </section>
 {:else if stage === 'C'}
-  <div class="red" bind:this={redEl}>
+  <div class="red nt-obsidian" bind:this={redEl}>
     <!-- the open control — absolute at the surface's top-left, rendered
          ONLY while the panel is closed (§14.2.2 pattern); the header row
          stays FULL WIDTH — its bottom line runs edge to edge, and the
@@ -1414,7 +1414,10 @@
     font-size: 14px;
   }
   .banner a {
-    color: var(--accent-blue);
+    /* the harness link ink — WHITE on the obsidian skin (owner
+     * directive 2026-12-24 "instead blue links -> white links"); the
+     * fallback keeps the §6 blue for any out-of-scope render. */
+    color: var(--nt-link, var(--accent-blue));
     font-size: 14px;
   }
   .quota-note {
@@ -1463,7 +1466,7 @@
   .bubble-retry {
     background: none;
     border: none;
-    color: var(--accent-blue);
+    color: var(--nt-link, var(--accent-blue)); /* white link ink on the harness */
     font-size: 14px;
     cursor: pointer;
   }

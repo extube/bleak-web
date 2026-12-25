@@ -688,7 +688,7 @@ export const ru: Record<MessageKey, string> = {
   'nt.shell.nav.agents': 'Агенты',
   'nt.shell.nav.settings': 'Настройки',
   /* §22.4.3: Сессии → Чаты (метка списка + aria-label чип-строки). */
-  'nt.shell.sessions.label': 'Ask-диалоги',
+  'nt.shell.sessions.label': 'Запросы',
   'nt.shell.sessions.empty.noagent': 'Агента пока нет',
   'nt.shell.sessions.empty.nochat': 'Диалогов пока нет',
   'nt.shell.sessions.delete': 'Удалить диалог {title}',

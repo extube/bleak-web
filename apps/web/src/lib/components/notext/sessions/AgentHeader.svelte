@@ -119,6 +119,21 @@
     min-width: 0;
     text-decoration: none;
     color: var(--text-primary);
+    /* the ACTIVE TAB indicator (2026-12-24 reference): the crisp white
+     * underline rides the header's bottom border under the tab. The
+     * stretch pins the ::after to the header's exact bottom edge. */
+    align-self: stretch;
+    position: relative;
+  }
+  .agent::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--text-primary);
+    border-radius: 1px 1px 0 0;
   }
   /* The demo branch's register-agent button (compact, the same 48px
    * header row). */
@@ -128,7 +143,7 @@
     padding: 4px var(--nt-space-3);
     font-family: var(--nt-font-sans);
     font-size: 13px;
-    color: var(--accent-blue);
+    color: var(--nt-link, var(--accent-blue)); /* white link ink on the harness */
     border: 1px solid var(--border-default);
     border-radius: var(--nt-radius-input);
   }
@@ -170,7 +185,7 @@
   .status-link {
     font-family: var(--nt-font-sans);
     font-size: 13px;
-    color: var(--accent-blue);
+    color: var(--nt-link, var(--accent-blue)); /* white link ink on the harness */
     text-decoration: none;
   }
   .status-link:hover {

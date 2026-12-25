@@ -868,9 +868,9 @@ describe('§17.2: the panel nav item is "New chat" (UI16-02)', () => {
     expect(SIDEBAR_SRC).not.toMatch(/'nt\.shell\.nav\.sessions'/);
   });
 
-  it('the lower uppercase list label is nt.shell.sessions.label — RE-VALUED to the ask-dialogue wording (2026-12-19), still rendered in the panel', async () => {
-    expect(en['nt.shell.sessions.label']).toBe('Ask dialogues');
-    expect(ru['nt.shell.sessions.label']).toBe('Ask-диалоги');
+  it('the lower list label is nt.shell.sessions.label — RE-VALUED to the requests wording (2026-12-24: ASK-Диалоги → Запросы), still rendered in the panel', async () => {
+    expect(en['nt.shell.sessions.label']).toBe('Requests');
+    expect(ru['nt.shell.sessions.label']).toBe('Запросы');
     expect(SIDEBAR_SRC).toMatch(/'nt\.shell\.sessions\.label'/);
     renderShell();
     await waitFor(() => {

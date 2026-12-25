@@ -696,7 +696,7 @@ export const en = {
   'nt.shell.nav.agents': 'Agents',
   'nt.shell.nav.settings': 'Settings',
   /* §22.4.3: Sessions → Chats (the list label + the chip-row aria-label). */
-  'nt.shell.sessions.label': 'Ask dialogues',
+  'nt.shell.sessions.label': 'Requests',
   'nt.shell.sessions.empty.noagent': 'No agent yet',
   'nt.shell.sessions.empty.nochat': 'No dialogues yet',
   'nt.shell.sessions.delete': 'Delete dialogue {title}',

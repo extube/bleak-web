@@ -71,7 +71,10 @@
     border-radius: var(--nt-radius-input);
   }
   .item.active {
-    background: var(--bg-overlay);
+    /* the obsidian skin: --bg-overlay equals the sidebar surface, so the
+     * active/hover fill reads on a white mix (the inset accent edge
+     * stays the active-dialogue indicator) */
+    background: color-mix(in srgb, var(--text-primary) 5%, transparent);
     box-shadow: inset 2px 0 0 0 var(--accent-blue);
   }
   .row {
@@ -90,7 +93,7 @@
     min-width: 0;
   }
   .row:hover {
-    background: var(--bg-overlay);
+    background: color-mix(in srgb, var(--text-primary) 5%, transparent);
   }
   .row:focus-visible {
     outline: 2px solid var(--accent-blue);
@@ -101,7 +104,7 @@
     color: var(--text-primary);
   }
   .item.active .row:hover {
-    background: transparent;
+    background: color-mix(in srgb, var(--text-primary) 5%, transparent);
   }
   .title {
     font-size: 14px;

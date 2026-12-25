@@ -697,7 +697,7 @@ export const pt: Record<MessageKey, string> = {
   'nt.shell.nav.agents': 'Agentes',
   'nt.shell.nav.settings': 'Configurações',
   /* §22.4.3: Sessions → Chats (the list label + the chip-row aria-label). */
-  'nt.shell.sessions.label': 'Diálogos de ask',
+  'nt.shell.sessions.label': 'Solicitações',
   'nt.shell.sessions.empty.noagent': 'Ainda sem agente',
   'nt.shell.sessions.empty.nochat': 'Ainda sem diálogos',
   'nt.shell.sessions.delete': 'Excluir diálogo {title}',

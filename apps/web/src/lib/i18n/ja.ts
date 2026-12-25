@@ -697,7 +697,7 @@ export const ja: Record<MessageKey, string> = {
   'nt.shell.nav.agents': 'エージェント',
   'nt.shell.nav.settings': '設定',
   /* §22.4.3: Sessions → Chats (the list label + the chip-row aria-label). */
-  'nt.shell.sessions.label': 'askダイアログ',
+  'nt.shell.sessions.label': 'リクエスト',
   'nt.shell.sessions.empty.noagent': 'まだエージェントがありません',
   'nt.shell.sessions.empty.nochat': 'まだダイアログがありません',
   'nt.shell.sessions.delete': 'ダイアログ「{title}」を削除',

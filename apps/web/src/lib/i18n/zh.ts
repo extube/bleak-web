@@ -698,7 +698,7 @@ export const zh: Record<MessageKey, string> = {
   'nt.shell.nav.agents': '智能体',
   'nt.shell.nav.settings': '设置',
   /* §22.4.3: Sessions → Chats (the list label + the chip-row aria-label). */
-  'nt.shell.sessions.label': 'ask 对话',
+  'nt.shell.sessions.label': '请求',
   'nt.shell.sessions.empty.noagent': '还没有智能体',
   'nt.shell.sessions.empty.nochat': '还没有对话',
   'nt.shell.sessions.delete': '删除对话 {title}',
