@@ -71,11 +71,11 @@
     border-radius: var(--nt-radius-input);
   }
   .item.active {
-    /* the obsidian skin: --bg-overlay equals the sidebar surface, so the
-     * active/hover fill reads on a white mix (the inset accent edge
-     * stays the active-dialogue indicator) */
+    /* 2026-12-25 owner correction (bug-example-15): NOT a white fill —
+     * the chosen row keeps the subtle active tint and ONLY the left
+     * border turns WHITE (was the blue accent edge). */
     background: color-mix(in srgb, var(--text-primary) 5%, transparent);
-    box-shadow: inset 2px 0 0 0 var(--accent-blue);
+    box-shadow: inset 2px 0 0 0 var(--text-primary);
   }
   .row {
     display: grid;
