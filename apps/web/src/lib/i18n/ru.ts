@@ -1239,7 +1239,7 @@ export const ru: Record<MessageKey, string> = {
    * the navigation refactor + the settings/agents redesign). --- */
   // the owner reference reference-profile-settings.jpg 2026-12-24:
   // the hero's muted account link (→ /profile/account)
-  'nt.profile.hero.account': 'GitHub • Аккаунт',
+  'nt.profile.hero.account': 'Аккаунт',
   'nt.profile.title': 'Профиль',
   'nt.profile.back': 'Назад',
   'nt.profile.hub.account.title': 'Аккаунт, агенты и данные',

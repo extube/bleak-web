@@ -1244,7 +1244,7 @@ Comece cumprimentando o usuário e pedindo links, textos ou arquivos dele.`,
    * the navigation refactor + the settings/agents redesign). --- */
   // the owner reference reference-profile-settings.jpg 2026-12-24:
   // the hero's muted account link (→ /profile/account)
-  'nt.profile.hero.account': 'GitHub • Conta',
+  'nt.profile.hero.account': 'Conta',
   'nt.profile.title': 'Profile',
   'nt.profile.back': 'Back',
   'nt.profile.hub.account.title': 'Account, agents & data',

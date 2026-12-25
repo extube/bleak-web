@@ -1248,7 +1248,7 @@ Commence par saluer l’utilisateur et lui demander ses liens, textes ou fichier
    * the navigation refactor + the settings/agents redesign). --- */
   // the owner reference reference-profile-settings.jpg 2026-12-24:
   // the hero's muted account link (→ /profile/account)
-  'nt.profile.hero.account': 'GitHub • Compte',
+  'nt.profile.hero.account': 'Compte',
   'nt.profile.title': 'Profile',
   'nt.profile.back': 'Back',
   'nt.profile.hub.account.title': 'Account, agents & data',
